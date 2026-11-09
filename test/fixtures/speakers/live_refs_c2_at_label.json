@@ -1,0 +1,545 @@
+{
+ "text": "Again, let me check and come back to you. The dashboard shows a drop on Tuesdays that nobody can explain yet,\" agreed, with one caveat.\nSupport says the same three questions come up every single week; we should write that down as a decision. I would rather cut scope than slip the date again ; I think so, yes. Support says the same three questions come up every single week; let us give that to Hannah. If we keep the old flow as a fallback, the migration gets much safer. I agree with Elena on that. Support says the same three questions come up every single week; let us give that to Hannah.\nLEAGUE-I agree with Hannah on that. The cost is mostly in the review time, not in the build itself. We should write that down as a decision. I can have a draft ready by Thursday if we agree on the structure today. I am not sure that holds for every customer. The main risk is that the estimate assumes nobody is on leave in March. I think so, yes. The main risk is that the estimate assumes nobody is on leave in March.\nArch-Marcus, what is your read on this? The dashboard shows a drop on Tuesdays that nobody can explain yet; we should write that down as a decision. If we keep the old flow as a fallback, the migration gets much safer. Elena, can you own the follow up? The main risk is that the estimate assumes nobody is on leave in March. Marcus, you were closest to this. The main risk is that the estimate assumes nobody is on leave in March.\nMarch, Elena, what is your read on this? The dashboard shows a drop on Tuesdays that nobody can explain yet. Thanks, Hannah, that helps. The dashboard shows a drop on Tuesdays that nobody can explain yet. Agreed, with one caveat. Legal wants a second review before anything goes public. We should write that down as a decision. Let us put a number on it so we know whether it worked.\nThanks, Elena, that helps. I would rather cut scope than slip the date again. Hannah, you were closest to this. The dashboard shows a drop on Tuesdays that nobody can explain yet. I am not sure that holds for every customer. The dashboard shows a drop on Tuesdays that nobody can explain yet. Hannah, you were closest to this. Legal wants a second review before anything goes public. Not yet.\nBut soon. That is everything. Elena, please send the notes. Marcus, you have the contract. Thanks-both.",
+ "task": "transcribe",
+ "duration": 146.20295833333333,
+ "segments": [
+  {
+   "type": "transcript.text.segment",
+   "text": " Again,",
+   "speaker": "C",
+   "start": 0.0,
+   "end": 0.40000000000000013,
+   "id": "seg_0"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " let me check and come back to you.",
+   "speaker": "C",
+   "start": 0.7500000000000002,
+   "end": 2.55,
+   "id": "seg_1"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet,\" agreed,",
+   "speaker": "A",
+   "start": 3.1499999999999995,
+   "end": 7.55,
+   "id": "seg_2"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " with one caveat.",
+   "speaker": "A",
+   "start": 7.8999999999999995,
+   "end": 8.65,
+   "id": "seg_3"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Support says the same three questions come up every single week; we should write that down as a decision.",
+   "speaker": "C",
+   "start": 9.486,
+   "end": 15.036000000000001,
+   "id": "seg_4"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I would rather cut scope than slip the date again; I think so,",
+   "speaker": "A",
+   "start": 15.786000000000001,
+   "end": 19.336000000000002,
+   "id": "seg_5"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " yes.",
+   "speaker": "A",
+   "start": 19.586000000000002,
+   "end": 19.936,
+   "id": "seg_6"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Support says the same three questions come up every single week; let us give that to Hannah.",
+   "speaker": "B",
+   "start": 20.536,
+   "end": 25.586000000000002,
+   "id": "seg_7"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " If we keep the old flow as a fallback,",
+   "speaker": "A",
+   "start": 26.136000000000003,
+   "end": 28.336000000000002,
+   "id": "seg_8"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " the migration gets much safer.",
+   "speaker": "A",
+   "start": 28.586000000000002,
+   "end": 30.136000000000003,
+   "id": "seg_9"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I agree with Elena on that.",
+   "speaker": "A",
+   "start": 30.486000000000004,
+   "end": 32.036,
+   "id": "seg_10"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Support says the same three questions come up every single week;",
+   "speaker": "B",
+   "start": 32.63600000000001,
+   "end": 36.18600000000001,
+   "id": "seg_11"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " let us give that to Hannah.",
+   "speaker": "@",
+   "start": 36.18600000000001,
+   "end": 36.336000000000006,
+   "id": "seg_12"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " LEAGUE-I agree with Hannah on that.",
+   "speaker": "B",
+   "start": 35.892,
+   "end": 37.942,
+   "id": "seg_13"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The cost is mostly in the review time,",
+   "speaker": "A",
+   "start": 38.542,
+   "end": 40.642,
+   "id": "seg_14"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " not in the build itself.",
+   "speaker": "A",
+   "start": 40.942,
+   "end": 42.042,
+   "id": "seg_15"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " We should write that down as a decision.",
+   "speaker": "A",
+   "start": 42.442,
+   "end": 44.042,
+   "id": "seg_16"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I can have a draft ready by Thursday if we agree on the structure today.",
+   "speaker": "B",
+   "start": 44.742000000000004,
+   "end": 48.292,
+   "id": "seg_17"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I am not sure that holds for every customer.",
+   "speaker": "B",
+   "start": 48.69200000000001,
+   "end": 50.94200000000001,
+   "id": "seg_18"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The main risk is that the estimate assumes nobody is on leave in March.",
+   "speaker": "C",
+   "start": 51.642,
+   "end": 55.44200000000001,
+   "id": "seg_19"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I think so,",
+   "speaker": "C",
+   "start": 55.792,
+   "end": 56.592000000000006,
+   "id": "seg_20"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " yes.",
+   "speaker": "C",
+   "start": 56.89200000000001,
+   "end": 57.242000000000004,
+   "id": "seg_21"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The main risk is that the estimate assumes nobody is on leave in March.",
+   "speaker": "A",
+   "start": 57.94200000000001,
+   "end": 61.39200000000001,
+   "id": "seg_22"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Arch-Marcus,",
+   "speaker": "A",
+   "start": 61.204,
+   "end": 62.304,
+   "id": "seg_23"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " what is your read on this?",
+   "speaker": "A",
+   "start": 62.604,
+   "end": 63.653999999999996,
+   "id": "seg_24"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet; we should write that down as a decision.",
+   "speaker": "C",
+   "start": 64.254,
+   "end": 70.20400000000001,
+   "id": "seg_25"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " If we keep the old flow as a fallback,",
+   "speaker": "A",
+   "start": 70.904,
+   "end": 73.154,
+   "id": "seg_26"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " the migration gets much safer.",
+   "speaker": "A",
+   "start": 73.404,
+   "end": 74.95400000000001,
+   "id": "seg_27"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Elena,",
+   "speaker": "A",
+   "start": 75.354,
+   "end": 75.654,
+   "id": "seg_28"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " can you own the follow up?",
+   "speaker": "A",
+   "start": 76.004,
+   "end": 77.20400000000001,
+   "id": "seg_29"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The main risk is that the estimate assumes nobody is on leave in March.",
+   "speaker": "B",
+   "start": 77.754,
+   "end": 81.254,
+   "id": "seg_30"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Marcus,",
+   "speaker": "B",
+   "start": 81.554,
+   "end": 82.004,
+   "id": "seg_31"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " you were closest to this.",
+   "speaker": "B",
+   "start": 82.404,
+   "end": 83.554,
+   "id": "seg_32"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The main risk is that the estimate assumes nobody is on leave in March.",
+   "speaker": "C",
+   "start": 84.154,
+   "end": 87.804,
+   "id": "seg_33"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " March,",
+   "speaker": "C",
+   "start": 87.572,
+   "end": 88.022,
+   "id": "seg_34"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Elena,",
+   "speaker": "C",
+   "start": 88.272,
+   "end": 88.622,
+   "id": "seg_35"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " what is your read on this?",
+   "speaker": "C",
+   "start": 89.022,
+   "end": 90.172,
+   "id": "seg_36"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet.",
+   "speaker": "B",
+   "start": 90.772,
+   "end": 94.422,
+   "id": "seg_37"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Thanks,",
+   "speaker": "B",
+   "start": 94.72200000000001,
+   "end": 95.22200000000001,
+   "id": "seg_38"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Hannah,",
+   "speaker": "B",
+   "start": 95.522,
+   "end": 95.822,
+   "id": "seg_39"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " that helps.",
+   "speaker": "B",
+   "start": 96.122,
+   "end": 96.772,
+   "id": "seg_40"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet.",
+   "speaker": "A",
+   "start": 97.372,
+   "end": 101.122,
+   "id": "seg_41"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Agreed, with one caveat.",
+   "speaker": "A",
+   "start": 101.42200000000001,
+   "end": 102.92200000000001,
+   "id": "seg_42"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Legal wants a second review before anything goes public.",
+   "speaker": "C",
+   "start": 103.67200000000001,
+   "end": 106.72200000000001,
+   "id": "seg_43"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " We should write that down as a decision.",
+   "speaker": "C",
+   "start": 107.17200000000001,
+   "end": 108.87200000000001,
+   "id": "seg_44"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Let us put a number on it so we know whether it worked.",
+   "speaker": "A",
+   "start": 109.62200000000001,
+   "end": 112.17200000000001,
+   "id": "seg_45"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Thanks,",
+   "speaker": "A",
+   "start": 112.63600000000001,
+   "end": 113.13600000000001,
+   "id": "seg_46"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Elena,",
+   "speaker": "A",
+   "start": 113.38600000000001,
+   "end": 113.736,
+   "id": "seg_47"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " that helps.",
+   "speaker": "A",
+   "start": 114.08600000000001,
+   "end": 114.686,
+   "id": "seg_48"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I would rather cut scope than slip the date again.",
+   "speaker": "B",
+   "start": 115.286,
+   "end": 117.686,
+   "id": "seg_49"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Hannah,",
+   "speaker": "B",
+   "start": 118.036,
+   "end": 118.33600000000001,
+   "id": "seg_50"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " you were closest to this.",
+   "speaker": "B",
+   "start": 118.63600000000001,
+   "end": 119.786,
+   "id": "seg_51"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet.",
+   "speaker": "A",
+   "start": 120.38600000000001,
+   "end": 124.186,
+   "id": "seg_52"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " I am not sure that holds for every customer.",
+   "speaker": "A",
+   "start": 124.486,
+   "end": 126.536,
+   "id": "seg_53"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " The dashboard shows a drop on Tuesdays that nobody can explain yet.",
+   "speaker": "C",
+   "start": 127.13600000000001,
+   "end": 131.136,
+   "id": "seg_54"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Hannah,",
+   "speaker": "C",
+   "start": 131.436,
+   "end": 131.786,
+   "id": "seg_55"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " you were closest to this.",
+   "speaker": "C",
+   "start": 132.036,
+   "end": 133.23600000000002,
+   "id": "seg_56"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Legal wants a second review before anything goes public.",
+   "speaker": "A",
+   "start": 133.886,
+   "end": 136.98600000000002,
+   "id": "seg_57"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Not yet.",
+   "speaker": "A",
+   "start": 137.286,
+   "end": 137.73600000000002,
+   "id": "seg_58"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " But soon.",
+   "speaker": "A",
+   "start": 137.876,
+   "end": 138.626,
+   "id": "seg_59"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " That is everything.",
+   "speaker": "A",
+   "start": 139.17600000000002,
+   "end": 139.92600000000002,
+   "id": "seg_60"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Elena,",
+   "speaker": "A",
+   "start": 140.376,
+   "end": 140.67600000000002,
+   "id": "seg_61"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " please send the notes.",
+   "speaker": "A",
+   "start": 141.026,
+   "end": 142.026,
+   "id": "seg_62"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Marcus,",
+   "speaker": "A",
+   "start": 142.326,
+   "end": 142.67600000000002,
+   "id": "seg_63"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " you have the contract.",
+   "speaker": "A",
+   "start": 143.076,
+   "end": 144.17600000000002,
+   "id": "seg_64"
+  },
+  {
+   "type": "transcript.text.segment",
+   "text": " Thanks-both.",
+   "speaker": "A",
+   "start": 144.526,
+   "end": 145.576,
+   "id": "seg_65"
+  }
+ ],
+ "usage": {
+  "type": "tokens",
+  "total_tokens": 7645,
+  "input_tokens": 3008,
+  "input_token_details": {
+   "text_tokens": 252,
+   "audio_tokens": 2756
+  },
+  "output_tokens": 4637
+ }
+}

@@ -1,0 +1,101 @@
+<!-- Generated from lib/features/settings/privacy_policy_copy.dart. Edit it there, then run
+     UPDATE_PRIVACY_MD=1 flutter test --no-pub test/s4_privacy_policy_page_test.dart -->
+
+# Privacy policy
+
+_Last updated: 8 November 2026_
+
+holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
+
+## The short version
+
+- **No server.** holo has no server and no account to sign up for. The people who make holo never receive your recordings, transcripts, keys or anything else.
+- **Nothing tracks you.** No analytics, no crash reporting, no tracking and no ads.
+- **Your data stays on your phone.** Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on this phone.
+- **You choose what is sent.** When you use an AI feature, holo sends what that feature needs straight from your phone to the AI provider you set up, using your own API key.
+
+## What holo keeps on your phone
+
+- **Recordings**: audio files in holo’s private storage, which other apps can’t read. If you pick a different recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.
+- **Transcripts, summaries, chats, tags and folders**: in a local database in holo’s private storage.
+- **Settings, prompts and recent searches**: in holo’s private storage.
+- **A cost log**: one line per AI request with the task, the model, its size (tokens or minutes) and the cost. It holds none of your content. Settings › API usage & costs is built from it.
+
+holo is left out of Android’s automatic cloud backup, so your phone doesn’t copy this data to your Google account.
+
+## Your API keys
+
+holo works with API keys you get from each provider and paste in yourself.
+
+- They are stored encrypted on your phone, in Android’s encrypted storage, locked with a key kept in the Android Keystore.
+- Each key is sent only to the provider it belongs to, to sign your requests. It never goes anywhere else.
+- When you check a key, holo makes one small request to that provider to see if it works.
+- Keys are never put in backups or settings exports. Removing a key in Settings › API keys erases it from your phone.
+
+## What goes to AI providers
+
+holo sends something only when you use a feature, and only to providers you’ve added a key for. It goes straight from your phone to the provider. There is no holo server in between.
+
+- **Audio, for transcripts**: goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
+- **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS Bedrock. Custom models you add run on AWS Bedrock or OpenRouter. Your question, your prompt and your list of allowed tags go with it.
+- **Sent on its own after a transcript**: auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the parts of a long recording.
+
+Meta only ever gets audio. Anthropic, OpenRouter and AWS Bedrock only ever get text. OpenRouter passes your request on to the company that runs the model you picked.
+
+Each provider handles what you send under its own privacy policy and the terms of your account with it.
+
+## The providers and their privacy policies
+
+- **OpenAI** (audio and text, api.openai.com): https://openai.com/policies/privacy-policy
+- **Google Gemini** (audio and text, generativelanguage.googleapis.com): https://policies.google.com/privacy
+- **Meta** (audio, api.meta.ai): https://www.facebook.com/privacy/policy/
+- **Anthropic** (text, api.anthropic.com): https://www.anthropic.com/legal/privacy
+- **OpenRouter** (text, openrouter.ai): https://openrouter.ai/privacy
+- **AWS Bedrock** (text, in the AWS region you choose): https://aws.amazon.com/privacy/
+
+## How long providers keep it
+
+holo can’t decide what a provider keeps. That’s set by the provider’s policy and your account settings with it.
+
+Where holo can limit it, it does. For Gemini transcripts, holo asks Google not to store the request, and deletes the uploaded audio right after the transcript comes back. Google would otherwise keep uploads for 48 hours.
+
+## Backups and exports
+
+Backups and exports go only where you send them: a folder you pick in the system file picker, or an app you pick in the share sheet. holo never uploads them anywhere.
+
+A backup holds your recordings, transcripts, summaries, chats and settings, but no API keys. It isn’t encrypted, so keep it somewhere safe.
+
+Audio files and backups you import are read only from the file you choose.
+
+## Notifications and widgets
+
+Notifications are made on your phone. Nothing is pushed from a server. Notifications and home-screen widgets can show a recording’s title.
+
+## Permissions
+
+- **Microphone**: to record. holo uses it only during a recording you start, and shows a notification the whole time.
+- **Notifications**: for the recording notification, and to tell you when a transcript or summary is ready.
+- **Background work**: so a recording, transcript or summary keeps going when the screen is off or you switch apps.
+- **Internet and network status**: to reach the providers you set up, and to wait for a connection when you’re offline.
+- **Audio files and storage**: to import audio you pick and to save into a folder you choose (storage only on Android 12 and older).
+
+One library holo uses also declares permission to start when your phone restarts. holo doesn’t use it.
+
+## Deleting your data
+
+- Delete a recording in holo to remove its audio, transcript, summary, chat and tags from your phone. The cost log keeps its lines, with no content, so your spending totals stay right.
+- To remove everything, clear holo’s storage in Android settings, or uninstall holo.
+- Recordings saved to a folder you picked, and backups or exports you saved or shared, stay where they are. Delete those yourself.
+- What a provider already received is kept or deleted under its own policy. Your account with it may let you delete it.
+
+## Children
+
+holo isn’t made for children under 13. holo’s makers don’t collect personal data from anyone, children included.
+
+## Changes to this policy
+
+If this policy changes, the new version comes with an app update and the date at the top changes.
+
+## Contact
+
+Contact details coming soon.

@@ -1,0 +1,1763 @@
+Transcript: meeting15min
+
+[A] (00:00 - 00:04)
+ The roadmap for next quarter has three big vets and I want us to agree on the order.
+
+[A] (00:04 - 00:04)
+ Elena,
+
+[A] (00:05 - 00:06)
+ can you take the next one?
+
+[B] (00:07 - 00:07)
+ Okay,
+
+[B] (00:07 - 00:12)
+ Hannah; support tickets are down eleven per cent since the new help center went live.
+
+[B] (00:12 - 00:13)
+ Marcus,
+
+[B] (00:13 - 00:14)
+ can you take the next one?
+
+[C] (00:15 - 00:15)
+ Sure,
+
+[C] (00:16 - 00:20)
+ Elena; the vendor sent a new draft of the contract last night with a longer notice period.
+
+[C] (00:21 - 00:21)
+ Hannah,
+
+[C] (00:22 - 00:23)
+ can you take the next one?
+
+[A] (00:24 - 00:24)
+ Sure,
+
+[A] (00:24 - 00:29)
+ Marcus-I moved the design review to Wednesday so the team has time to read the brief.
+
+[A] (00:29 - 00:30)
+ Elena-over to you.
+
+[B] (00:31 - 00:32)
+ Good question,
+
+[B] (00:32 - 00:33)
+ Hannah. The most common
+
+[B] (00:33 - 00:37)
+ Its common complaint this week was about exporting reports to spreadsheets.
+
+[B] (00:37 - 00:38)
+ Marcus,
+
+[B] (00:38 - 00:39)
+ what do you think?
+
+[C] (00:40 - 00:40)
+ Thanks,
+
+[C] (00:40 - 00:41)
+ Elena.
+
+[C] (00:41 - 00:45)
+ Their price went up eight per cent., which is more than we budgeted for.
+
+[C] (00:45 - 00:46)
+ Hannah,
+
+[C] (00:46 - 00:47)
+ can you take the next one?
+
+[A] (00:48 - 00:48)
+ Okay,
+
+[A] (00:49 - 00:49)
+ Marcus,
+
+[A] (00:50 - 00:54)
+ my worry is that we keep adding scope to the onboarding work without moving the date.
+
+[A] (00:54 - 00:54)
+ Go ahead,
+
+[A] (00:55 - 00:55)
+ Elena.
+
+[B] (00:56 - 00:56)
+ Thanks,
+
+[B] (00:57 - 00:57)
+ Hannah.
+
+[B] (00:57 - 01:00)
+ I trained two new agents on the billing questions yesterday.
+
+[B] (01:01 - 01:01)
+ Hannah,
+
+[B] (01:01 - 01:02)
+ can you take the next one?
+
+[A] (01:03 - 01:04)
+ Thanks,
+
+[A] (01:04 - 01:04)
+ Elena.
+
+[A] (01:05 - 01:08)
+ I spoke with the board on Monday and they mostly asked about hiring.
+
+[A] (01:08 - 01:09)
+ Marcus,
+
+[A] (01:09 - 01:09)
+ over to you.
+
+[C] (01:10 - 01:11)
+ Sure,
+
+[C] (01:11 - 01:11)
+ Hannah.
+
+[C] (01:11 - 01:15)
+ I asked their lawyer to remove the automatic renewal clause.
+
+[C] (01:15 - 01:15)
+ Hannah,
+
+[C] (01:16 - 01:17)
+ can you take the next one?
+
+[A] (01:18 - 01:18)
+ Okay,
+
+[A] (01:18 - 01:19)
+ Marcus.
+
+[A] (01:19 - 01:21)
+ We can afford one more engineer this quarter.
+
+[A] (01:22 - 01:22)
+ Not two.
+
+[A] (01:23 - 01:23)
+ Your turn,
+
+[A] (01:23 - 01:24)
+ Marcus.
+
+[C] (01:24 - 01:25)
+ Sure,
+
+[C] (01:25 - 01:28)
+ Hannah. If we sign by the end of the month they will waive the setup.
+
+[C] (01:28 - 01:29)
+ Tarpey,
+
+[C] (01:29 - 01:30)
+ Elena,
+
+[C] (01:30 - 01:32)
+ can you take the next one?
+
+[B] (01:32 - 01:33)
+ Good question,
+
+[B] (01:33 - 01:34)
+ Marcus.
+
+[B] (01:34 - 01:38)
+ Our first response time is under two hours for the first time this year.
+
+[B] (01:38 - 01:39)
+ Hannah,
+
+[B] (01:39 - 01:40)
+ anything from your side?
+
+[A] (01:41 - 01:41)
+ Thanks,
+
+[A] (01:41 - 01:42)
+ Elena.
+
+[A] (01:42 - 01:45)
+ Let us kick the launch on the fourteenth unless something breaks badly.
+
+[A] (01:46 - 01:46)
+ Marcus,
+
+[A] (01:46 - 01:48)
+ anything from your side?
+
+[C] (01:48 - 01:49)
+ Okay,
+
+[C] (01:49 - 01:49)
+ Hannah,
+
+[C] (01:50 - 01:53)
+ the second vendor is cheaper but their support hours do not cover Asia.
+
+[C] (01:54 - 01:54)
+ Elena,
+
+[C] (01:54 - 01:56)
+ can you take the next one?
+
+[B] (01:56 - 01:57)
+ Good question,
+
+[B] (01:58 - 01:58)
+ Marcus.
+
+[B] (01:58 - 02:01)
+ The chat widget is still crashing on older Android phones.
+
+[B] (02:02 - 02:02)
+ Your turn,
+
+[B] (02:03 - 02:03)
+ Hannah.
+
+[A] (02:03 - 02:04)
+ Good question,
+
+[A] (02:05 - 02:05)
+ Elena.
+
+[A] (02:05 - 02:07)
+ I want a one page summary of every risk.
+
+[A] (02:07 - 02:10)
+ Risk by Friday-nothing longer." Marcus,
+
+[A] (02:10 - 02:11)
+ over to you.
+
+[C] (02:11 - 02:12)
+ Thanks,
+
+[C] (02:12 - 02:13)
+ Hannah.
+
+[C] (02:13 - 02:16)
+ Procurement wants three quotes before anything over fifty thousand.
+
+[C] (02:17 - 02:17)
+ Hannah,
+
+[C] (02:17 - 02:19)
+ anything from your side?
+
+[A] (02:19 - 02:20)
+ Good question.
+
+[A] (02:20 - 02:21)
+ Marcus,
+
+[A] (02:21 - 02:23)
+ the offside is booked for the second week of May,
+
+[A] (02:23 - 02:24)
+ Marcus.
+
+[A] (02:24 - 02:25)
+ Anything from your side?
+
+[C] (02:26 - 02:26)
+ Thanks,
+
+[C] (02:27 - 02:27)
+ Hannah.
+
+[C] (02:27 - 02:30)
+ I have a call with their account manager on Thursday morning.
+
+[C] (02:31 - 02:31)
+ Go ahead,
+
+[C] (02:32 - 02:32)
+ Hannah.
+
+[A] (02:33 - 02:33)
+ Sure,
+
+[A] (02:33 - 02:33)
+ Marcus,
+
+[A] (02:34 - 02:37)
+ I would like the pricing experiment to start before the summer.
+
+[A] (02:37 - 02:38)
+ Marcus,
+
+[A] (02:38 - 02:39)
+ what do you think?
+
+[C] (02:39 - 02:40)
+ Okay,
+
+[C] (02:40 - 02:41)
+ Hannah,
+
+[C] (02:41 - 02:45)
+ the data processing addendum still needs a signature from security.
+
+[C] (02:45 - 02:45)
+ Hannah,
+
+[C] (02:46 - 02:47)
+ anything from your side?
+
+[A] (02:47 - 02:48)
+ Okay,
+
+[A] (02:48 - 02:49)
+ Marcus,
+
+[A] (02:49 - 02:51)
+ our goal for the quarter is retention,
+
+[A] (02:51 - 02:54)
+ so every proposal should say how it helps that.
+
+[A] (02:54 - 02:54)
+ Elena,
+
+[A] (02:55 - 02:55)
+ over to you.
+
+[B] (02:56 - 02:57)
+ Good question,
+
+[B] (02:57 - 02:57)
+ Hannah.
+
+[B] (02:57 - 03:01)
+ I want to add a satisfaction survey after every closed ticket.
+
+[B] (03:01 - 03:02)
+ Your turn,
+
+[B] (03:02 - 03:03)
+ Hannah.
+
+[A] (03:03 - 03:04)
+ Good question,
+
+[A] (03:04 - 03:04)
+ Elena.
+
+[A] (03:05 - 03:09)
+ The roadmap for next quarter has three big bets and I want us to agree on the order.
+
+[A] (03:09 - 03:10)
+ Your turn,
+
+[A] (03:10 - 03:10)
+ Marcus.
+
+[C] (03:11 - 03:12)
+ Okay,
+
+[C] (03:12 - 03:12)
+ Hannah,
+
+[C] (03:13 - 03:16)
+ we could split the contract into two years instead of three.
+
+[C] (03:16 - 03:17)
+ Hannah,
+
+[C] (03:17 - 03:17)
+ over to you.
+
+[A] (03:18 - 03:18)
+ Sure,
+
+[A] (03:19 - 03:19)
+ Marcus.
+
+[A] (03:19 - 03:22)
+ I moved the design review to Wednesday so the team has time to
+
+[A] (03:22 - 03:24)
+ Time to read the brief; go ahead,
+
+[A] (03:24 - 03:25)
+ Marcus.
+
+[C] (03:25 - 03:26)
+ Thanks.
+
+[C] (03:26 - 03:27)
+ Hannah,
+
+[C] (03:27 - 03:30)
+ their uptime last year was a little under what they promised.
+
+[C] (03:30 - 03:31)
+ Hannah,
+
+[C] (03:31 - 03:32)
+ over to you.
+
+[A] (03:32 - 03:33)
+ Okay,
+
+[A] (03:33 - 03:33)
+ Marcus.
+
+[A] (03:34 - 03:38)
+ My worry is that we keep adding scope to the onboarding work without moving the date.
+
+[A] (03:38 - 03:38)
+ Elena,
+
+[A] (03:39 - 03:40)
+ what do you think?
+
+[B] (03:40 - 03:41)
+ Okay,
+
+[B] (03:41 - 03:41)
+ Hannah.
+
+[B] (03:42 - 03:43)
+ Weekend coverage is thin,
+
+[B] (03:43 - 03:45)
+ so I am drafting a rotation.
+
+[B] (03:45 - 03:46)
+ Hannah,
+
+[B] (03:46 - 03:47)
+ can you take the next one?
+
+[A] (03:48 - 03:48)
+ Sure.
+
+[A] (03:49 - 03:49)
+ Elena,
+
+[A] (03:49 - 03:52)
+ I spoke with the board on Monday and they mostly asked about hiring.
+
+[A] (03:53 - 03:53)
+ Marcus,
+
+[A] (03:54 - 03:55)
+ anything from your side?
+
+[C] (03:55 - 03:56)
+ Thanks,
+
+[C] (03:56 - 03:57)
+ Hannah.
+
+[C] (03:57 - 04:01)
+ The vendor sent a new draft of the contract last night with a longer notice period.
+
+[C] (04:01 - 04:02)
+ Elena,
+
+[C] (04:02 - 04:03)
+ anything from your side?
+
+[B] (04:04 - 04:09)
+ Sure; Marcus-Three enterprise customers asked for a dedicated support channel.
+
+[B] (04:09 - 04:10)
+ Marcus,
+
+[B] (04:10 - 04:11)
+ over to you.
+
+[C] (04:11 - 04:12)
+ Good question,
+
+[C] (04:13 - 04:13)
+ Elena.
+
+[C] (04:13 - 04:15)
+ Their price went up eight percent,
+
+[C] (04:15 - 04:17)
+ which is more than we budgeted for.
+
+[C] (04:17 - 04:18)
+ Elena,
+
+[C] (04:18 - 04:19)
+ over to you.
+
+[B] (04:19 - 04:20)
+ Sure; Marcus.
+
+[B] (04:21 - 04:24)
+ The knowledge base has forty articles that are out of date.
+
+[B] (04:24 - 04:24)
+ Hannah,
+
+[B] (04:24 - 04:26)
+ anything from your side?
+
+[A] (04:26 - 04:27)
+ Thanks,
+
+[A] (04:27 - 04:27)
+ Elena.
+
+[A] (04:28 - 04:30)
+ We can afford one more engineer this quarter,
+
+[A] (04:30 - 04:31)
+ not two.
+
+[A] (04:31 - 04:31)
+ Marcus,
+
+[A] (04:32 - 04:33)
+ what do you think?
+
+[C] (04:33 - 04:34)
+ Okay,
+
+[C] (04:34 - 04:34)
+ Hannah,
+
+[C] (04:35 - 04:38)
+ I ask their lawyer to remove the automatic renewal clause.
+
+[C] (04:38 - 04:39)
+ Your turn,
+
+[C] (04:39 - 04:39)
+ Hannah.
+
+[A] (04:40 - 04:41)
+ Good question,
+
+[A] (04:41 - 04:41)
+ Marcus.
+
+[A] (04:42 - 04:45)
+ Let us kick the launch on the fourteenth unless something breaks badly.
+
+[A] (04:45 - 04:46)
+ Your turn,
+
+[A] (04:46 - 04:46)
+ Marcus.
+
+[C] (04:47 - 04:48)
+ Thanks,
+
+[C] (04:48 - 04:52)
+ Hannah. If we sign by the end of the month they will waive the setup fee.
+
+[C] (04:52 - 04:53)
+ Elena,
+
+[C] (04:53 - 04:54)
+ over to you.
+
+[B] (04:54 - 04:55)
+ Sure,
+
+[B] (04:55 - 04:55)
+ Marcus.
+
+[B] (04:56 - 04:59)
+ I can share the support dashboard with everyone after this call.
+
+[B] (05:00 - 05:00)
+ Here,
+
+[B] (05:00 - 05:01)
+ can you take the next one?
+
+[A] (05:02 - 05:02)
+ Thanks,
+
+[A] (05:03 - 05:03)
+ Elena,
+
+[A] (05:03 - 05:07)
+ I want a one page summary of every risk by Friday-nothing longer.
+
+[A] (05:08 - 05:08)
+ Marcus,
+
+[A] (05:08 - 05:10)
+ can you take the next one?
+
+[C] (05:10 - 05:11)
+ Good question!
+
+[C] (05:11 - 05:12)
+ Hannah:
+
+[C] (05:12 - 05:16)
+ The second vendor is cheaper but their support hours do not cover Asia.
+
+[C] (05:16 - 05:16)
+ Elena:
+
+[C] (05:17 - 05:18)
+ Can you take the next one?
+
+[B] (05:19 - 05:19)
+ Sure,
+
+[B] (05:20 - 05:20)
+ Marcus,
+
+[B] (05:20 - 05:24)
+ support tickets are down eleven percent since the new help center went live.
+
+[B] (05:25 - 05:25)
+ Marcus,
+
+[B] (05:25 - 05:27)
+ can you take the next one?
+
+[C] (05:27 - 05:28)
+ Sure,
+
+[C] (05:28 - 05:32)
+ Elena; procurement wants three quotes before anything over fifty thousand.
+
+[C] (05:33 - 05:33)
+ Elena,
+
+[C] (05:33 - 05:35)
+ anything from your side?
+
+[B] (05:35 - 05:35)
+ Sure,
+
+[B] (05:36 - 05:41)
+ Marcus; the most common complaint this week was about exporting reports to spreadsheets.
+
+[B] (05:41 - 05:42)
+ Your turn,
+
+[B] (05:42 - 05:42)
+ Hannah.
+
+[A] (05:43 - 05:43)
+ Sure,
+
+[A] (05:43 - 05:47)
+ Elena; the offsite is booked for the second week of May. Go ahead,
+
+[A] (05:47 - 05:48)
+ Marcus.
+
+[C] (05:48 - 05:49)
+ Sure,
+
+[C] (05:49 - 05:53)
+ Hannah; I have a call with their account manager on Thursday morning.
+
+[C] (05:53 - 05:54)
+ Go ahead,
+
+[C] (05:54 - 05:54)
+ Hannah.
+
+[A] (05:55 - 05:55)
+ Okay,
+
+[A] (05:56 - 05:56)
+ Marcus,
+
+[A] (05:56 - 05:59)
+ I would like the pricing experiment to start before the summer.
+
+[A] (06:00 - 06:00)
+ Marcus,
+
+[A] (06:01 - 06:02)
+ anything from your side?
+
+[C] (06:02 - 06:03)
+ Okay,
+
+[C] (06:03 - 06:03)
+ Hannah,
+
+[C] (06:04 - 06:07)
+ the data processing addendum still needs a signature from security.
+
+[C] (06:08 - 06:08)
+ Hannah,
+
+[C] (06:08 - 06:09)
+ over to you.
+
+[A] (06:10 - 06:10)
+ Thanks,
+
+[A] (06:10 - 06:11)
+ Marcus,
+
+[A] (06:11 - 06:13)
+ our goal for the quarter is retention,
+
+[A] (06:13 - 06:16)
+ so every proposal should say how it helps that.
+
+[A] (06:16 - 06:16)
+ Marcus,
+
+[A] (06:17 - 06:17)
+ over to you.
+
+[C] (06:18 - 06:19)
+ Sure,
+
+[C] (06:19 - 06:19)
+ Hannah,
+
+[C] (06:19 - 06:24)
+ we could split the contract into two years instead of three-go ahead,
+
+[C] (06:24 - 06:24)
+ Elena.
+
+[B] (06:25 - 06:26)
+ Good question,
+
+[B] (06:26 - 06:30)
+ Marcus; I trained two new agents on the billing questions yesterday.
+
+[B] (06:30 - 06:31)
+ Marcus,
+
+[B] (06:31 - 06:32)
+ anything from your side?
+
+[C] (06:33 - 06:33)
+ Good question,
+
+[C] (06:34 - 06:37)
+ Elena; their uptime last year was a little under what they promised.
+
+[C] (06:38 - 06:38)
+ Elena,
+
+[C] (06:39 - 06:40)
+ can you take the next one?
+
+[B] (06:41 - 06:41)
+ Thanks,
+
+[B] (06:42 - 06:46)
+ Marcus; our first response time is under two hours for the first time this year.
+
+[B] (06:47 - 06:47)
+ Hannah,
+
+[B] (06:47 - 06:48)
+ what do you think?
+
+[A] (06:49 - 06:49)
+ Okay,
+
+[A] (06:49 - 06:50)
+ Elena:
+
+[A] (06:50 - 06:54)
+ the roadmap for next quarter has three big bets and I want us to agree on the order.
+
+[A] (06:55 - 06:55)
+ Marcus,
+
+[A] (06:55 - 06:57)
+ can you take the next one?
+
+[C] (06:57 - 06:58)
+ Good question.
+
+[C] (06:58 - 06:59)
+ Hannah:
+
+[C] (06:59 - 07:03)
+ the vendor sent a new draft of the contract last night with a longer notice period.
+
+[C] (07:04 - 07:04)
+ Hannah:
+
+[C] (07:04 - 07:05)
+ what do you think?
+
+[A] (07:06 - 07:06)
+ Thanks,
+
+[A] (07:07 - 07:11)
+ Marcus-I moved the design review to Wednesday so the team has time to read the brief.
+
+[A] (07:12 - 07:12)
+ Marcus,
+
+[A] (07:12 - 07:13)
+ over to you.
+
+[C] (07:14 - 07:14)
+ Okay,
+
+[C] (07:14 - 07:15)
+ Hannah,
+
+[C] (07:15 - 07:17)
+ their price went up eight percent,
+
+[C] (07:17 - 07:20)
+ which is more than we budgeted for...Elena,
+
+[C] (07:20 - 07:21)
+ anything from your side?
+
+[B] (07:22 - 07:22)
+ Thanks,
+
+[B] (07:22 - 07:23)
+ Marcus,
+
+[B] (07:23 - 07:26)
+ the chat widget is still crashing on older Android phones.
+
+[B] (07:27 - 07:27)
+ Hannah,
+
+[B] (07:27 - 07:28)
+ over to you.
+
+[A] (07:28 - 07:29)
+ Good question,
+
+[A] (07:29 - 07:30)
+ Elena.
+
+[A] (07:30 - 07:34)
+ My worry is that we keep adding scope to the onboarding work without moving the date.
+
+[A] (07:35 - 07:35)
+ Your turn,
+
+[A] (07:35 - 07:36)
+ Marcus.
+
+[C] (07:36 - 07:37)
+ Thanks,
+
+[C] (07:37 - 07:38)
+ Hannah.
+
+[C] (07:38 - 07:41)
+ I asked their lawyer to remove the automatic renewal clause.
+
+[C] (07:41 - 07:42)
+ Your turn,
+
+[C] (07:42 - 07:43)
+ Hannah.
+
+[A] (07:43 - 07:44)
+ Okay,
+
+[A] (07:44 - 07:44)
+ Marcus,
+
+[A] (07:45 - 07:48)
+ I spoke with the board on Monday and they mostly asked about hiring.
+
+[A] (07:48 - 07:49)
+ Your turn,
+
+[A] (07:49 - 07:50)
+ Marcus.
+
+[C] (07:50 - 07:51)
+ Thanks,
+
+[C] (07:51 - 07:52)
+ Hannah.
+
+[C] (07:52 - 07:55)
+ If we sign by the end of the month they will waive the setup fee.
+
+[C] (07:55 - 07:56)
+ Hannah,
+
+[C] (07:56 - 07:57)
+ over to you.
+
+[A] (07:57 - 07:58)
+ Good question,
+
+[A] (07:58 - 07:59)
+ Marcus.
+
+[A] (07:59 - 08:01)
+ We can afford one more engineer this quarter.
+
+[A] (08:01 - 08:03)
+ not to; go ahead.
+
+[A] (08:03 - 08:03)
+ Elena.
+
+[B] (08:04 - 08:05)
+ Thanks,
+
+[B] (08:05 - 08:05)
+ Hannah,
+
+[B] (08:06 - 08:09)
+ I want to add a satisfaction survey after every closed ticket.
+
+[B] (08:09 - 08:10)
+ Marcus,
+
+[B] (08:10 - 08:11)
+ over to you.
+
+[C] (08:12 - 08:12)
+ okay,
+
+[C] (08:12 - 08:13)
+ Elena.
+
+[C] (08:13 - 08:15)
+ The second vendor is cheaper,
+
+[C] (08:15 - 08:17)
+ but their support hours do not cover Asia.
+
+[C] (08:17 - 08:18)
+ Hannah,
+
+[C] (08:18 - 08:18)
+ over to you.
+
+[A] (08:19 - 08:20)
+ Good question,
+
+[A] (08:20 - 08:20)
+ Marcus.
+
+[A] (08:21 - 08:24)
+ Let us keep the launch on the fourteenth unless something breaks badly.
+
+[A] (08:24 - 08:25)
+ Elena,
+
+[A] (08:25 - 08:26)
+ what do you think?
+
+[B] (08:27 - 08:27)
+ Thanks,
+
+[B] (08:28 - 08:29)
+ Hannah; we can coverage is thin,
+
+[B] (08:30 - 08:31)
+ so I am drafting a rotation.
+
+[B] (08:32 - 08:32)
+ Hannah:
+
+[B] (08:32 - 08:34)
+ Anything from your side?
+
+[A] (08:34 - 08:35)
+ Thanks,
+
+[A] (08:35 - 08:35)
+ Elena.
+
+[A] (08:36 - 08:39)
+ I want a one page summary of every risk by Friday-nothing longer.
+
+[A] (08:40 - 08:40)
+ Go ahead,
+
+[A] (08:41 - 08:41)
+ Elena.
+
+[B] (08:42 - 08:42)
+ Good question,
+
+[B] (08:43 - 08:43)
+ Hannah.
+
+[B] (08:43 - 08:47)
+ Three enterprise customers asked for a dedicated support channel.
+
+[B] (08:47 - 08:48)
+ Your turn,
+
+[B] (08:48 - 08:48)
+ Hannah.
+
+[A] (08:49 - 08:49)
+ Okay,
+
+[A] (08:50 - 08:50)
+ Elena,
+
+[A] (08:50 - 08:53)
+ the offsite is booked for the second week of May,
+
+[A] (08:53 - 08:53)
+ Marcus.
+
+[A] (08:53 - 08:54)
+ Over to you.
+
+[C] (08:55 - 08:55)
+ Thanks,
+
+[C] (08:56 - 08:56)
+ Hannah.
+
+[C] (08:56 - 09:00)
+ Procurement wants three quotes before anything over fifty thousand.
+
+[C] (09:00 - 09:01)
+ Elena,
+
+[C] (09:01 - 09:02)
+ anything from your side?
+
+[B] (09:03 - 09:03)
+ Okay,
+
+[B] (09:04 - 09:04)
+ Marcus,
+
+[B] (09:04 - 09:07)
+ the knowledge base has forty articles that are out of date.
+
+[B] (09:08 - 09:08)
+ Hannah,
+
+[B] (09:08 - 09:09)
+ anything from your side?
+
+[A] (09:10 - 09:10)
+ Thanks,
+
+[A] (09:11 - 09:11)
+ Elena.
+
+[A] (09:11 - 09:14)
+ I would like the pricing experiment to start before the summer.
+
+[A] (09:15 - 09:15)
+ Marcus,
+
+[A] (09:15 - 09:16)
+ over to you.
+
+[C] (09:17 - 09:17)
+ Thanks,
+
+[C] (09:18 - 09:18)
+ Hannah.
+
+[C] (09:18 - 09:21)
+ I have a call with their account manager on Thursday morning.
+
+[C] (09:21 - 09:22)
+ Your turn,
+
+[C] (09:22 - 09:23)
+ Hannah.
+
+[A] (09:23 - 09:24)
+ Good question,
+
+[A] (09:24 - 09:25)
+ Marcus.
+
+[A] (09:25 - 09:27)
+ Our goal for the quarter is retention,
+
+[A] (09:27 - 09:30)
+ so every proposal should say how it helps that.
+
+[A] (09:30 - 09:30)
+ Elena,
+
+[A] (09:31 - 09:32)
+ anything from your side?
+
+[B] (09:32 - 09:33)
+ Okay,
+
+[B] (09:33 - 09:34)
+ Hannah,
+
+[B] (09:34 - 09:37)
+ I can share the support dashboard with everyone after this call.
+
+[B] (09:37 - 09:38)
+ Marcus,
+
+[B] (09:38 - 09:39)
+ anything from your side?
+
+[C] (09:40 - 09:40)
+ Thanks,
+
+[C] (09:41 - 09:41)
+ Elena.
+
+[C] (09:41 - 09:45)
+ The data processing addendum still needs a signature from security.
+
+[C] (09:45 - 09:46)
+ Your turn.
+
+[C] (09:46 - 09:47)
+ Hannah.
+
+[A] (09:47 - 09:48)
+ Okay,
+
+[A] (09:48 - 09:48)
+ Marcus.
+
+[A] (09:49 - 09:53)
+ The roadmap for next quarter has three big bets and I want us to agree on the order.
+
+[A] (09:53 - 09:54)
+ Marcus,
+
+[A] (09:54 - 09:55)
+ over to you.
+
+[C] (09:55 - 09:56)
+ Thanks,
+
+[C] (09:56 - 09:57)
+ Hannah.
+
+[C] (09:57 - 09:59)
+ We could split the contract into two years instead.
+
+[C] (10:00 - 10:02)
+ Head of Hannah-Hannah-anything from your side?
+
+[A] (10:03 - 10:04)
+ Good question,
+
+[A] (10:04 - 10:04)
+ Marcus.
+
+[A] (10:05 - 10:09)
+ I moved the design review to Wednesday so the team has time to read the brief.
+
+[A] (10:09 - 10:09)
+ Elena,
+
+[A] (10:10 - 10:10)
+ over to you.
+
+[B] (10:11 - 10:11)
+ Good question,
+
+[B] (10:12 - 10:12)
+ Hannah.
+
+[B] (10:13 - 10:16)
+ Support tickets are down eleven per cent since the new Help Centre went live.
+
+[B] (10:17 - 10:17)
+ Marcus,
+
+[B] (10:17 - 10:18)
+ what do you think?
+
+[C] (10:19 - 10:19)
+ Sure,
+
+[C] (10:20 - 10:20)
+ Elena,
+
+[C] (10:20 - 10:24)
+ their uptime last year was a little under what they promised-your turn,
+
+[C] (10:25 - 10:25)
+ Hannah.
+
+[A] (10:25 - 10:26)
+ Okay,
+
+[A] (10:26 - 10:27)
+ Marcus,
+
+[A] (10:27 - 10:31)
+ my worry is that we keep adding scope to the onboarding work without moving the date.
+
+[A] (10:31 - 10:32)
+ Elena,
+
+[A] (10:32 - 10:33)
+ what do you think?
+
+[B] (10:33 - 10:34)
+ Oh,
+
+[B] (10:34 - 10:34)
+ hey,
+
+[B] (10:34 - 10:35)
+ Hannah.
+
+[B] (10:35 - 10:39)
+ The most common complaint this week was about exporting reports to spreadsheets.
+
+[B] (10:39 - 10:40)
+ Go ahead,
+
+[B] (10:40 - 10:41)
+ Marcus.
+
+[C] (10:41 - 10:42)
+ Sure,
+
+[C] (10:42 - 10:43)
+ Elena,
+
+[C] (10:43 - 10:46)
+ the vendor sent a new draft of the contract last night.
+
+[C] (10:45 - 10:47)
+ Last night with a longer notice period.
+
+[C] (10:48 - 10:48)
+ Go ahead,
+
+[C] (10:48 - 10:49)
+ Elena.
+
+[B] (10:49 - 10:50)
+ Sure,
+
+[B] (10:50 - 10:54)
+ Marcus-I trained two new agents on the billing questions yesterday.
+
+[B] (10:54 - 10:56)
+ Marcus-what do you think?
+
+[C] (10:57 - 10:57)
+ Sure,
+
+[C] (10:57 - 10:58)
+ Elena,
+
+[C] (10:58 - 11:00)
+ their price went up eight percent,
+
+[C] (11:00 - 11:02)
+ which is more than we budgeted for.
+
+[C] (11:02 - 11:03)
+ Elena,
+
+[C] (11:03 - 11:04)
+ can you take the next one?
+
+[B] (11:05 - 11:05)
+ Sure,
+
+[B] (11:06 - 11:10)
+ Marcus-our first response time is under two hours for the first time this year.
+
+[B] (11:11 - 11:12)
+ Marcus-what do you think?
+
+[C] (11:13 - 11:13)
+ Okay,
+
+[C] (11:14 - 11:14)
+ Elena,
+
+[C] (11:15 - 11:19)
+ I ask their lawyer to remove the automatic renewal clause-your turn,
+
+[C] (11:19 - 11:19)
+ Hannah.
+
+[A] (11:20 - 11:20)
+ Thanks,
+
+[A] (11:21 - 11:25)
+ Marcus; I spoke with the board on Monday and they mostly asked about hiring.
+
+[A] (11:25 - 11:26)
+ Your turn,
+
+[A] (11:26 - 11:26)
+ Marcus.
+
+[C] (11:27 - 11:27)
+ Thanks,
+
+[C] (11:28 - 11:32)
+ Hannah-if we sign by the end of the month they will waive the set-up fee.
+
+[C] (11:32 - 11:34)
+ Hannah-anything from your side?
+
+[A] (11:34 - 11:35)
+ Good question,
+
+[A] (11:35 - 11:36)
+ Marcus.
+
+[A] (11:36 - 11:38)
+ We can afford one more engineer this quarter,
+
+[A] (11:39 - 11:39)
+ not two.
+
+[A] (11:40 - 11:40)
+ Elena,
+
+[A] (11:40 - 11:41)
+ what do you think?
+
+[B] (11:42 - 11:42)
+ Okay,
+
+[B] (11:42 - 11:43)
+ Hannah:
+
+[B] (11:43 - 11:46)
+ the chat widget is still crashing on older Android phones.
+
+[B] (11:46 - 11:47)
+ Go ahead,
+
+[B] (11:47 - 11:48)
+ Marcus.
+
+[C] (11:49 - 11:49)
+ Good question,
+
+[C] (11:50 - 11:50)
+ Elena:
+
+[C] (11:50 - 11:53)
+ the second vendor is cheaper but their support hours do not-
+
+[C] (11:53 - 11:55)
+ Do not cover Asia; go ahead,
+
+[C] (11:55 - 11:56)
+ Elena.
+
+[B] (11:56 - 11:57)
+ Good question,
+
+[B] (11:57 - 11:58)
+ Marcus.
+
+[B] (11:58 - 12:02)
+ I want to add a satisfaction survey after every closed ticket.
+
+[B] (12:02 - 12:03)
+ Marcus,
+
+[B] (12:03 - 12:04)
+ over to you.
+
+[C] (12:04 - 12:05)
+ Good question,
+
+[C] (12:05 - 12:06)
+ Elena.
+
+[C] (12:06 - 12:10)
+ Procurement wants three quotes before anything over fifty thousand.
+
+[C] (12:10 - 12:10)
+ Hannah,
+
+[C] (12:11 - 12:12)
+ can you take the next one?
+
+[A] (12:13 - 12:13)
+ Good question,
+
+[A] (12:14 - 12:14)
+ Marcus.
+
+[A] (12:15 - 12:18)
+ Let us kick the launch on the fourteenth unless something breaks badly.
+
+[A] (12:18 - 12:19)
+ Marcus,
+
+[A] (12:19 - 12:20)
+ can you take the next one?
+
+[C] (12:21 - 12:22)
+ Good question,
+
+[C] (12:22 - 12:22)
+ Hannah.
+
+[C] (12:23 - 12:26)
+ I have a call with their account manager on Thursday morning.
+
+[C] (12:26 - 12:27)
+ Go ahead,
+
+[C] (12:27 - 12:27)
+ Elena.
+
+[B] (12:28 - 12:28)
+ Sure,
+
+[B] (12:29 - 12:29)
+ Marcus.
+
+[B] (12:29 - 12:31)
+ Weekend coverage is thin,
+
+[B] (12:31 - 12:33)
+ so I am drafting a rotation.
+
+[B] (12:33 - 12:34)
+ Hannah,
+
+[B] (12:34 - 12:35)
+ anything from your side?
+
+[A] (12:35 - 12:36)
+ Sure,
+
+[A] (12:36 - 12:36)
+ Elena,
+
+[A] (12:37 - 12:40)
+ I want a one page summary of every risk by Friday.
+
+[A] (12:40 - 12:41)
+ Nothing longer.
+
+[A] (12:41 - 12:41)
+ Elena,
+
+[A] (12:42 - 12:42)
+ over to you.
+
+[B] (12:43 - 12:43)
+ Sure,
+
+[B] (12:43 - 12:44)
+ Hannah.
+
+[B] (12:44 - 12:45)
+ Three Enterprise.
+
+[B] (12:45 - 12:48)
+ As customers asked for a dedicated support channel,
+
+[B] (12:48 - 12:48)
+ Marcus,
+
+[B] (12:49 - 12:50)
+ what do you think?
+
+[C] (12:50 - 12:51)
+ Thanks,
+
+[C] (12:51 - 12:56)
+ Elena." The data processing addendum still needs a signature from security.
+
+[C] (12:56 - 12:56)
+ "Hannah,
+
+[C] (12:57 - 12:58)
+ anything from your side?
+
+[A] (12:58 - 12:59)
+ Good question,
+
+[A] (12:59 - 13:00)
+ Marcus.
+
+[A] (13:00 - 13:03)
+ The offsite is booked for the second week of May,
+
+[A] (13:03 - 13:03)
+ Marcus.
+
+[A] (13:03 - 13:04)
+ Over to you.
+
+[C] (13:04 - 13:05)
+ Sure,
+
+[C] (13:05 - 13:06)
+ Hannah,
+
+[C] (13:06 - 13:09)
+ we could split the contract into two years instead of three.
+
+[C] (13:10 - 13:10)
+ Hannah,
+
+[C] (13:10 - 13:11)
+ anything from your side?
+
+[A] (13:12 - 13:12)
+ Sure,
+
+[A] (13:12 - 13:13)
+ Marcus.
+
+[A] (13:13 - 13:16)
+ I would like the pricing experiment to start before the summer.
+
+[A] (13:16 - 13:17)
+ Go ahead,
+
+[A] (13:17 - 13:18)
+ Elena.
+
+[B] (13:18 - 13:19)
+ Oh,
+
+[B] (13:19 - 13:19)
+ hey,
+
+[B] (13:19 - 13:20)
+ Hannah,
+
+[B] (13:20 - 13:23)
+ the knowledge base has forty articles that are out of date!
+
+[B] (13:23 - 13:23)
+ Hannah,
+
+[B] (13:23 - 13:25)
+ can you take the next one?
+
+[A] (13:26 - 13:26)
+ Sure,
+
+[A] (13:26 - 13:26)
+ Elena.
+
+[A] (13:27 - 13:28)
+ Our goal for the quarter is retention,
+
+[A] (13:29 - 13:31)
+ so every proposal should say how it helps that.
+
+[A] (13:32 - 13:32)
+ Marcus,
+
+[A] (13:32 - 13:33)
+ what do you think?
+
+[C] (13:34 - 13:35)
+ Good question,
+
+[C] (13:35 - 13:35)
+ Hannah.
+
+[C] (13:36 - 13:39)
+ Their uptime last year was a little under what they promised.
+
+[C] (13:39 - 13:39)
+ Elena,
+
+[C] (13:40 - 13:41)
+ can you take the next one?
+
+[B] (13:42 - 13:42)
+ Okay,
+
+[B] (13:43 - 13:47)
+ Marcus; I can share the support dashboard with everyone after this call.
+
+[B] (13:47 - 13:48)
+ Go ahead,
+
+[B] (13:48 - 13:48)
+ Hannah.
+
+[A] (13:49 - 13:49)
+ Thanks,
+
+[A] (13:50 - 13:50)
+ Elena.
+
+[A] (13:50 - 13:54)
+ The road map for next quarter has three big bets and I want us to agree on the order.
+
+[A] (13:55 - 13:55)
+ Marcus,
+
+[A] (13:56 - 13:57)
+ anything from your side?
+
+[C] (13:57 - 13:58)
+ Sure,
+
+[C] (13:58 - 13:58)
+ Hannah.
+
+[C] (13:59 - 14:03)
+ The vendor sent a new draft of the contract last night with a longer notice period.
+
+[C] (14:03 - 14:04)
+ Elena,
+
+[C] (14:04 - 14:05)
+ anything from your side?
+
+[B] (14:06 - 14:06)
+ Sure,
+
+[B] (14:06 - 14:07)
+ Marcus.
+
+[B] (14:07 - 14:11)
+ Support tickets are down eleven percent since the new Help Center went live.
+
+[B] (14:11 - 14:12)
+ Go ahead,
+
+[B] (14:12 - 14:13)
+ Marcus.
+
+[C] (14:13 - 14:14)
+ Okay,
+
+[C] (14:14 - 14:15)
+ Elena,
+
+[C] (14:15 - 14:16)
+ they're priced well.
+
+[C] (14:15 - 14:17)
+ The price went up eight per cent,
+
+[C] (14:17 - 14:19)
+ which is more than we budgeted for.
+
+[C] (14:19 - 14:19)
+ Hannah,
+
+[C] (14:20 - 14:21)
+ can you take the next one?
+
+[A] (14:22 - 14:22)
+ Okay,
+
+[A] (14:22 - 14:23)
+ Marcus,
+
+[A] (14:23 - 14:27)
+ I moved the design review to Wednesday so the team has time to read the brief.
+
+[A] (14:27 - 14:28)
+ Your turn,
+
+[A] (14:28 - 14:28)
+ Elena.
+
+[B] (14:29 - 14:30)
+ Thanks,
+
+[B] (14:30 - 14:30)
+ Hannah.
+
+[B] (14:31 - 14:36)
+ The most common complaint this week was about exporting reports to spreadsheets. Go ahead,
+
+[B] (14:36 - 14:36)
+ Hannah.
+
+[A] (14:37 - 14:37)
+ Sure,
+
+[A] (14:38 - 14:38)
+ Elena,
+
+[A] (14:38 - 14:42)
+ my worry is that we keep adding scope to the onboarding work without moving the date.
+
+[A] (14:43 - 14:43)
+ Marcus,
+
+[A] (14:43 - 14:44)
+ what do you think?
+
+[C] (14:45 - 14:45)
+ Thanks.
+
+[C] (14:46 - 14:46)
+ Hannah,
+
+[C] (14:46 - 14:50)
+ I ask their lawyer to remove the automatic renewal clause.
+
+[C] (14:50 - 14:51)
+ Your turn,
+
+[C] (14:51 - 14:51)
+ Elena.
+
+[B] (14:52 - 14:53)
+ Good question,
+
+[B] (14:53 - 14:53)
+ Marcus.
+
+[B] (14:54 - 14:57)
+ I trained two new agents on the billing questions yesterday.
+
+[B] (14:57 - 14:58)
+ Go ahead,
+
+[B] (14:58 - 14:58)
+ Marcus.
+
+[Unknown] (14:59 - 14:59)
+ Good.
+
+[C] (15:00 - 15:00)
+ Question,
+
+[C] (15:00 - 15:01)
+ Elena,
+
+[C] (15:01 - 15:04)
+ if we sign by the end of the month they will waive the setup fee,
+
+[C] (15:05 - 15:05)
+ Hannah,
+
+[C] (15:05 - 15:07)
+ can you take the next one?
+

@@ -1,0 +1,37 @@
+<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="hummingbird-bg" cx="35%" cy="28%" r="80%">
+<stop offset="0" stop-color="#DDEBEF"/>
+<stop offset="1" stop-color="#B9DCE2"/>
+</radialGradient>
+<linearGradient id="hummingbird-b" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#67BDC8"/>
+<stop offset="1" stop-color="#00A1B1"/>
+</linearGradient>
+<radialGradient id="hummingbird-e" cx="40%" cy="35%" r="70%">
+<stop offset="0" stop-color="#000506"/>
+<stop offset="1" stop-color="#000506"/>
+</radialGradient>
+<radialGradient id="hummingbird-h" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="#BA4C29" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#BA4C29" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="24" cy="24" r="24" fill="url(#hummingbird-bg)"/>
+<g transform="matrix(0.94 0 0 0.94 2.44 2.44)">
+<g>
+<path d="M15.5 31.5 L7.5 37.5 L11.5 31 L6.5 30.5 L15 28 Z" fill="#006671"/>
+<path d="M21.5 25.5 C19.5 18 16.5 12.5 12.5 10 C11.5 15 14 21.5 19.5 27.5 Z" fill="#006671"/>
+<path fill="url(#hummingbird-b)" d="M13 30 C15 24.5 21 21.5 27 22.5 C32 23.4 34.4 27.2 33.4 31 C32 35 26.6 37 21.4 36.4 C17.2 35.8 14 33.6 13 30 Z"/>
+<circle fill="url(#hummingbird-b)" cx="30.4" cy="21.4" r="6.6"/>
+<path d="M31 25.6 C33.2 27.2 35.4 26.6 36.2 24.6 C34.6 25 32.8 25.2 31 25.6 Z" fill="#E35F58"/>
+<path d="M36.6 20.4 L45 18.4" fill="none" stroke-width="1.4" stroke-linecap="round" stroke="#000506"/>
+<path d="M23 25.5 C21 16.5 16.5 10 10.5 7.5 C10 13.5 13.6 21 20.6 27.6 Z" fill="#8BCBD4"/>
+<ellipse cx="30.6" cy="24" rx="1.6" ry="1" fill="#D9393966"/>
+<g>
+<circle cx="32.4" cy="20.2" r="1.9" fill="#000506"/>
+<circle cx="33" cy="19.5" r=".7" fill="#FFFFFF"/>
+</g>
+</g>
+</g>
+</svg>

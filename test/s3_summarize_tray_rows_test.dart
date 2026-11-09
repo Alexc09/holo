@@ -1,0 +1,137 @@
+// Summarize tray, step 1 (R4): model rows match
+// the model-menu rows: a 32 dp creature, the name at 600, the menu's one-line
+// tagline (AIModel.strengthLabel) instead of the provider, and this summary's
+// "≈ $x" estimate on the right, from the same ApiPricing.estimateSummaryCost
+// as step 3 (this recording's transcript, preset and prompt). No overflow at
+// 320 dp with 2.0× text, in light and midnight.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vesper/core/router/holo_routes.dart';
+import 'package:vesper/core/theme/holo_theme_ext.dart';
+import 'package:vesper/core/theme/holo_tokens.dart';
+import 'package:vesper/core/utils/constants.dart';
+import 'package:vesper/core/utils/pricing.dart';
+import 'package:vesper/core/widgets/creature.dart';
+import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPressable;
+import 'package:vesper/features/settings/providers/custom_models_provider.dart';
+import 'package:vesper/features/settings/providers/settings_provider.dart';
+import 'package:vesper/features/transcription/services/summary_service.dart';
+
+import 'screens/harness.dart';
+
+const _rec = 'r-nosummary';
+
+Future<void> _run(WidgetTester tester, Future<void> Function() body) async {
+  await loadAppFonts();
+  try {
+    await body();
+  } finally {
+    await ScreenHarness.finish(tester);
+  }
+}
+
+Future<ScreenHarness> _openTray(WidgetTester tester, HoloThemeId theme, {Size? logical}) async {
+  final h = await ScreenHarness.pump(tester, theme: theme, route: HoloRoutes.transcript(_rec, tab: RecordingTab.summary));
+  if (logical != null) {
+    tester.view.physicalSize = logical * kDpr;
+    await h.settle(600);
+  }
+  await tester.ensureVisible(find.text('Generate summary'));
+  await h.settle(300);
+  await h.tapText('Generate summary', settleMs: 1200);
+  expect(find.text('Summarize with'), findsOneWidget);
+  return h;
+}
+
+/// The estimate the tray should show for [m]: the step-3 formula on this
+/// recording's transcript, preset and saved prompt.
+Future<String> _expected(WidgetTester tester, ScreenHarness h, AIModel m) async {
+  final t = (await tester.runAsync(() => h.db.getTranscriptForRecording(_rec)))!;
+  final settings = (await tester.runAsync(() => h.container.read(settingsProvider.future)))!;
+  final preset = SummaryPreset.fromId(t.summaryPreset);
+  return ApiPricing.estimateSummaryCost(
+    modelId: m.id,
+    transcriptChars: t.fullText.length,
+    outputFactor: preset.outputFactor,
+    promptChars: preset.instructionsFor(settings.summaryPrompt).length,
+  ).label;
+}
+
+Finder _row(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(HoloPressable)).first;
+
+void main() {
+  testWidgets('step 1 rows: 32 dp creature, 600 name, tagline, "≈ \$x" estimate = step 3', (tester) async {
+    await _run(tester, () async {
+      final h = await _openTray(tester, HoloThemeId.light);
+      expect(find.text('Step 1 of 3 · Choose the model that writes it.'), findsOneWidget);
+
+      final models = h.container.read(allModelsProvider);
+      expect(models, isNotEmpty);
+      final shown = models.take(4).toList(); // the rows on screen without scrolling
+      for (final m in shown) {
+        final row = _row(m.displayName);
+        final creature = tester.widget<Creature>(find.descendant(of: row, matching: find.byType(Creature)));
+        expect(creature.size, 32, reason: m.id);
+        final name = tester.widget<Text>(find.descendant(of: row, matching: find.text(m.displayName)));
+        expect(name.style!.fontWeight, FontWeight.w600, reason: m.id);
+        expect(find.descendant(of: row, matching: find.text(m.strengthLabel)), findsOneWidget, reason: '${m.id} tagline');
+        final est = await _expected(tester, h, m);
+        expect(est, anyOf(startsWith('≈ \$'), startsWith('<\$')));
+        final trail = find.descendant(of: row, matching: find.text(est));
+        expect(trail, findsOneWidget, reason: '${m.id} estimate $est');
+        // On the right, after the name.
+        expect(tester.getRect(trail).left, greaterThan(tester.getRect(find.descendant(of: row, matching: find.text(m.displayName))).left));
+        final style = tester.widget<Text>(trail).style!;
+        expect(style.fontSize, HoloFontSize.sm);
+        expect(style.color, tester.element(trail).holo.textSubtle);
+      }
+      // No provider-only subtitle any more ("OpenAI" under GPT rows).
+      final gpt = models.firstWhere((m) => m.provider == 'openai');
+      expect(find.descendant(of: _row(gpt.displayName), matching: find.text('OpenAI')), findsNothing);
+
+      // The same number as step 3's "Estimated cost" for the picked model.
+      final pick = shown[1];
+      await h.tapText(pick.displayName);
+      final rowEst = await _expected(tester, h, pick);
+      await tester.ensureVisible(find.text('Next').first);
+      await h.settle(300);
+      await h.tapText('Next', settleMs: 1200);
+      await tester.ensureVisible(find.text('Next').first);
+      await h.settle(300);
+      await h.tapText('Next', settleMs: 1200);
+      final costRow = find.ancestor(of: find.text('Estimated cost'), matching: find.byType(Row)).first;
+      expect(find.descendant(of: costRow, matching: find.text(rowEst)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
+    testWidgets('step 1 at 320 dp, 2.0× text (${theme.name}): no overflow, estimates inside the tray', (tester) async {
+      await _run(tester, () async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final h = await _openTray(tester, theme, logical: Size(320, kPhysical.height / kDpr));
+        expect(tester.takeException(), isNull);
+        final screenH = kPhysical.height / kDpr;
+        final models = h.container.read(allModelsProvider);
+        var checked = 0;
+        for (final m in models) {
+          final name = find.text(m.displayName);
+          if (name.evaluate().isEmpty) continue;
+          final row = tester.getRect(_row(m.displayName));
+          if (row.bottom > screenH || row.top < 0) continue; // scrolled out of view
+          final est = find.descendant(of: _row(m.displayName), matching: find.text(await _expected(tester, h, m)));
+          expect(est, findsOneWidget, reason: m.id);
+          final r = tester.getRect(est);
+          expect(r.right, lessThanOrEqualTo(row.right), reason: '${m.id} $r in $row');
+          expect(r.left, greaterThanOrEqualTo(row.left), reason: '${m.id} $r in $row');
+          expect(r.right, lessThanOrEqualTo(320), reason: '${m.id} $r');
+          checked++;
+        }
+        expect(checked, greaterThan(0));
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}

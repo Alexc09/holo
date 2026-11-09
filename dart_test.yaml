@@ -1,0 +1,20 @@
+# `screens` = the screen-render harness (test/screens/render_*_test.dart).
+# Those tests are slow and write PNG shots, so they skip themselves unless
+# HOLO_SCREENS is defined. Run them with:
+#   flutter test --tags screens --dart-define=HOLO_SCREENS=1 test/screens
+# (or test/screens/run_screens.sh, which also pins an evening time zone).
+tags:
+  screens:
+    description: Screen-render shots; opt in with --dart-define=HOLO_SCREENS=1
+  # `live` = real Meta / OpenAI calls with the keys in .env (test/live).
+  # Costs real money (a fraction of a cent per run), so the tests skip
+  # themselves unless HOLO_LIVE is defined. Run them with:
+  #   flutter test --no-pub --tags live --dart-define=HOLO_LIVE=1 test/live
+  live:
+    description: Live provider API calls; opt in with --dart-define=HOLO_LIVE=1
+  # `worstcase` = Q3's stress shots (test/screens/render_worstcase_test.dart):
+  # worst-case data at narrow widths and large text. Skips itself unless
+  # HOLO_WORSTCASE is defined. Run (with the render lock):
+  #   HOLO_SHOTS_DIR=/abs/dir ./test/screens/run_screens.sh --tags worstcase --dart-define=HOLO_WORSTCASE=1 test/screens/render_worstcase_test.dart
+  worstcase:
+    description: Worst-case data stress shots; opt in with --dart-define=HOLO_WORSTCASE=1

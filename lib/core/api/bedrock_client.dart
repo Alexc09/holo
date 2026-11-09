@@ -1,0 +1,393 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import 'package:vesper/core/config/api_config.dart';
+import 'package:vesper/core/services/key_health.dart';
+
+class BedrockException implements Exception {
+  final int? statusCode;
+  final String message;
+
+  /// True for transient failures worth retrying: timeouts, dropped
+  /// connections, throttling (429), ModelNotReady (424) and server errors (5xx).
+  final bool isRetryable;
+
+  /// What to check after a 401/403. Kept out of [message] so
+  /// `describeAiError` classifies on the service's own text only (the hint
+  /// says "API key", "Settings" and "region").
+  final String? hint;
+
+  BedrockException(this.message, {this.statusCode, this.isRetryable = false, this.hint});
+
+  @override
+  String toString() => 'BedrockException($statusCode): $message${hint == null ? '' : ' $hint'}';
+}
+
+/// One decoded message from an AWS binary event stream.
+typedef AwsEventStreamMessage = ({Map<String, String> headers, Uint8List payload});
+
+/// Incremental decoder for the AWS event stream framing used by
+/// `converse-stream` (application/vnd.amazon.eventstream).
+///
+/// Message layout: prelude [total_length u32][headers_length u32][prelude_crc
+/// u32], then headers, then payload of (total_length - headers_length - 16)
+/// bytes, then [message_crc u32]. All integers big-endian. CRCs are not
+/// verified. Messages may be split across or coalesced within TCP chunks, so
+/// bytes are buffered and only complete messages are consumed.
+class AwsEventStreamDecoder {
+  static const _preludeLength = 12;
+  static const _crcLength = 4;
+
+  Uint8List _pending = Uint8List(0);
+
+  /// Appends [bytes] to the buffer and returns every complete message.
+  /// Only string-typed headers (type 7) are kept; other types are skipped.
+  List<AwsEventStreamMessage> feed(List<int> bytes) {
+    _pending = _pending.isEmpty
+        ? Uint8List.fromList(bytes)
+        : (BytesBuilder(copy: false)
+              ..add(_pending)
+              ..add(bytes))
+            .takeBytes();
+
+    final messages = <AwsEventStreamMessage>[];
+    var offset = 0;
+    while (_pending.length - offset >= _preludeLength + _crcLength) {
+      final prelude = ByteData.sublistView(_pending, offset, offset + _preludeLength);
+      final totalLength = prelude.getUint32(0);
+      final headersLength = prelude.getUint32(4);
+      if (totalLength < _preludeLength + headersLength + _crcLength) {
+        throw const FormatException('Invalid event stream message length');
+      }
+      if (_pending.length - offset < totalLength) break;
+
+      final headersStart = offset + _preludeLength;
+      final payloadStart = headersStart + headersLength;
+      final payloadEnd = offset + totalLength - _crcLength;
+      messages.add((
+        headers: _parseHeaders(Uint8List.sublistView(_pending, headersStart, payloadStart)),
+        payload: Uint8List.fromList(Uint8List.sublistView(_pending, payloadStart, payloadEnd)),
+      ));
+      offset += totalLength;
+    }
+    if (offset > 0) _pending = _pending.sublist(offset);
+    return messages;
+  }
+
+  static Map<String, String> _parseHeaders(Uint8List bytes) {
+    final headers = <String, String>{};
+    final data = ByteData.sublistView(bytes);
+    var i = 0;
+    while (i < bytes.length) {
+      final nameLength = bytes[i++];
+      final name = utf8.decode(Uint8List.sublistView(bytes, i, i + nameLength));
+      i += nameLength;
+      final type = bytes[i++];
+      switch (type) {
+        case 0: // true
+        case 1: // false
+          break;
+        case 2: // byte
+          i += 1;
+        case 3: // short
+          i += 2;
+        case 4: // int
+          i += 4;
+        case 5: // long
+        case 8: // timestamp
+          i += 8;
+        case 6: // byte array
+          i += 2 + data.getUint16(i);
+        case 7: // string
+          final length = data.getUint16(i);
+          i += 2;
+          headers[name] = utf8.decode(Uint8List.sublistView(bytes, i, i + length));
+          i += length;
+        case 9: // uuid
+          i += 16;
+        default:
+          throw FormatException('Unknown event stream header type $type');
+      }
+    }
+    return headers;
+  }
+}
+
+class BedrockClient {
+  final String apiKey;
+  final String region;
+  final Dio _dio;
+
+  /// Call sites construct a fresh client per request. Nothing in the base
+  /// options depends on the key or region (auth is a per-request header and
+  /// URLs are absolute), so one Dio and its keep-alive HttpClient serve all.
+  static final _sharedDio = Dio(BaseOptions(
+    connectTimeout: ApiConfig.bedrockConnectTimeout,
+    receiveTimeout: ApiConfig.bedrockReceiveTimeout,
+  ));
+
+  /// Converse `stopReason` for a Claude refusal (HTTP 200).
+  static const _refusal = 'refusal';
+
+  /// Shown as-is by `describeAiError`.
+  static const refusalMessage = 'The model declined this request';
+
+  BedrockClient({
+    required this.apiKey,
+    this.region = ApiConfig.defaultBedrockRegion,
+  }) : _dio = _sharedDio;
+
+  Future<({String text, int inputTokens, int outputTokens})> invokeModel(
+    String modelId,
+    List<Map<String, String>> messages, {
+    String? systemPrompt,
+    int maxTokens = 4096,
+  }) async {
+    final url = ApiConfig.bedrockConverseUrl(region, modelId);
+    final body = _buildRequestBody(messages, systemPrompt, maxTokens);
+
+    // Retries transient failures (timeouts, dropped connections,
+    // 408/424/429/5xx) with exponential backoff. Anything else rethrows.
+    var attempt = 0;
+    while (true) {
+      attempt++;
+      try {
+        final response = await _dio.post(
+          url,
+          data: body,
+          options: Options(headers: _headers()),
+        );
+
+        final data = response.data as Map<String, dynamic>;
+        // Claude refusals arrive as HTTP 200; without this the refusal text
+        // would be saved as a summary / tags.
+        if (data['stopReason'] == _refusal) throw BedrockException(refusalMessage);
+        final output = data['output'] as Map<String, dynamic>;
+        final message = output['message'] as Map<String, dynamic>;
+        final content = message['content'] as List;
+        if (content.isEmpty) {
+          throw BedrockException('No content in response');
+        }
+        // Adaptive thinking can put a `reasoningContent` block first, and a
+        // response may carry more than one text block; keep the text ones.
+        final texts = content
+            .map((block) => block is Map ? block['text'] : null)
+            .whereType<String>()
+            .toList();
+        if (texts.isEmpty) {
+          throw BedrockException('No text content in response');
+        }
+        final usage = data['usage'] as Map<String, dynamic>?;
+        unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
+        return (
+          text: texts.join(),
+          inputTokens: (usage?['inputTokens'] as num?)?.toInt() ?? 0,
+          outputTokens: (usage?['outputTokens'] as num?)?.toInt() ?? 0,
+        );
+      } on DioException catch (e) {
+        final error = _handleDioError(e);
+        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
+        await Future.delayed(ApiConfig.chatRetryDelay(attempt));
+      }
+    }
+  }
+
+  /// Streams text deltas from `converse-stream`. Token usage arrives in the
+  /// trailing `metadata` event and is reported through [onUsage]. Never
+  /// retried: a retry after partial output would duplicate text.
+  Stream<String> invokeModelStream(
+    String modelId,
+    List<Map<String, String>> messages, {
+    String? systemPrompt,
+    int maxTokens = 4096,
+    void Function(int inputTokens, int outputTokens)? onUsage,
+  }) async* {
+    final url = ApiConfig.bedrockConverseStreamUrl(region, modelId);
+    final body = _buildRequestBody(messages, systemPrompt, maxTokens);
+
+    Response<ResponseBody> response;
+    try {
+      response = await _dio.post<ResponseBody>(
+        url,
+        data: body,
+        options: Options(
+          headers: _headers(),
+          responseType: ResponseType.stream,
+        ),
+      );
+    } on DioException catch (e) {
+      throw await _handleDioErrorAsync(e);
+    }
+    unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
+
+    final decoder = AwsEventStreamDecoder();
+    await for (final chunk in response.data!.stream) {
+      for (final message in decoder.feed(chunk)) {
+        final messageType = message.headers[':message-type'];
+        if (messageType == 'exception' || messageType == 'error') {
+          throw _exceptionFromEvent(message);
+        }
+        if (messageType != 'event') continue;
+
+        final Map<String, dynamic> payload;
+        try {
+          payload = jsonDecode(utf8.decode(message.payload)) as Map<String, dynamic>;
+        } catch (_) {
+          continue; // skip a malformed event rather than aborting the stream
+        }
+
+        switch (message.headers[':event-type']) {
+          case 'contentBlockDelta':
+            final delta = payload['delta'] as Map<String, dynamic>?;
+            final text = delta?['text'] as String?;
+            if (text != null) yield text;
+          case 'messageStop':
+            if (payload['stopReason'] == _refusal) throw BedrockException(refusalMessage);
+          case 'metadata':
+            final usage = payload['usage'] as Map<String, dynamic>?;
+            if (usage != null && onUsage != null) {
+              onUsage(
+                (usage['inputTokens'] as num?)?.toInt() ?? 0,
+                (usage['outputTokens'] as num?)?.toInt() ?? 0,
+              );
+            }
+        }
+      }
+    }
+  }
+
+  BedrockException _exceptionFromEvent(AwsEventStreamMessage message) {
+    final type = message.headers[':exception-type'] ?? message.headers[':error-code'] ?? 'unknown';
+    String? detail = message.headers[':error-message'];
+    try {
+      final payload = jsonDecode(utf8.decode(message.payload));
+      if (payload is Map) detail = payload['message'] as String? ?? detail;
+    } catch (_) {}
+    return BedrockException(
+      detail == null ? type : '$type: $detail',
+      isRetryable: type.toLowerCase().contains('throttl'),
+    );
+  }
+
+  Map<String, String> _headers() => {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $apiKey',
+      };
+
+  Map<String, dynamic> _buildRequestBody(
+    List<Map<String, String>> messages,
+    String? systemPrompt,
+    int maxTokens,
+  ) {
+    final converseMessages = messages.map((m) => {
+          'role': m['role'],
+          'content': [
+            {'text': m['content']}
+          ],
+        }).toList();
+
+    return {
+      'messages': converseMessages,
+      if (systemPrompt != null) 'system': [{'text': systemPrompt}],
+      'inferenceConfig': {
+        'maxTokens': maxTokens,
+      },
+    };
+  }
+
+  BedrockException _handleDioError(DioException e) =>
+      _buildException(e, _messageFromBody(e.response?.data));
+
+  /// Same as [_handleDioError] but also handles the streaming path, where the
+  /// error body arrives as an unread [ResponseBody] that has to be drained.
+  Future<BedrockException> _handleDioErrorAsync(DioException e) async {
+    final data = e.response?.data;
+    if (data is ResponseBody) {
+      return _buildException(e, await _drainErrorBody(data));
+    }
+    return _handleDioError(e);
+  }
+
+  /// Collects an unread error stream into a message. Never throws and never
+  /// blocks for long: an already-consumed or stalled stream yields null so the
+  /// caller falls back to the error-type header / status.
+  static Future<String?> _drainErrorBody(ResponseBody body) async {
+    try {
+      final bytes = await body.stream
+          .fold<BytesBuilder>(BytesBuilder(copy: false), (builder, chunk) => builder..add(chunk))
+          .timeout(const Duration(seconds: 3));
+      return _messageFromBody(utf8.decode(bytes.takeBytes(), allowMalformed: true));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// AWS error bodies are usually JSON, but a 403 from the edge can be HTML or
+  /// XML, so an unparseable body is reported verbatim (truncated).
+  static String? _messageFromBody(dynamic data) {
+    if (data is Map) return _messageFromMap(data);
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.isEmpty) return null;
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map) {
+          final fromJson = _messageFromMap(decoded);
+          if (fromJson != null) return fromJson;
+        }
+      } catch (_) {}
+      return trimmed.length > 300 ? '${trimmed.substring(0, 300)}...' : trimmed;
+    }
+    return null;
+  }
+
+  /// The key varies by service and edge component, so try each shape.
+  static String? _messageFromMap(Map data) {
+    for (final candidate in [data['message'], data['Message'], data['errorMessage']]) {
+      if (candidate is String && candidate.trim().isNotEmpty) return candidate.trim();
+    }
+    final error = data['error'];
+    if (error is Map) return _messageFromMap(error);
+    return null;
+  }
+
+  BedrockException _buildException(DioException e, String? bodyMessage) {
+    final statusCode = e.response?.statusCode;
+
+    // Bedrock reports the error class here, sometimes suffixed with ':' + a URL.
+    final rawType = e.response?.headers.value('x-amzn-errortype')?.split(':').first.trim();
+    final errorType = (rawType == null || rawType.isEmpty) ? null : rawType;
+
+    final message = switch ((errorType, bodyMessage)) {
+      (final type?, final body?) => '$type: $body',
+      (final type?, null) => type,
+      (null, final body?) => body,
+      _ => e.message ?? (statusCode == null ? 'Network error' : 'Unknown error'),
+    };
+    String? hint;
+    if (statusCode == 401 || statusCode == 403) {
+      // Classified on the raw text, not the hint below: a 403
+      // "not available for this account" means wrong region, not a bad key.
+      unawaited(KeyHealth.reportRejected(
+        ApiProvider.bedrock,
+        statusCode: statusCode,
+        serverMessage: message,
+        apiKey: apiKey,
+        region: region,
+      ));
+      hint = '(Check: Bedrock API key valid/not expired, model access granted '
+          'for this model ID in this region, and the key’s region matches Settings -> '
+          'Bedrock region.)';
+    }
+
+    // 424 is Bedrock's ModelNotReadyException, which clears on its own.
+    final retryable = statusCode == null
+        ? e.type != DioExceptionType.cancel
+        : statusCode == 408 || statusCode == 424 || statusCode == 429 || statusCode >= 500;
+
+    return BedrockException(message, statusCode: statusCode, isRetryable: retryable, hint: hint);
+  }
+}

@@ -1,0 +1,367 @@
+package com.vesper.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.StatFs
+import android.provider.DocumentsContract
+import android.webkit.MimeTypeMap
+import android.util.Log
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+
+    private val channelName = "vesper/hotkey"
+    // Fired by the home-screen widgets to toggle recording without showing UI.
+    private val toggleAction = "com.vesper.app.HOTKEY_TOGGLE"
+    private val openRecordingAction = "com.vesper.app.OPEN_RECORDING"
+    private val jobsChannelId = "holo_jobs"
+    private var channel: MethodChannel? = null
+    private var pendingToggle = false
+    private var pendingRecordingId: String? = null
+    // "Save to device" folder picker (ACTION_OPEN_DOCUMENT_TREE).
+    private val pickExportFolderRequest = 0x4801
+    private var pendingFolderResult: MethodChannel.Result? = null
+    private var previousExportFolder: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        installSplashExit()
+        if (intent?.action == toggleAction) {
+            pendingToggle = true
+        } else if (intent?.action == openRecordingAction) {
+            pendingRecordingId = intent.getStringExtra("recording_id")
+        }
+    }
+
+    /// Android 12+ splash exit: the Voice-bars mark shrinks a little and fades (200 ms, ease-out),
+    /// then the plain splash colour lifts (160 ms) so Home appears under nothing but the background.
+    /// Replaces the system default, which cross-fades the whole splash (icon included) over Home.
+    private fun installSplashExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setOnExitAnimationListener { view ->
+            // One ValueAnimator drives both parts. It honours the system animator scale (0 = instant cut).
+            val easeOut = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+            val icon = view.iconView
+            ValueAnimator.ofFloat(0f, 260f).apply {
+                duration = 260
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val ms = it.animatedValue as Float
+                    val i = easeOut.getInterpolation((ms / 200f).coerceIn(0f, 1f))
+                    icon?.scaleX = 1f - 0.1f * i
+                    icon?.scaleY = 1f - 0.1f * i
+                    icon?.alpha = 1f - i
+                    view.alpha = 1f - easeOut.getInterpolation(((ms - 100f) / 160f).coerceIn(0f, 1f))
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) = view.remove()
+                })
+                start()
+            }
+        }
+    }
+
+    /// Android 13+: the system splash follows the app theme (not the system dark mode).
+    /// Returns false when unsupported or the id is unknown (Android 12 and below keep the
+    /// light/night LaunchTheme splash).
+    private fun applySplashTheme(themeId: String?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val style = when (themeId) {
+            "light" -> R.style.HoloSplash_light
+            "pastel" -> R.style.HoloSplash_pastel
+            "pastelCandy" -> R.style.HoloSplash_pastelCandy
+            "loom" -> R.style.HoloSplash_loom
+            "darkGlass" -> R.style.HoloSplash_darkGlass
+            "midnight" -> R.style.HoloSplash_midnight
+            "opal" -> R.style.HoloSplash_opal
+            else -> return false
+        }
+        splashScreen.setSplashScreenTheme(style)
+        return true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == toggleAction) {
+            fireToggle()
+            moveTaskToBack(true)
+        } else if (intent.action == openRecordingAction) {
+            val recordingId = intent.getStringExtra("recording_id")
+            if (recordingId != null) {
+                channel?.invokeMethod("onOpenRecording", recordingId)
+            }
+        } else {
+            // Tap on the background-work notification (flutter_foreground_task
+            // puts its notificationInitialRoute in "route"). Only recording
+            // routes are handled here; "/record" stays with the recorder.
+            val route = intent.getStringExtra("route")
+            if (route != null && route.startsWith("/transcript/")) {
+                val id = route.removePrefix("/transcript/").substringBefore('?')
+                if (id.isNotEmpty()) channel?.invokeMethod("onOpenRecording", id)
+            }
+        }
+    }
+
+    /// "Transcript ready" / "Couldn't transcribe … · Tap to retry": a normal,
+    /// dismissable notification on its own channel. Dropped when holo's
+    /// notifications are off (permission denied or turned off by the user).
+    private fun postJobNotification(id: Int, title: String, text: String, recordingId: String?) {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (!manager.areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                jobsChannelId,
+                "Transcripts and summaries",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
+            channel.description = "Tells you when a transcript or summary is ready, or couldn't finish."
+            manager.createNotificationChannel(channel)
+        }
+        val open = Intent(this, MainActivity::class.java).apply {
+            if (recordingId != null) {
+                action = openRecordingAction
+                putExtra("recording_id", recordingId)
+            }
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        var piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags = piFlags or PendingIntent.FLAG_IMMUTABLE
+        val pending = PendingIntent.getActivity(this, id, open, piFlags)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, jobsChannelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(R.drawable.ic_stat_holo)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(id, notification)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        // Register plugins individually so one failure doesn't kill the rest
+        val plugins: List<Pair<String, () -> io.flutter.embedding.engine.plugins.FlutterPlugin>> = listOf(
+            "audio_session" to { com.ryanheise.audio_session.AudioSessionPlugin() },
+            "connectivity_plus" to { dev.fluttercommunity.plus.connectivity.ConnectivityPlugin() },
+            "ffmpeg_kit_flutter_new_audio" to { com.antonkarpenko.ffmpegkit.FFmpegKitFlutterPlugin() },
+            "file_picker" to { com.mr.flutter.plugin.filepicker.FilePickerPlugin() },
+            "flutter_foreground_task" to { com.pravera.flutter_foreground_task.FlutterForegroundTaskPlugin() },
+            "flutter_plugin_android_lifecycle" to { io.flutter.plugins.flutter_plugin_android_lifecycle.FlutterAndroidLifecyclePlugin() },
+            "flutter_secure_storage" to { com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin() },
+            "home_widget" to { es.antonborri.home_widget.HomeWidgetPlugin() },
+            "jni" to { com.github.dart_lang.jni.JniPlugin() },
+            "jni_flutter" to { com.github.dart_lang.jni_flutter.JniFlutterPlugin() },
+            "just_audio" to { com.ryanheise.just_audio.JustAudioPlugin() },
+            "package_info_plus" to { dev.fluttercommunity.plus.packageinfo.PackageInfoPlugin() },
+            "permission_handler" to { com.baseflow.permissionhandler.PermissionHandlerPlugin() },
+            "record_android" to { com.llfbandit.record.RecordPlugin() },
+            "share_plus" to { dev.fluttercommunity.plus.share.SharePlusPlugin() },
+            "shared_preferences" to { io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin() },
+            "sqlite3_flutter_libs" to { eu.simonbinder.sqlite3_flutter_libs.Sqlite3FlutterLibsPlugin() },
+        )
+        for ((name, factory) in plugins) {
+            try {
+                flutterEngine.plugins.add(factory())
+            } catch (e: Throwable) {
+                Log.e("MainActivity", "Failed to register plugin: $name", e)
+            }
+        }
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        channel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "dartReady" -> {
+                    if (pendingToggle) {
+                        pendingToggle = false
+                        fireToggle()
+                        moveTaskToBack(true)
+                    }
+                    if (pendingRecordingId != null) {
+                        val id = pendingRecordingId
+                        pendingRecordingId = null
+                        channel?.invokeMethod("onOpenRecording", id)
+                    }
+                    result.success(null)
+                }
+                "postJobNotification" -> {
+                    try {
+                        postJobNotification(
+                            call.argument<Int>("id") ?: 0,
+                            call.argument<String>("title") ?: "holo",
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("recordingId"),
+                        )
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("NOTIFY_FAILED", e.message, null)
+                    }
+                }
+                // App theme id (HoloThemeId.name) -> the matching splash style for the next cold start.
+                "setSplashTheme" -> {
+                    result.success(applySplashTheme(call.arguments as? String))
+                }
+                "moveToBackground" -> {
+                    moveTaskToBack(true)
+                    result.success(null)
+                }
+                // Free/total bytes on the partition holding the app's files
+                // (low-storage banner). StatFs needs no permission.
+                "getFreeSpace" -> {
+                    try {
+                        val stat = StatFs(filesDir.absolutePath)
+                        result.success(mapOf("free" to stat.availableBytes, "total" to stat.totalBytes))
+                    } catch (e: Exception) {
+                        result.error("STATFS_FAILED", e.message, null)
+                    }
+                }
+                "pickExportFolder" -> pickExportFolder(call.argument<String>("initialUri"), result)
+                "exportFolderName" -> {
+                    val uri = call.argument<String>("uri")
+                    result.success(if (uri == null) null else exportFolderName(Uri.parse(uri)))
+                }
+                "writeExportFile" -> writeExportFile(
+                    call.argument<String>("uri")!!,
+                    call.argument<String>("name")!!,
+                    call.argument<ByteArray>("bytes")!!,
+                    result,
+                )
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /// Opens the system folder picker in [initialUri] (the last export
+    /// folder) or, the first time, in Documents. Android 11+ won't let apps
+    /// pick the storage root or Download itself, so Documents is the safe
+    /// start. The picked folder's grant is persisted so later saves skip the
+    /// picker and its "Allow" prompt.
+    private fun pickExportFolder(initialUri: String?, result: MethodChannel.Result) {
+        if (pendingFolderResult != null) {
+            result.error("BUSY", "The folder picker is already open", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val start = try {
+                    if (initialUri != null) {
+                        val tree = Uri.parse(initialUri)
+                        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+                    } else {
+                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+                if (start != null) putExtra(DocumentsContract.EXTRA_INITIAL_URI, start)
+            }
+        }
+        pendingFolderResult = result
+        previousExportFolder = initialUri
+        try {
+            startActivityForResult(intent, pickExportFolderRequest)
+        } catch (e: ActivityNotFoundException) {
+            pendingFolderResult = null
+            result.error("NO_PICKER", "No folder picker on this phone", null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != pickExportFolderRequest) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val result = pendingFolderResult ?: return
+        pendingFolderResult = null
+        val uri = data?.data
+        if (resultCode != android.app.Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        try {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            contentResolver.takePersistableUriPermission(uri, flags)
+            // Drop the old export folder's grant (apps can hold a limited number).
+            val previous = previousExportFolder
+            if (previous != null && previous != uri.toString()) {
+                try {
+                    contentResolver.releasePersistableUriPermission(Uri.parse(previous), flags)
+                } catch (ignored: Exception) {
+                }
+            }
+            result.success(mapOf("uri" to uri.toString(), "name" to (exportFolderName(uri) ?: "your folder")))
+        } catch (e: Exception) {
+            result.error("NO_ACCESS", e.message, null)
+        }
+    }
+
+    /// The tree folder's display name while a persisted write grant exists
+    /// and the folder is still there; null otherwise.
+    private fun exportFolderName(tree: Uri): String? {
+        val granted = contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+        if (!granted) return null
+        return try {
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /// Creates [name] in the tree folder and writes [bytes] to it, off the UI
+    /// thread. Returns the name Android used ("meeting (1).pdf" when taken).
+    private fun writeExportFile(treeUri: String, name: String, bytes: ByteArray, result: MethodChannel.Result) {
+        Thread {
+            try {
+                val tree = Uri.parse(treeUri)
+                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+                val ext = name.substringAfterLast('.', "").lowercase()
+                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+                val doc = DocumentsContract.createDocument(contentResolver, parent, mime, name)
+                    ?: throw IllegalStateException("Couldn't create the file")
+                contentResolver.openOutputStream(doc)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Couldn't open the file")
+                val saved = contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: name
+                runOnUiThread { result.success(saved) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("WRITE_FAILED", e.message, null) }
+            }
+        }.start()
+    }
+
+    private fun fireToggle() {
+        val ch = channel
+        if (ch == null) {
+            pendingToggle = true
+            return
+        }
+        runOnUiThread { ch.invokeMethod("onHotkeyToggle", null) }
+    }
+}

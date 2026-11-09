@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
+import '../../../core/widgets/holo_icon.dart';
+import '../../../core/widgets/holo_logo.dart';
+
+/// Formats a job/summary date.
+String formatDay(DateTime d, {bool withTime = true}) {
+  final now = DateTime.now();
+  final sameDay = d.year == now.year && d.month == now.month && d.day == now.day;
+  if (sameDay) return withTime ? 'Today, ${DateFormat.jm().format(d)}' : 'Today';
+  final yesterday = now.subtract(const Duration(days: 1));
+  if (d.year == yesterday.year && d.month == yesterday.month && d.day == yesterday.day) {
+    return withTime ? 'Yesterday, ${DateFormat.jm().format(d)}' : 'Yesterday';
+  }
+  return d.year == now.year ? DateFormat.MMMd().format(d) : DateFormat.yMMMd().format(d);
+}
+
+/// Speaker id → colour, in order of first appearance (design: the first
+/// speaker is blue, the second red, the third green…). Shared by the
+/// transcript rows and legend, the summary owners and the chat sources.
+Map<String, Color> orderedSpeakerColors(BuildContext context, Iterable<TranscriptSegment> segments) =>
+    orderedSpeakerColorsFor(context, segments.map((s) => s.speakerId));
+
+/// The one speaker-colour rule, over speaker ids in reading order: the first
+/// speaker to appear is blue, the next red, then green… (F1). The saved
+/// transcript, legend, summary, chat sources and the live "COMING IN" rows
+/// all go through here, so a change (e.g. D3's cross-chunk speaker
+/// unification) flows through everywhere.
+Map<String, Color> orderedSpeakerColorsFor(BuildContext context, Iterable<String> speakerIds) {
+  final holo = context.holo;
+  final order = HoloTheme.speakerOrder(speakerIds);
+  return {for (final e in order.entries) e.key: holo.speakerColorAt(e.value)};
+}
+
+/// The Voice-bars mark as a button's leading glyph.
+class HoloLogoLeading extends StatelessWidget {
+  const HoloLogoLeading({super.key, required this.color, this.thinking = false});
+  final Color color;
+  final bool thinking;
+  @override
+  Widget build(BuildContext context) => HoloLogo(size: 20, color: color, thinking: thinking);
+}
+
+/// Primary accent-gradient button with an optional leading icon.
+class HoloPrimaryButton extends StatelessWidget {
+  const HoloPrimaryButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.leading,
+    this.expand = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final HoloIcons? icon;
+  final Widget? leading;
+  final bool expand;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final ink = holo.onGradient;
+    final child = Container(
+      constraints: const BoxConstraints(minHeight: HoloSpace.touchTarget),
+      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s5, vertical: HoloSpace.s3),
+      decoration: BoxDecoration(
+        gradient: holo.accentGradient,
+        borderRadius: BorderRadius.circular(HoloRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: HoloSpace.s2)]
+          else if (icon != null) ...[HoloIcon(icon!, size: 20, color: ink), const SizedBox(width: HoloSpace.s2)],
+          Flexible(
+            child: Text(
+              label,
+              style: holo.textStyles.button.copyWith(color: ink),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Opacity(
+      opacity: enabled && onTap != null ? 1 : .45,
+      child: HoloPressable(
+        onTap: enabled ? onTap : null,
+        semanticLabel: label,
+        focusRadius: HoloRadius.pill,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Quiet tonal button (surface fill).
+class HoloTonalButton extends StatelessWidget {
+  const HoloTonalButton({super.key, required this.label, required this.onTap, this.icon, this.danger = false, this.expand = false});
+
+  final String label;
+  final VoidCallback? onTap;
+  final HoloIcons? icon;
+  final bool danger;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final ink = danger ? holo.danger : holo.text;
+    return HoloPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      focusRadius: HoloRadius.pill,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: HoloSpace.touchTargetMin),
+        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4, vertical: HoloSpace.s2),
+        decoration: BoxDecoration(
+          color: holo.surface,
+          borderRadius: BorderRadius.circular(HoloRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[HoloIcon(icon!, size: 18, color: ink), const SizedBox(width: HoloSpace.s2)],
+            // Wraps instead of overflowing at large text on a narrow phone.
+            Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center, style: holo.textStyles.chip.copyWith(fontWeight: FontWeight.w600, color: ink)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Text-only button (accent ink): `.btn.btn-text`, a 14/600 label and a
+/// 20 dp icon, 12 dp side padding, 44 dp tall.
+class HoloTextButton extends StatelessWidget {
+  const HoloTextButton({super.key, required this.label, required this.onTap, this.icon, this.color});
+
+  final String label;
+  final VoidCallback? onTap;
+  final HoloIcons? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final ink = color ?? holo.accentInk;
+    return HoloPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      focusRadius: HoloRadius.pill,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: HoloSpace.touchTargetMin),
+        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[HoloIcon(icon!, size: 20, color: ink), const SizedBox(width: HoloSpace.s2)],
+            Text(label, style: holo.textStyles.secondary.copyWith(fontWeight: FontWeight.w600, height: 1.2, color: ink)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Nothing to read yet" + Transcribe.
+class TranscribeCta extends StatelessWidget {
+  const TranscribeCta({
+    super.key,
+    required this.providerLabel,
+    required this.modelLabel,
+    required this.estimate,
+    required this.onTranscribe,
+  });
+
+  final String providerLabel;
+  final String modelLabel;
+  final String? estimate;
+  final VoidCallback onTranscribe;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    return _StateCard(
+      icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
+      title: 'Not transcribed yet',
+      body: 'Turn the audio into text with $providerLabel · $modelLabel'
+          '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
+      action: HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
+      titleStyle: t.barTitle,
+    );
+  }
+}
+
+/// "Transcription didn't finish" with Retry and Dismiss (D2 status).
+class TranscriptionFailedCard extends StatelessWidget {
+  const TranscriptionFailedCard({
+    super.key,
+    required this.reason,
+    this.at,
+    required this.onRetry,
+    required this.onDismiss,
+  });
+
+  final String reason;
+  final DateTime? at;
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    return _StateCard(
+      danger: true,
+      icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
+      title: 'Transcription didn’t finish',
+      body: '$reason${at != null ? ' · ${formatDay(at!)}' : ''}. Your recording is safe.',
+      action: Wrap(
+        spacing: HoloSpace.s2,
+        runSpacing: HoloSpace.s2,
+        alignment: WrapAlignment.center,
+        children: [
+          HoloPrimaryButton(label: 'Retry', icon: HoloIcons.refresh, onTap: onRetry),
+          HoloTextButton(label: 'Dismiss', onTap: onDismiss, color: holo.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+/// A finished transcript with no lines (Q3 #9): the audio was silent or
+/// too quiet, or the model heard nothing. [onTranscribeAgain] offers
+/// "Transcribe again" (the Transcript tab); the Summary tab passes a
+/// [body] instead and no action, since there is nothing to summarize.
+class NoSpeechCard extends StatelessWidget {
+  const NoSpeechCard({super.key, this.body, this.onTranscribeAgain});
+
+  final String? body;
+  final VoidCallback? onTranscribeAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    return _StateCard(
+      icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
+      title: 'No speech found in this recording',
+      body: body ?? 'It may be silent, or too quiet to make out. You can transcribe it again.',
+      action: onTranscribeAgain == null
+          ? null
+          : HoloPrimaryButton(label: 'Transcribe again', icon: HoloIcons.waveform, onTap: onTranscribeAgain),
+      titleStyle: holo.textStyles.barTitle,
+    );
+  }
+}
+
+/// Summary / Chat while there is no transcript yet.
+/// Offline: the job waits for a connection.
+class TranscriptionOfflineCard extends StatelessWidget {
+  const TranscriptionOfflineCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _StateCard(
+      icon: HoloIcon(HoloIcons.upload, size: 24, color: context.holo.text),
+      title: 'Waiting to upload',
+      body: 'You’re offline. This recording is safe on your phone and starts transcribing on its own when you’re back online.',
+    );
+  }
+}
+
+class TabWaitsForTranscript extends StatelessWidget {
+  const TabWaitsForTranscript({super.key, required this.transcribing});
+  final bool transcribing;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StateCard(
+      icon: HoloLogo(gradient: true, thinking: transcribing, size: 24),
+      title: transcribing ? 'Available when the transcript is ready' : 'Needs a transcript first',
+      body: transcribing
+          ? 'You can leave this screen. The transcript keeps going in the background.'
+          : 'Transcribe this recording on the Transcript tab, then come back here.',
+    );
+  }
+}
+
+class _StateCard extends StatelessWidget {
+  const _StateCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+    this.danger = false,
+    this.titleStyle,
+  });
+
+  final Widget icon;
+  final String title;
+  final String body;
+  final Widget? action;
+  final bool danger;
+  final TextStyle? titleStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(HoloSpace.s5),
+      decoration: BoxDecoration(
+        color: danger ? Color.alphaBlend(holo.danger.withValues(alpha: .07), holo.surface) : holo.surface,
+        borderRadius: BorderRadius.circular(HoloRadius.panel),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: danger ? holo.danger.withValues(alpha: .12) : holo.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: icon,
+          ),
+          const SizedBox(height: HoloSpace.s3),
+          Text(title, style: titleStyle ?? t.barTitle, textAlign: TextAlign.center),
+          const SizedBox(height: HoloSpace.s2),
+          Text(body, style: t.secondary, textAlign: TextAlign.center),
+          if (action != null) ...[const SizedBox(height: HoloSpace.s4), action!],
+        ],
+      ),
+    );
+  }
+}

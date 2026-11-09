@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ system splash (light system mode). Icon = the Voice-bars mark (drawable/splash_mark), no icon background. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/holo_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+    </style>
+    <!-- Per-app-theme splash (Android 13+): MainActivity applies one with setSplashScreenTheme when Dart
+         reports the theme (startup + every change); the system keeps it for the next cold start.
+         Background = the theme's screen background. -->
+    <style name="HoloSplash.light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_light</item>
+    </style>
+    <style name="HoloSplash.pastel" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#F5FAFE</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_pastel</item>
+    </style>
+    <style name="HoloSplash.pastelCandy" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_pastel_candy</item>
+    </style>
+    <style name="HoloSplash.loom" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_loom</item>
+    </style>
+    <style name="HoloSplash.darkGlass" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#131416</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_dark_glass</item>
+    </style>
+    <style name="HoloSplash.midnight" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#0D1326</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_midnight</item>
+    </style>
+    <style name="HoloSplash.opal" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#F2F2F3</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark_opal</item>
+    </style>
+</resources>

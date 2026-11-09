@@ -1,0 +1,309 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+
+/// Keeps the Android foreground service alive while long-running jobs
+/// (import, transcription, summarization, auto-tagging) are queued or in
+/// flight, and shows their progress in its notification.
+///
+/// Without a foreground service Android throttles or suspends network access
+/// for a backgrounded app (Doze / app standby) and, from Android 14, freezes a
+/// cached process within seconds, which is what made hour-long transcriptions
+/// "time out" as soon as the user left the app or the screen turned off. The
+/// service itself does no work — everything still runs in the main isolate —
+/// it keeps the process at foreground priority and shows a visible
+/// notification.
+///
+/// The recording notification shares the same (single) foreground service.
+/// While a recording is active this class stays hands-off; when the recording
+/// stops it takes the notification over instead of letting the service die.
+/// The recorder starts the service as microphone only, and flutter_foreground_task
+/// can't change the type of a running service, so handed-over jobs run under
+/// the microphone type until the queue drains; the next start is dataSync.
+///
+/// Notification updates are throttled to [minUpdateInterval]. When the last
+/// job ends the service is stopped after [stopGrace], so a follow-on job
+/// (auto-summary after a transcript, the next file of an import) can reuse it:
+/// Android 14 refuses to START a foreground service from the background.
+class BackgroundWorkKeeper {
+  BackgroundWorkKeeper._();
+
+  static const serviceId = 4521;
+  static const title = 'holo';
+
+  /// holo small icon (`@drawable/ic_stat_holo`), resolved through the
+  /// `com.vesper.app.NOTIFICATION_ICON` meta-data in AndroidManifest.xml. Also
+  /// passed on hand-over so the recording notification's icon is replaced.
+  static const notificationIcon =
+      NotificationIcon(metaDataName: 'com.vesper.app.NOTIFICATION_ICON');
+
+  /// Platform calls; replaced in tests.
+  @visibleForTesting
+  static ForegroundServiceBackend backend = const PluginForegroundServiceBackend();
+
+  @visibleForTesting
+  static Duration minUpdateInterval = const Duration(seconds: 1);
+
+  @visibleForTesting
+  static Duration stopGrace = const Duration(seconds: 3);
+
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  static final Map<String, _Job> _jobs = {};
+  static bool _recordingActive = false;
+  static String? _shownText;
+  static String? _shownRoute;
+  static DateTime _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
+  static bool _startRefused = false;
+  static Timer? _pendingPush;
+  static Timer? _pendingStop;
+
+  /// Service operations are serialized so a start can't race a stop.
+  static Future<void> _chain = Future.value();
+
+  static bool get hasActiveJobs => _jobs.isNotEmpty;
+
+  /// Register a job. Registration happens synchronously so callers can rely on
+  /// [hasActiveJobs] immediately after calling this (before awaiting). The
+  /// first job starts the service at once (not throttled).
+  ///
+  /// [recordingId] lets a tap on the notification open that recording;
+  /// [queued] marks a job that is only waiting its turn.
+  static Future<void> begin(String jobId, String text, {String? recordingId, bool queued = false}) {
+    _jobs[jobId] = _Job(text, recordingId, queued);
+    return _request();
+  }
+
+  /// Update the notification text for a job. Cheap when nothing changed.
+  static Future<void> update(String jobId, String text, {bool? queued}) {
+    final job = _jobs[jobId];
+    if (job == null) return Future.value();
+    final next = _Job(text, job.recordingId, queued ?? job.queued);
+    if (next == job) return Future.value();
+    _jobs[jobId] = next;
+    return _request();
+  }
+
+  static Future<void> end(String jobId) {
+    if (_jobs.remove(jobId) == null) return Future.value();
+    return _request();
+  }
+
+  /// Called by the recording notification code when a recording starts/stops.
+  /// On stop, either hands the service over to pending jobs or stops it.
+  static Future<void> setRecordingActive(bool active) {
+    _recordingActive = active;
+    _pendingPush?.cancel();
+    _pendingPush = null;
+    _pendingStop?.cancel();
+    _pendingStop = null;
+    _shownText = null; // recording owned the notification; force a redraw
+    _shownRoute = null;
+    if (active) return Future.value();
+    // The recording's notification must not linger: stop now if idle.
+    return _jobs.isEmpty ? _enqueue(_stopIfIdle) : _enqueue(_push);
+  }
+
+  /// What the notification says right now (null when it isn't ours).
+  @visibleForTesting
+  static String? get shownText => _shownText;
+
+  @visibleForTesting
+  static String? get shownRoute => _shownRoute;
+
+  /// Notification text for the current jobs:
+  /// - one job: its own text;
+  /// - only queued jobs: "N recordings in queue";
+  /// - otherwise: the first running job's text, plus " · N more".
+  @visibleForTesting
+  static String composeText() {
+    final jobs = _jobs.values.toList();
+    if (jobs.length == 1) return jobs.single.text;
+    final running = jobs.where((j) => !j.queued).toList();
+    if (running.isEmpty) return '${jobs.length} recordings in queue';
+    return '${running.first.text} · ${jobs.length - 1} more';
+  }
+
+  /// Where a tap goes: the recording when every job is about the same one,
+  /// Home otherwise.
+  @visibleForTesting
+  static String composeRoute() {
+    final ids = _jobs.values.map((j) => j.recordingId).toSet();
+    if (ids.length == 1 && ids.single != null) return '/transcript/${ids.single}';
+    return '/';
+  }
+
+  @visibleForTesting
+  static Future<void> resetForTest() async {
+    await _chain;
+    _jobs.clear();
+    _recordingActive = false;
+    _shownText = null;
+    _shownRoute = null;
+    _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
+    _startRefused = false;
+    _pendingPush?.cancel();
+    _pendingPush = null;
+    _pendingStop?.cancel();
+    _pendingStop = null;
+  }
+
+  static Future<void> _request() {
+    if (_recordingActive) return Future.value(); // recording owns the service
+    if (_jobs.isEmpty) {
+      _pendingPush?.cancel();
+      _pendingPush = null;
+      _pendingStop ??= Timer(stopGrace, () {
+        _pendingStop = null;
+        _enqueue(_stopIfIdle);
+      });
+      return Future.value();
+    }
+    _pendingStop?.cancel();
+    _pendingStop = null;
+    final wait = minUpdateInterval - clock().difference(_lastPush);
+    // Not showing yet: start at once (unless a start was just refused, so a
+    // refused start isn't retried on every progress tick).
+    if ((_shownText == null && !_startRefused) || wait <= Duration.zero) {
+      _pendingPush?.cancel();
+      _pendingPush = null;
+      return _enqueue(_push);
+    }
+    _pendingPush ??= Timer(wait, () {
+      _pendingPush = null;
+      _enqueue(_push);
+    });
+    return Future.value();
+  }
+
+  static Future<void> _enqueue(Future<void> Function() op) {
+    _chain = _chain.then((_) => op()).catchError((Object e) {
+      if (kDebugMode) debugPrint('[BackgroundWorkKeeper] $e');
+    });
+    return _chain;
+  }
+
+  static Future<void> _push() async {
+    if (_recordingActive || _jobs.isEmpty) return;
+    final text = composeText();
+    final route = composeRoute();
+    if (text == _shownText && route == _shownRoute) return;
+    _lastPush = clock();
+    if (await backend.isRunning) {
+      await backend.update(title: title, text: text, route: route);
+    } else {
+      // Typically fails when Android refuses a foreground-service start from
+      // the background. The job still runs in-process, just unprotected.
+      if (!await backend.start(title: title, text: text, route: route)) {
+        _startRefused = true;
+        return;
+      }
+    }
+    _startRefused = false;
+    _shownText = text;
+    _shownRoute = route;
+  }
+
+  static Future<void> _stopIfIdle() async {
+    if (_recordingActive || _jobs.isNotEmpty) return;
+    if (await backend.isRunning) await backend.stop();
+    _startRefused = false;
+    _shownText = null;
+    _shownRoute = null;
+  }
+}
+
+@immutable
+class _Job {
+  final String text;
+  final String? recordingId;
+  final bool queued;
+  const _Job(this.text, this.recordingId, this.queued);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Job && other.text == text && other.recordingId == recordingId && other.queued == queued;
+
+  @override
+  int get hashCode => Object.hash(text, recordingId, queued);
+}
+
+/// The foreground-service calls [BackgroundWorkKeeper] makes.
+abstract class ForegroundServiceBackend {
+  Future<bool> get isRunning;
+
+  /// Starts the service; false when Android refused.
+  Future<bool> start({required String title, required String text, required String route});
+  Future<void> update({required String title, required String text, required String route});
+  Future<void> stop();
+}
+
+/// flutter_foreground_task 9.x. `dataSync` is the Android 14+ type for
+/// uploads/downloads and local file processing (manifest:
+/// FOREGROUND_SERVICE_DATA_SYNC; the service is declared
+/// `microphone|dataSync` so the recorder can share it as microphone only).
+class PluginForegroundServiceBackend implements ForegroundServiceBackend {
+  const PluginForegroundServiceBackend();
+
+  @override
+  Future<bool> get isRunning => FlutterForegroundTask.isRunningService;
+
+  @override
+  Future<bool> start({required String title, required String text, required String route}) async {
+    final result = await FlutterForegroundTask.startService(
+      serviceId: BackgroundWorkKeeper.serviceId,
+      serviceTypes: [ForegroundServiceTypes.dataSync],
+      notificationTitle: title,
+      notificationText: text,
+      notificationIcon: BackgroundWorkKeeper.notificationIcon,
+      // MainActivity.onNewIntent opens `/transcript/<id>` routes.
+      notificationInitialRoute: route,
+      callback: backgroundWorkTaskCallback,
+    );
+    if (result is ServiceRequestFailure) {
+      if (kDebugMode) debugPrint('[BackgroundWorkKeeper] start failed: ${result.error}');
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  Future<void> update({required String title, required String text, required String route}) async {
+    await FlutterForegroundTask.updateService(
+      notificationTitle: title,
+      notificationText: text,
+      notificationIcon: BackgroundWorkKeeper.notificationIcon,
+      notificationButtons: const [],
+      notificationInitialRoute: route,
+      callback: backgroundWorkTaskCallback,
+    );
+  }
+
+  @override
+  Future<void> stop() async {
+    await FlutterForegroundTask.stopService();
+  }
+}
+
+@pragma('vm:entry-point')
+void backgroundWorkTaskCallback() {
+  FlutterForegroundTask.setTaskHandler(_BackgroundWorkTaskHandler());
+}
+
+class _BackgroundWorkTaskHandler extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+
+  // A tap opens MainActivity through the notification's own intent, which
+  // carries the route (see notificationInitialRoute); nothing to do here.
+  @override
+  void onNotificationPressed() {}
+}

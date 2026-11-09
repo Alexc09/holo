@@ -1,0 +1,39 @@
+<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="parrot-bg" cx="35%" cy="28%" r="80%">
+<stop offset="0" stop-color="#F5E6E6"/>
+<stop offset="1" stop-color="#F5D0CD"/>
+</radialGradient>
+<linearGradient id="parrot-b" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#F4A098"/>
+<stop offset="1" stop-color="#E9756D"/>
+</linearGradient>
+<radialGradient id="parrot-e" cx="40%" cy="35%" r="70%">
+<stop offset="0" stop-color="#0B0202"/>
+<stop offset="1" stop-color="#0B0202"/>
+</radialGradient>
+<radialGradient id="parrot-h" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="#BA4C29" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#BA4C29" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="24" cy="24" r="24" fill="url(#parrot-bg)"/>
+<g>
+<path d="M17 38 L11 47 L15.5 46 L17.6 47.5 L22 40 Z" fill="#10449E"/>
+<path d="M15 30 C15 22 19 18.5 24 18.5 C29 18.5 31.5 23 31 30 C30.5 37 27 42 22 42 C17.5 42 15 37 15 30 Z" fill="#609C6E"/>
+<path d="M15.4 27 C18.5 26 22 28 23 32 C24 36.4 22.4 40.6 19.6 42.4 C16.4 41 15 37 15 32 Z" fill="#598BE4"/>
+<path d="M17 33 C18.5 33.4 20 34.6 20.8 36.4 M17 36.4 C18.2 36.8 19.2 37.8 19.8 39" fill="none" stroke-width=".8" stroke-linecap="round" stroke="#8DB2EF"/>
+<circle fill="url(#parrot-b)" cx="25" cy="17" r="10"/>
+<path d="M26.2 11.6 C30.4 11.6 32.6 14.2 32.4 17.4 C32.2 20 30 21.4 27.4 21.4 C24.2 21.4 22.4 19 22.6 16.2 C22.8 13.4 24.2 11.6 26.2 11.6 Z" fill="#FFFFFF"/>
+<g>
+<circle cx="27.4" cy="16.2" r="1.7" fill="#0B0202"/>
+<circle cx="28" cy="15.6" r=".6" fill="#FFFFFF"/>
+</g>
+<path d="M31.4 20.2 C34 20 35.4 20.8 35.6 22.6 C34 23.8 32 23.6 30.8 22 Z" fill="#777A7F"/>
+<path d="M31 12.4 C35.6 11.2 39.4 14 39 18.6 C38.8 21 37.6 22.6 36.4 23.2 C36.8 21 36 19.6 34 19.6 L30.6 20.4 Z" fill="#EFE7DD"/>
+<g fill="none" stroke-linecap="round">
+<path d="M41.6 17.6 C43 19.2 43 21.4 41.6 23" stroke-width="1.3" fill="none" stroke="#1A5FD6"/>
+<path d="M44.4 15.6 C46.6 18.4 46.6 22.2 44.4 25" stroke-width="1.3" fill="none" stroke="#1A5FD6"/>
+</g>
+</g>
+</svg>

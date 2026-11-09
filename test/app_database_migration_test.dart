@@ -1,0 +1,285 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vesper/core/database/app_database.dart';
+
+/// The v4 schema exactly as drift created it for shipped installs (tables,
+/// defaults, indexes), plus a realistic data set. The database is opened at
+/// `user_version = 4`, so `AppDatabase` runs its v4 → v5 migration on it.
+void seedV4(dynamic raw) {
+  raw.execute('''
+    CREATE TABLE recordings (
+      id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      folder TEXT NOT NULL DEFAULT 'Default',
+      audio_file_path TEXT NOT NULL,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      file_size INTEGER NOT NULL DEFAULT 0,
+      is_transcribed INTEGER NOT NULL DEFAULT 0 CHECK (is_transcribed IN (0, 1)),
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+      PRIMARY KEY (id)
+    )''');
+  raw.execute('''
+    CREATE TABLE transcripts (
+      id TEXT NOT NULL,
+      recording_id TEXT NOT NULL,
+      full_text TEXT NOT NULL,
+      summary TEXT NULL,
+      summary_model TEXT NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+      PRIMARY KEY (id)
+    )''');
+  raw.execute('''
+    CREATE TABLE transcript_segments (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      transcript_id TEXT NOT NULL,
+      speaker_id TEXT NOT NULL,
+      speaker_label TEXT NOT NULL,
+      start_ms INTEGER NOT NULL,
+      end_ms INTEGER NOT NULL,
+      segment_text TEXT NOT NULL,
+      order_index INTEGER NOT NULL
+    )''');
+  raw.execute('''
+    CREATE TABLE chat_messages (
+      id TEXT NOT NULL,
+      recording_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      model TEXT NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+      PRIMARY KEY (id)
+    )''');
+  raw.execute('''
+    CREATE TABLE usage_logs (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      operation_type TEXT NOT NULL,
+      model TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      audio_duration_seconds INTEGER NOT NULL DEFAULT 0,
+      cost_usd REAL NOT NULL,
+      recording_id TEXT NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER))
+    )''');
+  raw.execute('''
+    CREATE TABLE recording_tags (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      recording_id TEXT NOT NULL,
+      tag TEXT NOT NULL,
+      is_auto_generated INTEGER NOT NULL DEFAULT 1 CHECK (is_auto_generated IN (0, 1)),
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER))
+    )''');
+  raw.execute('CREATE INDEX idx_transcripts_recording_id ON transcripts (recording_id)');
+  raw.execute('CREATE INDEX idx_segments_transcript_id ON transcript_segments (transcript_id)');
+  raw.execute('CREATE INDEX idx_chat_messages_recording_id ON chat_messages (recording_id)');
+  raw.execute('CREATE INDEX idx_usage_logs_recording_id ON usage_logs (recording_id)');
+  raw.execute('CREATE INDEX idx_recording_tags_recording_id ON recording_tags (recording_id)');
+
+  // Data: one transcribed + summarized recording with a chat, one plain one.
+  raw.execute('''
+    INSERT INTO recordings (id, title, folder, audio_file_path, duration_ms, file_size, is_transcribed, created_at)
+    VALUES ('rec-1', 'Team sync', 'Work', '/data/Vesper/Team sync.m4a', 1835000, 2900000, 1, 1762400000),
+           ('rec-2', 'Voice memo', 'Default', '/data/Vesper/Voice memo.m4a', 65000, 110000, 0, 1762300000)''');
+  raw.execute('''
+    INSERT INTO transcripts (id, recording_id, full_text, summary, summary_model, created_at)
+    VALUES ('tr-1', 'rec-1', 'Okay let us start. The budget is fine.', 'The team agreed the budget is fine.', 'gpt-6-luna', 1762400100)''');
+  raw.execute('''
+    INSERT INTO transcript_segments (transcript_id, speaker_id, speaker_label, start_ms, end_ms, segment_text, order_index)
+    VALUES ('tr-1', 'speaker_0', 'Emma', 0, 2500, 'Okay let us start.', 0),
+           ('tr-1', 'speaker_1', 'Ben', 2500, 6000, 'The budget is fine.', 1)''');
+  raw.execute('''
+    INSERT INTO chat_messages (id, recording_id, role, content, model, created_at)
+    VALUES ('msg-1', 'rec-1', 'user', 'What did Ben say?', 'gpt-6-luna', 1762400200),
+           ('msg-2', 'rec-1', 'assistant', 'Ben said the budget is fine.', 'gpt-6-luna', 1762400205)''');
+  raw.execute('''
+    INSERT INTO usage_logs (operation_type, model, provider, input_tokens, output_tokens, audio_duration_seconds, cost_usd, recording_id, created_at)
+    VALUES ('transcription', 'gpt-4o-transcribe-diarize', 'openai', 0, 0, 1835, 0.18, 'rec-1', 1762400050),
+           ('summary', 'gpt-6-luna', 'openai', 900, 120, 0, 0.004, 'rec-1', 1762400100),
+           ('chat', 'gpt-6-luna', 'openai', 1200, 40, 0, 0.003, 'rec-1', 1762400205),
+           ('tagging', 'global.anthropic.claude-haiku-5-5', 'bedrock', 800, 10, 0, 0.001, 'rec-1', 1762400060)''');
+  raw.execute('''
+    INSERT INTO recording_tags (recording_id, tag, is_auto_generated, created_at)
+    VALUES ('rec-1', 'meeting', 1, 1762400060), ('rec-1', 'important', 0, 1762400070)''');
+  raw.execute('PRAGMA user_version = 4');
+}
+
+/// A v5 database as the first Holo redesign build shipped it: the v4 shape
+/// plus the v5 columns, at `user_version = 5`.
+void seedV5(dynamic raw) {
+  seedV4(raw);
+  for (final sql in [
+    "ALTER TABLE recordings ADD COLUMN job_status TEXT NOT NULL DEFAULT 'idle'",
+    'ALTER TABLE recordings ADD COLUMN job_progress REAL NULL',
+    'ALTER TABLE recordings ADD COLUMN job_error TEXT NULL',
+    'ALTER TABLE recordings ADD COLUMN job_error_at INTEGER NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_json TEXT NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_at INTEGER NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_preset TEXT NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_prompt TEXT NULL',
+    "ALTER TABLE transcripts ADD COLUMN summary_status TEXT NOT NULL DEFAULT 'idle'",
+    'ALTER TABLE transcripts ADD COLUMN summary_error TEXT NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_error_at INTEGER NULL',
+    'ALTER TABLE transcripts ADD COLUMN summary_error_model TEXT NULL',
+    'ALTER TABLE chat_messages ADD COLUMN cost_usd REAL NULL',
+    'ALTER TABLE chat_messages ADD COLUMN sources TEXT NULL',
+    'ALTER TABLE chat_messages ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0 CHECK (stopped IN (0, 1))',
+    'CREATE INDEX idx_usage_logs_created_at ON usage_logs (created_at)',
+  ]) {
+    raw.execute(sql);
+  }
+  raw.execute("UPDATE recordings SET job_status = 'failed', job_error = 'Key rejected' WHERE id = 'rec-2'");
+  raw.execute("UPDATE transcripts SET summary_json = '{\"overview\":\"o\"}', summary_preset = 'brief' WHERE id = 'tr-1'");
+  raw.execute('PRAGMA user_version = 5');
+}
+
+Future<List<String>> columnsOf(AppDatabase db, String table) async {
+  final rows = await db.customSelect('PRAGMA table_info($table)').get();
+  return rows.map((r) => r.read<String>('name')).toList()..sort();
+}
+
+Future<List<String>> indexesOf(AppDatabase db, String table) async {
+  final rows = await db.customSelect('PRAGMA index_list($table)').get();
+  return rows.map((r) => r.read<String>('name')).where((n) => !n.startsWith('sqlite_')).toList()..sort();
+}
+
+void main() {
+  late AppDatabase migrated;
+  late AppDatabase fresh;
+
+  setUpAll(() {
+    // Each test opens two independent in-memory databases on purpose.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+
+  setUp(() {
+    migrated = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV4));
+    fresh = AppDatabase.forTesting(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await migrated.close();
+    await fresh.close();
+  });
+
+  test('v4 → v6 bumps user_version and ends with the same schema as a fresh install', () async {
+    final version = await migrated.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 6);
+
+    for (final table in ['recordings', 'transcripts', 'transcript_segments', 'chat_messages', 'usage_logs', 'recording_tags']) {
+      expect(await columnsOf(migrated, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(migrated, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+  });
+
+  test('existing rows survive and new columns default sensibly', () async {
+    final recs = await migrated.getAllRecordings();
+    expect(recs.map((r) => r.id), ['rec-1', 'rec-2']);
+    final rec1 = recs.first;
+    expect(rec1.title, 'Team sync');
+    expect(rec1.folder, 'Work');
+    expect(rec1.durationMs, 1835000);
+    expect(rec1.fileSize, 2900000);
+    expect(rec1.isTranscribed, isTrue);
+    expect(rec1.createdAt.millisecondsSinceEpoch ~/ 1000, 1762400000);
+    expect(rec1.jobStatus, JobStatus.idle);
+    expect(rec1.jobProgress, isNull);
+    expect(rec1.jobError, isNull);
+    expect(rec1.jobErrorAt, isNull);
+    expect(recs[1].isTranscribed, isFalse);
+    expect(recs[1].jobStatus, JobStatus.idle);
+
+    final tr = (await migrated.getTranscriptForRecording('rec-1'))!;
+    expect(tr.id, 'tr-1');
+    expect(tr.fullText, 'Okay let us start. The budget is fine.');
+    expect(tr.summary, 'The team agreed the budget is fine.');
+    expect(tr.summaryModel, 'gpt-6-luna');
+    expect(tr.summaryJson, isNull);
+    expect(tr.summaryAt, isNull);
+    expect(tr.summaryPreset, isNull);
+    expect(tr.summaryPrompt, isNull);
+    expect(tr.summaryStatus, SummaryStatus.idle);
+    expect(tr.summaryError, isNull);
+    expect(tr.summaryErrorAt, isNull);
+    expect(tr.summaryErrorModel, isNull);
+    expect(tr.speakerLinks, isNull);
+
+    final segs = await migrated.getSegments('tr-1');
+    expect(segs.map((s) => s.speakerLabel), ['Emma', 'Ben']);
+    expect(segs.map((s) => s.segmentText), ['Okay let us start.', 'The budget is fine.']);
+
+    final msgs = await migrated.getChatMessages('rec-1');
+    expect(msgs.map((m) => m.id), ['msg-1', 'msg-2']);
+    expect(msgs.map((m) => m.role), ['user', 'assistant']);
+    expect(msgs.every((m) => m.costUsd == null), isTrue);
+    expect(msgs.every((m) => m.sources == null), isTrue);
+    expect(msgs.every((m) => m.stopped == false), isTrue);
+
+    final logs = await migrated.getAllUsageLogs();
+    expect(logs.length, 4);
+    expect(await migrated.getTotalCost(), closeTo(0.188, 1e-9));
+
+    final tags = await migrated.getTagsForRecording('rec-1');
+    expect(tags.map((t) => t.tag).toSet(), {'meeting', 'important'});
+    expect(tags.firstWhere((t) => t.tag == 'important').isAutoGenerated, isFalse);
+  });
+
+  test('old rows show up correctly in the smart lists', () async {
+    final counts = await migrated.watchLibraryCounts().first;
+    expect(counts.needsSummary, 0); // rec-1 has a plain-text summary
+    expect(counts.inProgress, 0);
+    expect(counts.failed, 0);
+    expect(counts.notTranscribed, 1); // rec-2
+  });
+
+  test('v5 columns are writable after the migration', () async {
+    await migrated.markJobFailed('rec-2', 'Key rejected');
+    final rec2 = await migrated.getRecording('rec-2');
+    expect(rec2!.jobStatus, JobStatus.failed);
+    expect(rec2.jobError, 'Key rejected');
+    expect(rec2.jobErrorAt, isNotNull);
+
+    await migrated.saveSummary('tr-1',
+        summary: 'Overview.', summaryJson: '{"overview":"Overview."}', model: 'm', preset: 'brief', prompt: 'p');
+    final tr = (await migrated.getTranscriptForRecording('rec-1'))!;
+    expect(tr.summaryJson, '{"overview":"Overview."}');
+    expect(tr.summaryPreset, 'brief');
+    expect(tr.summaryAt, isNotNull);
+
+    await migrated.insertChatMessage(const ChatMessagesCompanion(
+      id: Value('msg-3'),
+      recordingId: Value('rec-1'),
+      role: Value('assistant'),
+      content: Value('Partial…'),
+      model: Value('m'),
+      costUsd: Value(0.002),
+      sources: Value('[1, 2]'),
+      stopped: Value(true),
+    ));
+    final msg3 = (await migrated.getChatMessages('rec-1')).last;
+    expect(msg3.costUsd, 0.002);
+    expect(msg3.sources, '[1, 2]');
+    expect(msg3.stopped, isTrue);
+  });
+
+  test('v5 → v6 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
+    final db5 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV5));
+    addTearDown(db5.close);
+    final version = await db5.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 6);
+    for (final table in ['recordings', 'transcripts', 'transcript_segments', 'chat_messages', 'usage_logs', 'recording_tags']) {
+      expect(await columnsOf(db5, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db5, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    final rec2 = (await db5.getRecording('rec-2'))!;
+    expect(rec2.jobStatus, JobStatus.failed);
+    expect(rec2.jobError, 'Key rejected');
+    final tr = (await db5.getTranscriptForRecording('rec-1'))!;
+    expect(tr.summaryJson, '{"overview":"o"}');
+    expect(tr.summaryPreset, 'brief');
+    expect(tr.speakerLinks, isNull);
+    await db5.saveSpeakerLinks('tr-1', '{"v":1}');
+    expect((await db5.getTranscriptForRecording('rec-1'))!.speakerLinks, '{"v":1}');
+  });
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash Voice-bars mark for the "darkGlass" app theme (Android 13+, MainActivity.setSplashTheme).
+     Gradient = the theme's gradientAi, each stop darkened only as far as needed for 3:1 on #131416. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:pathData="M122,138V158M144,114V174M166,128V164"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="112"
+                android:startY="176"
+                android:endX="176"
+                android:endY="112">
+                <item android:offset="0" android:color="#FF8AB4F8"/>
+                <item android:offset="0.5" android:color="#FFB3C8FF"/>
+                <item android:offset="1" android:color="#FF7E9BE6"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

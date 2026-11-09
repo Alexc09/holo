@@ -1,0 +1,387 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import 'package:vesper/core/config/api_config.dart';
+import 'package:vesper/core/services/key_health.dart';
+import 'package:vesper/core/utils/pricing.dart';
+
+class AnthropicException implements Exception {
+  final int? statusCode;
+  final String message;
+
+  /// The API's `error.type` (`rate_limit_error`, `overloaded_error`, …), or
+  /// `refusal` for a declined request.
+  final String? type;
+
+  /// True for transient failures worth retrying: timeouts, dropped
+  /// connections, 408/409, rate limits (429), server errors and 529
+  /// "overloaded".
+  final bool isRetryable;
+
+  AnthropicException(this.message, {this.statusCode, this.type, this.isRetryable = false});
+
+  @override
+  String toString() => 'AnthropicException($statusCode): $message';
+}
+
+/// Claude through Anthropic's own API (`POST /v1/messages`, `x-api-key`).
+/// Text only: summaries, chat and tags. Raw HTTP, because there is no
+/// official Anthropic SDK for Dart.
+///
+/// No `thinking` field is sent: every built-in Claude model then runs
+/// adaptive thinking (always on for Opus 5.5 and Fable 5.1, which reject a
+/// disabled setting), and thinking blocks come back with empty text, so only
+/// `text` blocks are read. No `temperature`: API version 2026-10-21 rejects
+/// sampling parameters.
+///
+/// Refusals arrive as HTTP 200 with `stop_reason: "refusal"`; they surface
+/// as [AnthropicException] with [refusalMessage], never as an empty answer.
+class AnthropicClient {
+  final Dio _dio;
+  final String _apiKey;
+
+  /// Shown as-is by `describeAiError`.
+  static const refusalMessage = 'Claude declined this request';
+
+  /// Models that take server-side refusal fallbacks (`fallbacks: "default"`,
+  /// which re-runs a declined request on Anthropic's recommended model for
+  /// that refusal category). Claude Haiku 5.5 has no fallback and must not
+  /// be sent the field.
+  static const fallbackModels = {'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'};
+  static const fallbackBeta = 'server-side-fallback-2026-07-01';
+
+  /// Output cap per request. Thinking counts toward it, so it is generous;
+  /// only the tokens actually produced are billed.
+  static const maxTokens = 16000;
+  static const streamMaxTokens = 64000;
+
+  /// Shared per API key so repeated calls reuse keep-alive connections.
+  static final _dioByKey = <String, Dio>{};
+
+  AnthropicClient({required String apiKey})
+      : _dio = _dioFor(apiKey),
+        _apiKey = apiKey;
+
+  static Dio _dioFor(String apiKey) => _dioByKey.putIfAbsent(
+        apiKey,
+        () => Dio(BaseOptions(
+          baseUrl: ApiConfig.anthropicBaseUrl,
+          headers: {
+            'x-api-key': apiKey,
+            'anthropic-version': ApiConfig.anthropicVersion,
+            'Content-Type': 'application/json',
+          },
+          connectTimeout: ApiConfig.anthropicConnectTimeout,
+          receiveTimeout: ApiConfig.anthropicReceiveTimeout,
+        )),
+      );
+
+  @visibleForTesting
+  Dio get dio => _dio;
+
+  // ---------------------------------------------------------------------------
+  // Request building
+
+  /// Messages API body for OpenAI-style [messages]. Empty turns are dropped
+  /// (an empty text block is a 400).
+  static Map<String, dynamic> buildBody(
+    List<Map<String, String>> messages, {
+    required String model,
+    String? systemPrompt,
+    int maxTokens = AnthropicClient.maxTokens,
+    bool stream = false,
+  }) =>
+      {
+        'model': model,
+        'max_tokens': maxTokens,
+        if (systemPrompt != null && systemPrompt.isNotEmpty) 'system': systemPrompt,
+        'messages': [
+          for (final m in messages)
+            if ((m['content'] ?? '').isNotEmpty)
+              {
+                'role': m['role'] == 'assistant' ? 'assistant' : 'user',
+                'content': m['content'],
+              },
+        ],
+        if (fallbackModels.contains(model)) 'fallbacks': 'default',
+        if (stream) 'stream': true,
+      };
+
+  /// Per-request headers for [model] (the fallback beta where it applies).
+  static Map<String, String> headersFor(String model) =>
+      fallbackModels.contains(model) ? const {'anthropic-beta': fallbackBeta} : const {};
+
+  // ---------------------------------------------------------------------------
+  // Response parsing
+
+  /// Concatenated `text` blocks; thinking and fallback marker blocks skipped.
+  static String textOf(Map<String, dynamic> json) {
+    final content = json['content'];
+    if (content is! List) return '';
+    return [
+      for (final block in content)
+        if (block is Map && block['type'] == 'text' && block['text'] is String) block['text'] as String,
+    ].join();
+  }
+
+  /// (input tokens, output tokens incl. thinking) from `usage`.
+  static (int, int) usageOf(Map<String, dynamic>? usage) => (
+        (usage?['input_tokens'] as num?)?.toInt() ?? 0,
+        (usage?['output_tokens'] as num?)?.toInt() ?? 0,
+      );
+
+  /// The error for a declined request, or null. Branches on `stop_reason`
+  /// only; `stop_details` is informational and may be null.
+  static AnthropicException? refusalOf(String? stopReason, [Object? stopDetails]) {
+    if (stopReason != 'refusal') return null;
+    final category = stopDetails is Map ? stopDetails['category'] as String? : null;
+    return AnthropicException(
+      category == null ? refusalMessage : '$refusalMessage ($category)',
+      type: 'refusal',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Text
+
+  /// One answer. `billedModel` is the model that answered (`response.model`,
+  /// a fallback's id when one rescued the request) when it is priced,
+  /// otherwise [model].
+  Future<({String text, int inputTokens, int outputTokens, String billedModel})> createMessage(
+    List<Map<String, String>> messages, {
+    required String model,
+    String? systemPrompt,
+  }) async {
+    final body = buildBody(messages, model: model, systemPrompt: systemPrompt);
+    var attempt = 0;
+    while (true) {
+      attempt++;
+      try {
+        final response = await _dio.post<Map<String, dynamic>>(
+          ApiConfig.anthropicMessagesPath,
+          data: body,
+          options: Options(headers: headersFor(model)),
+        );
+        unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
+        final json = response.data ?? const <String, dynamic>{};
+        final refusal = refusalOf(json['stop_reason'] as String?, json['stop_details']);
+        if (refusal != null) throw refusal;
+        final text = textOf(json);
+        if (text.trim().isEmpty) throw AnthropicException('Claude returned no answer');
+        final (input, output) = usageOf(json['usage'] as Map<String, dynamic>?);
+        return (
+          text: text,
+          inputTokens: input,
+          outputTokens: output,
+          billedModel: ApiPricing.billingModel(model, json['model'] as String?),
+        );
+      } on DioException catch (e) {
+        final error = await _handleDioError(e);
+        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
+        await Future.delayed(ApiConfig.chatRetryDelay(attempt));
+      }
+    }
+  }
+
+  /// Streams text deltas (SSE). Usage is reported once through [onUsage]
+  /// when the stream ends, and the model to bill it under through
+  /// [onBilledModel] (as in [createMessage]) just before. Never retried: a
+  /// retry after partial output would duplicate text. Cancelling the
+  /// subscription stops the request.
+  Stream<String> createMessageStream(
+    List<Map<String, String>> messages, {
+    required String model,
+    String? systemPrompt,
+    void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(String model)? onBilledModel,
+  }) async* {
+    final body = buildBody(
+      messages,
+      model: model,
+      systemPrompt: systemPrompt,
+      maxTokens: streamMaxTokens,
+      stream: true,
+    );
+    Response<ResponseBody> response;
+    try {
+      response = await _dio.post<ResponseBody>(
+        ApiConfig.anthropicMessagesPath,
+        data: body,
+        options: Options(headers: headersFor(model), responseType: ResponseType.stream),
+      );
+    } on DioException catch (e) {
+      throw await _handleDioError(e);
+    }
+    unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
+
+    final parser = AnthropicSseParser();
+    // A streaming decoder: a multi-byte character can be split across
+    // network chunks, which per-chunk decoding would garble.
+    final decoded = response.data!.stream.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true));
+    await for (final chunk in decoded) {
+      for (final text in parser.feed(chunk)) {
+        yield text;
+      }
+    }
+    parser.finish();
+    onBilledModel?.call(ApiPricing.billingModel(model, parser.servedModel));
+    onUsage?.call(parser.inputTokens, parser.outputTokens);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Errors
+
+  Future<AnthropicException> _handleDioError(DioException e) async {
+    final statusCode = e.response?.statusCode;
+    var data = e.response?.data;
+    if (data is ResponseBody) data = await _drain(data);
+    if (data is String) {
+      try {
+        data = jsonDecode(data);
+      } catch (_) {}
+    }
+
+    String message;
+    String? type;
+    if (data is Map && data['error'] is Map) {
+      final error = data['error'] as Map;
+      message = error['message'] as String? ?? e.message ?? 'Unknown error';
+      type = error['type'] as String?;
+    } else if (data is String && data.trim().isNotEmpty) {
+      final t = data.trim();
+      message = t.length > 200 ? '${t.substring(0, 200)}...' : t;
+    } else {
+      message = e.message ?? (statusCode == null ? 'Network error' : 'Unknown error');
+    }
+
+    if (statusCode == 401) {
+      unawaited(KeyHealth.reportRejected(
+        ApiProvider.anthropic,
+        statusCode: statusCode,
+        serverMessage: message,
+        apiKey: _apiKey,
+      ));
+    }
+
+    return AnthropicException(
+      message,
+      statusCode: statusCode,
+      type: type,
+      isRetryable: isRetryableStatus(statusCode, e.type),
+    );
+  }
+
+  /// 408/409/429/5xx (incl. 529 overloaded) and network failures; never a
+  /// cancelled request.
+  static bool isRetryableStatus(int? statusCode, [DioExceptionType? type]) => statusCode == null
+      ? type != DioExceptionType.cancel
+      : statusCode == 408 || statusCode == 409 || statusCode == 429 || statusCode >= 500;
+
+  /// An unread streaming error body as text. Never throws or blocks long.
+  static Future<String?> _drain(ResponseBody body) async {
+    try {
+      final chunks = await body.stream.toList().timeout(const Duration(seconds: 3));
+      return utf8.decode(chunks.expand((c) => c).toList(), allowMalformed: true);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Incremental parser for the Messages API's server-sent events. Feed it
+/// decoded chunks in order; it returns the text deltas and keeps the usage
+/// and stop reason. Throws [AnthropicException] on an `error` event, and
+/// from [finish] when the model declined.
+class AnthropicSseParser {
+  String _buffer = '';
+  int inputTokens = 0;
+  int outputTokens = 0;
+  String? stopReason;
+  Object? stopDetails;
+
+  /// The model producing the message: `message_start`'s model (already the
+  /// fallback after a pre-output fallback), replaced by the target of any
+  /// mid-stream `fallback` block. Null when the stream named none.
+  String? servedModel;
+
+  List<String> feed(String chunk) {
+    _buffer += chunk;
+    final lines = _buffer.split('\n');
+    _buffer = lines.removeLast();
+    final out = <String>[];
+    for (final line in lines) {
+      final text = _line(line);
+      if (text != null && text.isNotEmpty) out.add(text);
+    }
+    return out;
+  }
+
+  /// Call after the last chunk.
+  void finish() {
+    if (_buffer.isNotEmpty) {
+      _line(_buffer);
+      _buffer = '';
+    }
+    final refusal = AnthropicClient.refusalOf(stopReason, stopDetails);
+    if (refusal != null) throw refusal;
+  }
+
+  String? _line(String line) {
+    final trimmed = line.trim();
+    // `event:` lines repeat the `type` that every data payload carries.
+    if (!trimmed.startsWith('data:')) return null;
+    final payload = trimmed.substring(5).trim();
+    if (payload.isEmpty) return null;
+    final Map<String, dynamic> json;
+    try {
+      json = jsonDecode(payload) as Map<String, dynamic>;
+    } catch (_) {
+      return null; // skip a malformed event rather than aborting the stream
+    }
+    switch (json['type']) {
+      case 'message_start':
+        final message = json['message'] as Map<String, dynamic>?;
+        final (input, output) = AnthropicClient.usageOf(message?['usage'] as Map<String, dynamic>?);
+        inputTokens = input;
+        outputTokens = output;
+        servedModel = message?['model'] as String? ?? servedModel;
+      case 'content_block_start':
+        final block = json['content_block'] as Map<String, dynamic>?;
+        if (block?['type'] == 'fallback') {
+          final to = block?['to'] as Map<String, dynamic>?;
+          servedModel = to?['model'] as String? ?? servedModel;
+        }
+      case 'content_block_delta':
+        final delta = json['delta'] as Map<String, dynamic>?;
+        if (delta?['type'] == 'text_delta') return delta?['text'] as String?;
+      case 'message_delta':
+        final delta = json['delta'] as Map<String, dynamic>?;
+        stopReason = delta?['stop_reason'] as String? ?? stopReason;
+        stopDetails = delta?['stop_details'] ?? stopDetails;
+        // Cumulative counts; input_tokens is present only on some events.
+        final usage = json['usage'] as Map<String, dynamic>?;
+        final input = (usage?['input_tokens'] as num?)?.toInt();
+        final output = (usage?['output_tokens'] as num?)?.toInt();
+        if (input != null && input > 0) inputTokens = input;
+        if (output != null) outputTokens = output;
+      case 'error':
+        final error = json['error'] as Map<String, dynamic>?;
+        final type = error?['type'] as String?;
+        throw AnthropicException(
+          error?['message'] as String? ?? 'Stream error',
+          type: type,
+          statusCode: switch (type) {
+            'overloaded_error' => 529,
+            'rate_limit_error' => 429,
+            'api_error' => 500,
+            _ => null,
+          },
+          isRetryable: type == 'overloaded_error' || type == 'rate_limit_error' || type == 'api_error',
+        );
+    }
+    return null;
+  }
+}

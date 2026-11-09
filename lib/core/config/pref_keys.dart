@@ -1,0 +1,100 @@
+/// Central registry of all SharedPreferences keys used in the app.
+///
+/// These string values are the on-disk persistence contract: changing any of
+/// them silently abandons users' existing saved settings. Keep the values
+/// exactly as they were when first shipped.
+///
+/// (API keys are NOT here — those live in flutter_secure_storage.)
+class PrefKeys {
+  PrefKeys._();
+
+  // Onboarding
+  static const onboardingComplete = 'onboarding_complete';
+
+  // Recording / transcription
+  static const autoTranscribe = 'auto_transcribe';
+  static const storageFolder = 'storage_folder';
+  static const maxConcurrentChunks = 'max_concurrent_chunks';
+
+  // Home organization
+  static const customFolders = 'custom_folders';
+  static const folderOrder = 'folder_order';
+  static const sortOrder = 'sort_order';
+
+  // Models
+  static const defaultChatModel = 'default_chat_model';
+  static const defaultSummaryModel = 'default_summary_model';
+  static const defaultTagModel = 'default_tag_model';
+  static const defaultTranscriptionModel = 'default_transcription_model';
+  static const customModels = 'custom_models';
+
+  // Tags
+  static const configuredTags = 'configured_tags';
+  static const allowAiSuggestedTags = 'allow_ai_suggested_tags';
+  static const autoTag = 'auto_tag';
+
+  // Prompts
+  static const summaryPrompt = 'summary_prompt';
+  static const tagPrompt = 'tag_prompt';
+
+  // Theme / appearance
+  static const appThemeMode = 'app_theme_mode';
+
+  /// bool, default false. Every glass surface turns solid (no blur) and
+  /// toasts use the solid `inverse` colour. Read through
+  /// `reduceTransparencyProvider` / `context.holo.solidGlass`.
+  static const reduceTransparency = 'reduce_transparency';
+
+  // Summaries
+  /// bool, default false. Start a summary with the default summary model as
+  /// soon as a transcription finishes (like auto-tag).
+  static const autoSummary = 'auto_summary';
+
+  // Privacy (Play Store prominent disclosure). Per install: never imported
+  // from a settings file — consent must be given on this device.
+  /// bool. true = the user tapped "Agree & continue"; false = declined
+  /// (record-only mode); missing = never asked.
+  static const dataUseConsent = 'data_use_consent';
+
+  /// String, ISO-8601 time of the last answer to the data-use step.
+  static const dataUseConsentAt = 'data_use_consent_at';
+
+  // Search
+  /// `List<String>`, newest first, at most 5 entries.
+  static const recentSearches = 'recent_searches';
+
+  // Folders
+  /// String: JSON object `{folderName: lastUsedEpochMs}`, updated when a
+  /// recording is moved into or recorded to a folder. Drives the 6 most
+  /// recently used folder chips on Home.
+  static const folderLastUsed = 'folder_last_used';
+
+  // Export
+  /// String: Android SAF tree URI of the folder "Save to device" writes
+  /// transcript exports to (persisted permission). Per install, not exported.
+  static const exportFolderUri = 'export_folder_uri';
+
+  // Key health: String, JSON-encoded last auth failure of a provider's key,
+  // removed when the key works again or is edited. Per install, not exported.
+  static const keyStatusOpenai = 'key_status_openai';
+  static const keyStatusBedrock = 'key_status_bedrock';
+  static const keyStatusMeta = 'key_status_meta';
+  static const keyStatusGemini = 'key_status_gemini';
+  static const keyStatusOpenrouter = 'key_status_openrouter';
+
+  /// `key_status_<providerId>` for `openai` / `gemini` / `openrouter` /
+  /// `bedrock` / `meta`.
+  static String keyStatus(String providerId) => 'key_status_$providerId';
+
+  // Bedrock
+  static const bedrockRegion = 'bedrock_region';
+
+  // Providers picked in onboarding ("Choose your AI"): `ApiProvider.id`
+  // strings, default 'openai'. Exported with settings.
+  /// String: provider for "Turn speech into text" (openai / gemini / meta).
+  static const voiceProvider = 'voice_provider';
+
+  /// String: provider for "Summaries, chat and tags" (openai / gemini /
+  /// openrouter / bedrock).
+  static const textProvider = 'text_provider';
+}

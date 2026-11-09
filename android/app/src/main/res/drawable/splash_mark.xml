@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Holo "Voice bars" mark for the launch splash (light system mode: the design's logo-gradient, Light theme gradients.ai). 288dp canvas = the Android 12+ splash icon size
+     (no icon background; content inside the 192dp safe circle). Bars = the 24-unit logo grid scaled x4,
+     centred, stroke 3 -> 12. Gradient = logo-gradient.svg direction (bottom-left -> top-right). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:pathData="M122,138V158M144,114V174M166,128V164"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="112"
+                android:startY="176"
+                android:endX="176"
+                android:endY="112">
+                <item android:offset="0" android:color="#FF1A5FD6"/>
+                <item android:offset="0.5" android:color="#FF5B8DEF"/>
+                <item android:offset="1" android:color="#FF7A6BE8"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

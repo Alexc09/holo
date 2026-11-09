@@ -1,0 +1,232 @@
+// D2: a silent recording finishes as "No speech found" (notification and
+// manager flag for the page's toast), and a recording opened as the first
+// route (background-work notification on a cold start) has Home under it,
+// so Back lands on Home instead of leaving the app.
+import 'dart:io';
+
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vesper/core/api/transcription_client.dart';
+import 'package:vesper/core/database/app_database.dart';
+import 'package:vesper/core/router/app_router.dart' show openRecordingFromOutside;
+import 'package:vesper/core/router/holo_routes.dart';
+import 'package:vesper/core/services/job_notifications.dart';
+import 'package:vesper/core/services/key_health.dart';
+import 'package:vesper/core/theme/holo_tokens.dart';
+import 'package:vesper/features/home/providers/recordings_provider.dart';
+import 'package:vesper/features/home/screens/home_screen.dart';
+import 'package:vesper/features/recording/screens/recording_screen.dart';
+import 'package:vesper/features/transcription/services/background_summary_manager.dart';
+import 'package:vesper/features/transcription/screens/transcript_viewer_screen.dart';
+import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
+
+import 'screens/harness.dart';
+import 't1_fake_http.dart';
+
+void main() {
+  group('silent recording', () {
+    TranscriptionSegment seg(String text) => TranscriptionSegment(speaker: 'A', start: 0, end: 1, text: text);
+
+    test('no segments, or only blank ones, is no speech', () {
+      expect(hasNoSpeech([]), isTrue);
+      expect(hasNoSpeech([seg(''), seg('  \n')]), isTrue);
+      expect(hasNoSpeech([seg(''), seg('Hello')]), isFalse);
+    });
+
+    late List<Map<String, Object?>> posted;
+    late Directory tmp;
+    late AppDatabase db;
+    late ProviderContainer container;
+    final http = FakeHttp();
+
+    setUp(() async {
+      posted = [];
+      JobNotifications.post = (args) async => posted.add(args);
+      JobNotifications.appVisible = () => false;
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      HttpOverrides.global = http;
+      http.requests.clear();
+      SharedPreferences.setMockInitialValues({'auto_tag': false});
+      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-d2'});
+      KeyHealth.resetForTest();
+      tmp = await Directory.systemTemp.createTemp('d2_silent_');
+      final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(2048, 0));
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      await db.insertRecording(RecordingsCompanion.insert(
+        id: 'r1',
+        title: 'Quiet room',
+        audioFilePath: audio.path,
+        durationMs: const Value(6000),
+        fileSize: const Value(2048),
+      ));
+    });
+
+    tearDown(() async {
+      container.dispose();
+      await db.close();
+      await tmp.delete(recursive: true);
+      HttpOverrides.global = null;
+    });
+
+    Future<TranscriptionTask> transcribe(Map<String, Object> reply) async {
+      http.handler = (r) => r.uri.path == '/v1/audio/transcriptions'
+          ? FakeReply.json(200, reply)
+          : FakeReply.json(404, {'error': 'unexpected ${r.uri}'});
+      final m = container.read(backgroundTranscriptionProvider.notifier);
+      await m.startTranscription('r1');
+      final task = m.getTask('r1')!;
+      await task.future;
+      return task;
+    }
+
+    test('an empty transcript posts "No speech found" with the title, not "Transcript ready"', () async {
+      final task = await transcribe({'text': '', 'segments': <Object>[]});
+      expect(task.error, isNull);
+      expect(task.noSpeech, isTrue);
+      expect(posted.map((p) => (p['title'], p['text'])), [('No speech found', 'Quiet room')]);
+    });
+
+    test('a transcript with words still posts "Transcript ready"', () async {
+      final task = await transcribe({
+        'text': 'Hello there.',
+        'segments': [
+          {'speaker': 'A', 'start': 0.0, 'end': 1.0, 'text': 'Hello there.'},
+        ],
+      });
+      expect(task.noSpeech, isFalse);
+      expect(posted.map((p) => (p['title'], p['text'])), [('Transcript ready', 'Quiet room')]);
+    });
+
+    test('a silent result skips auto-tag and auto-summary even when both are on', () async {
+      SharedPreferences.setMockInitialValues({
+        'auto_tag': true,
+        'auto_summary': true,
+        'configured_tags': ['travel', 'work'],
+      });
+      // A blank line the old code would still have sent off to be tagged.
+      final task = await transcribe({
+        'text': ' ',
+        'segments': [
+          {'speaker': 'A', 'start': 0.0, 'end': 6.0, 'text': ' '},
+        ],
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(task.noSpeech, isTrue);
+      expect(http.requests.map((r) => r.uri.path), ['/v1/audio/transcriptions'], reason: 'no tag or summary call');
+      expect(container.read(backgroundSummaryProvider), isEmpty);
+      expect((await db.getAllUsageLogs()).map((l) => l.operationType), ['transcription']);
+    });
+
+    test('"No speech found" replaces an earlier failure for the same recording', () async {
+      await JobNotifications.transcriptFailed('r1', 'Quiet room');
+      await JobNotifications.transcriptNoSpeech('r1', 'Quiet room');
+      expect(posted[0]['id'], posted[1]['id']);
+      expect(posted[1]['recordingId'], 'r1');
+    });
+  });
+
+  group('recording opened as the first route', () {
+    Future<void> run(WidgetTester tester, Future<void> Function() body) async {
+      await loadAppFonts();
+      try {
+        await body();
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    }
+
+    testWidgets('cold start on /transcript/<id>: Home is underneath and Back lands on it', (tester) async {
+      // What flutter_foreground_task's notification `route` extra becomes on
+      // a cold start (FlutterActivity.getInitialRoute).
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = HoloRoutes.transcript('r1');
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        expect(find.byType(TranscriptViewerScreen), findsOneWidget);
+        expect(h.router.canPop(), isTrue, reason: 'nothing under the recording page');
+        // The same recording's job notification tapped right after.
+        openRecordingFromOutside(h.router, 'r1');
+        await h.settle(600);
+        expect(h.router.routerDelegate.currentConfiguration.matches.length, 2);
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1200);
+        expect(find.byType(TranscriptViewerScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(h.router.routerDelegate.currentConfiguration.uri.path, HoloRoutes.home);
+      });
+    });
+
+    testWidgets('cold start on /record: the recorder opens over Home and Back lands on Home', (tester) async {
+      // The recording notification's `notificationInitialRoute` on a cold start.
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = HoloRoutes.record;
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        expect(find.byType(RecordingScreen), findsOneWidget);
+        expect(h.router.canPop(), isTrue, reason: 'nothing under the recorder');
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1500);
+        expect(find.byType(RecordingScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(h.router.routerDelegate.currentConfiguration.uri.path, HoloRoutes.home);
+      });
+    });
+
+    testWidgets('in-app push from Home still adds only the recording page', (tester) async {
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        h.router.push(HoloRoutes.transcript('r1'));
+        await h.settle(1200);
+        expect(find.byType(TranscriptViewerScreen), findsOneWidget);
+        expect(h.router.routerDelegate.currentConfiguration.matches.length, 2);
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1200);
+        expect(find.byType(TranscriptViewerScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+      });
+    });
+
+    testWidgets('notification for the recording already on top: no second copy, one Back reaches Home', (tester) async {
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        h.router.push(HoloRoutes.transcript('r1'));
+        await h.settle(1200);
+        openRecordingFromOutside(h.router, 'r1');
+        await h.settle(1200);
+        expect(h.router.routerDelegate.currentConfiguration.matches.length, 2);
+        expect(find.byType(TranscriptViewerScreen), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1200);
+        expect(find.byType(TranscriptViewerScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+      });
+    });
+
+    testWidgets('notification for a different recording still pushes it', (tester) async {
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        h.router.push(HoloRoutes.transcript('r1'));
+        await h.settle(1200);
+        openRecordingFromOutside(h.router, 'r-lecture');
+        await h.settle(1200);
+        final config = h.router.routerDelegate.currentConfiguration;
+        expect(config.matches.length, 3);
+        expect(config.last.matchedLocation, HoloRoutes.transcript('r-lecture'));
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1200);
+        expect(h.router.routerDelegate.currentConfiguration.last.matchedLocation, HoloRoutes.transcript('r1'));
+      });
+    });
+  });
+}

@@ -1,0 +1,341 @@
+import 'package:vesper/core/config/api_provider.dart';
+
+/// The mascot drawn next to a model in menus, the summary by-line and the
+/// chat model chip. The more capable the model, the more formidable the
+/// creature. Custom models are
+/// matched by name pattern; anything unrecognised is the Blob.
+enum ModelCreature {
+  parrot(tier: 0, label: 'Parrot', role: 'transcription model'),
+  blob(tier: 0, label: 'Blob', role: 'custom model'),
+  hummingbird(tier: 1, label: 'Hummingbird', role: 'quick model'),
+  fox(tier: 2, label: 'Fox', role: 'everyday model'),
+  wolf(tier: 3, label: 'Wolf', role: 'powerful model'),
+  owl(tier: 3, label: 'Owl', role: 'reasoning model'),
+  dragon(tier: 4, label: 'Dragon', role: 'most capable model');
+
+  const ModelCreature({required this.tier, required this.label, required this.role});
+
+  /// 0–4. Tier 3 and up draw a thin ring around the badge.
+  final int tier;
+  final String label;
+  final String role;
+
+  /// Asset folder name under `assets/creatures/`.
+  String get assetName => name;
+
+  // First match wins, matched case-insensitively against "<id> <display name>".
+  static final List<(RegExp, ModelCreature)> _rules = [
+    (RegExp(r'transcri|whisper|\basr\b|speech|voice|audio'), ModelCreature.parrot),
+    (RegExp(r'deepseek|\br1\b'), ModelCreature.owl),
+    (RegExp(r'flash-lite|flash lite'), ModelCreature.hummingbird),
+    (RegExp(r'fable|astra'), ModelCreature.dragon),
+    (RegExp(r'opus|\bsol\b|\bpro\b|\blarge\b|argon'), ModelCreature.wolf),
+    (RegExp(r'sonnet|terra|\bflash\b|maverick'), ModelCreature.fox),
+    (RegExp(r'haiku|luna|\bmini\b|\bsmall\b|\bnano\b|\blite\b'), ModelCreature.hummingbird),
+  ];
+
+  /// Creature for a model id + display name, by pattern (used for custom
+  /// models; built-ins carry an explicit [AIModel.creature]).
+  static ModelCreature forName(String idAndName) {
+    final haystack = idAndName.toLowerCase();
+    for (final (pattern, creature) in _rules) {
+      if (pattern.hasMatch(haystack)) return creature;
+    }
+    return ModelCreature.blob;
+  }
+
+  static ModelCreature forModel(AIModel model) =>
+      model.creature ?? forName('${model.id} ${model.displayName}');
+}
+
+class AIModel {
+  final String id;
+  final String displayName;
+  final String provider;
+
+  /// One-line strength shown under the name in model menus, e.g.
+  /// "Fastest · great for tags". Null for custom models (callers show a
+  /// generic "Your Bedrock model").
+  final String? strength;
+
+  /// Explicit creature for built-in models; custom models leave this null
+  /// and are matched by name pattern through [ModelCreature.forModel].
+  final ModelCreature? creature;
+
+  const AIModel({
+    required this.id,
+    required this.displayName,
+    required this.provider,
+    this.strength,
+    this.creature,
+  });
+
+  /// Capability tier 0–4, from the creature.
+  int get tier => ModelCreature.forModel(this).tier;
+
+  /// Strength line with the custom-model fallback applied.
+  /// Custom models: "Your Bedrock model" (short name, as the design).
+  String get strengthLabel => strength ?? 'Your ${apiProvider.label} model';
+
+  /// Provider as users see it in menus ("Google Gemini", "AWS Bedrock").
+  String get providerLabel => ApiProvider.fromId(provider)?.longLabel ?? provider;
+
+  /// The provider whose key this model needs.
+  ApiProvider get apiProvider => ApiProvider.fromId(provider) ?? ApiProvider.openai;
+
+  // Identity is the model id: dropdowns compare their selected value against
+  // the items list, and the merged built-in + custom list is rebuilt as new
+  // instances, so reference equality would break selection.
+  @override
+  bool operator ==(Object other) => other is AIModel && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+class AppConstants {
+  AppConstants._();
+
+  static const List<AIModel> availableModels = [
+    AIModel(
+      id: 'gpt-6-astra',
+      displayName: 'GPT-6 Astra',
+      provider: 'openai',
+      strength: 'Deepest reasoning · tricky questions',
+      creature: ModelCreature.dragon,
+    ),
+    AIModel(
+      id: 'gpt-6.1-sol',
+      displayName: 'GPT-6.1 Sol',
+      provider: 'openai',
+      strength: 'Best for long meetings',
+      creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: 'gpt-6.1-terra',
+      displayName: 'GPT-6.1 Terra',
+      provider: 'openai',
+      strength: 'Balanced · everyday summaries',
+      creature: ModelCreature.fox,
+    ),
+    AIModel(
+      id: 'gpt-6-luna',
+      displayName: 'GPT-6 Luna',
+      provider: 'openai',
+      strength: 'Fastest · great for tags',
+      creature: ModelCreature.hummingbird,
+    ),
+    AIModel(
+      id: anthropicFable,
+      displayName: 'Claude Fable 5.1',
+      provider: 'anthropic',
+      strength: 'Deepest reasoning · most careful',
+      creature: ModelCreature.dragon,
+    ),
+    AIModel(
+      id: anthropicOpus,
+      displayName: 'Claude Opus 5.5',
+      provider: 'anthropic',
+      strength: 'Best for long meetings',
+      creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: anthropicSonnet,
+      displayName: 'Claude Sonnet 5.5',
+      provider: 'anthropic',
+      strength: 'Balanced · great at chat',
+      creature: ModelCreature.fox,
+    ),
+    AIModel(
+      id: anthropicHaiku,
+      displayName: 'Claude Haiku 5.5',
+      provider: 'anthropic',
+      strength: 'Fastest · great for tags',
+      creature: ModelCreature.hummingbird,
+    ),
+    AIModel(
+      id: geminiPro,
+      displayName: 'Gemini 4 Argon',
+      provider: 'gemini',
+      strength: 'Strongest Gemini · long meetings',
+      creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: geminiFlash,
+      displayName: 'Gemini 3.8 Flash',
+      provider: 'gemini',
+      strength: 'Fast and low cost · everyday',
+      creature: ModelCreature.fox,
+    ),
+    AIModel(
+      id: geminiFlashLite,
+      displayName: 'Gemini 3.5 Flash-Lite',
+      provider: 'gemini',
+      strength: 'Cheapest · great for tags',
+      creature: ModelCreature.hummingbird,
+    ),
+    AIModel(
+      id: openRouterMistralLarge,
+      displayName: 'Mistral Large 4',
+      provider: 'openrouter',
+      strength: 'Strong all-rounder · long meetings',
+      creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: openRouterDeepSeek,
+      displayName: 'DeepSeek V4.1 Flash',
+      provider: 'openrouter',
+      strength: 'Cheapest · careful reasoning',
+      creature: ModelCreature.owl,
+    ),
+    AIModel(
+      id: openRouterLlama,
+      displayName: 'Llama 4 Maverick',
+      provider: 'openrouter',
+      strength: 'Balanced · everyday summaries',
+      creature: ModelCreature.fox,
+    ),
+    AIModel(
+      id: 'global.anthropic.claude-fable-5-1',
+      displayName: 'Claude Fable 5.1',
+      provider: 'bedrock',
+      strength: 'Deepest reasoning · most careful',
+      creature: ModelCreature.dragon,
+    ),
+    AIModel(
+      id: 'global.anthropic.claude-opus-5-5',
+      displayName: 'Claude Opus 5.5',
+      provider: 'bedrock',
+      strength: 'Best for long meetings',
+      creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: 'global.anthropic.claude-sonnet-5-5',
+      displayName: 'Claude Sonnet 5.5',
+      provider: 'bedrock',
+      strength: 'Balanced · great at chat',
+      creature: ModelCreature.fox,
+    ),
+    AIModel(
+      id: 'global.anthropic.claude-haiku-5-5',
+      displayName: 'Claude Haiku 5.5',
+      provider: 'bedrock',
+      strength: 'Fastest · great for tags',
+      creature: ModelCreature.hummingbird,
+    ),
+  ];
+
+  // Google Gemini API model ids (REST `models/<id>`), the current stable
+  // generation. Verified 2026-11-07 on aistudio.google.com/docs/models and
+  // /docs/pricing: Gemini 4 Argon is the flagship (the design's "3.1 Pro"
+  // is a preview superseded by it), 3.8 Flash the current Flash, 3.5
+  // Flash-Lite the current Flash-Lite.
+  static const String geminiPro = 'gemini-4-argon';
+  static const String geminiFlash = 'gemini-3.8-flash';
+  static const String geminiFlashLite = 'gemini-3.5-flash-lite';
+
+  // OpenRouter ids are `maker/model`; prices are OpenRouter's. Verified
+  // 2026-11-07 against GET openrouter.ai/api/v1/models (the design's
+  // "Mistral Large 3" / "DeepSeek V4" / "Llama 5 Maverick" → the latest
+  // listed: Large 4, V4.1 Flash, Llama 4 Maverick).
+  static const String openRouterMistralLarge = 'mistralai/mistral-large-4-0';
+  static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash';
+  static const String openRouterLlama = 'meta-llama/llama-4-maverick';
+
+  // Anthropic (Claude API direct) ids: bare, no `global.` prefix and no
+  // date suffix. Verified 2026-11-07 against Anthropic's model list.
+  static const String anthropicFable = 'claude-fable-5-1';
+  static const String anthropicOpus = 'claude-opus-5-5';
+  static const String anthropicSonnet = 'claude-sonnet-5-5';
+  static const String anthropicHaiku = 'claude-haiku-5-5';
+
+  /// Models a Claude server-side fallback can answer with. Named (and priced
+  /// in `ApiPricing.anthropicPricing`) only so a rescued request's usage row
+  /// reads properly; never offered in a picker, so not in [availableModels].
+  static const List<AIModel> anthropicFallbackModels = [
+    AIModel(id: 'claude-opus-5', displayName: 'Claude Opus 5', provider: 'anthropic'),
+    AIModel(id: 'claude-opus-4-8', displayName: 'Claude Opus 4.8', provider: 'anthropic'),
+    AIModel(id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', provider: 'anthropic'),
+  ];
+
+  static const String defaultChatModel = 'gpt-6-luna';
+  static const String defaultSummaryModel = 'gpt-6-luna';
+  static const String defaultTagModel = 'gpt-6-luna';
+
+  /// Default text model (chat + summaries) when [p] is the provider picked
+  /// for "Summaries, chat and tags": the cheapest tier everywhere (D-S11:
+  /// Luna / Haiku). Non-text providers fall back to OpenAI's.
+  static String defaultTextModelFor(ApiProvider p) => switch (p) {
+        ApiProvider.anthropic => anthropicHaiku,
+        ApiProvider.gemini => geminiFlashLite,
+        ApiProvider.openrouter => openRouterDeepSeek,
+        ApiProvider.bedrock => 'global.anthropic.claude-haiku-5-5',
+        ApiProvider.openai || ApiProvider.meta => defaultChatModel,
+      };
+
+  /// Default tag model for [p]; the same cheapest tier.
+  static String defaultTagModelFor(ApiProvider p) => defaultTextModelFor(p);
+
+  /// Default speech-to-text model when [p] is the provider picked for "Turn
+  /// speech into text". Non-speech providers fall back to OpenAI's.
+  static String defaultTranscriptionModelFor(ApiProvider p) => switch (p) {
+        ApiProvider.gemini => transcriptionModelGemini,
+        ApiProvider.meta => transcriptionModelMuse,
+        ApiProvider.openai ||
+        ApiProvider.anthropic ||
+        ApiProvider.openrouter ||
+        ApiProvider.bedrock =>
+          defaultTranscriptionModel,
+      };
+
+  /// Replacement for a stored model id that is no longer built-in, e.g. a
+  /// default saved before a model-list upgrade. Callers must first check that
+  /// [id] is neither built-in nor a custom model — this assumes it is stale.
+  static String replacementModelId(String id, String fallback) {
+    if (id == 'gpt-5.6-terra') return 'gpt-6.1-terra';
+    if (id.startsWith('global.anthropic.claude-opus-')) return 'global.anthropic.claude-opus-5-5';
+    if (id.startsWith('global.anthropic.claude-sonnet-')) return 'global.anthropic.claude-sonnet-5-5';
+    // gpt-5.6-luna, gpt-5-nano, gpt-5.4*, gpt-4o* and anything unknown.
+    return fallback;
+  }
+
+  // Transcription models (OpenAI). The diarized variant is what the app uses
+  // by default; the plain variant is the fallback when diarization is off.
+  // gpt-4o-transcribe-diarize is deprecated (shutdown 2027-02-26), but its
+  // successor gpt-transcribe has no documented diarization, so it stays.
+  static const String transcriptionModel = 'gpt-4o-transcribe';
+  static const String transcriptionModelDiarize = 'gpt-4o-transcribe-diarize';
+  static const String transcriptionModelMuse = 'muse-voice-transcribe-1.0';
+
+  /// Google's dedicated speech-to-text model (Interactions API only):
+  /// automatic language detection, speaker diarization, word timestamps.
+  static const String transcriptionModelGemini = 'gemini-3.5-transcribe';
+
+  // Selectable transcription backends. `transcriptionModel` is not offered —
+  // it is only the internal fallback when diarization is off.
+  static const List<AIModel> transcriptionModels = [
+    AIModel(
+      id: transcriptionModelDiarize,
+      displayName: 'GPT-4o Transcribe',
+      provider: 'openai',
+      strength: 'Most accurate · names who spoke',
+      creature: ModelCreature.parrot,
+    ),
+    AIModel(
+      id: transcriptionModelGemini,
+      displayName: 'Gemini 3.5 Transcribe',
+      provider: 'gemini',
+      strength: 'Low cost · names who spoke',
+      creature: ModelCreature.parrot,
+    ),
+    AIModel(
+      id: transcriptionModelMuse,
+      displayName: 'Muse Voice Transcribe 1.0',
+      provider: 'meta',
+      strength: 'Cheapest · quick drafts',
+      creature: ModelCreature.parrot,
+    ),
+  ];
+
+  static const String defaultTranscriptionModel = transcriptionModelDiarize;
+}

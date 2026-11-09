@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_widget_title">holo</string>
+    <string name="widget_record_name">Quick Record</string>
+    <string name="widget_record_description">Start or stop recording with one tap</string>
+    <string name="widget_recent_name">Recent Recordings</string>
+    <string name="widget_recent_description">View your recent recordings</string>
+</resources>

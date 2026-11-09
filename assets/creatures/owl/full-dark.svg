@@ -1,0 +1,42 @@
+<svg viewBox="0 0 48 48" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="owl-bg" cx="35%" cy="28%" r="80%">
+<stop offset="0" stop-color="#3C414F"/>
+<stop offset="1" stop-color="#54565E"/>
+</radialGradient>
+<linearGradient id="owl-b" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#F0E2C9"/>
+<stop offset="1" stop-color="#E9D6B2"/>
+</linearGradient>
+<radialGradient id="owl-e" cx="40%" cy="35%" r="70%">
+<stop offset="0" stop-color="#FFEECC"/>
+<stop offset="1" stop-color="#FFBC7E"/>
+</radialGradient>
+<radialGradient id="owl-h" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="#FF926D" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#FF926D" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="24" cy="24" r="24" fill="url(#owl-bg)"/>
+<circle cx="24" cy="24" r="23.25" fill="none" stroke-width="1.5" stroke="#E9D7B173"/>
+<g>
+<path d="M12.5 15 L10 4.5 L19 11.5 Z M35.5 15 L38 4.5 L29 11.5 Z" fill="#968971"/>
+<g>
+<path fill="url(#owl-b)" d="M24 8.5 C34 8.5 39.5 15.5 39.5 26 C39.5 37 33 44.5 24 44.5 C15 44.5 8.5 37 8.5 26 C8.5 15.5 14 8.5 24 8.5 Z"/>
+<path d="M8.9 29 C10.5 36 13.6 40 17 41.6 C14.6 37.6 13.4 33.4 13.4 28.6 Z M39.1 29 C37.5 36 34.4 40 31 41.6 C33.4 37.6 34.6 33.4 34.6 28.6 Z" fill="#968971"/>
+<path d="M24 28 C29 28 32.4 32.6 32.4 37.4 C30.4 41 27.4 42.8 24 42.8 C20.6 42.8 17.6 41 15.6 37.4 C15.6 32.6 19 28 24 28 Z" fill="#FDFCF9"/>
+<path d="M20 34 L21.5 35.4 L23 34 M25 34 L26.5 35.4 L28 34 M22.5 38 L24 39.4 L25.5 38" fill="none" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round" stroke="#968971"/>
+<circle cx="18" cy="22" r="7.2" fill="#FCF9F4"/>
+<circle cx="30" cy="22" r="7.2" fill="#FCF9F4"/>
+<g>
+<circle fill="url(#owl-e)" cx="18" cy="22" r="4.6"/>
+<circle fill="url(#owl-e)" cx="30" cy="22" r="4.6"/>
+<circle cx="18.4" cy="22.3" r="2.5" fill="#0B0906"/>
+<circle cx="29.6" cy="22.3" r="2.5" fill="#0B0906"/>
+<circle cx="19.4" cy="21.1" r=".95" fill="#FFFFFF"/>
+<circle cx="30.6" cy="21.1" r=".95" fill="#FFFFFF"/>
+</g>
+<path d="M22.2 26.6 C22.2 25.6 25.8 25.6 25.8 26.6 L24 30.4 Z" fill="#FFAA76"/>
+</g>
+</g>
+</svg>

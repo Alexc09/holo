@@ -1,0 +1,357 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vesper/core/database/app_database.dart';
+import 'package:vesper/core/router/holo_routes.dart';
+import 'package:vesper/core/services/device_storage.dart';
+import 'package:vesper/core/theme/app_theme.dart';
+import 'package:vesper/core/theme/holo_tokens.dart';
+import 'package:vesper/core/widgets/glass_toasts.dart';
+import 'package:vesper/features/home/providers/recordings_provider.dart';
+import 'package:vesper/features/recording/providers/recorder_sheet_provider.dart';
+import 'package:vesper/features/recording/screens/open_recorder.dart';
+import 'package:vesper/features/recording/screens/recording_screen.dart';
+import 'package:vesper/features/recording/services/audio_recorder_service.dart';
+import 'package:vesper/features/recording/services/headless_recording_controller.dart';
+import 'package:vesper/features/recording/widgets/recorder_format.dart';
+import 'package:vesper/features/recording/widgets/recorder_ghost.dart';
+import 'package:vesper/features/widgets/services/widget_data_service.dart';
+
+/// The real controller's state machine without the microphone, files or the
+/// foreground service.
+class _FakeRecorder extends HeadlessRecordingController {
+  _FakeRecorder(AppDatabase db) : super(AudioRecorderService(), db, WidgetDataService(db));
+
+  int stops = 0, cancels = 0, toggles = 0, starts = 0;
+  String? lastStartTitle;
+
+  void seed(HeadlessRecordingState s) => state = s;
+
+  @override
+  Future<bool> startRecording({String? title, String folder = 'Default'}) async {
+    starts++;
+    lastStartTitle = title;
+    state = HeadlessRecordingState(status: HeadlessRecordingStatus.recording, title: title ?? 'x', folder: folder);
+    return true;
+  }
+
+  @override
+  Future<void> togglePause() async {
+    toggles++;
+    state = state.copyWith(status: state.isPaused ? HeadlessRecordingStatus.recording : HeadlessRecordingStatus.paused);
+  }
+
+  @override
+  Future<String?> stopRecording() async {
+    stops++;
+    state = const HeadlessRecordingState();
+    return 'rec-1';
+  }
+
+  @override
+  Future<void> cancelRecording() async {
+    cancels++;
+    state = const HeadlessRecordingState();
+  }
+}
+
+const _running = HeadlessRecordingState(
+  status: HeadlessRecordingStatus.recording,
+  elapsed: Duration(seconds: 65),
+  title: 'Team sync',
+  folder: 'Work',
+);
+
+class _Harness {
+  _Harness(this.container, this.recorder);
+  final ProviderContainer container;
+  final _FakeRecorder recorder;
+  bool get sheetOpen => container.read(recorderSheetOpenProvider);
+}
+
+Future<_Harness> _pump(WidgetTester tester, {HeadlessRecordingState seed = _running}) async {
+  tester.view.physicalSize = const Size(412, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  final recorder = _FakeRecorder(db)..seed(seed);
+  final container = ProviderContainer(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      headlessRecordingProvider.overrideWith((ref) => recorder),
+      deviceStorageProvider.overrideWith((ref) async => null),
+    ],
+  );
+  addTearDown(container.dispose);
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => Scaffold(
+          body: Center(
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openRecorderSheet(context, origin: context),
+                child: const Text('Record'),
+              ),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: HoloRoutes.record,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          opaque: false,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          transitionsBuilder: (_, _, _, child) => child,
+          child: RecordingScreen(launch: state.extra is RecorderLaunch ? state.extra! as RecorderLaunch : null),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(theme: AppTheme.fromMode(HoloThemeId.pastel), routerConfig: router),
+    ),
+  );
+  return _Harness(container, recorder);
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.text('Record'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('recorder text', () {
+    test('timer face shows hours only from an hour on', () {
+      expect(recorderClock(Duration.zero), '00:00');
+      expect(recorderClock(const Duration(minutes: 4, seconds: 12)), '04:12');
+      expect(recorderClock(const Duration(hours: 1, minutes: 4, seconds: 22)), '1:04:22');
+      expect(recorderClock(const Duration(hours: 12, seconds: 5)), '12:00:05');
+      expect(recorderClock(const Duration(seconds: -3)), '00:00');
+    });
+
+    test('spoken timer and discard length', () {
+      expect(recorderSpokenClock(const Duration(minutes: 1, seconds: 1)), 'Elapsed 1 minute 1 second');
+      expect(
+        recorderSpokenClock(const Duration(hours: 2, minutes: 4, seconds: 12)),
+        'Elapsed 2 hours 4 minutes 12 seconds',
+      );
+      expect(recorderShortDuration(const Duration(seconds: 5)), '0:05');
+      expect(recorderShortDuration(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
+      expect(
+        recorderDiscardMessage(const Duration(minutes: 4, seconds: 12)),
+        "The 4:12 you just recorded will be deleted. This can’t be undone.",
+      );
+    });
+
+    test('default title follows the design', () {
+      expect(recorderDefaultTitle(DateTime(2026, 11, 7, 12)), 'Recording Nov 7, 12:00 PM');
+      expect(recorderDefaultTitle(DateTime(2026, 1, 30, 9, 5)), 'Recording Jan 30, 9:05 AM');
+    });
+
+    test('storage: block under 200 MB, warn up to 2 GB', () {
+      expect(recorderStorageVerdict(null), RecorderStorage.unknown);
+      expect(recorderStorageVerdict(120 * 1000 * 1000), RecorderStorage.blocked);
+      expect(recorderStorageVerdict(1600 * 1000 * 1000), RecorderStorage.low);
+      expect(recorderStorageVerdict(2 * 1000 * 1000 * 1000), RecorderStorage.low);
+      expect(recorderStorageVerdict(64 * 1000 * 1000 * 1000), RecorderStorage.ok);
+      expect(formatFreeSpace(120 * 1000 * 1000), '120 MB');
+      expect(formatFreeSpace(1600 * 1000 * 1000), '1.6 GB');
+      expect(formatFreeSpace(64 * 1000 * 1000 * 1000), '64 GB');
+      expect(recorderStatusText(paused: false), 'Keeps recording with the screen off.');
+      expect(recorderStatusText(paused: true, freeBytes: 1), 'Paused. Tap Resume to keep recording.');
+      expect(recorderStatusText(paused: false, freeBytes: 1600 * 1000 * 1000), 'Storage almost full · 1.6 GB left');
+    });
+
+    test('folders: Default first, then most recently used, then A→Z', () {
+      final f = orderRecorderFolders(
+        dbFolders: ['Work', 'Default', 'study', ''],
+        customFolders: ['Ideas', 'Work'],
+        lastUsed: {'Ideas': 5, 'Work': 9},
+        current: 'Lectures',
+      );
+      expect(f, ['Default', 'Work', 'Ideas', 'Lectures', 'study']);
+    });
+
+    test('folder_last_used survives bad data', () {
+      expect(parseFolderLastUsed('not json'), isEmpty);
+      expect(parseFolderLastUsed('{"Work": 3, "x": "y"}'), {'Work': 3});
+      expect(parseFolderLastUsed(bumpFolderLastUsed('{"Work": 3}', 'Study', 7)), {'Work': 3, 'Study': 7});
+    });
+
+    test('ghost: opaque until 32 %, gone by 75 %; closing fades as it lands', () {
+      expect(RecorderGhost.opacityAt(0.3, closing: false), 1);
+      expect(RecorderGhost.opacityAt(1, closing: false), 0);
+      expect(RecorderGhost.opacityAt(0.535, closing: false), closeTo(0.5, 1e-9));
+      expect(RecorderGhost.opacityAt(0, closing: true), 1);
+      expect(RecorderGhost.opacityAt(1, closing: true), 0);
+    });
+  });
+
+  group('recorder sheet', () {
+    testWidgets('attaches to a running recording and shows its state', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      expect(find.byType(RecordingScreen), findsOneWidget);
+      expect(h.sheetOpen, isTrue);
+      expect(h.recorder.starts, 0, reason: 'a running recording is attached, not restarted');
+      expect(find.text('RECORDING'), findsOneWidget);
+      expect(find.text('Team sync'), findsOneWidget);
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.text('Keeps recording with the screen off.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Elapsed 1 minute 5 seconds'), findsOneWidget);
+    });
+
+    testWidgets('pause toggles the controller and the labels', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await tester.tap(find.text('Pause'));
+      await tester.pumpAndSettle();
+      expect(h.recorder.toggles, 1);
+      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+      expect(find.text('Paused. Tap Resume to keep recording.'), findsOneWidget);
+    });
+
+    testWidgets('discard asks first; keeping it changes nothing', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this recording?'), findsOneWidget);
+      expect(find.text("The 1:05 you just recorded will be deleted. This can’t be undone."), findsOneWidget);
+      await tester.tap(find.text('Keep recording'));
+      await tester.pumpAndSettle();
+      expect(h.recorder.cancels, 0);
+      expect(find.byType(RecordingScreen), findsOneWidget);
+
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(GestureDetector, 'Discard').last);
+      await tester.pumpAndSettle();
+      expect(h.recorder.cancels, 1);
+      expect(find.byType(RecordingScreen), findsNothing);
+      expect(h.sheetOpen, isFalse);
+      expect(h.container.read(glassToastsProvider).toasts.first.message, 'Recording discarded');
+    });
+
+    testWidgets('stop saves, closes and confirms with a toast', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await tester.tap(find.text('Stop & save'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(h.recorder.stops, 1);
+      expect(find.byType(RecordingScreen), findsNothing);
+      expect(h.sheetOpen, isFalse);
+      expect(h.container.read(recorderFinishingProvider), isFalse);
+      final toast = h.container.read(glassToastsProvider).toasts.first;
+      expect(toast.message, 'Saved to Work');
+      final prefs = await SharedPreferences.getInstance();
+      expect(parseFolderLastUsed(prefs.getString('folder_last_used')).keys, contains('Work'));
+    });
+
+    testWidgets('with room, the state and folder chips share one line', (tester) async {
+      // The test font draws every glyph 1 em wide, so give it a wider phone.
+      await _pump(tester);
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(
+        tester.getRect(find.bySemanticsLabel(RegExp('^Save to folder'))).center.dy,
+        closeTo(tester.getRect(find.text('RECORDING')).center.dy, 2),
+      );
+    });
+
+    testWidgets('the folder chip moves the recording to another folder', (tester) async {
+      final h = await _pump(tester);
+      SharedPreferences.setMockInitialValues({'custom_folders': ['Ideas']});
+      await _open(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Save to folder')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ideas').last);
+      await tester.pumpAndSettle();
+      expect(h.recorder.state.folder, 'Ideas');
+      expect(find.byType(RecordingScreen), findsOneWidget, reason: 'picking a folder keeps the sheet open');
+    });
+
+    testWidgets('back at the half sheet collapses to the bar; the recording keeps going', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsNothing);
+      expect(h.recorder.stops + h.recorder.cancels, 0);
+      expect(h.container.read(recorderBarVisibleProvider), isTrue);
+    });
+
+    testWidgets('back at full height shrinks to half first', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+      await tester.tap(find.bySemanticsLabel('Expand recorder to full screen'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Shrink recorder'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsOneWidget);
+      expect(find.bySemanticsLabel('Expand recorder to full screen'), findsOneWidget);
+    });
+
+    testWidgets('worst case: long names, 12 h, small screen, largest font', (tester) async {
+      final h = await _pump(
+        tester,
+        seed: const HeadlessRecordingState(
+          status: HeadlessRecordingStatus.paused,
+          elapsed: Duration(hours: 12, minutes: 34, seconds: 56),
+          title: 'Quarterly planning with Aleksandra Wiśniewska-Kowalczyk and the Northwind Industries leadership team',
+          folder: 'Northwind Industries Holdings — leadership offsite 2026 (Kraków)',
+        ),
+      );
+      tester.view.physicalSize = const Size(360, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel('Elapsed 12 hours 34 minutes 56 seconds'), findsOneWidget);
+      // Text follows the system size (no cap): the 12 dp caption is at 2×.
+      expect(tester.getSize(find.text('PAUSED')).height, greaterThanOrEqualTo(24));
+      // No room beside the state chip: the folder chip moves to its own line.
+      expect(
+        tester.getRect(find.bySemanticsLabel(RegExp('^Save to folder'))).top,
+        greaterThan(tester.getRect(find.text('PAUSED')).bottom),
+      );
+      // Every control is still on screen at the half sheet.
+      for (final label in ['Discard', 'Resume', 'Stop & save']) {
+        final r = tester.getRect(find.text(label));
+        expect(r.bottom, lessThanOrEqualTo(640), reason: label);
+      }
+      await tester.tap(find.bySemanticsLabel('Expand recorder to full screen'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(h.recorder.toggles, 0);
+    });
+
+    testWidgets('a stop from the notification closes the open sheet', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      h.recorder.seed(const HeadlessRecordingState()); // notification "Delete"
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsNothing);
+      expect(h.sheetOpen, isFalse);
+      expect(h.container.read(glassToastsProvider).toasts.first.message, 'Recording deleted');
+    });
+  });
+}

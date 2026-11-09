@@ -1,0 +1,215 @@
+// Settings › Models & defaults: the notification banner (re-checked on
+// resume, v1), SPEECH TO TEXT, SUMMARIES CHAT & TAGS (C3 model menus; hold a
+// row for its price), AUTOMATION switches and SPEED (Parallel chunks 1–15).
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../../core/config/pref_keys.dart';
+import '../../../core/router/holo_routes.dart';
+import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/constants.dart';
+import '../../../core/widgets/glass_toasts.dart';
+import '../../../core/widgets/holo_icon.dart';
+import '../../../core/widgets/number_slider.dart';
+import '../../../core/widgets/rich_select.dart';
+import '../providers/settings_provider.dart';
+import '../widgets/data_use_disclosure.dart';
+import '../widgets/settings_kit.dart';
+import 'settings_screen.dart';
+
+class ModelsPage extends ConsumerStatefulWidget {
+  const ModelsPage({super.key});
+
+  @override
+  ConsumerState<ModelsPage> createState() => _ModelsPageState();
+}
+
+class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObserver {
+  // Assume granted until checked, so the banner never flashes in.
+  bool _notifGranted = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkNotifications();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkNotifications();
+  }
+
+  Future<void> _checkNotifications() async {
+    final status = await Permission.notification.status;
+    if (mounted) setState(() => _notifGranted = status.isGranted);
+  }
+
+  Future<void> _allowNotifications() async {
+    final current = await Permission.notification.status;
+    if (current.isPermanentlyDenied) {
+      await openAppSettings();
+      return;
+    }
+    final status = await Permission.notification.request();
+    if (!mounted) return;
+    setState(() => _notifGranted = status.isGranted);
+    if (status.isGranted) {
+      showHoloToast(
+        context,
+        'Notifications allowed',
+        kind: ToastKind.success,
+        sub: 'holo will tell you when a transcript or summary is ready',
+      );
+    }
+  }
+
+  void _modelSaved(AIModel m) =>
+      showHoloToast(context, 'Model saved', kind: ToastKind.success, sub: '${m.displayName} · ${m.providerLabel}');
+
+  Future<void> _toggleAutoTranscribe(bool on, SettingsState s) async {
+    final n = ref.read(settingsProvider.notifier);
+    if (!on) {
+      if (s.autoTranscribe) await n.toggleAutoTranscribe();
+      return;
+    }
+    // Turning it on uploads every new recording by itself: ask every time.
+    final agreed = await showDataUseDisclosure(context, agreeLabel: 'Agree & turn on');
+    if (!agreed || !mounted) return;
+    final now = ref.read(settingsProvider).valueOrNull;
+    if (now != null && !now.autoTranscribe) await n.toggleAutoTranscribe();
+    if (!mounted) return;
+    showHoloToast(
+      context,
+      'Auto-transcribe is on',
+      kind: ToastKind.success,
+      sub: 'New recordings are transcribed when you stop',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final s = ref.watch(settingsProvider).valueOrNull ?? const SettingsState();
+    final n = ref.read(settingsProvider.notifier);
+    AIModel byId(String id) => AIModel(id: id, displayName: '', provider: '');
+
+    Widget picker(String label, String id, ValueChanged<AIModel> onPick, {List<AIModel>? models}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FieldLabel(label),
+            ModelSelect(
+              value: byId(id),
+              models: models,
+              title: '$label model',
+              semanticLabel: '$label model',
+              onChanged: (m) {
+                if (m.id == id) return;
+                onPick(m);
+                _modelSaved(m);
+              },
+            ),
+          ],
+        );
+
+    return SettingsSubPageScaffold(
+      page: SettingsPage.models,
+      children: [
+        if (!_notifGranted)
+          SettingsBanner(
+            icon: HoloIcons.bell,
+            title: 'Allow notifications',
+            body: 'holo uses a notification to keep recording and transcribing when the screen is off.',
+            action: HoloButton(
+              label: 'Allow',
+              kind: HoloButtonKind.tonal,
+              minHeight: HoloSpace.touchTargetMin,
+              onTap: _allowNotifications,
+            ),
+          ),
+        const GroupLabel('Speech to text'),
+        SettingsPanel(
+          bottom: HoloSpace.s5,
+          child: picker(
+            'Transcription',
+            s.defaultTranscriptionModel,
+            (m) => n.setTranscriptionModel(m.id),
+            models: AppConstants.transcriptionModels,
+          ),
+        ),
+        const GroupLabel('Summaries, chat & tags'),
+        SettingsPanel(
+          bottom: HoloSpace.s5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              picker('Summaries', s.defaultSummaryModel, (m) => n.saveModel(PrefKeys.defaultSummaryModel, m.id)),
+              const SizedBox(height: HoloSpace.s5),
+              picker('Chat', s.defaultChatModel, (m) => n.saveModel(PrefKeys.defaultChatModel, m.id)),
+              const SizedBox(height: HoloSpace.s5),
+              picker('Tagging', s.defaultTagModel, (m) => n.saveTagModel(m.id)),
+            ],
+          ),
+        ),
+        const GroupLabel('Automation'),
+        SettingsGroup(
+          children: [
+            SwitchRow(
+              label: 'Auto-transcribe after recording',
+              help: 'Sends new audio to your transcription provider as soon as you stop.',
+              value: s.autoTranscribe,
+              onChanged: (v) => unawaited(_toggleAutoTranscribe(v, s)),
+            ),
+            SwitchRow(
+              label: 'Auto-summarize after transcription',
+              help: 'Writes a summary with your default summary model.',
+              value: s.autoSummary,
+              onChanged: (v) => n.setAutoSummary(v),
+            ),
+            SwitchRow(
+              label: 'Auto-tag after transcription',
+              help: 'Adds up to 5 tags using your tagging model.',
+              value: s.autoTag,
+              onChanged: (_) => n.toggleAutoTag(),
+            ),
+          ],
+        ),
+        const GroupLabel('Speed'),
+        SettingsPanel(
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Parallel chunks', style: h.textStyles.body.copyWith(fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(
+                  'Long recordings are split and sent at the same time. More is faster, but some providers '
+                  'limit requests. Muse Voice Transcribe caps at 6.',
+                  style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
+                ),
+                const SizedBox(height: HoloSpace.s4),
+                NumberSlider(
+                  value: s.maxConcurrentChunks.clamp(1, 15),
+                  min: 1,
+                  max: 15,
+                  onChanged: (v) => n.setMaxConcurrentChunks(v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

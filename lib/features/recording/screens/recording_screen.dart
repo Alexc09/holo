@@ -1,0 +1,678 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/config/pref_keys.dart';
+import '../../../core/motion/motion.dart';
+import '../../../core/router/holo_routes.dart';
+import '../../../core/services/device_storage.dart';
+import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle;
+import '../../../core/widgets/glass_toasts.dart';
+import '../../../core/widgets/holo_icon.dart';
+import '../../../core/widgets/orb_ring_painter.dart';
+import '../../../core/widgets/rolling_ticker.dart';
+import '../../../core/widgets/spring_sheet.dart';
+import '../../../core/widgets/toast_host.dart';
+import '../../home/providers/recordings_provider.dart';
+import '../../home/widgets/record_dock.dart' show RecordPillFace;
+import '../../transcription/services/background_transcription_manager.dart';
+import '../providers/recorder_sheet_provider.dart';
+import '../providers/recording_provider.dart';
+import '../services/headless_recording_controller.dart';
+import '../widgets/recorder_controls.dart';
+import '../widgets/recorder_format.dart';
+import '../widgets/recorder_ghost.dart';
+import '../widgets/recorder_header.dart';
+import '../widgets/recorder_orb.dart';
+import '../widgets/recorder_title_field.dart';
+import 'open_recorder.dart';
+
+/// The recorder: a spring sheet over Home. It is
+/// only a view: `headlessRecordingProvider` owns the recording, so the
+/// home-screen widget and the notification keep working with the sheet open
+/// or closed.
+///
+/// Opened through [openRecorderSheet] (Record pill / slim bar) or by the
+/// notification tap pushing `/record` directly. Pops with null: Stop saves,
+/// starts auto-transcription (v1 rule: only when the pref is on) and shows the
+/// "Saved to …" toast itself.
+class RecordingScreen extends ConsumerStatefulWidget {
+  const RecordingScreen({super.key, this.launch});
+
+  final RecorderLaunch? launch;
+
+  @override
+  ConsumerState<RecordingScreen> createState() => _RecordingScreenState();
+}
+
+/// Half sheet = 70 % of the screen.
+const double _halfDetent = 0.7;
+
+class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerProviderStateMixin {
+  final SpringSheetController _sheet = SpringSheetController();
+  late final RecorderLevel _level = RecorderLevel(vsync: this);
+  late final AnimationController _ghost = AnimationController(vsync: this, duration: RecorderGhost.openDuration);
+  late final StateController<bool> _openCtl;
+  late final ProviderContainer _container;
+
+  StreamSubscription<double>? _ampSub;
+  ProviderSubscription<HeadlessRecordingState>? _stateSub;
+
+  Rect? _ghostFrom;
+  Rect? _ghostTo;
+  bool _ghostClosing = false;
+  bool _ghostPrepared = false;
+
+  /// Opening from the Record pill: the ghost morphs pill → sheet while the
+  /// sheet (already at rest, no slide) fades in under it, then its content.
+  bool _morphIn = false;
+  Animation<double> _sheetReveal = kAlwaysCompleteAnimation;
+  Animation<double> _contentReveal = kAlwaysCompleteAnimation;
+
+  /// The sheet is bound to a running recording.
+  bool _started = false;
+
+  /// Stop / Discard / back / an outside stop is under way.
+  bool _closing = false;
+
+  /// The Discard dialog is up: its scrim replaces the sheet's (no double dim).
+  bool _confirming = false;
+
+  int _session = 0;
+  String _initialTitle = '';
+  List<String> _folders = const ['Default'];
+  final GlobalKey _bodyKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _openCtl = ref.read(recorderSheetOpenProvider.notifier);
+    _container = ProviderScope.containerOf(context, listen: false);
+    _ampSub = ref.read(audioRecorderServiceProvider).amplitudeStream.listen(_level.addSample);
+    _stateSub = ref.listenManual<HeadlessRecordingState>(headlessRecordingProvider, _onState);
+    // The notification tap pushes /record without the opener: flag it here
+    // too (outside the build phase).
+    scheduleMicrotask(() {
+      if (mounted && !_closing) _openCtl.state = true;
+    });
+    _loadFolders();
+    final current = ref.read(headlessRecordingProvider);
+    if (current.isActive) {
+      // Attach to a running recording (home-screen widget, collapsed sheet).
+      _started = true;
+      _initialTitle = current.title;
+      _session = 1;
+      _level.paused = current.isPaused;
+    } else {
+      _begin();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ghostPrepared) return;
+    _ghostPrepared = true;
+    final origin = widget.launch?.origin;
+    if (origin == null || context.reduceMotion) return;
+    final size = MediaQuery.sizeOf(context);
+    _ghostFrom = origin;
+    _ghostTo = Rect.fromLTWH(0, size.height * (1 - _halfDetent), size.width, size.height * _halfDetent);
+    _morphIn = true;
+    _sheetReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.sheetReveal);
+    _contentReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.contentReveal);
+    _ghost.duration = RecorderGhost.openDuration;
+    _ghost.forward(from: 0).whenComplete(() {
+      if (mounted && !_ghostClosing) setState(_endMorphIn);
+    });
+  }
+
+  /// The open morph is over (or cut short by a close): the sheet and its
+  /// content stay fully shown from here on.
+  void _endMorphIn() {
+    _sheetReveal = kAlwaysCompleteAnimation;
+    _contentReveal = kAlwaysCompleteAnimation;
+  }
+
+  @override
+  void dispose() {
+    _ampSub?.cancel();
+    _stateSub?.close();
+    _level.dispose();
+    _ghost.dispose();
+    _sheet.dispose();
+    final open = _openCtl;
+    // The whole ProviderScope may be going away with this route (app exit).
+    scheduleMicrotask(() {
+      if (open.mounted) open.state = false;
+    });
+    super.dispose();
+  }
+
+  // ── Recording lifecycle ─────────────────────────────────────────────────
+
+  /// Starts a new recording (never called with one running). Every
+  /// setState here comes after the first await, i.e. after initState.
+  Future<void> _begin() async {
+    // The title the recording will get, from the first frame.
+    final title = recorderDefaultTitle(DateTime.now());
+    _initialTitle = title;
+    if (!(widget.launch?.preflightDone ?? false)) {
+      if (!await recorderPreflight(context)) {
+        if (mounted) _leave(_Exit.drop);
+        return;
+      }
+      if (!mounted) return;
+    }
+    final ok = await startRecorderRecording(
+      _container,
+      GlassToasts.of(context),
+      folder: widget.launch?.folder,
+      title: title,
+    );
+    if (!mounted) return;
+    if (ok) {
+      _attach(ref.read(headlessRecordingProvider));
+    } else {
+      _leave(_Exit.drop);
+    }
+  }
+
+  void _attach(HeadlessRecordingState s) {
+    if (_closing) return;
+    _level.paused = s.isPaused;
+    setState(() {
+      _started = true;
+      _initialTitle = s.title;
+      _session++;
+    });
+    _loadFolders();
+  }
+
+  void _onState(HeadlessRecordingState? prev, HeadlessRecordingState next) {
+    _level.paused = next.isPaused;
+    if (_started && !_closing && prev != null && prev.isActive && !next.isActive) {
+      // Stopped or deleted from the notification or the home-screen widget.
+      _endedElsewhere(prev);
+    }
+  }
+
+  Future<void> _endedElsewhere(HeadlessRecordingState prev) async {
+    _closing = true;
+    final toasts = GlassToasts.of(context);
+    final router = GoRouter.of(context);
+    final now = DateTime.now();
+    final saved = await _container
+        .read(databaseProvider)
+        .getRecordingsBetween(now.subtract(const Duration(seconds: 30)), now.add(const Duration(seconds: 5)))
+        .then((rows) => rows.where((r) => r.title == prev.title).firstOrNull)
+        .catchError((Object _) => null);
+    if (mounted) await _leave(saved != null ? _Exit.sink : _Exit.drop);
+    if (saved != null) {
+      toasts.show(
+        'Saved to ${saved.folder}',
+        kind: ToastKind.success,
+        action: ToastAction('Open', () => router.push(HoloRoutes.transcript(saved.id))),
+      );
+    } else {
+      toasts.show('Recording deleted', kind: ToastKind.delete);
+    }
+  }
+
+  Future<void> _togglePause() async {
+    if (!_started || _closing) return;
+    await ref.read(headlessRecordingProvider.notifier).togglePause();
+  }
+
+  void _stop() {
+    if (!_started || _closing) return;
+    _closing = true;
+    final s = ref.read(headlessRecordingProvider);
+    final router = GoRouter.of(context);
+    final toasts = GlassToasts.of(context);
+    _container.read(recorderFinishingProvider.notifier).state = true;
+    unawaited(_save(router, toasts, s.folder));
+    _leave(_Exit.sink);
+  }
+
+  /// Runs past the sheet's life: only captured objects, no `ref`/`context`.
+  Future<void> _save(GoRouter router, GlassToasts toasts, String folder) async {
+    final container = _container;
+    final started = DateTime.now();
+    String? id;
+    Object? error;
+    try {
+      id = await container.read(headlessRecordingProvider.notifier).stopRecording();
+    } catch (e) {
+      error = e;
+    }
+    var transcribing = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      transcribing = id != null && (prefs.getBool(PrefKeys.autoTranscribe) ?? false);
+      if (id != null) {
+        await prefs.setString(
+          PrefKeys.folderLastUsed,
+          bumpFolderLastUsed(prefs.getString(PrefKeys.folderLastUsed), folder, DateTime.now().millisecondsSinceEpoch),
+        );
+      }
+    } catch (_) {}
+    container.invalidate(deviceStorageProvider);
+    if (transcribing) {
+      unawaited(container.read(backgroundTranscriptionProvider.notifier).startTranscription(id!));
+    }
+    // Cause, then effect: the toast starts when the ghost lands in the pill.
+    final wait = const Duration(milliseconds: 300) - DateTime.now().difference(started);
+    if (wait > Duration.zero) await Future<void>.delayed(wait);
+    container.read(recorderFinishingProvider.notifier).state = false;
+    if (id == null) {
+      toasts.show(
+        'Couldn’t save the recording',
+        kind: ToastKind.error,
+        sub: error == null ? 'Nothing was recorded.' : '$error',
+      );
+      return;
+    }
+    final savedId = id;
+    toasts.show(
+      recorderSavedMessage(folder, transcribing: transcribing),
+      kind: ToastKind.success,
+      action: ToastAction('Open', () => router.push(HoloRoutes.transcript(savedId))),
+    );
+  }
+
+  Future<void> _discard() async {
+    if (!_started || _closing) return;
+    final elapsed = ref.read(headlessRecordingProvider).elapsed;
+    // The dialog's scrim covers the whole screen, sheet included; the sheet's
+    // own scrim fades out meanwhile so Home is dimmed once, not twice (design).
+    setState(() => _confirming = true);
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Discard this recording?',
+      message: recorderDiscardMessage(elapsed),
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep recording',
+      destructive: true,
+      icon: HoloIcons.trash,
+    );
+    if (mounted) setState(() => _confirming = false);
+    if (!ok || !mounted || _closing) return;
+    _closing = true;
+    final container = _container;
+    final toasts = GlassToasts.of(context);
+    container.read(recorderFinishingProvider.notifier).state = true;
+    unawaited(
+      container.read(headlessRecordingProvider.notifier).cancelRecording().whenComplete(() {
+        container.read(recorderFinishingProvider.notifier).state = false;
+      }),
+    );
+    await _leave(_Exit.drop);
+    toasts.show('Recording discarded', kind: ToastKind.delete);
+  }
+
+  /// Android back at the half sheet: the recording keeps going and Home shows
+  /// the slim "Recording · Open" bar (D-H6 B). Never a discard prompt.
+  void _collapse() {
+    if (_closing) return;
+    _closing = true;
+    _leave(_Exit.drop);
+  }
+
+  /// Plays the exit, then pops. Sink = Stop (sinks 72 px and fades while the
+  /// ghost shrinks into the pill; pill back at 240 ms). Drop = Discard / back
+  /// (off the bottom; pill back at 120 ms).
+  Future<void> _leave(_Exit exit) async {
+    // Rebuild without the sheet's toast anchor, so toasts from here on sit
+    // above Home's Record pill instead of the leaving sheet.
+    setState(() {
+      _closing = true;
+      _endMorphIn();
+    });
+    final reduce = context.reduceMotion;
+    final open = _openCtl;
+    final pillBack = reduce ? Duration.zero : Duration(milliseconds: exit == _Exit.sink ? 240 : 120);
+    unawaited(Future<void>.delayed(pillBack, () => open.state = false));
+
+    Future<void>? ghost;
+    final origin = widget.launch?.origin;
+    if (exit == _Exit.sink && origin != null && !reduce && _sheet.isAttached) {
+      final size = MediaQuery.sizeOf(context);
+      final top = _sheet.offset.clamp(0.0, size.height);
+      setState(() {
+        _endMorphIn();
+        _ghostFrom = Rect.fromLTWH(0, top, size.width, size.height - top);
+        _ghostTo = origin;
+        _ghostClosing = true;
+      });
+      _ghost.duration = RecorderGhost.closeDuration;
+      ghost = _ghost.forward(from: 0).orCancel.catchError((Object _) {});
+    }
+    if (_sheet.isAttached) {
+      await (exit == _Exit.sink ? _sheet.close(sinkBy: 72, fade: true) : _sheet.close());
+    }
+    if (ghost != null) await ghost;
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _loadFolders() async {
+    try {
+      final db = ref.read(databaseProvider);
+      final dbFolders = await db.getDistinctFolders();
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _folders = orderRecorderFolders(
+          dbFolders: dbFolders,
+          customFolders: prefs.getStringList(PrefKeys.customFolders) ?? const [],
+          lastUsed: parseFolderLastUsed(prefs.getString(PrefKeys.folderLastUsed)),
+          current: ref.read(headlessRecordingProvider).folder,
+        );
+      });
+    } catch (_) {}
+  }
+
+  void _toggleSize() {
+    _sheet.animateTo(_sheet.detent.value == 0 ? 1 : 0);
+  }
+
+  // ── Build ───────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final mq = MediaQuery.of(context);
+    final screenH = mq.size.height;
+    final span = screenH * (1 - _halfDetent);
+    final safeTop = mq.padding.top;
+    // Large text takes the room: the orb ring drops to its small size first.
+    final small = screenH < 800 || MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
+    final paused = ref.watch(headlessRecordingProvider.select((s) => s.isPaused));
+    final folder = ref.watch(headlessRecordingProvider.select((s) => s.folder));
+
+    double yc(double f) => (1 - f) * span;
+
+    final header = _Follow(
+      expansion: _sheet.expansion,
+      transform: (f) => Matrix4.translationValues(0, safeTop * f, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // .rec-handle: a 28 dp box with the bar centred; the 48 dp top row
+          // follows directly (its 36 dp chips start 6 dp lower).
+          const SizedBox(height: 28, child: Center(child: HoloGrabHandle(top: 0))),
+          ValueListenableBuilder<int>(
+            valueListenable: _sheet.detent,
+            builder: (context, detent, _) => RecorderHeader(
+              paused: paused,
+              folder: folder,
+              folders: _folders,
+              onFolderChanged: _started && !_closing
+                  ? (f) => ref.read(headlessRecordingProvider.notifier).updateFolder(f)
+                  : null,
+              expanded: detent > 0,
+              onToggleSize: _toggleSize,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final ringOrb = small ? OrbRing.orbSmall : OrbRing.orbLarge;
+    final ringGap = small ? OrbRing.gapSmall : OrbRing.gapLarge;
+    final ringBar = small ? OrbRing.barLengthSmall : OrbRing.barLengthLarge;
+    final ringExtent = ringOrb + 2 * (ringGap + ringBar);
+    // `#recorder .rec-time { font-size: clamp(44px, 13vw, 54px) }`, line-height 1.05.
+    final timerStyle = HoloType.tabular(h.textStyles.timer).copyWith(
+      fontSize: (mq.size.width * 0.13).clamp(44.0, 54.0),
+      letterSpacing: -0.02 * (mq.size.width * 0.13).clamp(44.0, 54.0),
+    );
+    final timerH = timerStyle.fontSize! * 1.05;
+
+    final ring = OrbRing(
+      level: _level,
+      orbDiameter: ringOrb,
+      gap: ringGap,
+      barLength: ringBar,
+      child: AnimatedBuilder(
+        animation: _level,
+        builder: (context, child) => Transform.scale(
+          scale: RecorderLevel.orbScale(_level.value, paused: _level.paused, reduceMotion: context.reduceMotion),
+          child: child,
+        ),
+        child: RepaintBoundary(child: RecorderOrb(paused: paused)),
+      ),
+    );
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Follow(
+          expansion: _sheet.expansion,
+          transform: (f) => Matrix4.translationValues(0, -ringExtent * 0.25 * f - 6 * f, 0),
+          child: RecorderTitleField(
+            key: ValueKey(_session),
+            initialTitle: _initialTitle,
+            onChanged: (t) => ref.read(headlessRecordingProvider.notifier).updateTitle(t),
+          ),
+        ),
+        const SizedBox(height: HoloSpace.s3),
+        _Follow(expansion: _sheet.expansion, transform: (f) => _scale(1 + 0.5 * f), child: ring),
+        const SizedBox(height: HoloSpace.s3),
+        _Follow(
+          expansion: _sheet.expansion,
+          transform: (f) => Matrix4.translationValues(0, ringExtent * 0.25 * f + 6 * f, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Follow(
+                expansion: _sheet.expansion,
+                alignment: Alignment.topCenter,
+                transform: (f) => _scale(1 + 0.25 * f),
+                child: _Timer(style: timerStyle),
+              ),
+              const SizedBox(height: HoloSpace.s1),
+              _Follow(
+                expansion: _sheet.expansion,
+                transform: (f) => Matrix4.translationValues(0, timerH * 0.25 * f, 0),
+                child: _StatusLine(paused: paused),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final box = math.max(0.0, c.maxHeight - span);
+              return _Follow(
+                expansion: _sheet.expansion,
+                transform: (f) => Matrix4.translationValues(0, (safeTop * f - yc(f)) / 2, 0),
+                child: Center(
+                  child: SizedBox(
+                    height: box,
+                    width: c.maxWidth,
+                    // Text keeps the system size. When it no longer fits
+                    // (largest font on a small phone) the content scrolls.
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s5),
+                            child: content,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        _Follow(
+          expansion: _sheet.expansion,
+          transform: (f) => Matrix4.translationValues(0, -yc(f), 0),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s3, HoloSpace.s5, mq.padding.bottom + HoloSpace.s2),
+            child: RecorderControls(
+              level: _level,
+              paused: paused,
+              enabled: _started && !_closing,
+              onDiscard: _discard,
+              onPause: _togglePause,
+              onStop: _stop,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: 'Recorder',
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: _confirming ? 0 : 1),
+              duration: _confirming ? HoloMotion.s : HoloMotion.xs,
+              curve: HoloMotion.out,
+              builder: (context, scrimShare, _) => FadeTransition(
+                opacity: _sheetReveal,
+                child: SpringSheet(
+                controller: _sheet,
+                detents: const [_halfDetent, 1.0],
+                // From the pill the ghost is the motion: the sheet sits at
+                // rest and fades in under it (no second, sliding animation).
+                animateIn: !_morphIn,
+                enterFrom: 0.22,
+                enterSpring: const HoloSpring(0.42),
+                dismissible: false,
+                dragFromBody: false,
+                showHandle: false,
+                coverStatusBar: true,
+                onBackAtLowest: _collapse,
+                backdrop: widget.launch?.backdrop,
+                scrimColor: h.scrim.withValues(alpha: h.scrim.a * scrimShare),
+                header: FadeTransition(opacity: _contentReveal, child: header),
+                child: _closing
+                    ? KeyedSubtree(key: _bodyKey, child: FadeTransition(opacity: _contentReveal, child: body))
+                    : ToastAnchor(
+                        solid: true,
+                        child: KeyedSubtree(key: _bodyKey, child: FadeTransition(opacity: _contentReveal, child: body)),
+                      ),
+                ),
+              ),
+            ),
+            if (_ghostFrom != null && _ghostTo != null)
+              RecorderGhost(
+                progress: _ghost,
+                from: _ghostFrom!,
+                to: _ghostTo!,
+                closing: _ghostClosing,
+                pillRadius: (widget.launch?.origin?.height ?? 56) / 2,
+                originFace: widget.launch?.fromPill ?? false ? const RecordPillFace() : null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _Exit { sink, drop }
+
+Matrix4 _scale(double s) => Matrix4.diagonal3Values(s, s, 1);
+
+/// Turns the sheet's expansion (0 half → 1 full) into a paint-only transform
+/// on [child] (the sheet is laid out once at full height; nothing relayouts
+/// while it moves).
+class _Follow extends StatelessWidget {
+  const _Follow({
+    required this.expansion,
+    required this.transform,
+    required this.child,
+    this.alignment = Alignment.center,
+  });
+
+  final ValueListenable<double> expansion;
+  final Matrix4 Function(double f) transform;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: expansion,
+      child: child,
+      builder: (context, f, child) => Transform(transform: transform(f), alignment: alignment, child: child),
+    );
+  }
+}
+
+/// The rolling timer. Rebuilds once a second (not on every 500 ms tick).
+class _Timer extends ConsumerWidget {
+  const _Timer({required this.style});
+
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final seconds = ref.watch(headlessRecordingProvider.select((s) => s.elapsed.inSeconds));
+    final d = Duration(seconds: seconds);
+    // At the largest font "12:34:56" is wider than the phone: only the
+    // big clock shrinks to the width; it stays far above body size.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: RollingTicker(
+        recorderClock(d),
+        style: style,
+        duration: HoloMotion.s,
+        semanticsLabel: recorderSpokenClock(d),
+      ),
+    );
+  }
+}
+
+class _StatusLine extends ConsumerWidget {
+  const _StatusLine({required this.paused});
+
+  final bool paused;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final h = context.holo;
+    final free = ref.watch(deviceStorageProvider).valueOrNull?.freeBytes;
+    final text = recorderStatusText(paused: paused, freeBytes: free);
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: h.textStyles.secondary.copyWith(color: h.text),
+      ),
+    );
+  }
+}

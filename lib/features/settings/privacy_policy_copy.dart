@@ -1,0 +1,194 @@
+// The privacy policy text (D27). ONE source for the in-app page
+// (screens/privacy_policy_page.dart) and docs/PRIVACY.md, which is
+// generated from [privacyPolicyMarkdown] so it can be hosted unchanged.
+// test/s4_privacy_policy_page_test.dart fails when the two drift; to
+// regenerate the file run
+//   UPDATE_PRIVACY_MD=1 flutter test --no-pub test/s4_privacy_policy_page_test.dart
+//
+// Every sentence must stay true to the code. Re-check it when providers,
+// storage, permissions or backups change, and keep it in step with
+// onboarding's data_use_copy.dart.
+
+/// A paragraph or a bullet, with an optional bold [lead] run before [text]
+/// (the text carries its own leading space or colon).
+class PolicyLine {
+  const PolicyLine(this.text, {this.lead}) : bullet = false;
+  const PolicyLine.bullet(this.text, {this.lead}) : bullet = true;
+
+  final String? lead;
+  final String text;
+  final bool bullet;
+}
+
+class PolicySection {
+  const PolicySection(this.title, this.lines);
+  final String title;
+  final List<PolicyLine> lines;
+}
+
+const privacyPolicyTitle = 'Privacy policy';
+const privacyPolicyUpdated = 'Last updated: 8 November 2026';
+
+const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
+    'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
+
+const privacyPolicySections = <PolicySection>[
+  PolicySection('The short version', [
+    PolicyLine.bullet(
+      ' holo has no server and no account to sign up for. The people who make holo never receive your '
+      'recordings, transcripts, keys or anything else.',
+      lead: 'No server.',
+    ),
+    PolicyLine.bullet(' No analytics, no crash reporting, no tracking and no ads.', lead: 'Nothing tracks you.'),
+    PolicyLine.bullet(
+      ' Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on this phone.',
+      lead: 'Your data stays on your phone.',
+    ),
+    PolicyLine.bullet(
+      ' When you use an AI feature, holo sends what that feature needs straight from your phone to the AI '
+      'provider you set up, using your own API key.',
+      lead: 'You choose what is sent.',
+    ),
+  ]),
+  PolicySection('What holo keeps on your phone', [
+    PolicyLine.bullet(
+      ': audio files in holo’s private storage, which other apps can’t read. If you pick a different '
+      'recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.',
+      lead: 'Recordings',
+    ),
+    PolicyLine.bullet(': in a local database in holo’s private storage.',
+        lead: 'Transcripts, summaries, chats, tags and folders'),
+    PolicyLine.bullet(': in holo’s private storage.', lead: 'Settings, prompts and recent searches'),
+    PolicyLine.bullet(
+      ': one line per AI request with the task, the model, its size (tokens or minutes) and the cost. It holds '
+      'none of your content. Settings › API usage & costs is built from it.',
+      lead: 'A cost log',
+    ),
+    PolicyLine('holo is left out of Android’s automatic cloud backup, so your phone doesn’t copy this data to '
+        'your Google account.'),
+  ]),
+  PolicySection('Your API keys', [
+    PolicyLine('holo works with API keys you get from each provider and paste in yourself.'),
+    PolicyLine.bullet('They are stored encrypted on your phone, in Android’s encrypted storage, locked with a key '
+        'kept in the Android Keystore.'),
+    PolicyLine.bullet('Each key is sent only to the provider it belongs to, to sign your requests. It never goes '
+        'anywhere else.'),
+    PolicyLine.bullet('When you check a key, holo makes one small request to that provider to see if it works.'),
+    PolicyLine.bullet('Keys are never put in backups or settings exports. Removing a key in Settings › API keys '
+        'erases it from your phone.'),
+  ]),
+  PolicySection('What goes to AI providers', [
+    PolicyLine('holo sends something only when you use a feature, and only to providers you’ve added a key for. '
+        'It goes straight from your phone to the provider. There is no holo server in between.'),
+    PolicyLine.bullet(
+      ': goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on '
+      'Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, '
+      'holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers '
+      'keep their labels across a long recording.',
+      lead: 'Audio, for transcripts',
+    ),
+    PolicyLine.bullet(
+      ': goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS '
+      'Bedrock. Custom models you add run on AWS Bedrock or OpenRouter. Your question, your prompt and your list '
+      'of allowed tags go with it.',
+      lead: 'Transcript text, for summaries, chat, tags and speaker matching',
+    ),
+    PolicyLine.bullet(
+      ': auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the '
+      'parts of a long recording.',
+      lead: 'Sent on its own after a transcript',
+    ),
+    PolicyLine('Meta only ever gets audio. Anthropic, OpenRouter and AWS Bedrock only ever get text. OpenRouter '
+        'passes your request on to the company that runs the model you picked.'),
+    PolicyLine('Each provider handles what you send under its own privacy policy and the terms of your account '
+        'with it.'),
+  ]),
+  PolicySection('The providers and their privacy policies', [
+    PolicyLine.bullet(' (audio and text, api.openai.com): https://openai.com/policies/privacy-policy', lead: 'OpenAI'),
+    PolicyLine.bullet(' (audio and text, generativelanguage.googleapis.com): https://policies.google.com/privacy',
+        lead: 'Google Gemini'),
+    PolicyLine.bullet(' (audio, api.meta.ai): https://www.facebook.com/privacy/policy/', lead: 'Meta'),
+    PolicyLine.bullet(' (text, api.anthropic.com): https://www.anthropic.com/legal/privacy', lead: 'Anthropic'),
+    PolicyLine.bullet(' (text, openrouter.ai): https://openrouter.ai/privacy', lead: 'OpenRouter'),
+    PolicyLine.bullet(' (text, in the AWS region you choose): https://aws.amazon.com/privacy/', lead: 'AWS Bedrock'),
+  ]),
+  PolicySection('How long providers keep it', [
+    PolicyLine('holo can’t decide what a provider keeps. That’s set by the provider’s policy and your account '
+        'settings with it.'),
+    PolicyLine('Where holo can limit it, it does. For Gemini transcripts, holo asks Google not to store the request, '
+        'and deletes the uploaded audio right after the transcript comes back. Google would otherwise keep '
+        'uploads for 48 hours.'),
+  ]),
+  PolicySection('Backups and exports', [
+    PolicyLine('Backups and exports go only where you send them: a folder you pick in the system file picker, or '
+        'an app you pick in the share sheet. holo never uploads them anywhere.'),
+    PolicyLine('A backup holds your recordings, transcripts, summaries, chats and settings, but no API keys. It '
+        'isn’t encrypted, so keep it somewhere safe.'),
+    PolicyLine('Audio files and backups you import are read only from the file you choose.'),
+  ]),
+  PolicySection('Notifications and widgets', [
+    PolicyLine('Notifications are made on your phone. Nothing is pushed from a server. Notifications and '
+        'home-screen widgets can show a recording’s title.'),
+  ]),
+  PolicySection('Permissions', [
+    PolicyLine.bullet(
+      ': to record. holo uses it only during a recording you start, and shows a notification the whole time.',
+      lead: 'Microphone',
+    ),
+    PolicyLine.bullet(': for the recording notification, and to tell you when a transcript or summary is ready.',
+        lead: 'Notifications'),
+    PolicyLine.bullet(': so a recording, transcript or summary keeps going when the screen is off or you switch '
+        'apps.', lead: 'Background work'),
+    PolicyLine.bullet(': to reach the providers you set up, and to wait for a connection when you’re offline.',
+        lead: 'Internet and network status'),
+    PolicyLine.bullet(': to import audio you pick and to save into a folder you choose (storage only on Android 12 '
+        'and older).', lead: 'Audio files and storage'),
+    PolicyLine('One library holo uses also declares permission to start when your phone restarts. holo doesn’t '
+        'use it.'),
+  ]),
+  PolicySection('Deleting your data', [
+    PolicyLine.bullet('Delete a recording in holo to remove its audio, transcript, summary, chat and tags from your '
+        'phone. The cost log keeps its lines, with no content, so your spending totals stay right.'),
+    PolicyLine.bullet('To remove everything, clear holo’s storage in Android settings, or uninstall holo.'),
+    PolicyLine.bullet('Recordings saved to a folder you picked, and backups or exports you saved or shared, stay '
+        'where they are. Delete those yourself.'),
+    PolicyLine.bullet('What a provider already received is kept or deleted under its own policy. Your account with '
+        'it may let you delete it.'),
+  ]),
+  PolicySection('Children', [
+    PolicyLine('holo isn’t made for children under 13. holo’s makers don’t collect personal data from anyone, '
+        'children included.'),
+  ]),
+  PolicySection('Changes to this policy', [
+    PolicyLine('If this policy changes, the new version comes with an app update and the date at the top changes.'),
+  ]),
+  PolicySection('Contact', [
+    PolicyLine('Contact details coming soon.'),
+  ]),
+];
+
+/// The same policy as Markdown, for docs/PRIVACY.md.
+String privacyPolicyMarkdown() {
+  final b = StringBuffer()
+    ..writeln('<!-- Generated from lib/features/settings/privacy_policy_copy.dart. Edit it there, then run')
+    ..writeln('     UPDATE_PRIVACY_MD=1 flutter test --no-pub test/s4_privacy_policy_page_test.dart -->')
+    ..writeln()
+    ..writeln('# $privacyPolicyTitle')
+    ..writeln()
+    ..writeln('_${privacyPolicyUpdated}_')
+    ..writeln()
+    ..writeln(privacyPolicyIntro);
+  for (final s in privacyPolicySections) {
+    b
+      ..writeln()
+      ..writeln('## ${s.title}');
+    var lastBullet = false;
+    for (final l in s.lines) {
+      final text = l.lead == null ? l.text : '**${l.lead}**${l.text}';
+      if (!(l.bullet && lastBullet)) b.writeln();
+      b.writeln(l.bullet ? '- $text' : text);
+      lastBullet = l.bullet;
+    }
+  }
+  return b.toString();
+}

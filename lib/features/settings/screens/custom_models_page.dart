@@ -1,0 +1,227 @@
+// Settings › Custom models: the Bedrock and OpenRouter models the user added, with edit and
+// delete, and "Add custom model" (2-step tray). Defaults are always repointed
+// BEFORE a model goes away, so no picker ever points at a missing model.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/custom_models.dart';
+import '../../../core/config/pref_keys.dart';
+import '../../../core/router/holo_routes.dart';
+import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/constants.dart';
+import '../../../core/utils/pricing.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/glass_toasts.dart';
+import '../../../core/widgets/holo_icon.dart';
+import '../providers/custom_models_provider.dart';
+import '../providers/settings_provider.dart';
+import '../widgets/custom_model_tray.dart';
+import '../widgets/settings_kit.dart';
+import 'settings_screen.dart';
+
+/// Which defaults point at a model id.
+enum DefaultSlot { chat, summary, tag }
+
+/// The default slots in [s] that use [id].
+Set<DefaultSlot> slotsUsing(SettingsState s, String id) => {
+      if (s.defaultChatModel == id) DefaultSlot.chat,
+      if (s.defaultSummaryModel == id) DefaultSlot.summary,
+      if (s.defaultTagModel == id) DefaultSlot.tag,
+    };
+
+/// Points [slots] at [id], or at the built-in default when [id] is null.
+Future<void> setSlots(SettingsNotifier n, Set<DefaultSlot> slots, String? id) async {
+  for (final slot in slots) {
+    switch (slot) {
+      case DefaultSlot.chat:
+        await n.saveModel(PrefKeys.defaultChatModel, id ?? AppConstants.defaultChatModel);
+      case DefaultSlot.summary:
+        await n.saveModel(PrefKeys.defaultSummaryModel, id ?? AppConstants.defaultSummaryModel);
+      case DefaultSlot.tag:
+        await n.saveTagModel(id ?? AppConstants.defaultTagModel);
+    }
+  }
+}
+
+class CustomModelsPage extends ConsumerWidget {
+  const CustomModelsPage({super.key});
+
+  Future<void> _edit(BuildContext context, WidgetRef ref, CustomModel? existing, BuildContext origin) async {
+    final custom = ref.read(customModelsProvider);
+    final result = await openCustomModelTray(
+      context,
+      initial: existing,
+      origin: origin,
+      customIds: {for (final m in custom) m.id},
+      builtInIds: {for (final m in AppConstants.availableModels) m.id},
+    );
+    if (result == null) return;
+    final models = ref.read(customModelsProvider.notifier);
+    final settings = ref.read(settingsProvider.notifier);
+    if (existing == null || existing.id == result.id) {
+      await models.upsert(result);
+    } else {
+      // The id changed: add the new entry, move any default onto it, and only
+      // then drop the old one.
+      await models.upsert(result);
+      final s = await ref.read(settingsProvider.future);
+      await setSlots(settings, slotsUsing(s, existing.id), result.id);
+      await models.remove(existing.id);
+    }
+    if (context.mounted) {
+      showHoloToast(context, 'Saved “${result.displayName}”', kind: ToastKind.success, sub: 'Custom model · ${customProviderLabel(result.provider)}');
+    }
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref, CustomModel m) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete “${m.displayName}”?',
+      message: 'It will disappear from every model picker. Past costs stay in API usage.',
+      confirmLabel: 'Delete',
+      destructive: true,
+      icon: HoloIcons.trash,
+    );
+    if (!ok) return;
+    final models = ref.read(customModelsProvider.notifier);
+    final settings = ref.read(settingsProvider.notifier);
+    final s = await ref.read(settingsProvider.future);
+    final moved = slotsUsing(s, m.id);
+    // Repoint first, then remove.
+    await setSlots(settings, moved, null);
+    await models.remove(m.id);
+    if (!context.mounted) return;
+    showHoloToast(
+      context,
+      'Deleted “${m.displayName}”',
+      kind: ToastKind.delete,
+      sub: 'Custom model',
+      undo: () async {
+        await models.upsert(m);
+        await setSlots(settings, moved, m.id);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final h = context.holo;
+    final custom = ref.watch(customModelsProvider);
+    return SettingsSubPageScaffold(
+      page: SettingsPage.custom,
+      children: [
+        // The panel sits right under the text.
+        const SheetSub(
+          'Add any Bedrock or OpenRouter model by its ID. holo uses the prices to estimate and track costs.',
+          bottom: 0,
+        ),
+        SettingsPanel(
+          bottom: HoloSpace.s4,
+          padding: const EdgeInsets.all(HoloSpace.s4),
+          child: custom.isEmpty
+              ? const LegalText('No custom models yet.')
+              : Column(
+                  children: [
+                    for (var i = 0; i < custom.length; i++)
+                      Container(
+                        decoration: BoxDecoration(
+                          border: i == 0 ? null : Border(top: BorderSide(color: h.line)),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: HoloSpace.s3),
+                        child: _CustomModelRow(
+                          model: custom[i],
+                          onEdit: (origin) => _edit(context, ref, custom[i], origin),
+                          onDelete: () => _delete(context, ref, custom[i]),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Builder(
+            builder: (origin) => HoloButton(
+              label: 'Add custom model',
+              icon: HoloIcons.plus,
+              kind: HoloButtonKind.outline,
+              onTap: () => _edit(context, ref, null, origin),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomModelRow extends StatelessWidget {
+  const _CustomModelRow({required this.model, required this.onEdit, required this.onDelete});
+  final CustomModel model;
+  final ValueChanged<BuildContext> onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final small = h.textStyles.caption.copyWith(fontWeight: FontWeight.w400);
+    // Money format: "$5.40", not "$5.4".
+    final price = '${customProviderLabel(model.provider)} · '
+        '${ApiPricing.formatCost(model.inputPricePerMillion)} in · '
+        '${ApiPricing.formatCost(model.outputPricePerMillion)} out per 1M tokens';
+    final text = MergeSemantics(
+      // `.od-field`: lines 2 apart.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(
+            model.displayName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: h.textStyles.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (model.displayName != model.id)
+            Semantics(
+              label: model.id,
+              child: ExcludeSemantics(
+                child: Text(model.id, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              ),
+            ),
+          Text(price, style: small.copyWith(fontFeatures: HoloFonts.tabular)),
+        ],
+      ),
+    );
+    final actions = [
+      Builder(
+        builder: (origin) => HoloIconButton(
+          icon: HoloIcons.edit,
+          semanticLabel: 'Edit ${model.displayName}',
+          onTap: () => onEdit(origin),
+        ),
+      ),
+      HoloIconButton(
+        icon: HoloIcons.trash,
+        semanticLabel: 'Delete ${model.displayName}',
+        onTap: onDelete,
+      ),
+    ];
+    // At very large text the actions move under the text, right-aligned, so
+    // the name and id keep the full width (Q3 #14; as the API keys rows).
+    if (largeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          text,
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: text),
+        const SizedBox(width: HoloSpace.s2),
+        ...actions,
+      ],
+    );
+  }
+}
