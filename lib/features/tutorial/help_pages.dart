@@ -99,7 +99,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.more, 'Hold for the menu', 'Hold a recording and its menu opens: Select, Rename, Move to folder, Tags, Share and Delete. Keep holding, slide onto one and let go. Or let go first, then tap one.', trick: HelpTrick.slideToPick),
       HelpTip(HoloIcons.rename, 'Swipe right to rename', 'Swipe a recording right all the way and its name opens, selected and ready to type. The audio file is renamed too. A short swipe leaves Rename showing; tap the recording to close it.', trick: HelpTrick.swipeRename),
       HelpTip(HoloIcons.trash, 'Swipe left to delete', 'Swipe a recording left all the way to delete it, then tap Undo if you didn’t mean to. Delete in the menu works the same way.', trick: HelpTrick.swipeDelete),
-      HelpTip(HoloIcons.select, 'Select several', 'Pick Select from the menu, then tap more recordings to move, tag or delete them together. Or hold a selected one and drag them all onto a folder chip.'),
+      HelpTip(HoloIcons.select, 'Select several', 'Pick Select from the menu, then tap more recordings to move, tag or delete them together. Or hold a selected one and drag them all onto a folder chip. Drop them on another recording instead and they all go into a new folder called “New folder”, that one too. Hold its chip to rename it, or tap Undo.'),
       HelpTip(HoloIcons.folder, 'Folders and tags', 'Hold a folder chip to rename or delete it. Default always stays as it is. holo can tag recordings once they’re transcribed; change tags with Tags in the menu. The AI prefers your tags from Settings › Tags, and uses only those if you turn off “Let AI suggest new tags”.'),
     ],
   ),
