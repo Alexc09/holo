@@ -10,9 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/settings/providers/custom_models_provider.dart';
-import '../config/api_provider.dart';
 import '../config/custom_models.dart';
 import '../motion/motion.dart';
+import '../services/key_health.dart';
 import '../theme/holo_theme_ext.dart';
 import '../utils/constants.dart';
 import '../utils/pricing.dart';
@@ -2101,12 +2101,30 @@ class _CheckPainter extends CustomPainter {
 /// (one order serves both).
 const List<String> kModelGroups = ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Custom models'];
 
+/// A model's line under its name in a menu: its strength ("Fastest · great
+/// for tags"), led by "Needs a key" when its provider has no saved key (the
+/// model stays pickable; the jobs that use it can't run until a key is added).
+String modelSubLine(AIModel m, {bool needsKey = false}) => needsKey ? 'Needs a key · ${m.strengthLabel}' : m.strengthLabel;
+
+/// The providers with no saved key, for [modelSelectItems]' `needsKey`
+/// (empty while settings load, so nothing flashes "Needs a key").
+Set<ApiProvider> keylessProviders(WidgetRef ref) => {
+  for (final p in ApiProvider.values)
+    if (!ref.watch(hasKeyProvider(p))) p,
+};
+
 /// Menu items for [models]: grouped by provider (see [kModelGroups]; custom =
 /// not a built-in id), each with its creature, strength line and
 /// cost per hour. Order inside a group is kept. Every model with a known rate
 /// gets a hold-for-price ([modelPrice]); [estimate] adds the caller's sentence
-/// (from D3's ApiPricing estimators, via [aboutCostSentence]).
-List<RichSelectItem<AIModel>> modelSelectItems(List<AIModel> models, {String? Function(AIModel model)? estimate}) {
+/// (from D3's ApiPricing estimators, via [aboutCostSentence]). [needsKey]
+/// marks models whose provider has no key ([modelSubLine]); custom models
+/// count through their provider's key (Bedrock, OpenRouter).
+List<RichSelectItem<AIModel>> modelSelectItems(
+  List<AIModel> models, {
+  String? Function(AIModel model)? estimate,
+  bool Function(AIModel model)? needsKey,
+}) {
   final builtIn = {for (final m in AppConstants.availableModels) m.id, for (final m in AppConstants.transcriptionModels) m.id};
   String groupOf(AIModel m) => builtIn.contains(m.id) ? (ApiProvider.fromId(m.provider)?.label ?? m.providerLabel) : 'Custom models';
   int rank(String g) {
@@ -2124,7 +2142,7 @@ List<RichSelectItem<AIModel>> modelSelectItems(List<AIModel> models, {String? Fu
       RichSelectItem<AIModel>(
         value: m,
         label: m.displayName,
-        sub: m.strengthLabel,
+        sub: modelSubLine(m, needsKey: needsKey?.call(m) ?? false),
         meta: switch (ApiPricing.formatCostPerHour(m.id)) {
           '' => null,
           final s => s,
@@ -2186,6 +2204,7 @@ AIModel? matchModel(List<AIModel> models, AIModel? value) {
 /// A [RichSelect] of models. Reads [allModelsProvider] (built-in + custom)
 /// unless [models] is given (e.g. `AppConstants.transcriptionModels`).
 /// Compares by id; a [value] that is not in the list shows [placeholder].
+/// Models whose provider has no saved key say "Needs a key".
 class ModelSelect extends ConsumerWidget {
   const ModelSelect({
     super.key,
@@ -2212,8 +2231,9 @@ class ModelSelect extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<AIModel> list = models ?? ref.watch(allModelsProvider);
+    final keyless = keylessProviders(ref);
     return RichSelect<AIModel>(
-      items: modelSelectItems(list, estimate: priceEstimate),
+      items: modelSelectItems(list, estimate: priceEstimate, needsKey: (m) => keyless.contains(m.apiProvider)),
       value: matchModel(list, value),
       onChanged: onChanged,
       title: title,

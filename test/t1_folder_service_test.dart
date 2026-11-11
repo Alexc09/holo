@@ -228,6 +228,19 @@ void main() {
     await expectLater(n.markUsed('Work'), completes);
   });
 
+  // A2: renaming Default used to move its recordings to the new name while an
+  // empty Default came straight back (it is always listed first).
+  test('Default can never be renamed', () async {
+    final n = await start();
+    await addRec('a', 'Default');
+    await n.rename('Default', 'Inbox');
+    await settle();
+    expect((await db.getRecording('a'))!.folder, 'Default');
+    expect(folders(), ['Default']);
+    final p = await prefs();
+    expect(p.getStringList(PrefKeys.customFolders) ?? const <String>[], isNot(contains('Inbox')));
+  });
+
   test('Default can never be deleted', () async {
     final n = await start();
     await addRec('a', 'Default');

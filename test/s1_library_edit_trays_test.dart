@@ -4,10 +4,10 @@
 //   of the status bar; New folder and Rename folder open as trays;
 // - Library Folders card Edit ⇄ Done: Rename + Delete per row in the slot of
 //   the count + ›, nothing moves (rows, label widths, the hint, the cards
-//   below); Default is rename-only with a lock; All recordings has no
-//   actions; the same in "See all N folders";
+//   below); Default has only a lock (it can't be renamed or deleted); All
+//   recordings has no actions; the same in "See all N folders";
 // - holding a folder row opens the folder sheet (Rename · Delete · Select
-//   all in folder; Default: Rename only), and Select all lands on Home in
+//   all in folder; Default: Rename shown off), and Select all lands on Home in
 //   select mode with that folder's recordings ticked;
 // - the Tags row opens with a 180 ms fade from 4 dp above and closes at once;
 // - "+ New folder" on Home opens the New folder tray.
@@ -278,16 +278,19 @@ void main() {
         final count = tester.getRect(find.descendant(of: _folderRow('Work'), matching: find.text('2')));
         expect(count.right, lessThanOrEqualTo(row.right - 16 - 8 - 20 + .5), reason: 'count, gap 8, chevron 20, padding 16');
 
-        // Default: Rename only, a quiet lock in the trash's place.
-        expect(find.bySemanticsLabel('Rename Default'), findsOneWidget);
+        // Default: no Rename, no Delete, a quiet lock in the trash's place (A2).
+        expect(find.bySemanticsLabel('Rename Default'), findsNothing);
         expect(find.bySemanticsLabel('Delete Default'), findsNothing);
         expect(
-          find.descendant(of: _folderRow('Default'), matching: find.byTooltip('Default can’t be deleted')),
+          find.descendant(of: _folderRow('Default'), matching: find.byTooltip('Default can’t be renamed or deleted')),
           findsOneWidget,
         );
         // All recordings has no actions.
         expect(find.bySemanticsLabel(RegExp('^(Rename|Delete) All recordings')), findsNothing);
-        expect(find.bySemanticsLabel('Default can’t be deleted. Tap Done when you’re finished.'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Default can’t be renamed or deleted. Tap Done when you’re finished.'),
+          findsOneWidget,
+        );
 
         await tester.tap(find.bySemanticsLabel('Done editing folders'));
         await _frames(tester, 6);
@@ -318,6 +321,27 @@ void main() {
       expect(find.bySemanticsLabel('Delete Work'), findsNothing);
     });
 
+    // A2: a tap on Default in edit mode used to open Rename (renaming it
+    // split it in two).
+    testWidgets('a tap on Default in edit mode does not open Rename', (tester) async {
+      await _phone(tester, scale: 1);
+      await _pump(tester, HoloThemeId.light);
+      await _openLibrary(tester);
+      await tester.tap(find.bySemanticsLabel('Edit folders'));
+      await _frames(tester, 6);
+      await tester.tap(find.text('Default'));
+      await _frames(tester);
+      expect(find.text('Rename folder'), findsNothing);
+    });
+
+    testWidgets('the rename tray never opens for Default', (tester) async {
+      await _phone(tester, scale: 1);
+      await _pump(tester, HoloThemeId.light, open: (c, ref) => showRenameFolderTray(c, ref, 'Default'));
+      await tester.tap(find.text('open'));
+      await _frames(tester);
+      expect(find.text('Folder name'), findsNothing);
+    });
+
     testWidgets('Default can never be deleted: the delete flow does nothing for it', (tester) async {
       await _phone(tester, scale: 1);
       final container = await _pump(
@@ -334,7 +358,7 @@ void main() {
   });
 
   group('folder sheet (hold a row)', () {
-    testWidgets('a folder: Rename · Delete · Select all in folder; Default: Rename only', (tester) async {
+    testWidgets('a folder: Rename · Delete · Select all in folder; Default: Rename off', (tester) async {
       await _phone(tester, scale: 1);
       await _pump(tester, HoloThemeId.light);
       await _openLibrary(tester);
@@ -347,12 +371,17 @@ void main() {
       await tester.tapAt(const Offset(_w / 2, 40)); // the scrim
       await _frames(tester);
 
+      // Default: Rename shown but off, with the reason (A2).
       await tester.longPress(find.text('Default'));
       await _frames(tester);
       expect(find.text('Rename folder'), findsOneWidget);
-      expect(find.text('Default can’t be deleted'), findsOneWidget);
+      expect(find.text('Default can’t be renamed or deleted'), findsOneWidget);
       expect(find.text('Delete folder'), findsNothing);
       expect(find.text('Select all in folder'), findsOneWidget);
+      await tester.tap(find.text('Rename folder'));
+      await _frames(tester);
+      expect(find.text('Folder name'), findsNothing, reason: 'the disabled Rename opens nothing');
+      expect(find.text('Rename folder'), findsOneWidget, reason: 'the sheet stays open');
       await tester.tapAt(const Offset(_w / 2, 40));
       await _frames(tester);
 
@@ -429,7 +458,7 @@ void main() {
 
   group('See all N folders: Edit ⇄ Done', () {
     for (final theme in _themes) {
-      testWidgets('rows and hint keep their place; Default rename-only (${theme.name}, 320 dp, 2.0x)', (tester) async {
+      testWidgets('rows and hint keep their place; Default locked (${theme.name}, 320 dp, 2.0x)', (tester) async {
         await _phone(tester);
         final sem = tester.ensureSemantics();
         await _pump(tester, theme, open: (c, _) => showAllFoldersOverlay(c));
@@ -446,9 +475,10 @@ void main() {
           expect(tester.getRect(watched[i]), before[i], reason: '${watched[i]} must not move');
         }
         expect(find.bySemanticsLabel('Delete Work'), findsOneWidget);
-        expect(find.bySemanticsLabel('Rename Default'), findsOneWidget);
+        expect(find.bySemanticsLabel('Rename Default'), findsNothing);
         expect(find.bySemanticsLabel('Delete Default'), findsNothing);
-        expect(find.bySemanticsLabel('Default can’t be deleted.'), findsOneWidget);
+        expect(find.bySemanticsLabel('Default can’t be renamed or deleted.'), findsOneWidget);
+        expect(find.byTooltip('Default can’t be renamed or deleted'), findsOneWidget);
         sem.dispose();
       });
     }

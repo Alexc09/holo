@@ -186,7 +186,7 @@ class _AllFoldersList extends ConsumerWidget {
           child: FolderEditHint(
             editing: editing,
             off: 'Tap Edit to rename or delete folders.',
-            on: 'Default can’t be deleted.',
+            on: 'Default can’t be renamed or deleted.',
             style: type.caption.copyWith(fontWeight: FontWeight.w400),
           ),
         ),
@@ -354,7 +354,9 @@ class _FolderListRow extends StatelessWidget {
       button: true,
       selected: current ? true : null,
       label: '$label, ${plural(count, 'recording')}',
-      hint: editing ? 'Double tap to rename' : (hold == null ? null : 'Press and hold for folder options'),
+      hint: editing
+          ? (isDefault ? null : 'Double tap to rename')
+          : (hold == null ? null : 'Press and hold for folder options'),
       excludeSemantics: true,
       child: HoloPressable(
         onTap: onTap,
@@ -392,10 +394,14 @@ class _FolderListRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _ActButton(icon: HoloIcons.edit, label: 'Rename $label', color: h.textMuted, onTap: onRename!),
+                    // Default: no Rename (its slot stays, so the lock lines up).
+                    if (isDefault)
+                      const SizedBox(width: 48)
+                    else
+                      _ActButton(icon: HoloIcons.edit, label: 'Rename $label', color: h.textMuted, onTap: onRename!),
                     if (isDefault)
                       Tooltip(
-                        message: 'Default can’t be deleted',
+                        message: 'Default can’t be renamed or deleted',
                         child: SizedBox.square(
                           dimension: 48,
                           child: Center(

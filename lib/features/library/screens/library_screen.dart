@@ -188,7 +188,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     child: FolderEditHint(
                       editing: _editing,
                       off: 'Tap Edit to rename or delete a folder, or press and hold it.',
-                      on: 'Default can’t be deleted. Tap Done when you’re finished.',
+                      on: 'Default can’t be renamed or deleted. Tap Done when you’re finished.',
                       style: type.caption.copyWith(fontWeight: FontWeight.w400),
                     ),
                   ),

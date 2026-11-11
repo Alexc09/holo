@@ -11,7 +11,10 @@
 // - Release: snap to the detent nearest the momentum-projected point, on a
 //   spring (.42) that carries the finger's velocity; bounce .12 only after a
 //   flick (> 700 px/s). Dismiss when the projection passes 45 % of the lowest
-//   visible height (only if `dismissible`).
+//   visible height (only if `dismissible`). A sheet that isn't dismissible
+//   but has `onPulledDown` follows the finger 1:1 below the lowest detent and
+//   calls it when released more than half that height down (the recorder
+//   then tucks itself away, as on Back); a smaller pull snaps back.
 // - Material: glass at the lower detents; between 60 % and 100 % of the way to
 //   the top detent the fill lerps to opaque, and the live BackdropFilter is
 //   removed once it is (no pop, no blur cost at full height).
@@ -98,6 +101,7 @@ class SpringSheet extends StatefulWidget {
     this.dismissible = true,
     this.onDismissed,
     this.onBackAtLowest,
+    this.onPulledDown,
     this.onDetentChanged,
     this.animateIn = true,
     this.enterFrom = 1.0,
@@ -138,6 +142,11 @@ class SpringSheet extends StatefulWidget {
 
   /// Android back at the lowest detent. See the file header.
   final VoidCallback? onBackAtLowest;
+
+  /// Released more than half the lowest visible height below the lowest
+  /// detent (only when not [dismissible]). The sheet doesn't close itself:
+  /// the owner does (the recorder collapses to its bar, as on Back).
+  final VoidCallback? onPulledDown;
   final ValueChanged<int>? onDetentChanged;
 
   final bool animateIn;
@@ -363,7 +372,7 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
     double y = _dragRaw;
     if (y < high) {
       y = high + rubberBand(y - high, _height * 0.25);
-    } else if (y > low && !widget.dismissible) {
+    } else if (y > low && !widget.dismissible && widget.onPulledDown == null) {
       y = low + rubberBand(y - low, _height * 0.4);
     }
     _y.value = y;
@@ -378,6 +387,10 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
     final lowVisible = _height - low;
     if (widget.dismissible && y > low && projected > low + lowVisible * 0.45) {
       _close(velocity: math.max(velocity, 0));
+      return;
+    }
+    if (!widget.dismissible && widget.onPulledDown != null && y > low + lowVisible * 0.5) {
+      widget.onPulledDown!();
       return;
     }
     final ys = [for (var i = 0; i < widget.detents.length; i++) _yFor(i)];

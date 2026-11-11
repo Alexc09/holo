@@ -94,12 +94,13 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
     final lead = mic
         ? '${asksNext ? 'Android will ask next. ' : ''}holo only listens while you record, and the audio stays on this phone '
             'until you choose to transcribe it.'
-        : 'Notifications keep a recording or transcript going with the screen off, and tell you when a summary is ready. That’s all they’re for.';
+        : 'Notifications show the recording controls and tell you when a transcript or summary is ready.';
     final deniedNote = mic
         ? (view.permanentlyDenied
             ? 'holo can’t record without the microphone, and Android won’t ask again. Turn it on in Settings › Apps › holo › Permissions.'
             : 'holo can’t record without the microphone. You can allow it here, or later in Android Settings → Apps → holo.')
-        : 'No problem. Long recordings may pause when the screen turns off. You can turn this on later in Settings.';
+        : 'No problem. Recording still works, but you won’t get its controls in the notification shade or an alert when '
+            'a transcript is ready.';
     final allow = mic ? 'Allow microphone' : 'Allow notifications';
 
     final Widget footer;

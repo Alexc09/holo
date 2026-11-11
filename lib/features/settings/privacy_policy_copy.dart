@@ -27,7 +27,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 10 November 2026';
+const privacyPolicyUpdated = 'Last updated: 11 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -132,7 +132,9 @@ const privacyPolicySections = <PolicySection>[
   ]),
   PolicySection('Permissions', [
     PolicyLine.bullet(
-      ': to record. holo uses it only during a recording you start, and shows a notification the whole time.',
+      ': to record. holo uses it only during a recording you start. While it records, holo shows a notification if '
+      'notifications are allowed; Android 12 and later also show the green microphone dot, even with notifications '
+      'off.',
       lead: 'Microphone',
     ),
     PolicyLine.bullet(': for the recording notification, and to tell you when a transcript or summary is ready.',

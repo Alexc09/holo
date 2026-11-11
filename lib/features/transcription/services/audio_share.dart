@@ -1,0 +1,61 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/utils/filename_sanitizer.dart';
+import '../../../core/widgets/glass_toasts.dart';
+
+/// Hooks for [shareRecordingAudio] (replaced in tests).
+class AudioShare {
+  AudioShare._();
+
+  @visibleForTesting
+  static Future<Directory> Function() tempDir = getTemporaryDirectory;
+
+  @visibleForTesting
+  static Future<void> Function(List<XFile> files, {String? subject}) shareFiles =
+      (files, {subject}) => Share.shareXFiles(files, subject: subject);
+}
+
+/// The audio's extension as the share tray shows it (".m4a"; imports keep
+/// their own, e.g. ".mp3").
+String audioExtension(Recording r) {
+  final ext = p.extension(r.audioFilePath).toLowerCase();
+  return ext.isEmpty ? '.m4a' : ext;
+}
+
+/// Shares [recording]'s audio file through the system share sheet, named
+/// after its title ("Weekly sync.m4a"). Shared by path: share_plus copies the
+/// file natively, nothing is read into memory. When the file on disk has
+/// another name, a symbolic link with the title's name is shared instead
+/// (share_plus copies what it points to). Missing file: a plain toast.
+Future<void> shareRecordingAudio(BuildContext context, Recording recording) async {
+  final source = File(recording.audioFilePath);
+  if (!await source.exists()) {
+    if (context.mounted) {
+      showHoloToast(context, 'Couldn’t find the audio file', sub: 'It may have been moved or deleted outside holo');
+    }
+    return;
+  }
+  final title = recording.title.trim();
+  final name = '${title.isEmpty ? 'Recording' : sanitizeFilename(title)}${audioExtension(recording)}';
+  var path = source.path;
+  if (p.basename(path) != name) {
+    final dir = Directory(p.join((await AudioShare.tempDir()).path, 'share_audio'));
+    // Only links live here: deleting them never touches the recordings.
+    if (await dir.exists()) await dir.delete(recursive: true);
+    await dir.create(recursive: true);
+    final link = p.join(dir.path, name);
+    try {
+      await Link(link).create(source.absolute.path);
+    } catch (_) {
+      await source.copy(link); // no symlinks here: a native file copy
+    }
+    path = link;
+  }
+  await AudioShare.shareFiles([XFile(path)], subject: recording.title);
+}

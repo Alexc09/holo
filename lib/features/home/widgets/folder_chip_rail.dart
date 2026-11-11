@@ -119,6 +119,42 @@ class _FolderChip extends StatelessWidget {
     final showCount = count != null && (drop.showCount || drop.hover);
     final semantics = count == null ? label : '$label, ${plural(count!, 'recording')}';
 
+    // The pill keeps the label's width: the count is a badge on its end
+    // corner, so no chip moves or resizes when a drag starts (A5: the chips
+    // used to grow with their counts and slide out from under the finger).
+    final pill = AnimatedContainer(
+      key: chipKey,
+      duration: context.motionDuration(HoloMotion.xs),
+      curve: HoloMotion.out,
+      // `.chip`: a 36 dp pill in a 44 dp tap target (4 dp transparent
+      // border above and below; Q2 #6). The margin stays inside the box,
+      // so taps and drop hits still cover all 44 dp.
+      constraints: const BoxConstraints(minHeight: 36, maxWidth: 220),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
+      decoration: BoxDecoration(color: drop.hover ? h.accentSoft : bg, borderRadius: BorderRadius.circular(HoloRadius.pill)),
+      // The hover ring is painted on top: as a border it took 1.5 dp a side
+      // and pushed the neighbours.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(HoloRadius.pill),
+        border: Border.all(color: drop.hover ? h.accentText : h.accentText.withValues(alpha: 0), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              textDirection: contentDirection(label),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.secondary.copyWith(color: drop.hover ? h.accentText : ink, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+
     Widget chip = AnimatedScale(
       scale: drop.hover ? 1.06 : 1,
       duration: context.motionDuration(HoloMotion.s),
@@ -126,50 +162,39 @@ class _FolderChip extends StatelessWidget {
       child: AnimatedOpacity(
         duration: context.motionDuration(HoloMotion.xs),
         opacity: dimmed ? .5 : 1,
-        child: AnimatedContainer(
-          key: chipKey,
-          duration: context.motionDuration(HoloMotion.xs),
-          curve: HoloMotion.out,
-          // `.chip`: a 36 dp pill in a 44 dp tap target (4 dp transparent
-          // border above and below; Q2 #6). The margin stays inside the box,
-          // so taps and drop hits still cover all 44 dp.
-          constraints: const BoxConstraints(minHeight: 36, maxWidth: 220),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
-          decoration: BoxDecoration(
-            color: drop.hover ? h.accentSoft : bg,
-            borderRadius: BorderRadius.circular(HoloRadius.pill),
-            border: drop.hover ? Border.all(color: h.accentText, width: 1.5) : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  textDirection: contentDirection(label),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.secondary.copyWith(color: drop.hover ? h.accentText : ink, fontWeight: FontWeight.w500),
-                ),
-              ),
-              AnimatedSize(
-                duration: context.motionDuration(HoloMotion.xs),
-                curve: HoloMotion.out,
-                alignment: Alignment.centerLeft,
-                child: showCount
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 6),
-                        child: Text(
-                          '$count',
-                          style: HoloType.tabular(type.caption).copyWith(color: drop.hover ? h.accentText : ink),
+        child: count == null
+            ? pill
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  pill,
+                  // Over the pill's top end corner, 4 dp above it (inside the
+                  // rail's own 4 dp padding) and 6 dp past its end.
+                  PositionedDirectional(
+                    top: -4,
+                    end: -6,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: AnimatedOpacity(
+                          duration: context.motionDuration(HoloMotion.xs),
+                          curve: HoloMotion.out,
+                          opacity: showCount ? 1 : 0,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: h.accent, borderRadius: BorderRadius.circular(HoloRadius.pill)),
+                            child: Text(
+                              '$count',
+                              style: HoloType.tabular(type.caption).copyWith(color: h.onAccent, height: 1.2),
+                            ),
+                          ),
                         ),
-                      )
-                    : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
       ),
     );
 

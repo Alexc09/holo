@@ -182,9 +182,11 @@ class FolderNotifier extends Notifier<FolderState> {
     _emit();
   }
 
+  /// Default can't be renamed (as it can't be deleted): it is always listed
+  /// first and new recordings land in it, so a rename only split it in two.
   Future<void> rename(String from, String to) async {
     final n = to.trim();
-    if (n.isEmpty || n == from) return;
+    if (n.isEmpty || n == from || from == defaultFolder) return;
     final db = ref.read(databaseProvider);
     await db.renameFolder(from, n);
     final prefs = await SharedPreferences.getInstance();

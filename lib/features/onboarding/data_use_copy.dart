@@ -31,7 +31,9 @@ const List<DataUseBullet> dataUseBullets = [
     HoloIcons.lock,
     [
       ('Screen off or locked', true),
-      (': holo records in the background only during a recording you start, and shows a notification the whole time.',
+      (': holo records in the background only during a recording you start. While it records, holo shows a '
+          'notification if notifications are allowed; Android 12 and later also show the green microphone dot, '
+          'even with notifications off.',
           false),
     ]
   ),

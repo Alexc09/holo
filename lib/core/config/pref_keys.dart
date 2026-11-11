@@ -97,4 +97,9 @@ class PrefKeys {
   /// String: provider for "Summaries, chat and tags" (openai / gemini /
   /// openrouter / bedrock).
   static const textProvider = 'text_provider';
+
+  /// bool: the one-time "Turn on notifications to know when it's ready" hint
+  /// on a transcription start has been shown (QA B5). Per install, not
+  /// exported.
+  static const notificationHintShown = 'notification_hint_shown';
 }

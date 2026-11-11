@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/api_provider.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
@@ -262,7 +263,7 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
     return aboutCostSentence(cost, 'per question on this recording');
   }
 
-  Future<void> _openMenu(List<AIModel> models, AIModel? current) async {
+  Future<void> _openMenu(List<AIModel> models, AIModel? current, Set<ApiProvider> keyless) async {
     if (_open) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -274,7 +275,7 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
       context,
       anchor: box.localToGlobal(Offset.zero) & box.size,
       bar: bar is RenderBox && bar.hasSize ? bar.localToGlobal(Offset.zero) & bar.size : null,
-      items: modelSelectItems(models, estimate: _estimate),
+      items: modelSelectItems(models, estimate: _estimate, needsKey: (m) => keyless.contains(m.apiProvider)),
       value: current,
       title: 'Chat model',
       semanticLabel: 'Chat model',
@@ -290,10 +291,11 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
     final holo = context.holo;
     final t = holo.textStyles;
     final models = ref.watch(allModelsProvider);
+    final keyless = keylessProviders(ref);
     final model = matchModel(models, widget.model);
     final label = model?.displayName ?? 'Choose a model';
     return HoloPressable(
-      onTap: () => _openMenu(models, model),
+      onTap: () => _openMenu(models, model, keyless),
       semanticLabel: 'Chat model: $label. Tap to change',
       focusRadius: HoloRadius.pill,
       // `.model-chip`: a 36 dp pill on `bg` inside a 44 dp target, 12 dp

@@ -9,6 +9,7 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../providers/transcription_provider.dart';
+import '../services/audio_share.dart';
 import '../services/export_saver.dart';
 import '../services/export_service.dart';
 import 'transcript_states.dart';
@@ -20,7 +21,8 @@ enum _Dest { save, changeFolder, share }
 /// full transcript and Copy summary on top (moved here from ⋮, D37), a
 /// hairline, then the formats → destination → done. A Copy row closes the
 /// tray and runs its callback (copy + toast); [onCopySummary] null = no
-/// summary, no row. With no transcript it explains and offers Transcribe.
+/// summary, no row. "Audio file" shares the recording itself at once (QA
+/// B1). With no transcript it offers the audio file and Transcribe.
 /// "Save to device" writes to the remembered folder (ExportSaver) and
 /// confirms with a toast.
 Future<void> showExportTray(
@@ -33,27 +35,36 @@ Future<void> showExportTray(
   VoidCallback? onCopySummary,
   BuildContext? origin,
 }) async {
+  // Closes the tray, then opens the system share sheet with the audio.
+  void shareAudio(BuildContext ctx) {
+    MorphingTray.of(ctx).close();
+    shareRecordingAudio(context, recording);
+  }
+
   if (data == null) {
     return MorphingTray.show<void>(
       context,
       origin: origin,
       step: TrayStep(
-        title: 'Export transcript',
-        builder: (ctx) => Padding(
-          padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
+        title: 'Share or export',
+        builder: (ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s2),
+              child: Text(
                 transcribing
-                    ? 'Still transcribing. You can export as soon as the transcript is ready.'
-                    : 'There’s no transcript to export yet. Transcribe this recording first.',
+                    ? 'Still transcribing. Share the audio now, or export text once the transcript is ready.'
+                    : 'No transcript yet. Share the audio now, or transcribe it to export text.',
                 style: ctx.holo.textStyles.secondary,
               ),
-              if (!transcribing) ...[
-                const SizedBox(height: HoloSpace.s4),
-                HoloPrimaryButton(
+            ),
+            _AudioRow(extension: audioExtension(recording), onTap: () => shareAudio(ctx)),
+            if (!transcribing)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s3, HoloSpace.s5, HoloSpace.s5),
+                child: HoloPrimaryButton(
                   label: 'Transcribe',
                   icon: HoloIcons.waveform,
                   expand: true,
@@ -62,9 +73,10 @@ Future<void> showExportTray(
                     onTranscribe();
                   },
                 ),
-              ],
-            ],
-          ),
+              )
+            else
+              const SizedBox(height: HoloSpace.s3),
+          ],
         ),
       ),
     );
@@ -83,6 +95,8 @@ Future<void> showExportTray(
     step: TrayStep(
       title: 'Share or export',
       builder: (ctx) => _FormatStep(
+        audioExtension: audioExtension(recording),
+        onShareAudio: () => shareAudio(ctx),
         onCopyTranscript: onCopyTranscript == null
             ? null
             : () {
@@ -157,8 +171,16 @@ const Map<ExportFormat, (String, String, String, HoloIcons)> _formats = {
 };
 
 class _FormatStep extends StatelessWidget {
-  const _FormatStep({required this.onPick, this.onCopyTranscript, this.onCopySummary});
+  const _FormatStep({
+    required this.onPick,
+    required this.audioExtension,
+    required this.onShareAudio,
+    this.onCopyTranscript,
+    this.onCopySummary,
+  });
   final ValueChanged<ExportFormat> onPick;
+  final String audioExtension;
+  final VoidCallback onShareAudio;
   final VoidCallback? onCopyTranscript;
   final VoidCallback? onCopySummary;
 
@@ -204,10 +226,29 @@ class _FormatStep extends StatelessWidget {
             trailing: e.value.$3,
             onTap: () => onPick(e.key),
           ),
+        _AudioRow(extension: audioExtension, onTap: onShareAudio),
         const SizedBox(height: HoloSpace.s3),
       ],
     );
   }
+}
+
+/// "Audio file · The recording itself, for any app · .m4a": shares the audio
+/// at once (no Save to device step).
+class _AudioRow extends StatelessWidget {
+  const _AudioRow({required this.extension, required this.onTap});
+  final String extension;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _OptionRow(
+        icon: HoloIcons.waveform,
+        label: 'Audio file',
+        help: 'The recording itself, to send to any app',
+        trailing: extension,
+        chevron: false,
+        onTap: onTap,
+      );
 }
 
 class _DestinationStep extends StatelessWidget {

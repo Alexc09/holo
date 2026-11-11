@@ -1,6 +1,6 @@
-// RTL: the folder rail's count sits 6 dp after its label on the start side's
-// far end; a transcript line's now-playing bar is on the start side (right
-// in RTL), and its "0:04 – 0:11" time range still reads left to right.
+// RTL: the folder rail's count badge sits on the chip's end corner; a
+// transcript line's now-playing bar is on the start side (right in RTL), and
+// its "0:04 – 0:11" time range still reads left to right.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +49,9 @@ Widget _tile() => EditableSegmentTile(
 
 void main() {
   for (final dir in TextDirection.values) {
-    testWidgets('folder rail count: 6 dp on the start side of the number (${dir.name})', (tester) async {
+    // A5: the count is a badge on the chip's end corner (it no longer widens
+    // the chip during a drag), so it sits right of the label in LTR, left in RTL.
+    testWidgets('folder rail count: a badge on the end corner (${dir.name})', (tester) async {
       await tester.pumpWidget(_app(
         FolderChipRail(
           folders: const ['Work'],
@@ -66,14 +68,12 @@ void main() {
       await tester.pumpAndSettle();
       final count = tester.getRect(find.text('7'));
       final label = tester.getRect(find.text('Work'));
-      final pad = tester.getRect(find.ancestor(of: find.text('7'), matching: find.byType(Padding)).first);
       if (dir == TextDirection.rtl) {
         expect(count.right, lessThanOrEqualTo(label.left), reason: 'the count follows the label, to its left');
-        expect(pad.right - count.right, 6);
       } else {
         expect(count.left, greaterThanOrEqualTo(label.right));
-        expect(count.left - pad.left, 6);
       }
+      expect(count.center.dy, lessThan(label.center.dy), reason: 'on the top corner');
     });
 
     testWidgets('transcript line: now-playing bar on the start side, times read left to right (${dir.name})', (tester) async {

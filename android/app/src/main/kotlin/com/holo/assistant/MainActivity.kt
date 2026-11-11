@@ -266,6 +266,22 @@ class MainActivity : FlutterActivity() {
                 "setSplashTheme" -> {
                     result.success(applySplashTheme(call.arguments as? String))
                 }
+                // holo's notification settings (the one-time Transcribe hint's
+                // Allow, once Android won't ask again). False: caller falls back.
+                "openNotificationSettings" -> {
+                    try {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 "moveToBackground" -> {
                     moveTaskToBack(true)
                     result.success(null)

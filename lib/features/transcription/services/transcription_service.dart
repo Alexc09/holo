@@ -947,18 +947,9 @@ class TranscriptionService {
       await database.insertSegments(segmentEntries);
     }
 
-    final recording = await database.getRecording(recordingId);
-    if (recording != null) {
-      await database.updateRecording(RecordingsCompanion(
-        id: Value(recording.id),
-        title: Value(recording.title),
-        folder: Value(recording.folder),
-        audioFilePath: Value(recording.audioFilePath),
-        durationMs: Value(recording.durationMs),
-        fileSize: Value(recording.fileSize),
-        isTranscribed: const Value(true),
-        createdAt: Value(recording.createdAt),
-      ));
-    }
+    // Only this job's own field: rewriting the whole row from a read made a
+    // moment earlier could undo a rename (title and audio path) or a move
+    // that landed in between. updateRecording is a no-op for a deleted row.
+    await database.updateRecording(RecordingsCompanion(id: Value(recordingId), isTranscribed: const Value(true)));
   }
 }

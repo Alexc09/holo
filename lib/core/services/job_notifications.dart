@@ -25,8 +25,13 @@ class JobNotifications {
   static bool Function() appVisible =
       () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
-  static Future<void> transcriptReady(String recordingId, String title) =>
-      _send('transcript:$recordingId', recordingId, 'Transcript ready', title);
+  /// holo is on screen (resumed): in-app toasts instead of notifications.
+  static bool get onScreen => appVisible();
+
+  /// [note]: what didn't follow on its own, e.g. "Summary skipped: no
+  /// Anthropic key yet" (QA A3), after the title.
+  static Future<void> transcriptReady(String recordingId, String title, {String? note}) =>
+      _send('transcript:$recordingId', recordingId, 'Transcript ready', note == null ? title : '$title · $note');
 
   /// The transcript came back without a word (silent or too quiet), as the
   /// page's own empty state says it.

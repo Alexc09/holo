@@ -162,6 +162,7 @@ class _StageState extends State<_Stage> {
               tagsFor: const {},
               speakerOrder: _speakers,
               waiting: q.isNotEmpty && !loaded,
+              askTitle: askHoloTarget(hits, _rows.map((r) => r.$1).toList())?.title,
               onPickFolder: () {},
               onPickSpeaker: () {},
               onPickTag: () {},

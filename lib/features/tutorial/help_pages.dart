@@ -78,6 +78,7 @@ const List<HelpPage> helpPages = [
     tips: [
       HelpTip(HoloIcons.mic, 'Tap Record', 'The recorder slides up and starts right away. It keeps going in the background and with the screen off.', trick: HelpTrick.record),
       HelpTip(HoloIcons.expand, 'Make it bigger', 'Drag the handle up, or tap the expand button, for a full-screen recorder.'),
+      HelpTip(HoloIcons.collapse, 'Tuck it away', 'Drag the handle down past halfway, or press Back. It keeps recording, and a Recording bar on Home brings it back with Open.'),
       HelpTip(HoloIcons.pause, 'Pause, stop or discard', 'Stop & save keeps it in the folder you picked. Discard always asks first.'),
       HelpTip(HoloIcons.bell, 'From the notification', 'While you record, the notification shows the time and lets you pause or stop. Tap it to come back.'),
     ],
@@ -96,10 +97,10 @@ const List<HelpPage> helpPages = [
     demo: _hold,
     tips: [
       HelpTip(HoloIcons.more, 'Hold for the menu', 'Hold a recording and its menu opens: Select, Rename, Move to folder, Tags, Share and Delete. Keep holding, slide onto one and let go. Or let go first, then tap one.', trick: HelpTrick.slideToPick),
-      HelpTip(HoloIcons.rename, 'Swipe right to rename', 'Swipe a recording right all the way and its name opens, selected and ready to type. A short swipe leaves Rename showing; tap the recording to close it.', trick: HelpTrick.swipeRename),
+      HelpTip(HoloIcons.rename, 'Swipe right to rename', 'Swipe a recording right all the way and its name opens, selected and ready to type. The audio file is renamed too. A short swipe leaves Rename showing; tap the recording to close it.', trick: HelpTrick.swipeRename),
       HelpTip(HoloIcons.trash, 'Swipe left to delete', 'Swipe a recording left all the way to delete it, then tap Undo if you didn’t mean to. Delete in the menu works the same way.', trick: HelpTrick.swipeDelete),
       HelpTip(HoloIcons.select, 'Select several', 'Pick Select from the menu, then tap more recordings to move, tag or delete them together. Or hold a selected one and drag them all onto a folder chip.'),
-      HelpTip(HoloIcons.folder, 'Folders and tags', 'Hold a folder chip to rename or delete it. holo can tag recordings once they’re transcribed; change tags with Tags in the menu. The AI prefers your tags from Settings › Tags, and uses only those if you turn off “Let AI suggest new tags”.'),
+      HelpTip(HoloIcons.folder, 'Folders and tags', 'Hold a folder chip to rename or delete it. Default always stays as it is. holo can tag recordings once they’re transcribed; change tags with Tags in the menu. The AI prefers your tags from Settings › Tags, and uses only those if you turn off “Let AI suggest new tags”.'),
     ],
   ),
   HelpPage(
@@ -111,7 +112,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.rewind10, 'Player', 'Skip 10 seconds either way, tap the speed for 0.5× to 2×, or drag along the waveform.'),
       HelpTip(HoloIcons.edit, 'Edit and copy', 'Edit fixes text, splits or merges lines. Hold a line to pick lines and copy them with names.'),
       HelpTip(HoloIcons.more, 'More options', 'Tap ⋮ at the top to rename, move or tag the recording, rename speakers, regenerate the summary, transcribe again, see what it cost, clear the chat, or delete it.', trick: HelpTrick.moreMenu),
-      HelpTip(HoloIcons.share, 'Share or export', 'Tap the share icon to copy the full transcript or the summary, or export plain text, SubRip or WebVTT captions, or a PDF with the summary.'),
+      HelpTip(HoloIcons.share, 'Share or export', 'Tap the share icon to copy the full transcript or the summary, export plain text, SubRip or WebVTT captions or a PDF with the summary, or send the audio file. Before a recording is transcribed, Share sends its audio.'),
     ],
   ),
   HelpPage(
@@ -148,7 +149,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.chart, 'What it cost', 'The “spent” link next to the player shows what this recording has cost so far, job by job.', trick: HelpTrick.costLink),
       HelpTip(null, 'Summaries', 'Choose a model and see the estimated cost before it runs.'),
       HelpTip(HoloIcons.plus, 'Hold a placeholder', 'Under a prompt, hold a button like + {speakers} to see what it becomes, such as “Hannah, Marcus”. Let go to close it, or tap it to add it. For tagging, {transcript} is the summary, or the whole transcript if there’s no summary.'),
-      HelpTip(HoloIcons.key, 'Your keys', 'Add OpenAI, Anthropic, Gemini, OpenRouter, Bedrock or Meta keys. They stay encrypted on this phone.'),
+      HelpTip(HoloIcons.key, 'Your keys', 'Add OpenAI, Anthropic, Gemini, OpenRouter, Bedrock or Meta keys. They stay encrypted on this phone. A model whose provider has no key yet says Needs a key; it won’t run until you add one.'),
       HelpTip(HoloIcons.shield, 'Sending data', 'Turn Send data to AI providers on or off in Settings › About & privacy. While it’s off, recording still works and nothing leaves this phone; Transcribe or Summarize asks you first.'),
       HelpTip(HoloIcons.sliders, 'Custom models', 'Add a Bedrock or OpenRouter model in Settings › Custom models to use for summaries, chat and tags. Enter its prices so holo can track costs. Bedrock prices are at aws.amazon.com/bedrock/pricing; OpenRouter prices fill in for you.'),
     ],
@@ -158,7 +159,7 @@ const List<HelpPage> helpPages = [
     demo: _away,
     tips: [
       HelpTip(HoloIcons.bell, 'Leave it running', 'Transcripts and summaries keep going when you switch apps or lock the phone. The notification shows how far along they are.', trick: HelpTrick.backgroundWork),
-      HelpTip(HoloIcons.check, 'When it’s done', 'A Transcript ready notification comes in. Tap it to open the recording.'),
+      HelpTip(HoloIcons.check, 'When it’s done', 'A Transcript ready notification comes in if notifications are on. Tap it to open the recording. If an automatic summary or tags were skipped because a key is missing, it says so.'),
       HelpTip(HoloIcons.gear, 'Defaults', 'In Settings, pick default models and what happens on its own after you record.'),
       HelpTip(HoloIcons.storage, 'Backup', 'Export everything to one file. API keys are never exported.'),
     ],

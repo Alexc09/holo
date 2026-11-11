@@ -119,6 +119,17 @@ class RecordingPlayer extends ChangeNotifier implements PreviewPlayer {
     if (play && !_playing) await _player.play();
   }
 
+  /// Takes over from the page's previous player (the file was renamed):
+  /// parked at [at], playing again if [play], at [speed].
+  Future<void> resumeAt(Duration at, {required bool play, double speed = 1.0}) async {
+    try {
+      if (speed != 1.0) await _player.setSpeed(speed);
+      if (at > Duration.zero || play) await seekTo(at, play: play);
+    } catch (_) {
+      // A missing file: the player shows 0:00 as on open.
+    }
+  }
+
   Future<void> cycleSpeed() {
     final i = speeds.indexOf(_speed);
     return _player.setSpeed(speeds[(i + 1) % speeds.length]);

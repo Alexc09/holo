@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/database/app_database.dart';
+import 'recording_rename.dart';
 
 /// Imports audio files. The row is inserted FIRST with `jobStatus = importing`
 /// (N37), so Home shows "Importing · 30%" while the bytes are copied; the
@@ -59,8 +60,10 @@ class AudioImportService {
 
     final id = _uuid.v4();
     final ext = p.extension(file.name);
-    final destPath = p.join(storageDir.path, '$id$ext');
     final title = titleFromFilename(file.name);
+    // Named after its title like every recording: "Lecture 4.mp3",
+    // "Lecture 4 (1).mp3" on a clash (recording_rename.dart).
+    final destPath = await freeAudioPath(storageDir.path, title, ext);
 
     await db.insertRecording(RecordingsCompanion(
       id: Value(id),
@@ -122,6 +125,8 @@ class AudioImportService {
         fileSize: Value(fileSize),
       ));
       await db.markJobIdle(id);
+      // Renamed while it copied? The file catches up now.
+      await syncAudioFileName(db, id);
       onProgress?.call(1);
       return id;
     } catch (e) {

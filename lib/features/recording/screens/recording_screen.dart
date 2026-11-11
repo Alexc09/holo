@@ -325,8 +325,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     toasts.show('Recording discarded', kind: ToastKind.delete);
   }
 
-  /// Android back at the half sheet: the recording keeps going and Home shows
-  /// the slim "Recording · Open" bar (D-H6 B). Never a discard prompt.
+  /// Android back at the half sheet, or the grab bar pulled down past half the
+  /// sheet's height: the recording keeps going and Home shows the slim
+  /// "Recording · Open" bar (D-H6 B). Never a discard prompt.
   void _collapse() {
     if (_closing) return;
     _closing = true;
@@ -579,6 +580,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
                 showHandle: false,
                 coverStatusBar: true,
                 onBackAtLowest: _collapse,
+                // Pulled down past half its height: the same as Back (B4).
+                onPulledDown: _collapse,
                 backdrop: widget.launch?.backdrop,
                 scrimColor: h.scrim.withValues(alpha: h.scrim.a * scrimShare),
                 header: FadeTransition(opacity: _contentReveal, child: header),

@@ -965,6 +965,42 @@ void main() {
       h.container.dispose();
     });
 
+    // QA A4: recording and background transcription keep running without the
+    // permission (Android only hides the service's notification), so the step
+    // must not say they pause; it names what is really lost.
+    testWidgets('notifications step: says what they are for, and what saying no really costs', (tester) async {
+      final h = _Harness();
+      h.perms.onRequest = PermissionStatus.denied;
+      await pumpIntro(tester, h, const Size(412, 915), 1);
+      h.n.next();
+      await tester.runAsync(h.n.decline);
+      h.n.continueWithoutAi();
+      h.n.next();
+      await tester.runAsync(_flush);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(h.s.step, OnboardingStep.notif);
+      expect(
+        find.text('Notifications show the recording controls and tell you when a transcript or summary is ready.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Allow notifications'));
+      await tester.runAsync(_flush);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        find.text('No problem. Recording still works, but you won’t get its controls in the notification shade or an '
+            'alert when a transcript is ready.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('screen'), findsNothing, reason: 'nothing pauses with the screen off');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      h.container.dispose();
+    });
+
     // Phone bug (2026-11-10): a grant schedules the 720 ms auto-advance and
     // shows Continue, whose "•••" beat runs next() 300 ms after the tap. A tap
     // 420–720 ms after the grant used to land after the auto-advance and move

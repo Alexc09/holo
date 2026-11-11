@@ -4,7 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/transcript_context.dart';
-import '../../../core/widgets/glass_toasts.dart';
+import '../../transcription/services/audio_share.dart';
 import '../../transcription/services/summary_service.dart';
 import '../providers/recordings_provider.dart';
 
@@ -28,13 +28,13 @@ String? summaryText(Transcript? t) {
 }
 
 /// Quick-menu Share: the transcript
-/// and summary as text through the system share sheet. The audio stays on
-/// this phone. Not transcribed yet: a toast says so.
+/// and summary as text through the system share sheet. Not transcribed yet:
+/// the audio file instead (QA B1).
 Future<void> shareRecordingAsText(BuildContext context, WidgetRef ref, Recording recording, Transcript? transcript) async {
   final text = await transcriptText(ref, recording.id);
   if (!context.mounted) return;
   if (text == null) {
-    showHoloToast(context, 'Nothing to share yet', kind: ToastKind.info, sub: 'Transcribe this recording first');
+    await shareRecordingAudio(context, recording);
     return;
   }
   final summary = summaryText(transcript);

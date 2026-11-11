@@ -378,6 +378,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       tagsFor: tagsFor,
       speakerOrder: _speakerOrder,
       waiting: waiting,
+      askTitle: askTarget?.title,
       onPickFolder: _pickFolder,
       onPickSpeaker: _pickSpeaker,
       onPickTag: _pickTag,
@@ -450,6 +451,7 @@ class HomeSearchResults extends StatelessWidget {
     required this.onAsk,
     required this.onOpen,
     required this.onLine,
+    this.askTitle,
   });
 
   /// Trimmed.
@@ -476,6 +478,10 @@ class HomeSearchResults extends StatelessWidget {
   final VoidCallback? onAsk;
   final ValueChanged<SearchHit> onOpen;
   final void Function(SearchHit hit, TranscriptSegment line) onLine;
+
+  /// The title of the recording "Ask holo" asks ([askHoloTarget]); null
+  /// when nothing is transcribed yet.
+  final String? askTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -547,7 +553,7 @@ class HomeSearchResults extends StatelessWidget {
     final nLines = hits.fold<int>(0, (n, x) => n + x.lines.length);
 
     if (q.isNotEmpty) {
-      children.add(_AskRow(query: q, onTap: onAsk));
+      children.add(_AskRow(query: q, target: askTitle, onTap: onAsk));
     }
 
     if (hits.isEmpty && !waiting) {
@@ -698,20 +704,27 @@ class HomeSearchResults extends StatelessWidget {
 }
 
 /// "Ask holo: “q”": accent-tinted panel with a 1 px
-/// accent@24 % inset ring, 60 dp, always live while there is a query.
+/// accent@24 % inset ring, 60 dp, always live while there is a query. The
+/// line under it names the recording it asks (QA B2): "Asks “Weekly sync”,
+/// with sources"; with nothing transcribed it says so.
 class _AskRow extends StatelessWidget {
-  const _AskRow({required this.query, required this.onTap});
+  const _AskRow({required this.query, required this.target, required this.onTap});
   final String query;
+  final String? target;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
     final type = h.textStyles;
+    final t = target;
+    final name = t == null || t.trim().isEmpty ? 'Untitled' : t;
     return Padding(
       padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s3, HoloSpace.s4, HoloSpace.s1),
       child: HoloPressable(
-        semanticLabel: 'Ask holo: $query. Answers from your recordings, with sources',
+        semanticLabel: t == null
+            ? 'Ask holo: $query. Transcribe a recording first to ask about it'
+            : 'Ask holo: $query. Asks “$name”, with sources',
         onTap: onTap,
         scale: .98,
         focusRadius: HoloRadius.panel,
@@ -765,10 +778,17 @@ class _AskRow extends StatelessWidget {
                         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [prefix, rest]);
                       },
                     ),
-                    Text(
-                      'Answers from your recordings, with sources',
-                      style: type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted),
-                    ),
+                    () {
+                      final style = type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted);
+                      if (t == null) return Text('Transcribe a recording first to ask about it', style: style);
+                      // Only the title ellipsizes; ", with sources" always shows.
+                      return Row(
+                        children: [
+                          Flexible(child: Text('Asks “$name', maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+                          Text('”, with sources', maxLines: 1, softWrap: false, style: style),
+                        ],
+                      );
+                    }(),
                   ],
                 ),
               ),

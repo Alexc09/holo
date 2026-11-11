@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:holo/core/config/pref_keys.dart';
-import 'package:holo/core/utils/filename_sanitizer.dart';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -12,6 +11,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/services/recording_rename.dart';
 import '../../widgets/services/widget_data_service.dart';
 import '../providers/recording_provider.dart';
 import '../widgets/recorder_format.dart';
@@ -120,12 +120,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     final storagePath = await _getStoragePath();
     final startedAt = DateTime.now();
     final recordingTitle = title ?? recorderDefaultTitle(startedAt);
-    final sanitized = sanitizeFilename(recordingTitle);
-    var fileName = '$sanitized.m4a';
-    if (await File('$storagePath/$fileName').exists()) {
-      fileName = '${sanitized}_${DateTime.now().millisecondsSinceEpoch}.m4a';
-    }
-    final path = '$storagePath/$fileName';
+    // "Recording Nov 11, 8_47 AM.m4a", "… (1).m4a" on a clash.
+    final path = await freeAudioPath(storagePath, recordingTitle, '.m4a');
 
     // The microphone foreground service first, the microphone only after it:
     // without the service Android lets the recorder run unseen (no
@@ -200,22 +196,9 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       durationMs = fileDuration;
     }
 
-    // Rename file to match final title if it changed during recording
-    var finalPath = path;
-    final sanitized = sanitizeFilename(state.title);
-    final expectedName = '$sanitized.m4a';
-    final currentName = path.split('/').last;
-    if (currentName != expectedName && file.existsSync()) {
-      final dir = file.parent.path;
-      var newPath = '$dir/$expectedName';
-      if (await File(newPath).exists()) {
-        newPath = '$dir/${sanitized}_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      }
-      try {
-        await file.rename(newPath);
-        finalPath = newPath;
-      } catch (_) {}
-    }
+    // The file follows a title changed while recording (same rule as a
+    // rename: "Title (1).m4a" on a clash; kept as is if it can't move).
+    final finalPath = await matchAudioFileToTitle(path, state.title) ?? path;
 
     final id = const Uuid().v4();
     await _db.insertRecording(RecordingsCompanion(

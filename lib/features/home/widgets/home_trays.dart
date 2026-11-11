@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +14,7 @@ import '../../library/services/folder_service.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../transcription/providers/tag_provider.dart';
 import '../providers/recordings_provider.dart';
+import '../services/recording_rename.dart';
 import 'holo_context_sheet.dart';
 import 'home_formatting.dart';
 
@@ -408,13 +408,14 @@ Future<void> showRenameRecordingTray(BuildContext context, WidgetRef ref, Record
     ),
   );
   if (title == null || title == recording.title || !context.mounted) return;
-  final db = ref.read(databaseProvider);
-  await db.updateRecording(RecordingsCompanion(id: Value(recording.id), title: Value(title)));
+  // The audio file is renamed too, when it can be (recording_rename.dart).
+  await renameRecording(ref.read(databaseProvider), recording.id, title);
   ref.invalidate(recordingsProvider);
   if (context.mounted) showHoloToast(context, 'Renamed to “$title”', kind: ToastKind.success);
 }
 
 Future<void> showRenameFolderTray(BuildContext context, WidgetRef ref, String folder, {BuildContext? origin}) async {
+  if (folder == defaultFolder) return; // Default can't be renamed
   final name = await MorphingTray.show<String>(
     context,
     origin: origin,
@@ -633,7 +634,8 @@ enum _FolderDelete { moveToDefault, deleteAll }
 // Folder sheet + delete flow (Home chip hold, Library rows)
 // ---------------------------------------------------------------------------
 
-/// Rename · Delete (not Default) · Select all in folder, as the bottom sheet.
+/// Rename · Delete · Select all in folder, as the bottom sheet. Default
+/// shows Rename turned off, with the reason, and no Delete.
 Future<void> showFolderSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -649,7 +651,8 @@ Future<void> showFolderSheet(
       ContextSheetItem(
         icon: HoloIcons.edit,
         label: 'Rename folder',
-        sub: isDefault ? 'Default can’t be deleted' : null,
+        sub: isDefault ? 'Default can’t be renamed or deleted' : null,
+        enabled: !isDefault,
         onTap: () => showRenameFolderTray(context, ref, folder),
       ),
       if (!isDefault)

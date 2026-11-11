@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 10 November 2026_
+_Last updated: 11 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -73,7 +73,7 @@ Notifications are made on your phone. Nothing is pushed from a server. Notificat
 
 ## Permissions
 
-- **Microphone**: to record. holo uses it only during a recording you start, and shows a notification the whole time.
+- **Microphone**: to record. holo uses it only during a recording you start. While it records, holo shows a notification if notifications are allowed; Android 12 and later also show the green microphone dot, even with notifications off.
 - **Notifications**: for the recording notification, and to tell you when a transcript or summary is ready.
 - **Background work**: so a recording, transcript or summary keeps going when the screen is off or you switch apps.
 - **Internet and network status**: to reach the providers you set up, and to wait for a connection when you’re offline.

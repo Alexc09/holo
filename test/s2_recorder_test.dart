@@ -9,6 +9,7 @@ import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/device_storage.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloGrabHandle;
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/recording/providers/recorder_sheet_provider.dart';
@@ -295,6 +296,37 @@ void main() {
       expect(find.byType(RecordingScreen), findsNothing);
       expect(h.recorder.stops + h.recorder.cancels, 0);
       expect(h.container.read(recorderBarVisibleProvider), isTrue);
+    });
+
+    // B4: pulling the grab bar down past half the sheet's height does what
+    // Back does; a smaller pull snaps back. The recording never stops.
+    for (final reduced in [false, true]) {
+      testWidgets('dragging the grab bar down past half tucks it into the bar${reduced ? ' (reduced motion)' : ''}',
+          (tester) async {
+        if (reduced) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        }
+        final h = await _pump(tester);
+        await _open(tester);
+        // The sheet shows 70 % of 900: past half is more than 315.
+        await tester.timedDrag(find.byType(HoloGrabHandle), const Offset(0, 400), const Duration(milliseconds: 800));
+        await tester.pumpAndSettle();
+        expect(find.byType(RecordingScreen), findsNothing);
+        expect(h.recorder.stops + h.recorder.cancels, 0);
+        expect(h.recorder.state.isActive, isTrue);
+        expect(h.container.read(recorderBarVisibleProvider), isTrue);
+      });
+    }
+
+    testWidgets('a smaller drag down snaps the recorder back', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await tester.timedDrag(find.byType(HoloGrabHandle), const Offset(0, 200), const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsOneWidget);
+      expect(h.sheetOpen, isTrue);
+      expect(find.text('Stop & save'), findsOneWidget);
     });
 
     testWidgets('back at full height shrinks to half first', (tester) async {

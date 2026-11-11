@@ -1,6 +1,7 @@
 // Settings › Models & defaults: the notification banner (re-checked on
 // resume, v1), SPEECH TO TEXT, SUMMARIES CHAT & TAGS (C3 model menus; hold a
-// row for its price), AUTOMATION switches and SPEED (Parallel chunks 1–15).
+// row for its price; a pick whose provider has no key says so under it),
+// AUTOMATION switches and SPEED (Parallel chunks 1–15).
 
 import 'dart:async';
 
@@ -10,14 +11,17 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/config/pref_keys.dart';
 import '../../../core/router/holo_routes.dart';
+import '../../../core/services/key_health.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/number_slider.dart';
 import '../../../core/widgets/rich_select.dart';
+import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/data_use_disclosure.dart';
+import '../widgets/key_tray.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
@@ -104,24 +108,28 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     final n = ref.read(settingsProvider.notifier);
     AIModel byId(String id) => AIModel(id: id, displayName: '', provider: '');
 
-    Widget picker(String label, String id, ValueChanged<AIModel> onPick, {List<AIModel>? models}) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FieldLabel(label),
-            ModelSelect(
-              value: byId(id),
-              models: models,
-              title: '$label model',
-              semanticLabel: '$label model',
-              onChanged: (m) {
-                if (m.id == id) return;
-                onPick(m);
-                _modelSaved(m);
-              },
-            ),
-          ],
-        );
+    Widget picker(String label, String id, ValueChanged<AIModel> onPick, {List<AIModel>? models}) {
+      final picked = matchModel(models ?? ref.watch(allModelsProvider), byId(id));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FieldLabel(label),
+          ModelSelect(
+            value: byId(id),
+            models: models,
+            title: '$label model',
+            semanticLabel: '$label model',
+            onChanged: (m) {
+              if (m.id == id) return;
+              onPick(m);
+              _modelSaved(m);
+            },
+          ),
+          if (picked != null) ModelKeyNote(provider: picked.apiProvider),
+        ],
+      );
+    }
 
     return SettingsSubPageScaffold(
       page: SettingsPage.models,
@@ -130,7 +138,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           SettingsBanner(
             icon: HoloIcons.bell,
             title: 'Allow notifications',
-            body: 'holo uses a notification to keep recording and transcribing when the screen is off.',
+            body: 'Notifications show the recording controls and tell you when a transcript or summary is ready.',
             action: HoloButton(
               label: 'Allow',
               kind: HoloButtonKind.tonal,
@@ -210,6 +218,41 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Under a model picker whose pick has no key: "No Anthropic key yet" and
+/// [Add key], which opens that provider's key tray. Nothing once a key is
+/// saved (or while settings load).
+class ModelKeyNote extends ConsumerWidget {
+  const ModelKeyNote({super.key, required this.provider});
+  final ApiProvider provider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(hasKeyProvider(provider))) return const SizedBox.shrink();
+    final h = context.holo;
+    return Padding(
+      padding: const EdgeInsets.only(top: HoloSpace.s1),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'No ${provider.longLabel} key yet',
+              style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
+            ),
+          ),
+          Builder(
+            builder: (button) => HoloButton(
+              label: 'Add key',
+              kind: HoloButtonKind.text,
+              minHeight: HoloSpace.touchTargetMin,
+              onTap: () => openKeyTray(context, provider, origin: button),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

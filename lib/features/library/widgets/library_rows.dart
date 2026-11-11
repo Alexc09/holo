@@ -233,7 +233,9 @@ class FolderRow extends StatelessWidget {
       onTap: onTap,
       onHold: editing ? null : onHold,
       trailing: trail,
-      semanticHint: editing ? 'Double tap to rename' : 'Press and hold for folder options',
+      semanticHint: editing
+          ? (folder == defaultFolder ? null : 'Double tap to rename')
+          : 'Press and hold for folder options',
     );
     return Stack(
       children: [
@@ -253,11 +255,15 @@ class FolderRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _ActButton(icon: HoloIcons.edit, label: 'Rename $folder', color: h.textMuted, onTap: onRename),
-                    if (folder == defaultFolder)
-                      const DefaultFolderLock()
-                    else
+                    // Default: no Rename (its 48 dp slot stays, so the lock
+                    // lines up with the other rows' trash).
+                    if (folder == defaultFolder) ...[
+                      const SizedBox(width: 48),
+                      const DefaultFolderLock(),
+                    ] else ...[
+                      _ActButton(icon: HoloIcons.edit, label: 'Rename $folder', color: h.textMuted, onTap: onRename),
                       _ActButton(icon: HoloIcons.trash, label: 'Delete $folder', color: h.danger, onTap: onDelete),
+                    ],
                   ],
                 ),
               ),
@@ -270,7 +276,8 @@ class FolderRow extends StatelessWidget {
 }
 
 /// `.hf-act.is-locked`: Default's quiet lock in the trash's place (18 dp,
-/// textSubtle at 55 %), with "Default can’t be deleted" on long-press.
+/// textSubtle at 55 %), with "Default can’t be renamed or deleted" on
+/// long-press.
 class DefaultFolderLock extends StatelessWidget {
   const DefaultFolderLock({super.key});
 
@@ -278,7 +285,7 @@ class DefaultFolderLock extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     return Tooltip(
-      message: 'Default can’t be deleted',
+      message: 'Default can’t be renamed or deleted',
       child: SizedBox.square(
         dimension: 48,
         child: Center(

@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/provider_keys.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -57,7 +58,7 @@ Future<void> showSummarizeTray(
           : (data.transcript.summary ?? '').trim().isNotEmpty
               ? 'Regenerate summary'
               : 'Summarize with',
-      builder: (ctx) => _ModelStep(flow: flow, models: models),
+      builder: (ctx) => _ModelStep(flow: flow, models: models, keys: settings.providerKeys),
       // Pinned under the list: ~19 models overflow the tray, and Next must
       // not need scrolling to reach.
       footer: (ctx) => ListenableBuilder(
@@ -155,9 +156,12 @@ class _SummarizeFlow extends ChangeNotifier {
 // ---------------------------------------------------------------- step 1
 
 class _ModelStep extends StatefulWidget {
-  const _ModelStep({required this.flow, required this.models});
+  const _ModelStep({required this.flow, required this.models, required this.keys});
   final _SummarizeFlow flow;
   final List<AIModel> models;
+
+  /// The saved keys: a model whose provider has none says "Needs a key".
+  final ProviderKeys keys;
 
   @override
   State<_ModelStep> createState() => _ModelStepState();
@@ -200,6 +204,7 @@ class _ModelStepState extends State<_ModelStep> {
             model: m,
             selected: flow.model?.id == m.id,
             hop: _hopping?.id == m.id,
+            needsKey: !widget.keys.has(m.apiProvider),
             trail: trail(m),
             stackAbove: stackAbove,
             price: modelPrice(
@@ -279,6 +284,7 @@ class _ModelRow extends StatelessWidget {
     required this.model,
     required this.selected,
     required this.hop,
+    required this.needsKey,
     required this.price,
     required this.trail,
     required this.stackAbove,
@@ -287,6 +293,7 @@ class _ModelRow extends StatelessWidget {
   final AIModel model;
   final bool selected;
   final bool hop;
+  final bool needsKey;
   final RichSelectPrice? price;
 
   /// This summary's estimate ("≈ $0.04", "<$0.01"); null = none shown.
@@ -309,8 +316,9 @@ class _ModelRow extends StatelessWidget {
     final holo = context.holo;
     final t = holo.textStyles;
     // The model menu's one-line tagline ("Best for long meetings"; custom
-    // models: "Your Bedrock model"), as modelSelectItems shows it.
-    final help = model.strengthLabel;
+    // models: "Your Bedrock model"; "Needs a key · …" without a key), as
+    // modelSelectItems shows it.
+    final help = modelSubLine(model, needsKey: needsKey);
     final trail = this.trail;
     // `.opt` in `.opt-list` (pulled 12 dp into the tray padding, so the
     // creature lines up with the text above): 52 dp min, 8/12 padding, 32 dp

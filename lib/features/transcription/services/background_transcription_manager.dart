@@ -16,11 +16,16 @@ import '../../../core/api/openai_client.dart';
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/router/app_router.dart' show appRouter;
+import '../../../core/router/holo_routes.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
 import '../../../core/services/network_status.dart';
+import '../../../core/services/notification_hint.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/services/recording_rename.dart';
 import '../../chat/services/chat_service.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
@@ -198,6 +203,44 @@ String describeTranscriptionError(Object error, {required String providerLabel})
   return 'Something went wrong. Try again.';
 }
 
+/// Auto-summary / auto-tag that are on but were skipped because their
+/// model's provider has no key (QA A3). Said on the "Transcript ready"
+/// notification ([line]) or, with holo on screen, a toast ([headline] /
+/// [detail] + Add key).
+@immutable
+class SkippedAutoJobs {
+  const SkippedAutoJobs._(this.summary, this.tags);
+
+  /// Null when neither was skipped.
+  static SkippedAutoJobs? of({ApiProvider? summary, ApiProvider? tags}) =>
+      summary == null && tags == null ? null : SkippedAutoJobs._(summary, tags);
+
+  /// The provider whose key the summary model needs, when the summary was skipped.
+  final ApiProvider? summary;
+
+  /// The provider whose key the tagging model needs, when tagging was skipped.
+  final ApiProvider? tags;
+
+  /// "Summary skipped" / "Tags skipped" / "Summary and tags skipped".
+  String get headline => summary != null && tags != null
+      ? 'Summary and tags skipped'
+      : summary != null
+          ? 'Summary skipped'
+          : 'Tags skipped';
+
+  /// "No Anthropic key yet" / "No Anthropic or OpenAI key yet".
+  String get detail => 'No ${{?summary, ?tags}.map((p) => p.longLabel).join(' or ')} key yet';
+
+  /// "Summary skipped: no Anthropic key yet".
+  String get line => '$headline: n${detail.substring(1)}';
+
+  @override
+  bool operator ==(Object other) => other is SkippedAutoJobs && other.summary == summary && other.tags == tags;
+
+  @override
+  int get hashCode => Object.hash(summary, tags);
+}
+
 class _QueuedJob {
   final TranscriptionTask task;
   final Recording recording;
@@ -269,6 +312,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         ..queuePosition = null;
       unawaited(_runTranscription(job).whenComplete(() {
         _running--;
+        // Renamed while the job held the file? It catches up now (silent;
+        // skipped if the job went back in the queue).
+        if (mounted) unawaited(syncAudioFileName(_ref.read(databaseProvider), job.recording.id));
         _pump();
       }));
     }
@@ -340,6 +386,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
     _queue.add(_QueuedJob(task, recording));
     _pump();
+    // Notifications off: the first start says how to hear when it's done.
+    unawaited(NotificationHint.maybeShow(_ref.read(glassToastsProvider)));
   }
 
   /// The Retry pill / button on a failed row. Clears the failure and starts
@@ -453,7 +501,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
       final service = TranscriptionService();
       final result = await service.transcribe(
-        recording.audioFilePath,
+        // Fresh from the row: the file may have been renamed since it was queued.
+        (await db.getRecording(recording.id))?.audioFilePath ?? recording.audioFilePath,
         client,
         database: db,
         recordingId: recording.id,
@@ -528,11 +577,13 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
       _ref.invalidate(transcriptProvider(recording.id));
       task.noSpeech = hasNoSpeech(result.segments);
+      final skipped = task.noSpeech ? null : await _skippedForMissingKey();
       task.complete();
       _notify();
       unawaited(task.noSpeech
           ? JobNotifications.transcriptNoSpeech(recording.id, recording.title)
-          : JobNotifications.transcriptReady(recording.id, recording.title));
+          : JobNotifications.transcriptReady(recording.id, recording.title, note: skipped?.line));
+      if (skipped != null) _toastSkipped(skipped);
 
       // A silent recording has nothing to tag or summarize: skip both
       // quietly instead of paying for junk results.
@@ -587,10 +638,54 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     }
   }
 
+  /// Auto-summary / auto-tag that are on but whose model has no key, so
+  /// [_maybeAutoSummarize] / [_maybeAutoTag] will skip them. Never throws.
+  Future<SkippedAutoJobs?> _skippedForMissingKey() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final settings = await _ref.read(settingsProvider.future);
+      final keys = await loadProviderKeys();
+      ApiProvider? keyless(String model) {
+        final p = ChatService.providerOf(model);
+        return keys.has(p) ? null : p;
+      }
+
+      final summaryOn = prefs.getBool(PrefKeys.autoSummary) ?? false;
+      final tagsOn = settings.autoTag && (settings.configuredTags.isNotEmpty || settings.allowAiSuggestedTags);
+      return SkippedAutoJobs.of(
+        summary: summaryOn ? keyless(settings.defaultSummaryModel) : null,
+        tags: tagsOn ? keyless(settings.defaultTagModel) : null,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Transcription] missing-key check failed: $e');
+      return null;
+    }
+  }
+
+  /// Skips already told in a toast this run: one toast per cause, not one
+  /// per recording (the notification still says it every time).
+  final _toldSkipped = <SkippedAutoJobs>{};
+
+  /// With holo on screen (no notification then): "Summary skipped · No
+  /// Anthropic key yet" [Add key], once per cause per run.
+  void _toastSkipped(SkippedAutoJobs skipped) {
+    try {
+      if (!JobNotifications.onScreen || !_toldSkipped.add(skipped)) return;
+      _ref.read(glassToastsProvider).show(
+            skipped.headline,
+            kind: ToastKind.info,
+            sub: skipped.detail,
+            action: ToastAction('Add key', () => appRouter.push(HoloRoutes.settingsPage(SettingsPage.keys))),
+          );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Transcription] skipped toast: $e');
+    }
+  }
+
   /// Settings › "Summarize automatically" (pref `auto_summary`, default off):
   /// queue a summary with the default summary model once the transcript is
-  /// saved. Skipped quietly when that model's key is missing, so a missing
-  /// key never turns into a failed-summary row.
+  /// saved. Skipped when that model's key is missing, so a missing key never
+  /// turns into a failed-summary row; [_skippedForMissingKey] says so.
   Future<void> _maybeAutoSummarize(String recordingId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -673,6 +768,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     BackgroundWorkKeeper.end('transcribe:$recordingId');
     _pump();
     await _ref.read(databaseProvider).markJobIdle(recordingId);
+    await syncAudioFileName(_ref.read(databaseProvider), recordingId);
     return true;
   }
 

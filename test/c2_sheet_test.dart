@@ -14,6 +14,7 @@ Future<SpringSheetController> _pump(
   bool dismissible = false,
   VoidCallback? onDismissed,
   VoidCallback? onBackAtLowest,
+  VoidCallback? onPulledDown,
 }) async {
   tester.view.physicalSize = _screen;
   tester.view.devicePixelRatio = 1;
@@ -29,6 +30,7 @@ Future<SpringSheetController> _pump(
           dismissible: dismissible,
           onDismissed: onDismissed,
           onBackAtLowest: onBackAtLowest,
+          onPulledDown: onPulledDown,
           dragFromBody: false,
           header: const SizedBox(height: 48, child: Center(child: Text('Recording'))),
           child: const Center(child: Text('Body')),
@@ -110,6 +112,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(backs, 1);
     expect(c.detent.value, 0);
+  });
+
+  // B4: the recorder (not dismissible) can be pulled down past half its
+  // visible height to tuck it away, like Back; a smaller pull snaps back.
+  testWidgets('onPulledDown: tracks 1:1 below the lowest detent and fires past half its height', (tester) async {
+    var pulled = 0;
+    var dismissed = false;
+    final c = await _pump(tester, onPulledDown: () => pulled++, onDismissed: () => dismissed = true);
+    final g = await tester.startGesture(tester.getCenter(find.text('Recording')));
+    await g.moveBy(const Offset(0, 20)); // past the drag slop
+    await tester.pump();
+    final start = c.offset;
+    await g.moveBy(const Offset(0, 150));
+    await tester.pump();
+    expect(c.offset - start, moreOrLessEquals(150, epsilon: 0.5), reason: '1:1, no rubber band');
+    await g.moveBy(const Offset(0, 80)); // 400 + 250 > 400 + 400 / 2
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    expect(pulled, 1);
+    expect(dismissed, isFalse, reason: 'the owner decides how it leaves');
+  });
+
+  testWidgets('onPulledDown: a pull under half its height snaps back', (tester) async {
+    var pulled = 0;
+    final c = await _pump(tester, onPulledDown: () => pulled++);
+    await tester.timedDrag(find.text('Recording'), const Offset(0, 170), const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
+    expect(pulled, 0);
+    expect(c.detent.value, 0);
+    expect(c.offset, moreOrLessEquals(400, epsilon: 0.5));
   });
 
   testWidgets('a dismissible sheet closes on a downward flick and reports it', (tester) async {

@@ -17,7 +17,6 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/utils/duration_formatter.dart';
-import '../../../core/utils/filename_sanitizer.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
@@ -38,6 +37,7 @@ import '../../chat/view_models/chat_view_model.dart';
 import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/citation_layout.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/services/recording_rename.dart';
 import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
@@ -299,8 +299,13 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     if (_player != null && _player!.filePath == r.audioFilePath) return;
     _snippetTimer?.cancel(); // its pause belongs to the old player
     _preview?.dispose();
-    _player?.dispose();
+    // A rename moved the file: the new player picks up where the old one was
+    // (place, playing or paused, speed).
+    final old = _player;
+    final resume = old == null ? null : (at: old.position.value, play: old.playing, speed: old.speed);
+    old?.dispose();
     _player = RecordingPlayer(filePath: r.audioFilePath, initialDuration: Duration(milliseconds: r.durationMs));
+    if (resume != null) unawaited(_player!.resumeAt(resume.at, play: resume.play, speed: resume.speed));
     _preview = VoicePreview(_player!);
     _bars = waveformBars(r.id);
   }
@@ -443,32 +448,10 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   Future<void> _rename(Recording r, {BuildContext? origin}) async {
     final name = await showRenameTray(context, current: r.title, origin: origin);
     if (name == null || name == r.title || !mounted) return;
-    final newPath = await _renameAudioFile(r, name);
-    await ref.read(databaseProvider).updateRecording(RecordingsCompanion(
-          id: Value(r.id),
-          title: Value(name),
-          audioFilePath: Value(newPath),
-        ));
+    // The audio file follows the title when it can (recording_rename.dart).
+    await renameRecording(ref.read(databaseProvider), r.id, name);
     ref.invalidate(recordingsProvider);
     if (mounted) _toast('Renamed to “$name”');
-  }
-
-  /// Keeps v1's behaviour: the audio file follows the title.
-  Future<String> _renameAudioFile(Recording r, String newTitle) async {
-    final oldPath = r.audioFilePath;
-    final dir = File(oldPath).parent.path;
-    final ext = oldPath.contains('.') ? '.${oldPath.split('.').last}' : '.m4a';
-    var newPath = '$dir/${sanitizeFilename(newTitle)}$ext';
-    if (newPath == oldPath) return oldPath;
-    if (await File(newPath).exists()) {
-      newPath = '$dir/${sanitizeFilename(newTitle)}_${DateTime.now().millisecondsSinceEpoch}$ext';
-    }
-    try {
-      await File(oldPath).rename(newPath);
-      return newPath;
-    } catch (_) {
-      return oldPath;
-    }
   }
 
   Future<void> _moveToFolder(Recording r, {BuildContext? origin}) async {
@@ -880,10 +863,13 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
             // Back closes the keyboard first, but only a field you type in
             // has one: a tapped transcript line focuses its read-only
             // SelectableText, and Back then did nothing visible (issue C).
+            // Once the keyboard is hidden (Android's Back hides it and leaves
+            // the cursor in the box), Back or ← leaves at once: dropping only
+            // the cursor looked like a Back that did nothing (A1).
             final scope = FocusScope.of(context);
             if (scope.hasFocus && !scope.hasPrimaryFocus && _typingFocused()) {
               scope.unfocus();
-              return;
+              if (MediaQuery.viewInsetsOf(context).bottom > 0) return;
             }
             if (_returnToChat()) return;
             context.pop();

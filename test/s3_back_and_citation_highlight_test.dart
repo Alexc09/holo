@@ -123,21 +123,45 @@ void main() {
       });
     }
 
-    testWidgets('with the composer focused, the first Back closes the keyboard, the second leaves', (tester) async {
-      await _run(tester, () async {
-        final h = await _open(tester, 'r1', RecordingTab.chat);
-        await tester.tap(find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField)));
-        await h.settle(400);
-        expect(_focusedField?.readOnly, isFalse);
-        await tester.tapAt(_backAt);
-        await h.settle(600);
-        expect(_onPage, isTrue);
-        expect(_focusedField, isNull);
-        await tester.tapAt(_backAt);
-        await h.settle(1000);
-        expect(_onPage, isFalse);
+    // A1: Back closes the keyboard first; once it is hidden (Android's own
+    // Back hides it and leaves the cursor in the box), the next Back or ←
+    // leaves at once instead of only dropping the cursor.
+    for (final system in [false, true]) {
+      final how = system ? 'system Back' : 'tap on ←';
+      testWidgets('composer focused with the keyboard up: the first $how closes it, the second leaves', (tester) async {
+        await _run(tester, () async {
+          final h = await _open(tester, 'r1', RecordingTab.chat);
+          await tester.tap(find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField)));
+          await h.settle(400);
+          expect(_focusedField?.readOnly, isFalse);
+          tester.view.viewInsets = FakeViewPadding(bottom: 300 * kDpr);
+          addTearDown(tester.view.resetViewInsets);
+          await h.settle(200);
+          system ? await tester.binding.handlePopRoute() : await tester.tapAt(_backAt);
+          await h.settle(600);
+          expect(_onPage, isTrue);
+          expect(_focusedField, isNull);
+          tester.view.resetViewInsets(); // the keyboard goes with the focus
+          await h.settle(200);
+          system ? await tester.binding.handlePopRoute() : await tester.tapAt(_backAt);
+          await h.settle(1000);
+          expect(_onPage, isFalse);
+        });
       });
-    });
+
+      testWidgets('composer focused, keyboard already hidden: one $how leaves', (tester) async {
+        await _run(tester, () async {
+          final h = await _open(tester, 'r1', RecordingTab.chat);
+          await tester.tap(find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField)));
+          await h.settle(400);
+          expect(_focusedField?.readOnly, isFalse, reason: 'the cursor stays in the box (the trigger)');
+          system ? await tester.binding.handlePopRoute() : await tester.tapAt(_backAt);
+          await h.settle(1000);
+          expect(_onPage, isFalse, reason: 'Back only dropped the cursor');
+          expect(find.byType(HomeScreen), findsOneWidget);
+        });
+      });
+    }
   });
 
   group('D · a chat citation highlights its line', () {
