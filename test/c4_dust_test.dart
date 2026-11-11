@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/holo_motion.dart';
-import 'package:vesper/core/widgets/dust_dissolve.dart';
+import 'package:holo/core/theme/holo_motion.dart';
+import 'package:holo/core/widgets/dust_dissolve.dart';
 
 void main() {
   group('timing math', () {

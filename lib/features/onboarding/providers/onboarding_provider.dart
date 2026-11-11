@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 
 /// The onboarding flow: the bold intro, then six setup steps
 /// that share one progress bar (Data use · AI · Key · Microphone ·
@@ -297,9 +297,13 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     state = state.copyWith(step: step, forward: forward, keyIndex: keyIndex);
   }
 
-  /// Primary "continue" of the current step.
-  void next() {
+  /// Primary "continue" of the current step. [from] is the step the caller
+  /// belongs to ([keyIndex] its key page); a call from a page that is no
+  /// longer current is ignored, so a Continue landing after the auto-advance
+  /// can't move two steps. Without [from] it always moves (tests).
+  void next({OnboardingStep? from, int? keyIndex}) {
     final s = state;
+    if (from != null && (s.step != from || (keyIndex != null && s.keyIndex != keyIndex))) return;
     switch (s.step) {
       case OnboardingStep.intro:
         _go(OnboardingStep.dataUse);
@@ -457,9 +461,10 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   Future<void> saveUnchecked(ApiProvider p) async {
     final key = state.keyFor(p).value.trim();
     if (key.isEmpty) return;
+    final from = state.step, keyIndex = state.keyIndex;
     await _saveKey(p, key);
     if (!mounted) return;
-    next();
+    next(from: from, keyIndex: keyIndex);
   }
 
   Future<void> _saveKey(ApiProvider p, String key) async {

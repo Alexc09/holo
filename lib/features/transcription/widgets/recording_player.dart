@@ -87,10 +87,18 @@ class RecordingPlayer extends ChangeNotifier implements PreviewPlayer {
       await _player.pause();
       return;
     }
-    if (_player.processingState == ProcessingState.completed) {
+    if (startsOver(state: _player.processingState, position: position.value, duration: _duration)) {
       await _player.seek(Duration.zero);
     }
     await _player.play();
+  }
+
+  /// Play starts over after completion, and also when paused at the end
+  /// (Forward 10 clamped there), which never reaches `completed`. The slack
+  /// covers a decoder landing a few ms short of the end.
+  static bool startsOver({required ProcessingState state, required Duration position, required Duration duration}) {
+    if (state == ProcessingState.completed) return true;
+    return duration > Duration.zero && duration - position <= const Duration(milliseconds: 250);
   }
 
   @override

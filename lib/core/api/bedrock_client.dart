@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/services/key_health.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
 
 class BedrockException implements Exception {
   final int? statusCode;

@@ -137,7 +137,9 @@ class _MatchSpeakersStepState extends State<_MatchSpeakersStep> {
   int? _playing;
   Timer? _playTimer;
 
-  String _name(String id) => widget.names[id] ?? id;
+  String _name(String id) => TranscriptContext.nameFor(id, widget.names[id] ?? id);
+  /// The stored label, for avatar initials ("B", not "SB").
+  String _label(String id) => widget.names[id] ?? id;
 
   @override
   void dispose() {
@@ -288,6 +290,7 @@ class _MatchSpeakersStepState extends State<_MatchSpeakersStep> {
           for (final o in others)
             _SpeakerChoice(
               name: _name(o),
+              avatarName: _label(o),
               color: widget.colorFor(o),
               onTap: _busy ? null : () => _merge(c, o),
               speakerId: o,
@@ -387,6 +390,7 @@ class _Card extends StatelessWidget {
 class _SpeakerChoice extends StatelessWidget {
   const _SpeakerChoice({
     required this.name,
+    required this.avatarName,
     required this.color,
     required this.onTap,
     required this.speakerId,
@@ -394,6 +398,7 @@ class _SpeakerChoice extends StatelessWidget {
     this.onPreview,
   });
   final String name;
+  final String avatarName;
   final Color color;
   final VoidCallback? onTap;
   final String speakerId;
@@ -424,7 +429,7 @@ class _SpeakerChoice extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SpeakerAvatar(name: name, color: color, size: 32),
+            SpeakerAvatar(name: avatarName, color: color, size: 32),
             const SizedBox(width: HoloSpace.s2),
             Flexible(
               child: Text(

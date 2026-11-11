@@ -10,13 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/settings/privacy_policy_copy.dart';
-import 'package:vesper/features/settings/screens/about_page.dart';
-import 'package:vesper/features/settings/screens/privacy_policy_page.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/settings/privacy_policy_copy.dart';
+import 'package:holo/features/settings/screens/about_page.dart';
+import 'package:holo/features/settings/screens/privacy_policy_page.dart';
 
 // One ThemeData per theme for the whole file (rebuilding per pump trips C1's caches).
 final _themes = {for (final id in HoloThemeId.values) id: AppTheme.fromMode(id)};
@@ -122,7 +122,7 @@ void main() {
       'https://www.anthropic.com/legal/privacy',
       'https://openrouter.ai/privacy',
       'https://aws.amazon.com/privacy/',
-      'Contact details coming soon.',
+      'hello@useholo.dev',
     ]) {
       expect(find.textContaining(fact), findsWidgets, reason: fact);
     }
@@ -136,7 +136,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.fling(find.byType(Scrollable).first, const Offset(0, -40000), 4000);
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text('Contact details coming soon.'), findsOneWidget);
+      expect(find.text('Questions about this policy or your data? Email hello@useholo.dev.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

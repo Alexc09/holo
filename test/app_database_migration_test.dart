@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
+import 'package:holo/core/database/app_database.dart';
 
 /// The v4 schema exactly as drift created it for shipped installs (tables,
 /// defaults, indexes), plus a realistic data set. The database is opened at
@@ -80,8 +80,8 @@ void seedV4(dynamic raw) {
   // Data: one transcribed + summarized recording with a chat, one plain one.
   raw.execute('''
     INSERT INTO recordings (id, title, folder, audio_file_path, duration_ms, file_size, is_transcribed, created_at)
-    VALUES ('rec-1', 'Team sync', 'Work', '/data/Vesper/Team sync.m4a', 1835000, 2900000, 1, 1762400000),
-           ('rec-2', 'Voice memo', 'Default', '/data/Vesper/Voice memo.m4a', 65000, 110000, 0, 1762300000)''');
+    VALUES ('rec-1', 'Team sync', 'Work', '/data/holo/Team sync.m4a', 1835000, 2900000, 1, 1762400000),
+           ('rec-2', 'Voice memo', 'Default', '/data/holo/Voice memo.m4a', 65000, 110000, 0, 1762300000)''');
   raw.execute('''
     INSERT INTO transcripts (id, recording_id, full_text, summary, summary_model, created_at)
     VALUES ('tr-1', 'rec-1', 'Okay let us start. The budget is fine.', 'The team agreed the budget is fine.', 'gpt-6-luna', 1762400100)''');

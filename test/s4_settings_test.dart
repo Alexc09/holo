@@ -10,31 +10,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/widgets/creature.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/settings/providers/custom_models_provider.dart';
-import 'package:vesper/features/settings/providers/retag_provider.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/settings/screens/api_keys_page.dart';
-import 'package:vesper/features/settings/screens/appearance_page.dart';
-import 'package:vesper/features/settings/screens/custom_models_page.dart';
-import 'package:vesper/features/settings/screens/settings_screen.dart';
-import 'package:vesper/features/settings/screens/tags_page.dart';
-import 'package:vesper/features/settings/screens/usage_stats_screen.dart';
-import 'package:vesper/features/settings/widgets/custom_model_tray.dart';
-import 'package:vesper/features/settings/widgets/settings_kit.dart';
-import 'package:vesper/features/settings/widgets/theme_card.dart';
-import 'package:vesper/features/settings/widgets/usage_charts.dart';
-import 'package:vesper/features/transcription/services/tag_service.dart';
-import 'package:vesper/features/transcription/widgets/tag_chips.dart';
-import 'package:vesper/features/tutorial/screens/tutorial_screen.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/creature.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/settings/providers/retag_provider.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/settings/screens/api_keys_page.dart';
+import 'package:holo/features/settings/screens/appearance_page.dart';
+import 'package:holo/features/settings/screens/custom_models_page.dart';
+import 'package:holo/features/settings/screens/settings_screen.dart';
+import 'package:holo/features/settings/screens/tags_page.dart';
+import 'package:holo/features/settings/screens/usage_stats_screen.dart';
+import 'package:holo/features/settings/widgets/custom_model_tray.dart';
+import 'package:holo/features/settings/widgets/settings_kit.dart';
+import 'package:holo/features/settings/widgets/theme_card.dart';
+import 'package:holo/features/settings/widgets/usage_charts.dart';
+import 'package:holo/features/transcription/services/tag_service.dart';
+import 'package:holo/features/transcription/widgets/tag_chips.dart';
+import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
 
 // One ThemeData for every test (rebuilding it per pump trips C1's caches).
 final _theme = AppTheme.fromMode(HoloThemeId.pastel);
@@ -61,6 +61,7 @@ class _FakeTagService extends TagService {
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
+    String? summary,
   }) async {
     calls.add((allowedTags: allowedTags, allowNew: allowAiSuggestedTags));
     return TagSuggestion(tags: allowedTags?.take(1).toList() ?? const [], inputTokens: 10, outputTokens: 2, billedModel: model);
@@ -120,6 +121,21 @@ void main() {
         expect(p, contains('{{allowed_tags}}'));
         expect(p, isNot(contains('{{tags}}')));
       }
+    });
+
+    test('a stored old default tag prompt is upgraded to the summary wording; edits are kept', () async {
+      for (final MapEntry(key: old, value: now) in SettingsState.legacyDefaultTagPrompts.entries) {
+        SharedPreferences.setMockInitialValues({'tag_prompt': old});
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        expect((await c.read(settingsProvider.future)).tagPrompt, now);
+        expect(now, contains('summary of a recording'));
+        expect((await SharedPreferences.getInstance()).getString('tag_prompt'), now);
+      }
+      SharedPreferences.setMockInitialValues({'tag_prompt': 'My own {{transcript}}'});
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect((await c.read(settingsProvider.future)).tagPrompt, 'My own {{transcript}}');
     });
 
     test('a stored {{tags}} prompt is rewritten to {{allowed_tags}} once, on load', () async {
@@ -582,7 +598,8 @@ void main() {
     });
 
     for (final (name, prefs, shown) in [
-      ('auto-tag on, no tags, switch off', <String, Object>{'auto_tag': true}, true),
+      ('auto-tag on, no tags, switch off', <String, Object>{'auto_tag': true, 'allow_ai_suggested_tags': false}, true),
+      ('auto-tag on, no tags, switch never set (on by default)', <String, Object>{'auto_tag': true}, false),
       ('an allowed tag', <String, Object>{'auto_tag': true, 'configured_tags': ['work']}, false),
       ('new tags allowed', <String, Object>{'auto_tag': true, 'allow_ai_suggested_tags': true}, false),
       ('auto-tag off', <String, Object>{'auto_tag': false}, false),
@@ -624,7 +641,7 @@ void main() {
     testWidgets('recording page Retag with nothing allowed and the switch off: no call, the Tags page toast', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_tag': true});
+      SharedPreferences.setMockInitialValues({'auto_tag': true, 'allow_ai_suggested_tags': false, 'data_use_consent': true});
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       final (fake, toasts) = await pumpChips(tester, db);
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
@@ -637,6 +654,8 @@ void main() {
     testWidgets('recording page Retag with allowed tags only: the AI gets them and no new tags', (tester) async {
       SharedPreferences.setMockInitialValues({
         'configured_tags': ['work', 'ideas'],
+        'allow_ai_suggested_tags': false,
+        'data_use_consent': true,
       });
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       final (fake, _) = await pumpChips(tester, db);

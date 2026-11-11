@@ -10,7 +10,7 @@ import '../theme/holo_tokens.dart';
 class SplashTheme {
   SplashTheme._();
 
-  static const _channel = MethodChannel('vesper/hotkey');
+  static const _channel = MethodChannel('holo/hotkey');
 
   /// Replaced in tests.
   @visibleForTesting

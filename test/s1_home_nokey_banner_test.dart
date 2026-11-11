@@ -9,14 +9,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/device_storage.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/widgets/home_banners.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/widgets/home_banners.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 class _FakeSettings extends SettingsNotifier {
   _FakeSettings(this.initial);

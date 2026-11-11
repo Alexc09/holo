@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:vesper/core/config/pref_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_theme.dart';
@@ -8,23 +8,25 @@ import 'core/theme/holo_theme_ext.dart';
 import 'core/theme/theme_cross_fade.dart';
 import 'core/theme/theme_provider.dart';
 import 'core/widgets/toast_host.dart';
+import 'core/widgets/glass_toasts.dart';
 import 'core/router/app_router.dart';
 import 'core/motion/holo_scroll_behavior.dart';
 import 'core/services/background_work_keeper.dart';
+import 'features/recording/screens/open_recorder.dart';
 import 'features/recording/services/headless_recording_controller.dart';
 import 'features/recording/services/widget_toggle_service.dart';
 import 'features/transcription/services/background_transcription_manager.dart';
 
-class VesperApp extends ConsumerStatefulWidget {
+class HoloApp extends ConsumerStatefulWidget {
   final bool showOnboarding;
 
-  const VesperApp({super.key, this.showOnboarding = false});
+  const HoloApp({super.key, this.showOnboarding = false});
 
   @override
-  ConsumerState<VesperApp> createState() => _VesperAppState();
+  ConsumerState<HoloApp> createState() => _HoloAppState();
 }
 
-class _VesperAppState extends ConsumerState<VesperApp> {
+class _HoloAppState extends ConsumerState<HoloApp> {
   final _toggleService = WidgetToggleService();
 
   @override
@@ -55,13 +57,13 @@ class _VesperAppState extends ConsumerState<VesperApp> {
     };
   }
 
-  bool get _isAppInForeground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-
   void _onRecordToggle() async {
     final controller = ref.read(headlessRecordingProvider.notifier);
     final state = ref.read(headlessRecordingProvider);
 
     if (state.isActive) {
+      // Stopping needs no new foreground service: hide right away.
+      _toggleService.toggleDone(hide: true);
       final prefs = await SharedPreferences.getInstance();
       final autoTranscribe = prefs.getBool(PrefKeys.autoTranscribe) ?? false;
       // The widget path runs with the app in the background, where Android
@@ -73,14 +75,16 @@ class _VesperAppState extends ConsumerState<VesperApp> {
         await BackgroundWorkKeeper.begin(handoff, 'Preparing transcription…');
       }
       final id = await controller.stopRecording();
-      if (!_isAppInForeground) _toggleService.moveToBackground();
       if (id != null && autoTranscribe) {
         await ref.read(backgroundTranscriptionProvider.notifier).startTranscription(id);
       }
       if (autoTranscribe) await BackgroundWorkKeeper.end(handoff);
     } else {
-      await controller.startRecording();
-      if (!_isAppInForeground) _toggleService.moveToBackground();
+      // Same start (title, error toast) as the record pill; holo stays in
+      // front until the microphone service is up, and stays if it failed.
+      await _toggleService.startThenHide(
+        () => startRecorderRecording(ProviderScope.containerOf(context, listen: false), ref.read(glassToastsProvider)),
+      );
     }
   }
 

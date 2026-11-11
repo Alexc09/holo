@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/transcript_context.dart';
 
 enum ExportFormat { txt, srt, vtt, pdf }
 
@@ -54,7 +55,7 @@ class ExportService {
     for (final segment in segments) {
       final start = _formatMinSec(segment.startMs);
       final end = _formatMinSec(segment.endMs);
-      buffer.writeln('[${segment.speakerLabel}] ($start - $end)');
+      buffer.writeln('[${TranscriptContext.displayName(segment)}] ($start - $end)');
       buffer.writeln(segment.segmentText);
       buffer.writeln('');
     }
@@ -76,7 +77,7 @@ class ExportService {
       buffer.writeln('${i + 1}');
       buffer.writeln(
           '${_formatSrtTimestamp(segment.startMs)} --> ${_formatSrtTimestamp(segment.endMs)}');
-      buffer.writeln('[${segment.speakerLabel}] ${segment.segmentText}');
+      buffer.writeln('[${TranscriptContext.displayName(segment)}] ${segment.segmentText}');
       buffer.writeln('');
     }
 
@@ -91,7 +92,7 @@ class ExportService {
     for (final segment in segments) {
       buffer.writeln(
           '${_formatVttTimestamp(segment.startMs)} --> ${_formatVttTimestamp(segment.endMs)}');
-      buffer.writeln('<v ${segment.speakerLabel}>${segment.segmentText}');
+      buffer.writeln('<v ${TranscriptContext.displayName(segment)}>${segment.segmentText}');
       buffer.writeln('');
     }
 
@@ -148,7 +149,7 @@ class ExportService {
               text: pw.TextSpan(
                 children: [
                   pw.TextSpan(
-                    text: '${segment.speakerLabel} ',
+                    text: '${TranscriptContext.displayName(segment)} ',
                     style: pw.TextStyle(
                         fontSize: 11, fontWeight: pw.FontWeight.bold),
                   ),

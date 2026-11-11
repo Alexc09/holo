@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../services/backup_service.dart';
 
-enum BackupOperation { idle, exporting, importing }
+/// `saving`: the finished backup is being copied to a folder the user picked.
+enum BackupOperation { idle, exporting, importing, saving }
 
 class BackupState {
   final BackupOperation operation;
@@ -11,6 +14,12 @@ class BackupState {
   final String label;
   final String? error;
   final String? resultPath;
+  /// Size of the zip at [resultPath], for "Backup ready" and "Saving".
+  final int? resultBytes;
+  /// Why the last "Save to phone" failed; shown on "Backup ready".
+  final String? saveError;
+  /// [resultPath] is a settings-only JSON (Export settings), not a backup zip.
+  final bool settingsOnly;
   final bool requiresRestart;
   /// The last operation was stopped by the user (no error, no result).
   final bool cancelled;
@@ -21,6 +30,9 @@ class BackupState {
     this.label = '',
     this.error,
     this.resultPath,
+    this.resultBytes,
+    this.saveError,
+    this.settingsOnly = false,
     this.requiresRestart = false,
     this.cancelled = false,
   });
@@ -72,6 +84,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
         progress: 1.0,
         label: 'Export complete',
         resultPath: path,
+        resultBytes: await File(path).length(),
       );
     } on BackupCancelledException {
       state = const BackupState(cancelled: true);
@@ -124,6 +137,71 @@ class BackupNotifier extends StateNotifier<BackupState> {
     if (state.operation == BackupOperation.exporting) {
       state = state.copyWith(label: 'Stopping...');
     }
+  }
+
+  /// Copies the finished backup into [dir] with progress, then deletes the
+  /// cache copy. Returns the saved path once the file is flushed and closed.
+  /// On failure the state goes back to "Backup ready" with [BackupState.saveError]
+  /// saying why, and the error is rethrown, so the user can pick another
+  /// folder or share instead.
+  Future<String> saveBackup(String dir) async {
+    final ready = state;
+    final path = ready.resultPath!;
+    final total = ready.resultBytes ?? 0;
+    BackupState saving(double f) => BackupState(
+          operation: BackupOperation.saving,
+          progress: f,
+          label: 'Saved ${BackupService.megabytes((total * f).round())} of ${BackupService.megabytes(total)}',
+          resultPath: path,
+          resultBytes: total,
+          settingsOnly: ready.settingsOnly,
+        );
+    state = saving(0);
+    try {
+      final saved = await _service.saveBackupTo(path, dir, onProgress: (f) => state = saving(f));
+      state = const BackupState();
+      return saved;
+    } catch (e) {
+      state = BackupState(
+        progress: ready.progress,
+        label: ready.label,
+        resultPath: path,
+        resultBytes: ready.resultBytes,
+        saveError: e is BackupSaveException ? e.message : 'Couldn’t save there. Pick another folder, or use Share.',
+        settingsOnly: ready.settingsOnly,
+      );
+      rethrow;
+    }
+  }
+
+  /// Export settings (a small JSON, never API keys): straight to the same
+  /// "ready" state as a backup, so it gets the same Share / Save to phone
+  /// flow. On failure [BackupState.error] is set.
+  Future<void> exportSettings() async {
+    if (state.isRunning) return;
+    try {
+      final path = await _service.exportSettings();
+      state = BackupState(
+        progress: 1.0,
+        label: 'Export complete',
+        resultPath: path,
+        resultBytes: await File(path).length(),
+        settingsOnly: true,
+      );
+    } catch (e) {
+      state = BackupState(error: e.toString());
+    }
+  }
+
+  /// After a share: deletes the finished backup from holo's cache and clears
+  /// the state. share_plus hands the other app its own copy.
+  Future<void> discard() async {
+    final path = state.resultPath;
+    state = const BackupState();
+    if (path == null) return;
+    try {
+      await File(path).delete();
+    } catch (_) {}
   }
 
   void reset() {

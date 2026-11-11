@@ -3,12 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/widgets/folder_chip_rail.dart';
-import 'package:vesper/features/transcription/providers/tag_provider.dart';
-import 'package:vesper/features/transcription/widgets/tag_chips.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/widgets/folder_chip_rail.dart';
+import 'package:holo/features/transcription/providers/tag_provider.dart';
+import 'package:holo/features/transcription/widgets/tag_chips.dart';
 
 Widget _app(Widget child, {List<Override> overrides = const []}) => ProviderScope(
       overrides: overrides,

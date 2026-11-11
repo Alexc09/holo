@@ -12,10 +12,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/widgets/home_greeting.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/widgets/home_greeting.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 final _boundary = GlobalKey();

@@ -2,9 +2,9 @@
 // are computed per 1M tokens / per audio minute, providers route correctly.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

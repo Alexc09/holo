@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/transcription/widgets/coming_in_list.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/transcription/widgets/coming_in_list.dart';
 
 TranscriptionSegment seg(String speaker, double start, double end, String text) =>
     TranscriptionSegment(speaker: speaker, start: start, end: end, text: text);

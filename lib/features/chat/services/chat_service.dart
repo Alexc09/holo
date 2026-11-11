@@ -1,12 +1,12 @@
-import 'package:vesper/core/api/anthropic_client.dart';
-import 'package:vesper/core/api/bedrock_client.dart';
-import 'package:vesper/core/api/gemini_client.dart';
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/api/openrouter_client.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/config/api_provider.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/core/utils/pricing.dart';
+import 'package:holo/core/api/anthropic_client.dart';
+import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/gemini_client.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/api/openrouter_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/utils/pricing.dart';
 
 /// One non-streamed answer. [billedModel] is the model to price and log it
 /// under: the requested one, or (Anthropic) the fallback model that answered.
@@ -159,6 +159,40 @@ class ChatService {
       case ApiProvider.openai:
       case ApiProvider.meta:
         return _billedAs(model, OpenAIClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
+    }
+  }
+
+  /// Output cap for [checkModel]. Not tiny: an always-thinking model (Opus
+  /// 5.5) spends tokens on reasoning first, and a reply cut off before any
+  /// text is a "No text content" error. The answer itself is "OK", so the
+  /// real cost stays a fraction of a cent.
+  static const checkMaxTokens = 512;
+
+  /// One tiny request ("Reply with OK", neutral system prompt) to [model] on
+  /// [provider] — the custom-model tray's test on save. The provider is
+  /// explicit because the model isn't in the custom registry yet, so
+  /// [providerOf] can't route it. Throws [MissingKeyException] when that
+  /// provider's key isn't saved, else whatever the client throws. Not logged
+  /// in usage.
+  Future<void> checkModel(String model, ApiProvider provider, ProviderKeys keys) async {
+    final key = keys[provider];
+    if (key == null) throw MissingKeyException(provider);
+    final prompt = systemPrompt('');
+    const messages = [
+      {'role': 'user', 'content': 'Reply with OK'},
+    ];
+    switch (provider) {
+      case ApiProvider.bedrock:
+        await BedrockClient(apiKey: key, region: keys.bedrockRegion ?? ApiConfig.defaultBedrockRegion)
+            .invokeModel(model, messages, systemPrompt: prompt, maxTokens: checkMaxTokens);
+      case ApiProvider.openrouter:
+        await OpenRouterClient(apiKey: key)
+            .chatCompletion(messages, model: model, systemPrompt: prompt, maxTokens: checkMaxTokens);
+      case ApiProvider.openai:
+      case ApiProvider.anthropic:
+      case ApiProvider.gemini:
+      case ApiProvider.meta:
+        throw ArgumentError('Custom models are Bedrock or OpenRouter only, not ${provider.id}');
     }
   }
 

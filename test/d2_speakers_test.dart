@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/features/transcription/services/reference_extractor.dart';
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/features/transcription/services/reference_extractor.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 /// Real `diarized_json` replies, parsed like OpenAIClient.
 TranscriptionResult fixture(String name) {

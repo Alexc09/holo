@@ -10,18 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/services/device_storage.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/core/services/network_status.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/features/chat/services/chat_service.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/services/network_status.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
@@ -62,7 +62,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'data_use_consent': true});
     FlutterSecureStorage.setMockInitialValues({});
     KeyHealth.resetForTest();
   });
@@ -170,13 +170,14 @@ void main() {
       expect(r2.serverMessage, 'Incorrect API key provided');
     });
 
-    test('Bedrock calls the chosen region and maps the region 403', () async {
+    test('Bedrock calls the chosen region; "not available" still means the key works', () async {
       final v = _verifier((_) => _json(403, {
             'message': 'Model anthropic.claude-haiku-5-5 is not available for this account.'
           }));
       final r = await v.verifier.verify(ApiProvider.bedrock, 'ABSKkey', region: 'us-east-1');
-      expect(r.status, KeyCheckStatus.wrongRegion);
-      expect(r.message, contains('us-east-1'));
+      // QA live bug 1: a Nova-only account's key must save (see bedrock_key_check_test.dart).
+      expect(r.status, KeyCheckStatus.ok);
+      expect(r.note, contains('us-east-1'));
       expect(
         v.adapter.requests.single.uri.toString(),
         'https://bedrock-runtime.us-east-1.amazonaws.com/model/global.anthropic.claude-haiku-5-5/converse',

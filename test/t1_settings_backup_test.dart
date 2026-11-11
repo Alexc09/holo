@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/features/backup/services/backup_service.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/backup/services/backup_service.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 
 /// Every pref that must stay on this install: consent, device-local search
 /// history, key health, the onboarding flag, and v1-era keys in prefs.

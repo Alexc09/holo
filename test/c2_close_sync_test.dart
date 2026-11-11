@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderClipPath;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/confirm_dialog.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/core/widgets/toast_host.dart';
-import 'package:vesper/features/home/widgets/holo_context_sheet.dart';
-import 'package:vesper/features/settings/widgets/holo_dialog.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/confirm_dialog.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/core/widgets/toast_host.dart';
+import 'package:holo/features/home/widgets/holo_context_sheet.dart';
+import 'package:holo/features/settings/widgets/holo_dialog.dart';
 
 // Q2 #13: a sheet or dialog and its scrim finish closing together; a confirm
 // hands over to what it triggers as the dialog is all but gone.

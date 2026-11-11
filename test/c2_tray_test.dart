@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/morphing_tray.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/morphing_tray.dart';
 
 Widget _app(void Function(BuildContext) onOpen) => MaterialApp(
   theme: AppTheme.fromMode(HoloThemeId.pastel),

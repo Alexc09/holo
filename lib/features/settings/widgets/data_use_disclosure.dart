@@ -6,6 +6,7 @@
 // screens never disagree. Onboarding (S5) owns its own consent step.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/pref_keys.dart';
@@ -49,12 +50,45 @@ Future<bool> showDataUseDisclosure(BuildContext context, {String? agreeLabel}) a
   return agreed ?? false;
 }
 
+/// Whether the user agreed (onboarding, this disclosure). Without it nothing
+/// that sends audio or text to an AI provider may run (D-S9).
+Future<bool> hasDataUseConsent() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getBool(PrefKeys.dataUseConsent) == true;
+}
+
+/// Before a tapped AI action (Transcribe, Summarize, tags, chat): true with
+/// consent on file; otherwise shows this disclosure (Decline / "Agree &
+/// continue", as in onboarding) and returns the choice. Onboarding's declined
+/// view promises this: "holo shows this choice again".
+Future<bool> ensureDataUseConsent(BuildContext context) async {
+  if (await hasDataUseConsent()) return true;
+  if (!context.mounted) return false;
+  return showDataUseDisclosure(context, agreeLabel: 'Agree & continue');
+}
+
 /// `data_use_consent=true` plus the time it was given.
 Future<void> saveDataUseConsent() async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setBool(PrefKeys.dataUseConsent, true);
   await prefs.setString(PrefKeys.dataUseConsentAt, DateTime.now().toIso8601String());
 }
+
+/// Settings › About & privacy › "Send data to AI providers" off:
+/// `data_use_consent=false` plus the time, as onboarding's Decline stores it.
+Future<void> withdrawDataUseConsent() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool(PrefKeys.dataUseConsent, false);
+  await prefs.setString(PrefKeys.dataUseConsentAt, DateTime.now().toIso8601String());
+}
+
+/// The saved choice for the About & privacy switch: the time agreed, or null
+/// when declined or never asked. Invalidate after a change.
+final dataUseConsentProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(PrefKeys.dataUseConsent) != true) return null;
+  return DateTime.tryParse(prefs.getString(PrefKeys.dataUseConsentAt) ?? '') ?? DateTime.now();
+});
 
 /// `.disclosure-list`: icon + bold lead + 14 textMuted.
 class DisclosureList extends StatelessWidget {

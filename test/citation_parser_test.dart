@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/utils/transcript_context.dart';
-import 'package:vesper/features/chat/services/chat_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/utils/transcript_context.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
 
 TranscriptSegment seg(int id, int order, String speakerId, String label, int startMs, String text) =>
     TranscriptSegment(

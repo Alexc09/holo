@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/utils/constants.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/utils/constants.dart';
 
 /// A cost estimate shown before an AI job runs. Always presented with "≈";
 /// the exact amount is logged from the API's usage fields when the job ends.
@@ -56,7 +56,8 @@ class ApiPricing {
   };
 
   // OpenRouter built-ins (per 1M tokens). OpenRouter sets these and they
-  // move; the custom-model tray fetches live prices from /api/v1/models.
+  // move. Custom OpenRouter models get theirs filled in the custom-model
+  // tray from GET /api/v1/models (OpenRouterClient.fetchModelPricing).
   // Verified 2026-11-07 against GET openrouter.ai/api/v1/models.
   static const Map<String, (double input, double output)> openrouterPricing = {
     AppConstants.openRouterMistralLarge: (0.70, 2.10),

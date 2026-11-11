@@ -12,8 +12,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/backup/services/backup_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/backup/providers/backup_provider.dart';
+import 'package:holo/features/backup/services/backup_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,7 +56,7 @@ void main() {
   /// Two recordings with the same title (export names must de-duplicate) and
   /// one whose audio is missing (skipped).
   Future<void> seed() async {
-    final audioDir = await Directory(p.join(docs.path, 'Vesper')).create();
+    final audioDir = await Directory(p.join(docs.path, 'holo')).create();
     for (final (id, title, bytes) in [('a', 'Team sync', [1, 2, 3]), ('b', 'Team sync', [4, 5]), ('c', 'Lost', null)]) {
       final path = p.join(audioDir.path, '$id.m4a');
       if (bytes != null) await File(path).writeAsBytes(bytes);
@@ -99,9 +100,12 @@ void main() {
     expect(map.containsKey('key_status_openai'), isFalse);
     expect(settings.contains('sk-secret'), isFalse);
 
-    expect(a.findFile(AppDatabase.fileName), isNotNull, reason: 'entry name stays vesper.sqlite');
+    expect(a.findFile(AppDatabase.fileName), isNotNull, reason: 'the DB entry is holo.sqlite');
     final audio = a.files.where((f) => f.name.startsWith('audio/')).map((f) => f.name).toSet();
     expect(audio, {'audio/Team sync.m4a', 'audio/Team sync_1.m4a'});
+    for (final f in a.files.where((f) => f.name.startsWith('audio/'))) {
+      expect(f.compression, CompressionType.none, reason: 'audio is stored: deflating holds the entry in memory');
+    }
     final transcripts = a.files.where((f) => f.name.startsWith('transcripts/')).map((f) => f.name).toList();
     expect(transcripts.length, 1);
     final tj = jsonDecode(text(a, transcripts.single)) as Map<String, dynamic>;
@@ -112,6 +116,166 @@ void main() {
     for (var i = 1; i < progress.length; i++) {
       expect(progress[i], greaterThanOrEqualTo(progress[i - 1]), reason: 'progress never goes back');
     }
+  });
+
+  test('export progress: counts only recordings with audio, then a visible finishing step (E1)', () async {
+    await seed(); // 3 recordings, 'c' has no audio file
+    final steps = <(double, String)>[];
+    await service.exportBackup(db, onProgress: (v, label) => steps.add((v, label)));
+    final labels = steps.map((s) => s.$2).toList();
+
+    expect(labels.where((l) => l.startsWith('Adding recording')), ['Adding recording 1 of 2 (0.0 MB)...', 'Adding recording 2 of 2 (0.0 MB)...']);
+    expect(labels.any((l) => l.contains('of 3')), isFalse, reason: 'the old "10/11" counted recordings without audio');
+    final lastFile = labels.lastIndexOf('Adding recording 2 of 2 (0.0 MB)...');
+    expect(labels.sublist(lastFile + 1), ['Finishing backup...', 'Backup complete'],
+        reason: 'after the last file the dialog says what it is doing, not the last count');
+    expect(steps[labels.indexOf('Finishing backup...')].$1, closeTo(0.95, 1e-9));
+  });
+
+  group('E2: Backup ready → Share / Save to phone, stale cleanup', () {
+    test('closing "Backup ready" (Back) keeps the cache zip; the sweep deletes it later', () async {
+      await seed();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final path = notifier.state.resultPath!;
+      expect(notifier.state.resultBytes, File(path).lengthSync());
+      notifier.reset(); // what the page does once the dialog is closed
+      expect(File(path).existsSync(), isTrue);
+      await BackupService.deleteStaleBackups();
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test('after a share, discard deletes the cache zip and clears the state', () async {
+      await seed();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final path = notifier.state.resultPath!;
+      await notifier.discard();
+      expect(File(path).existsSync(), isFalse);
+      expect(notifier.state.resultPath, isNull);
+    });
+
+    test('Save copies with byte progress, then deletes the cache zip', () async {
+      await seed();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final path = notifier.state.resultPath!;
+      final bytes = File(path).readAsBytesSync();
+      final dest = await Directory(p.join(root.path, 'Download', 'RECORDINGS')).create(recursive: true);
+      final seen = <BackupState>[];
+      notifier.addListener(seen.add, fireImmediately: false);
+
+      final saved = await notifier.saveBackup(dest.path);
+
+      expect(saved, p.join(dest.path, p.basename(path)));
+      expect(File(saved).readAsBytesSync(), bytes);
+      expect(File(path).existsSync(), isFalse, reason: 'the cache copy goes once the save is complete');
+      final saving = seen.where((s) => s.operation == BackupOperation.saving).toList();
+      expect(saving.first.progress, 0);
+      expect(saving.last.progress, 1);
+      expect(saving.last.label, startsWith('Saved '));
+      expect(notifier.state.isRunning, isFalse);
+    });
+
+    test('a failed save leaves no partial file, keeps the cache zip and goes back to "ready"', () async {
+      await seed();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final ready = notifier.state;
+      final notADir = await File(p.join(root.path, 'not_a_dir')).writeAsString('x');
+      await expectLater(notifier.saveBackup(notADir.path), throwsA(anything));
+      expect(File(ready.resultPath!).existsSync(), isTrue);
+      expect(notifier.state.resultPath, ready.resultPath);
+      expect(notifier.state.isRunning, isFalse);
+    });
+
+    test('a taken name is never opened or overwritten: the save picks "(1)", then "(2)"', () async {
+      // On the phone the old app's same-day holo_backup_20261110.zip sat in
+      // Download/RECORDINGS; opening it gave "Permission to access file … is denied".
+      await seed();
+      final dest = await Directory(p.join(root.path, 'RECORDINGS')).create();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final name = p.basename(notifier.state.resultPath!);
+      final base = p.basenameWithoutExtension(name);
+      final theirs = await File(p.join(dest.path, name)).writeAsString('the old app’s backup');
+
+      final first = await notifier.saveBackup(dest.path);
+      expect(p.basename(first), '$base (1).zip');
+      expect(theirs.readAsStringSync(), 'the old app’s backup', reason: 'the existing file is untouched');
+
+      await notifier.exportBackup();
+      final second = await notifier.saveBackup(dest.path);
+      expect(p.basename(second), '$base (2).zip');
+      expect(File(first).lengthSync(), greaterThan(100), reason: '"(1)" is untouched too');
+    });
+
+    test('a folder holo can’t write to fails with a plain reason, keeps the backup, and touches nothing', () async {
+      await seed();
+      final locked = await Directory(p.join(root.path, 'locked')).create();
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      final path = notifier.state.resultPath!;
+      Process.runSync('chmod', ['555', locked.path]);
+      try {
+        await expectLater(
+          notifier.saveBackup(locked.path),
+          throwsA(isA<BackupSaveException>().having((e) => e.message, 'message', contains('doesn’t allow holo to save files'))),
+        );
+      } finally {
+        Process.runSync('chmod', ['755', locked.path]);
+      }
+      expect(locked.listSync(), isEmpty);
+      expect(File(path).existsSync(), isTrue, reason: 'the backup is still there to save elsewhere or share');
+      expect(notifier.state.isRunning, isFalse);
+      expect(notifier.state.resultPath, path);
+      expect(notifier.state.saveError, contains('Pick another folder'));
+    });
+
+    test('Export settings: same "ready" flow; a taken name saves as "(1)"; closing keeps the file until the sweep', () async {
+      final notifier = BackupNotifier(db);
+      await notifier.exportSettings();
+      final path = notifier.state.resultPath!;
+      final name = p.basename(path);
+      expect(name, startsWith('holo_settings_'));
+      expect(name, endsWith('.json'));
+      expect(notifier.state.settingsOnly, isTrue);
+      expect(notifier.state.resultBytes, File(path).lengthSync());
+
+      final dest = await Directory(p.join(root.path, 'Documents')).create();
+      final theirs = await File(p.join(dest.path, name)).writeAsString('the old app’s settings');
+      final saved = await notifier.saveBackup(dest.path);
+      expect(p.basename(saved), '${p.basenameWithoutExtension(name)} (1).json');
+      expect(jsonDecode(File(saved).readAsStringSync()), isA<Map<String, dynamic>>());
+      expect(theirs.readAsStringSync(), 'the old app’s settings', reason: 'the existing file is untouched');
+      expect(File(path).existsSync(), isFalse, reason: 'the cache copy goes after a save');
+
+      // Closed without saving (Back): the file stays until the sweep.
+      await notifier.exportSettings();
+      final kept = notifier.state.resultPath!;
+      notifier.reset();
+      expect(File(kept).existsSync(), isTrue);
+      await BackupService.deleteStaleBackups();
+      expect(File(kept).existsSync(), isFalse);
+    });
+
+    test('stale backup zips in the cache (and restore picks) are deleted; other files stay', () async {
+      final old = await File(p.join(cache.path, 'holo_backup_20200101.zip')).writeAsString('old');
+      final picked = await File(p.join(cache.path, 'file_picker', '123', 'holo_backup_20261110.zip')).create(recursive: true);
+      final other = await File(p.join(cache.path, 'file_picker', '456', 'meeting.m4a')).create(recursive: true);
+      final unrelated = await File(p.join(cache.path, 'chunk_0.m4a')).writeAsString('x');
+      await BackupService.deleteStaleBackups();
+      expect(old.existsSync(), isFalse);
+      expect(picked.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+      expect(unrelated.existsSync(), isTrue);
+
+      // An export cleans up first, too.
+      await seed();
+      final again = await File(p.join(cache.path, 'holo_backup_20200102.zip')).writeAsString('old');
+      await service.exportBackup(db);
+      expect(again.existsSync(), isFalse);
+    });
   });
 
   test('a cancelled export throws and writes no zip', () async {
@@ -129,7 +293,7 @@ void main() {
     // Wipe: new empty DB, audio gone, different prefs on this device.
     await db.close();
     await File(await AppDatabase.databasePath()).delete();
-    await Directory(p.join(docs.path, 'Vesper')).delete(recursive: true);
+    await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
     SharedPreferences.setMockInitialValues({'auto_tag': true, 'data_use_consent': false});
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     await db.getAllRecordings(); // opens (and creates) the empty DB
@@ -139,7 +303,7 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final recs = {for (final r in await db.getAllRecordings()) r.id: r};
     expect(recs.keys.toSet(), {'a', 'b', 'c'});
-    final storage = p.join(docs.path, 'Vesper');
+    final storage = p.join(docs.path, 'holo');
     expect(recs['a']!.audioFilePath, p.join(storage, 'Team sync.m4a'));
     expect(recs['b']!.audioFilePath, p.join(storage, 'Team sync_1.m4a'));
     expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
@@ -173,6 +337,62 @@ void main() {
     final noDb = await File(p.join(root.path, 'y.zip')).writeAsBytes(ZipEncoder().encode(
         Archive()..addFile(ArchiveFile.string('backup_manifest.json', jsonEncode({'schemaVersion': 4})))));
     await expectLater(service.importBackup(noDb.path), throwsA(predicate((e) => '$e'.contains('has no database'))));
+  });
+
+  test('an old Vesper backup (vesper.sqlite) gets the clean "no database" error and changes nothing', () async {
+    await seed();
+    final bytes = ZipEncoder().encode(Archive()
+      ..addFile(ArchiveFile.string('backup_manifest.json', jsonEncode({'schemaVersion': 3, 'audioFileCount': 1})))
+      ..addFile(ArchiveFile.string('vesper.sqlite', 'old db'))
+      ..addFile(ArchiveFile('audio/Team sync.m4a', 3, [9, 9, 9])));
+    final zip = await File(p.join(root.path, 'vesper_backup_20261106.zip')).writeAsBytes(bytes);
+    await expectLater(service.importBackup(zip.path, db: db),
+        throwsA(predicate((e) => '$e'.contains('This backup has no database in it.'))));
+    expect((await db.getAllRecordings()).length, 3, reason: 'existing data untouched and the DB still open');
+    expect(File(p.join(docs.path, 'holo', 'Team sync.m4a')).existsSync(), isFalse);
+  });
+
+  test('multi-MB audio restores byte for byte, stored (new) or deflated (older zips)', () async {
+    await seed();
+    final big = List<int>.generate(3 * 1024 * 1024 + 17, (i) => (i * 31 + (i >> 9)) & 0xff);
+    await File(p.join(docs.path, 'holo', 'a.m4a')).writeAsBytes(big);
+    final stored = await File(await service.exportBackup(db)).copy(p.join(root.path, 'stored.zip'));
+
+    // The same backup with every entry deflated, as older exports wrote it.
+    final a = unzip(stored.path);
+    final deflated = Archive();
+    for (final f in a.files) {
+      deflated.addFile(ArchiveFile(f.name, f.size, f.readBytes()!));
+    }
+    final deflatedZip = await File(p.join(root.path, 'deflated.zip')).writeAsBytes(ZipEncoder().encode(deflated));
+
+    for (final zip in [stored, deflatedZip]) {
+      await db.close();
+      await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      await db.getAllRecordings();
+      expect(await service.importBackup(zip.path, db: db), isTrue, reason: zip.path);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      final rec = (await db.getAllRecordings()).firstWhere((r) => r.id == 'a');
+      expect(File(rec.audioFilePath).readAsBytesSync(), big, reason: zip.path);
+      expect((await db.getTranscriptForRecording('a'))!.fullText, 'hello there');
+    }
+  });
+
+  test('import and export never hold the whole zip in memory', () {
+    // Structure check: the restore crash was a 440 MB zip read in one piece.
+    final src = File('lib/features/backup/services/backup_service.dart').readAsStringSync();
+    for (final whole in ['readAsBytes(', 'decodeBytes(', 'ZipEncoder().encode(', 'writeAsBytes(']) {
+      expect(src.contains(whole), isFalse, reason: 'backup_service uses $whole');
+    }
+    expect(src, contains('decodeStream(input)'));
+    expect(src, contains('InputFileStream(zipFilePath'));
+    expect(src, contains('writeContent('));
+
+    final page = File('lib/features/settings/screens/storage_page.dart').readAsStringSync();
+    final restore = page.substring(page.indexOf('Future<void> _restoreBackup()'), page.indexOf('// Settings only'));
+    expect(restore.contains('withData: true'), isFalse, reason: 'withData: true loads the zip into Java memory (OOM crash)');
+    expect(restore, contains('importBackup(path)'));
   });
 
   test('cancelling before the restore starts changes nothing', () async {

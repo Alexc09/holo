@@ -110,8 +110,15 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       _initialTitle = current.title;
       _session = 1;
       _level.paused = current.isPaused;
-    } else {
+    } else if (widget.launch != null) {
       _begin();
+    } else {
+      // Opened bare (a cold-start `route` from outside the app) with nothing
+      // running: only the in-app opener may start a recording, so just go
+      // back to Home without asking or starting anything.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_closing) _leave(_Exit.drop);
+      });
     }
   }
 

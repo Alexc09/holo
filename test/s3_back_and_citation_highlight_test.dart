@@ -7,15 +7,15 @@
 //    glide), then the design's faint `.is-deep` wash stays on that line.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/quiet_tabs.dart';
-import 'package:vesper/features/chat/screens/chat_screen.dart';
-import 'package:vesper/features/chat/widgets/chat_composer.dart';
-import 'package:vesper/features/home/screens/home_screen.dart';
-import 'package:vesper/features/transcription/screens/transcript_viewer_screen.dart';
-import 'package:vesper/features/transcription/widgets/editable_segment_tile.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/quiet_tabs.dart';
+import 'package:holo/features/chat/screens/chat_screen.dart';
+import 'package:holo/features/chat/widgets/chat_composer.dart';
+import 'package:holo/features/home/screens/home_screen.dart';
+import 'package:holo/features/transcription/screens/transcript_viewer_screen.dart';
+import 'package:holo/features/transcription/widgets/editable_segment_tile.dart';
 
 import 'screens/harness.dart';
 

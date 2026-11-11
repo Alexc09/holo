@@ -2,46 +2,31 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
 import '../theme/holo_tokens.dart';
 
-/// The empty-state 3D glass microphone.
+/// The empty-state 3D glass microphone, still (user, 2026-11-10: just the
+/// mic, no circles, no motion, the same in every empty state).
 ///
 /// Built from layers, not a picture. All sizes come from [size] (`m`, the
-/// capsule width), and the stage is 3.1m × 2.5m. Back to front:
+/// capsule width), and the stage is 3.1m × 2.5m (kept from when it had sound
+/// rings, so the empty states don't move). Back to front:
 /// - aura
-/// - two sound rings
 /// - floor shadow
-/// - then, under one perspective `rotateX(tilt)·rotateY(turn)`:
+/// - then, under one perspective `rotateX(−6°)·rotateY(−12.5°)` (the
+///   three-quarter rest view):
 ///   - the stand (U-yoke, neck, round base)
 ///   - the glass capsule body
 ///   - the glowing Voice bars
-///   - the clear front sheen (rim, highlight, dotted grille, sliding specular band)
+///   - the clear front sheen (rim, highlight, dotted grille, specular band)
 ///
-/// The body and the sheen shift in opposite directions as it turns (inner
-/// parallax). Colours come from the theme's AI gradient; nothing is
-/// hard-coded except the shared white.
-///
-/// Motion (keep list "3D empty state"), on ONE ticker:
-/// - **Idle:** `rotateY = 16° × sin(phase)`, one cycle per 7 s. The bars breathe
-///   (`scaleY .8 → 1.06`, 2.8 s alternate, `inOut`, .35 s stagger). The rings
-///   ripple (`scale .56 → 1`, opacity 0 → .8 → 0, 4.2 s `out`, the second one
-///   2.1 s later). The loops fade in over ~0.6 s from the still frame, so
-///   nothing jumps.
-/// - **Drag:** 0.35° turn per px (total clamped to ±40°, never edge-on) and
-///   0.3° tilt per px of vertical offset (−30°..20°). On release both ease
-///   back with τ = 320 ms, no overshoot. Only horizontal drags are claimed,
-///   so a vertical scroll still scrolls.
-/// - **Paused** off screen and when the app is in the background
-///   ([WhenVisible]). It resumes where it stopped.
-/// - **Reduced motion:** the still three-quarter view (`rotateX(−6°)
-///   rotateY(−12.5°)`), static rings, no ticker, no drag.
-/// - **Reduce transparency:** no aura and no specular band.
+/// The body and the sheen are offset in opposite directions by the turn
+/// (inner parallax). Colours come from the theme's AI gradient; nothing is
+/// hard-coded except the shared white. No ticker, no drag.
+/// **Reduce transparency:** no aura and no specular band.
 ///
 /// Decorative: excluded from semantics.
 class GlassMic extends StatefulWidget {
@@ -66,91 +51,20 @@ class GlassMic extends StatefulWidget {
   /// The stage the mic is laid out in (3.1m × 2.5m).
   static Size stageSize(double m) => Size(3.1 * m, 2.5 * m);
 
-  static const double swayDegrees = 16;
-  static const double maxTurn = 40;
-  static const double minTilt = -30;
-  static const double maxTilt = 20;
   static const double restTilt = -6;
-  static const double turnPerPx = 0.35;
-  static const double tiltPerPx = 0.3;
-  static const double swayPeriodS = 7;
-  static const double breathePeriodS = 2.8;
-  static const double breatheStaggerS = 0.35;
-  static const double ringPeriodS = 4.2;
-  static const double returnTauS = 0.32;
 
-  /// The idle phase at rest: `16° × sin(−0.9)` = −12.5°, the README's rest pose.
-  static const double restPhase = -0.9;
-
-  /// The rest-pose turn (−12.53°).
-  static double get restTurn => idleTurn(restPhase);
+  /// The rest-pose turn: `16° × sin(−0.9)` = −12.53°, the README's view.
+  static double get restTurn => 16 * math.sin(-0.9);
 
   /// Keys of the two transforms, for tests.
   static const Key tiltKey = ValueKey<String>('glassMic.tilt');
   static const Key turnKey = ValueKey<String>('glassMic.turn');
 
-  // ---- pure motion math (tested) ----
-
-  static double idleTurn(double phase) => swayDegrees * math.sin(phase);
-
-  /// The turn on screen: idle sway + drag offset, clamped to ±[maxTurn].
-  static double shownTurn(double phase, double dragTurn) =>
-      (idleTurn(phase) + dragTurn).clamp(-maxTurn, maxTurn);
-
-  /// One bar's breathe scale at [seconds] of live time (bar 0, 1, 2).
-  static double breatheScale(double seconds, int bar) {
-    const p = breathePeriodS;
-    var v = (seconds - bar * breatheStaggerS) % (2 * p);
-    if (v < 0) v += 2 * p;
-    final u = v < p ? v / p : (2 * p - v) / p;
-    return 0.8 + 0.26 * HoloMotion.inOut.transform(u.clamp(0.0, 1.0));
-  }
-
-  /// A ring's rest (still-frame) scale and opacity.
-  static ({double scale, double opacity}) ringRest(int ring) =>
-      ring == 0 ? (scale: 0.74, opacity: 0.7) : (scale: 0.97, opacity: 0.38);
-
-  /// A ring's live scale and opacity at [seconds] (ring 1 runs half a period
-  /// behind ring 0).
-  static ({double scale, double opacity}) ringAt(double seconds, int ring) {
-    const p = ringPeriodS;
-    var v = (seconds - ring * p / 2) % p;
-    if (v < 0) v += p;
-    final u = v / p;
-    const c = HoloMotion.out;
-    final scale = 0.56 + 0.44 * c.transform(u);
-    final opacity = u < 0.18 ? 0.8 * c.transform(u / 0.18) : 0.8 * (1 - c.transform((u - 0.18) / 0.82));
-    return (scale: scale, opacity: opacity);
-  }
-
-  /// Exponential ease toward [target] (τ = [returnTauS]): no overshoot.
-  static double easeBack(double current, double target, double dtSeconds) =>
-      current + (target - current) * (1 - math.exp(-dtSeconds / returnTauS));
-
   @override
   State<GlassMic> createState() => _GlassMicState();
 }
 
-/// The live pose; one notifier for every moving layer.
-class _MicPose extends ChangeNotifier {
-  double seconds = 0; // live time (only advances while running)
-  double phase = GlassMic.restPhase;
-  double turn = 0; // drag offset on top of the sway (deg)
-  double tilt = GlassMic.restTilt; // deg
-  double live = 0; // 0 still frame … 1 loops at full strength
-  void changed() => notifyListeners();
-}
-
-class _GlassMicState extends State<GlassMic> with SingleTickerProviderStateMixin {
-  final _MicPose _pose = _MicPose();
-  late final Ticker _ticker = createTicker(_onTick);
-  Duration _last = Duration.zero;
-  bool _active = true;
-  bool _reduceMotion = false;
-  bool _dragging = false;
-  Offset _dragStart = Offset.zero;
-  double _startTurn = 0, _startTilt = 0;
-
+class _GlassMicState extends State<GlassMic> {
   @override
   void initState() {
     super.initState();
@@ -162,88 +76,6 @@ class _GlassMicState extends State<GlassMic> with SingleTickerProviderStateMixin
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final rm = context.reduceMotion;
-    if (rm != _reduceMotion) {
-      _reduceMotion = rm;
-      if (rm) _toRest();
-    }
-    _syncTicker();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _pose.dispose();
-    super.dispose();
-  }
-
-  void _toRest() {
-    _dragging = false;
-    _pose
-      ..seconds = 0
-      ..phase = GlassMic.restPhase
-      ..turn = 0
-      ..tilt = GlassMic.restTilt
-      ..live = 0
-      ..changed();
-  }
-
-  void _syncTicker() {
-    final run = _active && !_reduceMotion;
-    if (run && !_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    } else if (!run && _ticker.isActive) {
-      _ticker.stop();
-    }
-  }
-
-  void _onActiveChanged(bool active) {
-    _active = active;
-    _syncTicker();
-  }
-
-  void _onTick(Duration elapsed) {
-    // Capped, so a long frame gap never jumps.
-    final dt = math.min(0.04, (elapsed - _last).inMicroseconds / 1e6);
-    _last = elapsed;
-    if (dt <= 0) return;
-    final p = _pose;
-    p.live = _towards(p.live, 1, dt, 0.2);
-    if (!_dragging) {
-      p.seconds += dt;
-      p.phase += dt * 2 * math.pi / GlassMic.swayPeriodS;
-      p.turn = GlassMic.easeBack(p.turn, 0, dt);
-      p.tilt = GlassMic.easeBack(p.tilt, GlassMic.restTilt, dt);
-    } else {
-      p.seconds += dt; // bars and rings keep going while held
-    }
-    p.changed();
-  }
-
-  void _onDragStart(DragStartDetails d) {
-    if (_reduceMotion) return;
-    _dragging = true;
-    _dragStart = d.globalPosition;
-    _startTurn = _pose.turn;
-    _startTilt = _pose.tilt;
-  }
-
-  void _onDragUpdate(DragUpdateDetails d) {
-    if (!_dragging) return;
-    final delta = d.globalPosition - _dragStart;
-    final idle = GlassMic.idleTurn(_pose.phase);
-    _pose
-      ..turn = (_startTurn + delta.dx * GlassMic.turnPerPx).clamp(-GlassMic.maxTurn - idle, GlassMic.maxTurn - idle)
-      ..tilt = (_startTilt - delta.dy * GlassMic.tiltPerPx).clamp(GlassMic.minTilt, GlassMic.maxTilt)
-      ..changed();
-  }
-
-  void _onDragEnd([Object? _]) => _dragging = false;
-
-  @override
   Widget build(BuildContext context) {
     final m = widget.size;
     final colors = MicColors.of(context.holo);
@@ -253,152 +85,119 @@ class _GlassMicState extends State<GlassMic> with SingleTickerProviderStateMixin
     Widget at(double cx, double cy, double w, double h, Widget child) =>
         Positioned(left: cx - w / 2, top: cy - h / 2, width: w, height: h, child: child);
 
-    // Static layers: built once per build (not per frame) and isolated in
-    // RepaintBoundaries, so a frame only moves layers.
-    final standLayer = RepaintBoundary(child: CustomPaint(painter: _StandPainter(colors: colors, m: m)));
     // Anything blurred is pre-rendered flat (_flat) and drawn as an image:
     // blur under a perspective matrix is not reliable (Skia draws it sharp).
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final bodyLayer = RepaintBoundary(child: CustomPaint(painter: _BodyPainter(colors: colors, m: m, dpr: dpr)));
-    final barsLayer = RepaintBoundary(child: CustomPaint(painter: _BarsPainter(pose: _pose, m: m, dpr: dpr)));
-
+    final a = GlassMic.restTurn;
+    final rad = a * math.pi / 180;
+    final shift = math.sin(rad) * 0.08 * m;
     final bodyRect = Size(m, 1.36 * m);
     final mic = SizedBox(
       width: 1.5 * m,
       height: 2 * m,
-      child: AnimatedBuilder(
-        animation: _pose,
-        builder: (context, _) {
-          final a = GlassMic.shownTurn(_pose.phase, _pose.turn);
-          final rad = a * math.pi / 180;
-          final shift = math.sin(rad) * 0.08 * m;
-          return Transform(
-            key: GlassMic.tiltKey,
-            alignment: const Alignment(0, 0.24), // transform-origin 50% 62%
-            transform: micTiltTransform(_pose.tilt, m),
-            child: Transform(
-              key: GlassMic.turnKey,
-              alignment: Alignment.center,
-              transform: Matrix4.rotationY(rad),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(child: standLayer),
-                  Positioned(
-                    left: 0.25 * m,
-                    top: 0,
-                    width: bodyRect.width,
-                    height: bodyRect.height,
-                    child: Transform.translate(offset: Offset(-shift, 0), child: bodyLayer),
-                  ),
-                  Positioned(
-                    left: 0.75 * m - 0.32 * m,
-                    top: 0.68 * m - 0.32 * m,
-                    width: 0.64 * m,
-                    height: 0.64 * m,
-                    child: barsLayer,
-                  ),
-                  Positioned(
-                    left: 0.25 * m,
-                    top: 0,
-                    width: bodyRect.width,
-                    height: bodyRect.height,
-                    child: Transform.translate(
-                      offset: Offset(shift, 0),
-                      child: _Sheen(m: m, colors: colors, solid: solid, turn: a, dpr: dpr),
-                    ),
-                  ),
-                ],
+      child: Transform(
+        key: GlassMic.tiltKey,
+        alignment: const Alignment(0, 0.24), // transform-origin 50% 62%
+        transform: micTiltTransform(GlassMic.restTilt, m),
+        child: Transform(
+          key: GlassMic.turnKey,
+          alignment: Alignment.center,
+          transform: Matrix4.rotationY(rad),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(child: CustomPaint(painter: _StandPainter(colors: colors, m: m))),
+              Positioned(
+                left: 0.25 * m,
+                top: 0,
+                width: bodyRect.width,
+                height: bodyRect.height,
+                child: Transform.translate(
+                  offset: Offset(-shift, 0),
+                  child: CustomPaint(painter: _BodyPainter(colors: colors, m: m, dpr: dpr)),
+                ),
               ),
-            ),
-          );
-        },
-      ),
-    );
-
-    return ExcludeSemantics(
-      child: WhenVisible(
-        onActiveChanged: _onActiveChanged,
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
-          gestures: _reduceMotion
-              ? const {}
-              : {
-                  HorizontalDragGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
-                    () => HorizontalDragGestureRecognizer(debugOwner: this),
-                    (r) => r
-                      ..onStart = _onDragStart
-                      ..onUpdate = _onDragUpdate
-                      ..onEnd = _onDragEnd
-                      ..onCancel = _onDragEnd,
-                  ),
-                },
-          child: SizedBox.fromSize(
-            size: stage,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                if (!solid)
-                  at(
-                    1.55 * m,
-                    0.98 * m,
-                    2.6 * m,
-                    2.6 * m,
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [colors.ai1.withValues(alpha: .26), colors.ai3.withValues(alpha: .10), colors.ai3.withValues(alpha: 0)],
-                          stops: const [0, .6, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: CustomPaint(painter: _RingsPainter(pose: _pose, m: m, color: colors.ring)),
-                  ),
+              Positioned(
+                left: 0.75 * m - 0.32 * m,
+                top: 0.68 * m - 0.32 * m,
+                width: 0.64 * m,
+                height: 0.64 * m,
+                child: CustomPaint(painter: _BarsPainter(m: m, dpr: dpr)),
+              ),
+              Positioned(
+                left: 0.25 * m,
+                top: 0,
+                width: bodyRect.width,
+                height: bodyRect.height,
+                child: Transform.translate(
+                  offset: Offset(shift, 0),
+                  child: _Sheen(m: m, colors: colors, solid: solid, turn: a, dpr: dpr),
                 ),
-                at(
-                  1.55 * m,
-                  2.28 * m,
-                  1.15 * m,
-                  1.15 * m,
-                  Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.diagonal3Values(1, 0.2 / 1.15, 1),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(colors: colors.floor, stops: const [0, .62, 1]),
-                      ),
-                    ),
-                  ),
-                ),
-                // The capsule's soft coloured glow (outside the 3D group so the
-                // blur renders; it barely moves with a ±16° turn).
-                Positioned(
-                  left: 1.05 * m,
-                  top: 0.3 * m,
-                  width: m,
-                  height: 1.36 * m,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(m / 2),
-                      boxShadow: [HoloTheme.cssShadow(0, 0.14 * m, (colors.dark ? 0.4 : 0.36) * m, 0, colors.bodyGlow)],
-                    ),
-                  ),
-                ),
-                Positioned(left: 0.8 * m, top: 0.3 * m, width: 1.5 * m, height: 2 * m, child: mic),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
 
+    return ExcludeSemantics(
+      child: SizedBox.fromSize(
+        size: stage,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (!solid)
+              at(
+                1.55 * m,
+                0.98 * m,
+                2.6 * m,
+                2.6 * m,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [colors.ai1.withValues(alpha: .26), colors.ai3.withValues(alpha: .10), colors.ai3.withValues(alpha: 0)],
+                      stops: const [0, .6, 1],
+                    ),
+                  ),
+                ),
+              ),
+            at(
+              1.55 * m,
+              2.28 * m,
+              1.15 * m,
+              1.15 * m,
+              Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.diagonal3Values(1, 0.2 / 1.15, 1),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: colors.floor, stops: const [0, .62, 1]),
+                  ),
+                ),
+              ),
+            ),
+            // The capsule's soft coloured glow (outside the 3D group so the
+            // blur renders).
+            Positioned(
+              left: 1.05 * m,
+              top: 0.3 * m,
+              width: m,
+              height: 1.36 * m,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(m / 2),
+                  boxShadow: [HoloTheme.cssShadow(0, 0.14 * m, (colors.dark ? 0.4 : 0.36) * m, 0, colors.bodyGlow)],
+                ),
+              ),
+            ),
+            Positioned(left: 0.8 * m, top: 0.3 * m, width: 1.5 * m, height: 2 * m, child: mic),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// CSS-matching perspective + tilt for the mic group: CSS `perspective(9m)`
@@ -407,9 +206,6 @@ class _GlassMicState extends State<GlassMic> with SingleTickerProviderStateMixin
 Matrix4 micTiltTransform(double tiltDegrees, double m) => Matrix4.identity()
   ..setEntry(3, 2, -1 / (9 * m))
   ..rotateX(tiltDegrees * math.pi / 180);
-
-/// Time-based smoothing (same formula as the recorder level).
-double _towards(double v, double target, double dt, double tau) => v + (target - v) * (1 - math.exp(-dt / tau));
 
 /// Flat pre-renders of the blurred layers, keyed by what they depend on
 /// (kind, colours, size, pixel ratio). A handful of entries at most (one
@@ -462,7 +258,6 @@ class MicColors {
     required this.glass,
     required this.stand,
     required this.standDark,
-    required this.ring,
     required this.floor,
     required this.bodyHighlight,
     required this.bodyInnerLight,
@@ -489,7 +284,6 @@ class MicColors {
         glass: [ai1.withValues(alpha: .94), ai2.withValues(alpha: .86), ai32.withValues(alpha: .92)],
         stand: _mix(ai1, .14, _mix(text, .20, bg)),
         standDark: _mix(ai1, .18, _mix(text, .34, bg)),
-        ring: ai1.withValues(alpha: .42),
         floor: [t.palette.shadowInk.withValues(alpha: .24), t.palette.shadowInk.withValues(alpha: .06), t.palette.shadowInk.withValues(alpha: 0)],
         bodyHighlight: white.withValues(alpha: .16),
         bodyInnerLight: white.withValues(alpha: .30),
@@ -512,7 +306,6 @@ class MicColors {
       ],
       stand: _mix(ai1, .22, _mix(text, .30, bg)),
       standDark: _mix(ai1, .14, _mix(text, .14, bg)),
-      ring: ai1.withValues(alpha: .50),
       floor: [black.withValues(alpha: .60), black.withValues(alpha: .18), black.withValues(alpha: 0)],
       bodyHighlight: ai1.withValues(alpha: .42),
       bodyInnerLight: ai1.withValues(alpha: .26),
@@ -528,7 +321,7 @@ class MicColors {
   final bool dark;
   final Color ai1, ai3;
   final List<Color> glass;
-  final Color stand, standDark, ring;
+  final Color stand, standDark;
   final List<Color> floor;
   final Color bodyHighlight, bodyInnerLight, bodyInnerShade, bodyGlow;
   final Color rim, rimGlow, standHighlight, baseRim;
@@ -542,12 +335,11 @@ class MicColors {
       listEquals(other.glass, glass) &&
       other.stand == stand &&
       other.standDark == standDark &&
-      other.ring == ring &&
       listEquals(other.floor, floor) &&
       other.rim == rim;
 
   @override
-  int get hashCode => Object.hash(dark, ai1, ai3, Object.hashAll(glass), stand, standDark, ring, rim);
+  int get hashCode => Object.hash(dark, ai1, ai3, Object.hashAll(glass), stand, standDark, rim);
 }
 
 /// Inner shadow inside the current clip (CSS `box-shadow: inset dx dy blur`).
@@ -670,13 +462,12 @@ class _StandPainter extends CustomPainter {
   bool shouldRepaint(_StandPainter old) => old.colors != colors || old.m != m;
 }
 
-/// The Voice bars inside the capsule: white with a white glow, breathing.
+/// The Voice bars inside the capsule: white with a white glow, at rest.
 /// Each bar's glow is pre-rendered flat once (blur doesn't survive the
 /// perspective matrix) and stretched with the bar; the bar itself is a crisp
 /// round-capped line.
 class _BarsPainter extends CustomPainter {
-  _BarsPainter({required this.pose, required this.m, required this.dpr}) : super(repaint: pose);
-  final _MicPose pose;
+  _BarsPainter({required this.m, required this.dpr});
   final double m;
   final double dpr;
 
@@ -710,50 +501,19 @@ class _BarsPainter extends CustomPainter {
         c.drawLine(a, b, p(HoloShared.white.withValues(alpha: .8), farSigma));
         c.drawLine(a, b, p(HoloShared.white, nearSigma));
       });
-      final scale = 1 + pose.live * (GlassMic.breatheScale(pose.seconds, i) - 1);
       final cx = x * k, cy = (y1 + y2) / 2 * k;
       _Flat.drawInto(
         canvas,
         glow,
-        Rect.fromCenter(center: Offset(cx, cy), width: glowSize.width, height: glowSize.height * scale),
+        Rect.fromCenter(center: Offset(cx, cy), width: glowSize.width, height: glowSize.height),
       );
-      final half = len / 2 * scale;
+      final half = len / 2;
       canvas.drawLine(Offset(cx, cy - half), Offset(cx, cy + half), _crisp);
     }
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.pose != pose || old.m != m || old.dpr != dpr;
-}
-
-/// The two sound rings behind the head (centre 1.55m, .98m; 2.1m across).
-class _RingsPainter extends CustomPainter {
-  _RingsPainter({required this.pose, required this.m, required this.color}) : super(repaint: pose);
-  final _MicPose pose;
-  final double m;
-  final Color color;
-  final Paint _paint = Paint()..style = PaintingStyle.stroke;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(1.55 * m, .98 * m);
-    final width = m <= GlassMic.small ? 1.0 : 1.5;
-    _paint.strokeWidth = width;
-    for (var i = 0; i < 2; i++) {
-      final rest = GlassMic.ringRest(i);
-      final live = GlassMic.ringAt(pose.seconds, i);
-      final t = pose.live;
-      final scale = rest.scale + (live.scale - rest.scale) * t;
-      final opacity = rest.opacity + (live.opacity - rest.opacity) * t;
-      if (opacity <= 0.001) continue;
-      _paint.color = color.withValues(alpha: color.a * opacity);
-      // CSS border sits inside the 2.1m box, then the box scales.
-      canvas.drawCircle(c, (1.05 * m - width / 2) * scale, _paint..strokeWidth = width * scale);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingsPainter old) => old.pose != pose || old.m != m || old.color != color;
+  bool shouldRepaint(_BarsPainter old) => old.m != m || old.dpr != dpr;
 }
 
 /// The clear front sheen: rim, top-left highlight, dotted grille on the dome

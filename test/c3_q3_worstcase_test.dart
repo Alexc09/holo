@@ -6,15 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/core/widgets/quiet_tabs.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/home/widgets/home_formatting.dart' show SortOrder;
-import 'package:vesper/features/home/widgets/home_search.dart';
-import 'package:vesper/features/home/widgets/list_header.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/core/widgets/quiet_tabs.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/home/widgets/home_formatting.dart' show SortOrder;
+import 'package:holo/features/home/widgets/home_search.dart';
+import 'package:holo/features/home/widgets/list_header.dart';
 
 import 'c3_helpers.dart';
 

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/core/widgets/morphing_tray.dart';
-import 'package:vesper/core/widgets/spring_sheet.dart';
-import 'package:vesper/core/widgets/toast_host.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/core/widgets/morphing_tray.dart';
+import 'package:holo/core/widgets/spring_sheet.dart';
+import 'package:holo/core/widgets/toast_host.dart';
 
 // Q1 #19: toasts float over content, but must never leave the last row stuck
 // under them, and over an open sheet they sit

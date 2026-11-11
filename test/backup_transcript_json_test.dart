@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/backup/services/backup_service.dart';
-import 'package:vesper/features/backup/services/transcript_json.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/backup/services/backup_service.dart';
+import 'package:holo/features/backup/services/transcript_json.dart';
 
 /// A transcript JSON exactly as v1 (manifest schema 3) wrote it.
 const legacyJson = '''

@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 class JobNotifications {
   JobNotifications._();
 
-  static const _channel = MethodChannel('vesper/hotkey');
+  static const _channel = MethodChannel('holo/hotkey');
 
   /// Replaced in tests.
   @visibleForTesting

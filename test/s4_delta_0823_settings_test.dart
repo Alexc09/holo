@@ -10,17 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/core/widgets/prompt_editor.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/settings/providers/custom_models_provider.dart';
-import 'package:vesper/features/settings/screens/custom_models_page.dart';
-import 'package:vesper/features/settings/widgets/theme_card.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/core/widgets/prompt_editor.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/settings/screens/custom_models_page.dart';
+import 'package:holo/features/settings/widgets/theme_card.dart';
 
 import 'screens/harness.dart' show loadAppFonts;
 

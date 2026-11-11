@@ -21,6 +21,7 @@ import '../../transcription/providers/tag_provider.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/retag_provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
@@ -93,6 +94,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
 
   Future<void> _retag() async {
     if (ref.read(retagProvider).isRunning) return;
+    if (!await ensureDataUseConsent(context) || !mounted) return;
     final s = await ref.read(settingsProvider.future);
     if (!mounted) return;
     if (tagRunScope(s) == null) {
@@ -195,7 +197,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
           children: [
             SwitchRow(
               label: 'Let AI suggest new tags',
-              help: 'When off, the AI only uses tags from the list above.',
+              help: 'When on, the AI prefers tags from the list above but can add new ones. When off, it only uses tags from the list.',
               value: s.allowAiSuggestedTags,
               onChanged: (_) => _n.toggleAllowAiSuggestedTags(),
             ),

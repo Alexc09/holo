@@ -12,13 +12,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/transcription/services/background_summary_manager.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/transcription/services/background_summary_manager.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 't1_fake_http.dart';
 
@@ -61,7 +61,7 @@ void main() {
   }
 
   Future<void> start(Map<String, Object> prefs) async {
-    SharedPreferences.setMockInitialValues(prefs);
+    SharedPreferences.setMockInitialValues({'data_use_consent': true, ...prefs});
     FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
     KeyHealth.resetForTest();
     http.requests.clear();
@@ -124,7 +124,7 @@ void main() {
   });
 
   test('auto-tag (on, with configured tags) adds only allowed AI tags and logs a tagging cost', () async {
-    await start({'auto_tag': true, 'configured_tags': ['travel', 'work']});
+    await start({'auto_tag': true, 'configured_tags': ['travel', 'work'], 'allow_ai_suggested_tags': false});
     http.handler = route;
     await transcribe();
     await settle(() => http.requests.length >= 2);
@@ -137,7 +137,7 @@ void main() {
   });
 
   test('auto-tag on but no tags configured and no AI suggestions: no tag request', () async {
-    await start({'auto_tag': true});
+    await start({'auto_tag': true, 'allow_ai_suggested_tags': false});
     http.handler = route;
     await transcribe();
     await Future<void>.delayed(const Duration(milliseconds: 100));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:drift/drift.dart';
@@ -250,9 +251,16 @@ class AppDatabase extends _$AppDatabase {
   /// For tests: `AppDatabase.forTesting(NativeDatabase.memory())`.
   AppDatabase.forTesting(super.executor);
 
-  static const fileName = 'vesper.sqlite';
+  static const fileName = 'holo.sqlite';
 
-  /// Absolute path of the on-disk database (`<docs>/vesper.sqlite`). Shared
+  final _deleted = StreamController<String>.broadcast(sync: true);
+
+  /// Ids removed by [deleteRecording], from every delete path (Home, the
+  /// recording page, a folder deleted with its recordings). The transcription
+  /// queue drops their waiting jobs, banner and notification with them.
+  Stream<String> get deletedRecordings => _deleted.stream;
+
+  /// Absolute path of the on-disk database (`<docs>/holo.sqlite`). Shared
   /// with the backup service so the two never disagree.
   static Future<String> databasePath() async {
     final dbFolder = await getApplicationDocumentsDirectory();
@@ -355,6 +363,7 @@ class AppDatabase extends _$AppDatabase {
     await (delete(chatMessages)..where((t) => t.recordingId.equals(id))).go();
     await (delete(recordingTags)..where((t) => t.recordingId.equals(id))).go();
     await (delete(recordings)..where((t) => t.id.equals(id))).go();
+    _deleted.add(id);
   }
 
   /// "Transcribe again" (D-R10): drops the transcript, its segments, the
@@ -961,9 +970,12 @@ class AppDatabase extends _$AppDatabase {
   Future<int> insertSegment(TranscriptSegmentsCompanion entry) =>
       into(transcriptSegments).insert(entry);
 
+  /// The plain `transcripts.fullText`: every line's text joined by spaces.
+  static String fullTextOf(Iterable<TranscriptSegment> segs) => segs.map((s) => s.segmentText).join(' ');
+
   Future<void> rebuildFullText(String transcriptId) async {
     final segs = await getSegments(transcriptId);
-    final fullText = segs.map((s) => s.segmentText).join(' ');
+    final fullText = fullTextOf(segs);
     await (update(transcripts)..where((t) => t.id.equals(transcriptId)))
         .write(TranscriptsCompanion(fullText: Value(fullText)));
   }

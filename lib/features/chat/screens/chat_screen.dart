@@ -17,6 +17,7 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../settings/providers/custom_models_provider.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/widgets/jump_to_end.dart';
 import '../../transcription/widgets/transcript_states.dart';
 import '../services/chat_service.dart';
@@ -69,7 +70,9 @@ class _ChatTabState extends ConsumerState<ChatTab> {
   bool _stickToEnd = true;
   bool _everBuilt = false;
   bool _wasStreaming = false;
-  String? _lastError;
+  /// [ChatState.errorSeq] already toasted; null until the first build, which
+  /// takes the current one (an old failure isn't toasted again on reopening).
+  int? _lastErrorSeq;
 
   // Q1 #10: the suggestions of an empty chat sat under the composer.
   final GlobalKey _emptyKey = GlobalKey();
@@ -221,23 +224,31 @@ class _ChatTabState extends ConsumerState<ChatTab> {
         children: [Text('Couldn’t open the chat: $e', style: t.secondary.copyWith(color: holo.danger))],
       ),
       data: (chat) {
-        if (chat.error != null && chat.error != _lastError) {
-          _lastError = chat.error;
+        // Every failed send toasts, even with the same reason as the last one.
+        _lastErrorSeq ??= chat.errorSeq;
+        if (chat.error != null && chat.errorSeq != _lastErrorSeq) {
+          _lastErrorSeq = chat.errorSeq;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            final missingKey = chat.error == 'No API key';
+            void open(SettingsPage page) => context.push(HoloRoutes.settingsPage(page));
+            // The question that just failed: the latest one with no answer.
+            final unanswered = chat.unansweredIds;
+            final failed = chat.messages.reversed.where((m) => unanswered.contains(m.id)).firstOrNull;
+            final action = switch (chat.errorFix) {
+              ChatErrorFix.addKey => ToastAction('Add key', () => open(SettingsPage.keys)),
+              ChatErrorFix.fixKey => ToastAction('Fix key', () => open(SettingsPage.keys)),
+              ChatErrorFix.customModels => ToastAction('Custom models', () => open(SettingsPage.custom)),
+              ChatErrorFix.retry => failed == null ? null : ToastAction('Retry', () => _retry(failed)),
+              null => null,
+            };
             showHoloToast(
               context,
-              chat.error!,
+              chat.errorTitle ?? chat.error!,
               kind: ToastKind.error,
-              sub: missingKey ? 'Add one in Settings › API keys' : chat.errorDetail,
-              action: missingKey
-                  ? ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys)))
-                  : null,
+              sub: chat.errorDetail,
+              action: action,
             );
           });
-        } else if (chat.error == null) {
-          _lastError = null;
         }
 
         final total = chat.messages.length + (chat.streamingText != null ? 1 : 0);
@@ -269,7 +280,10 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                 title: widget.recordingTitle,
                 hasSummary: widget.hasSummary,
                 suggestions: chatSuggestions(firstSpeaker: first),
-                onPick: (q) => ref.read(chatViewModelProvider(widget.recordingId).notifier).sendMessage(q),
+                onPick: (q) async {
+                  if (!await ensureDataUseConsent(context) || !mounted) return;
+                  await ref.read(chatViewModelProvider(widget.recordingId).notifier).sendMessage(q);
+                },
               ),
             ],
           );
@@ -277,6 +291,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
 
         _emptyRevealed = false; // after "Clear chat" the suggestions come back into view
         final byId = _byId;
+        final unanswered = chat.unansweredIds;
         final speakerColors = orderedSpeakerColors(context, widget.segments);
         final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
             '${chat.totalCost > 0 ? ' · ${ApiPricing.formatCost(chat.totalCost)} so far' : ''}'
@@ -314,7 +329,9 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                   if (i < chat.messages.length) {
                     final m = chat.messages[i];
                     item = m.role == 'user'
-                        ? UserBubble(text: m.content)
+                        ? (unanswered.contains(m.id)
+                            ? _NotAnswered(bubble: UserBubble(text: m.content), onRetry: chat.isSending ? null : () => _retry(m))
+                            : UserBubble(text: m.content))
                         : AiAnswer(
                           speakerColors: speakerColors,
                             text: CitationParser.strip(m.content),
@@ -349,6 +366,12 @@ class _ChatTabState extends ConsumerState<ChatTab> {
   /// "New chat" (D22).
   Future<void> _askNewChat() => confirmClearChat(context, ref, widget.recordingId);
 
+  /// Retry under a question that got no answer: asks it again in place.
+  Future<void> _retry(ChatMessage question) async {
+    if (!await ensureDataUseConsent(context) || !mounted) return;
+    await ref.read(chatViewModelProvider(widget.recordingId).notifier).retry(question);
+  }
+
   /// The answer's own model, by name, even when another model is selected
   /// now (Q3 #4).
   String _modelLabel(String id) {
@@ -376,6 +399,33 @@ Future<void> confirmClearChat(BuildContext context, WidgetRef ref, String record
   final removed = await vm.clearHistory();
   if (!context.mounted || removed.isEmpty) return;
   showHoloToast(context, 'Chat cleared', kind: ToastKind.delete, undo: () => vm.restoreHistory(removed));
+}
+
+/// A question whose send failed: the bubble, then "Not answered · Retry"
+/// under its end. The toast said why; this stays so it can be asked again.
+class _NotAnswered extends StatelessWidget {
+  const _NotAnswered({required this.bubble, required this.onRetry});
+
+  final Widget bubble;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.holo.textStyles;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        bubble,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text('Not answered', style: t.caption),
+            HoloTextButton(label: 'Retry', onTap: onRetry),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// "This chat · N messages" with "+ New chat" at the end.

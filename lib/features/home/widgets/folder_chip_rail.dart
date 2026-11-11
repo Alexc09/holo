@@ -194,9 +194,10 @@ class _FolderChip extends StatelessWidget {
   }
 }
 
-/// "+ New folder", the rail's last chip: a
-/// 36 dp pill in a 44 dp target, a dashed 1.5 dp `accent` outline, no fill,
-/// "+" (16 dp) and the label in `accentText`, 4 dp apart, 12 / 16 dp padding.
+/// "+ New folder", the rail's last chip: the folder chips' 36 dp pill in a
+/// 44 dp target with the same 16 dp padding, filled `accentSoft` with no
+/// outline (user, 2026-11-10; was a dashed accent outline), "+" (16 dp) and
+/// the label in `accentText`, 4 dp apart.
 /// It dims to 40 % while a row is dragged (it is never a drop target).
 class NewFolderChip extends StatelessWidget {
   const NewFolderChip({super.key, required this.onTap, this.dimmed = false});
@@ -219,61 +220,25 @@ class NewFolderChip extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 36, maxWidth: 220),
           margin: const EdgeInsets.symmetric(vertical: 4),
-          child: CustomPaint(
-            foregroundPainter: DashedPillPainter(color: h.accent),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(HoloSpace.s3, 0, HoloSpace.s4, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  HoloIcon(HoloIcons.plus, size: 16, color: h.accentText),
-                  const SizedBox(width: HoloSpace.s1),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: h.textStyles.secondary.copyWith(color: h.accentText, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ],
+          padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
+          decoration: BoxDecoration(color: h.accentSoft, borderRadius: BorderRadius.circular(HoloRadius.pill)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HoloIcon(HoloIcons.plus, size: 16, color: h.accentText),
+              const SizedBox(width: HoloSpace.s1),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: h.textStyles.secondary.copyWith(color: h.accentText, fontWeight: FontWeight.w500),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-/// A dashed pill outline (CSS `1.5px dashed`, drawn inside the box).
-class DashedPillPainter extends CustomPainter {
-  const DashedPillPainter({required this.color, this.width = 1.5, this.dash = 4, this.gap = 3});
-  final Color color;
-  final double width;
-  final double dash;
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(r.deflate(width / 2), Radius.circular(size.height / 2));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    for (final m in (Path()..addRRect(rrect)).computeMetrics()) {
-      // Even dashes all the way round (no half dash where the path closes).
-      final n = (m.length / (dash + gap)).floor().clamp(1, 1 << 20);
-      final step = m.length / n;
-      final on = step * dash / (dash + gap);
-      for (var i = 0; i < n; i++) {
-        canvas.drawPath(m.extractPath(i * step, i * step + on), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(DashedPillPainter old) =>
-      old.color != color || old.width != width || old.dash != dash || old.gap != gap;
 }

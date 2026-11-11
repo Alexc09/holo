@@ -9,6 +9,7 @@ import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../providers/transcription_provider.dart';
 import 'background_transcription_manager.dart' show interruptedJobsRecoveryProvider;
 import 'summary_service.dart';
@@ -63,6 +64,13 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
 
     final task = SummaryTask(recordingId: recordingId, modelId: modelId, preset: preset);
     state = {...state, recordingId: task};
+
+    // No data-use consent, nothing sent (Summarize asks first; the
+    // auto-summary just doesn't start).
+    if (!await hasDataUseConsent()) {
+      state = Map.of(state)..remove(recordingId);
+      return;
+    }
 
     _runSummary(task, instructions);
   }

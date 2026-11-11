@@ -26,23 +26,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/app_router.dart';
-import 'package:vesper/core/services/device_storage.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/core/services/network_status.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/theme/theme_provider.dart';
-import 'package:vesper/core/widgets/toast_host.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/onboarding/providers/onboarding_provider.dart';
-import 'package:vesper/features/recording/providers/recording_provider.dart';
-import 'package:vesper/features/recording/services/audio_recorder_service.dart';
-import 'package:vesper/features/recording/services/headless_recording_controller.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/widgets/services/widget_data_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/app_router.dart';
+import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/services/network_status.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/theme/theme_provider.dart';
+import 'package:holo/core/widgets/toast_host.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
+import 'package:holo/features/recording/providers/recording_provider.dart';
+import 'package:holo/features/recording/services/audio_recorder_service.dart';
+import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/widgets/services/widget_data_service.dart';
 
 import 'fixtures.dart';
 
@@ -241,7 +241,7 @@ void installChannelMocks() {
   // package_info_plus
   PackageInfo.setMockInitialValues(
     appName: 'holo',
-    packageName: 'com.vesper.app',
+    packageName: 'com.holo.assistant',
     version: '2.0.0',
     buildNumber: '41',
     buildSignature: '',
@@ -264,9 +264,9 @@ void installChannelMocks() {
     return <String, dynamic>{};
   });
 
-  // vesper/hotkey (free space): the app's own channel; the fake answers the
+  // holo/hotkey (free space): the app's own channel; the fake answers the
   // storage query the same way Android would.
-  messenger.setMockMethodCallHandler(const MethodChannel('vesper/hotkey'), (call) async {
+  messenger.setMockMethodCallHandler(const MethodChannel('holo/hotkey'), (call) async {
     if (call.method == 'getFreeSpace') return {'free': 38400000000, 'total': 128000000000};
     return null;
   });
@@ -305,6 +305,7 @@ class ScreenHarness {
     List<String> extraFolders = const [],
     Future<void> Function(AppDatabase db)? seedExtra,
     TextDirection? textDirection,
+    HeadlessRecordingState? recording,
   }) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     // flutter_test paints every BoxShadow as a hard, unblurred band. The
@@ -330,6 +331,7 @@ class ScreenHarness {
 
     final audio = FakeAudioRecorderService();
     final recorder = FakeRecorder(db, audio);
+    if (recording != null) recorder.seed(recording);
     final verifier = FakeVerifier();
     final perms = FakePerms();
     final connectivity = FakeConnectivity(online: online);

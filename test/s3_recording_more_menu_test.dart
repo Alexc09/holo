@@ -7,15 +7,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/glass_surface.dart';
-import 'package:vesper/features/settings/providers/retag_provider.dart';
-import 'package:vesper/features/transcription/services/tag_service.dart';
-import 'package:vesper/features/transcription/widgets/recording_more_menu.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/settings/providers/retag_provider.dart';
+import 'package:holo/features/transcription/services/tag_service.dart';
+import 'package:holo/features/transcription/widgets/recording_more_menu.dart';
 
 import 'screens/harness.dart';
 
@@ -34,10 +34,12 @@ class _FakeTagService extends TagService {
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
+    String? summary,
   }) async {
     calls++;
     await gate?.future;
-    return TagSuggestion(tags: const ['roadmap'], inputTokens: 10, outputTokens: 2, billedModel: model);
+    // r1 already has meeting, product, roadmap (AI): one new tag.
+    return TagSuggestion(tags: const ['meeting', 'product', 'roadmap', 'launch'], inputTokens: 10, outputTokens: 2, billedModel: model);
   }
 }
 
@@ -219,7 +221,7 @@ void main() {
         await h.settle(300);
         tags.gate!.complete();
         await h.settle(600);
-        expect(find.text('1 tag suggested'), findsOneWidget);
+        expect(find.text('Added 1 tag'), findsOneWidget);
       });
     });
   });
@@ -404,7 +406,7 @@ void main() {
         await _openMenu(h);
         await _pick(h, 'Suggest tags');
         expect(tags.calls, 1);
-        expect(find.text('1 tag suggested'), findsOneWidget);
+        expect(find.text('Added 1 tag'), findsOneWidget);
       });
     });
 

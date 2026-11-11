@@ -15,8 +15,7 @@ import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
 /// The default tagging prompt depends on whether AI may suggest new tags (v1).
-String defaultTagPromptFor(SettingsState s) =>
-    s.allowAiSuggestedTags ? SettingsState.defaultTagPromptWithSuggestions : SettingsState.defaultTagPrompt;
+String defaultTagPromptFor(SettingsState s) => s.defaultTagPromptForSwitch;
 
 class PromptsPage extends ConsumerWidget {
   const PromptsPage({super.key});
@@ -60,7 +59,8 @@ class PromptsPage extends ConsumerWidget {
               const FieldLabel('Tagging prompt'),
               PromptEditor(
                 title: 'Tagging prompt',
-                value: s.tagPrompt,
+                // A saved default shows the switch's default (what is sent).
+                value: s.effectiveTagPrompt,
                 placeholders: PromptPlaceholders.tagging,
                 defaultValue: defaultTagPromptFor(s),
                 onSaved: n.setTagPrompt,

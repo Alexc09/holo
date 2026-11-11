@@ -9,19 +9,20 @@ import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:vesper/core/api/meta_client.dart';
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/home/services/audio_import_service.dart';
-import 'package:vesper/features/transcription/services/transcript_turns.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/api/meta_client.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/home/services/audio_import_service.dart';
+import 'package:holo/features/transcription/services/transcript_turns.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 import 't1_fake_http.dart';
 
 class _FakePicker extends FilePicker {
   FileType? type;
   List<String>? allowedExtensions;
+  bool? withData;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -40,6 +41,7 @@ class _FakePicker extends FilePicker {
   }) async {
     this.type = type;
     this.allowedExtensions = allowedExtensions;
+    this.withData = withData;
     return FilePickerResult([PlatformFile(name: 'meeting.m4a', size: 3)]);
   }
 }
@@ -84,6 +86,7 @@ void main() {
       final files = await AudioImportService().pickAudioFiles();
       expect(fake.type, FileType.audio);
       expect(fake.allowedExtensions, isNull);
+      expect(fake.withData, isFalse, reason: 'withData loads the file into Java memory: big files crash');
       expect(files!.single.name, 'meeting.m4a');
     });
   });

@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/utils/filename_sanitizer.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/utils/filename_sanitizer.dart';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio/just_audio.dart';
@@ -15,6 +14,7 @@ import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../widgets/services/widget_data_service.dart';
 import '../providers/recording_provider.dart';
+import '../widgets/recorder_format.dart';
 import 'audio_recorder_service.dart';
 import 'recording_notification.dart';
 
@@ -55,6 +55,15 @@ class HeadlessRecordingState {
   }
 }
 
+/// A recording that couldn't start; [message] is shown to the user as is.
+class RecordingStartException implements Exception {
+  const RecordingStartException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> {
   final AudioRecorderService _audioService;
   final AppDatabase _db;
@@ -62,6 +71,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _elapsedTimer;
   int _lastNotifiedSecond = -1;
+  DateTime? _startedAt;
 
   HeadlessRecordingController(this._audioService, this._db, this._widgetService)
       : super(const HeadlessRecordingState()) {
@@ -96,7 +106,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       } catch (_) {}
     }
     final docsDir = await getApplicationDocumentsDirectory();
-    final storageDir = Directory('${docsDir.path}/Vesper');
+    final storageDir = Directory('${docsDir.path}/holo');
     if (!await storageDir.exists()) await storageDir.create(recursive: true);
     return storageDir.path;
   }
@@ -108,8 +118,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (!hasPermission) return false;
 
     final storagePath = await _getStoragePath();
-    final dateStr = DateFormat('MMM d, yyyy HH:mm').format(DateTime.now());
-    final recordingTitle = title ?? 'Recording $dateStr';
+    final startedAt = DateTime.now();
+    final recordingTitle = title ?? recorderDefaultTitle(startedAt);
     final sanitized = sanitizeFilename(recordingTitle);
     var fileName = '$sanitized.m4a';
     if (await File('$storagePath/$fileName').exists()) {
@@ -117,7 +127,18 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     }
     final path = '$storagePath/$fileName';
 
-    await _audioService.start(path);
+    // The microphone foreground service first, the microphone only after it:
+    // without the service Android lets the recorder run unseen (no
+    // notification) and freezes it with the app.
+    if (!await startRecordingNotification()) {
+      throw const RecordingStartException('Android didn’t allow the recording notification, so nothing was recorded.');
+    }
+    try {
+      await _audioService.start(path);
+    } catch (_) {
+      await stopRecordingNotification();
+      rethrow;
+    }
 
     state = HeadlessRecordingState(
       status: HeadlessRecordingStatus.recording,
@@ -127,12 +148,12 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       folder: folder,
     );
 
+    _startedAt = startedAt;
     _stopwatch.reset();
     _stopwatch.start();
     _lastNotifiedSecond = -1;
     _startElapsedTimer();
 
-    await startRecordingNotification();
     _widgetService.syncRecordingState(true);
     return true;
   }
@@ -205,7 +226,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       durationMs: Value(durationMs),
       fileSize: Value(fileSize),
       isTranscribed: const Value(false),
-      createdAt: Value(DateTime.now()),
+      // When it started, like its default title (the row showed the stop time).
+      createdAt: Value(_startedAt ?? DateTime.now()),
     ));
 
     state = const HeadlessRecordingState();

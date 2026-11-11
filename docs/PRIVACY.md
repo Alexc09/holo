@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 8 November 2026_
+_Last updated: 10 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -98,4 +98,4 @@ If this policy changes, the new version comes with an app update and the date at
 
 ## Contact
 
-Contact details coming soon.
+Questions about this policy or your data? Email hello@useholo.dev.

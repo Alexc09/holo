@@ -1,8 +1,8 @@
 // D29: with no folder or smart list the Home header reads ALL RECORDINGS.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/features/home/widgets/home_formatting.dart';
-import 'package:vesper/features/home/widgets/list_header.dart';
+import 'package:holo/features/home/widgets/home_formatting.dart';
+import 'package:holo/features/home/widgets/list_header.dart';
 
 import 'c3_helpers.dart';
 

@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:archive/archive.dart';
+import 'dart:typed_data';
+import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/config/custom_models.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/filename_sanitizer.dart';
@@ -28,6 +30,27 @@ class BackupCancelToken {
 class BackupCancelledException implements Exception {
   @override
   String toString() => 'Backup cancelled';
+}
+
+/// Saving the finished backup to a folder failed; [message] says why in
+/// plain words (shown in the "Backup ready" dialog).
+class BackupSaveException implements Exception {
+  const BackupSaveException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// "Import settings" refused the file; [message] says why in plain words.
+class SettingsImportException implements Exception {
+  const SettingsImportException(this.message);
+  final String message;
+
+  static const notSettings = 'This isn’t a holo settings file.';
+
+  @override
+  String toString() => message;
 }
 
 class BackupService {
@@ -55,8 +78,41 @@ class BackupService {
     final allRecordings = await db.getAllRecordings();
     cancelToken?.throwIfCancelled();
 
-    final archive = Archive();
+    await deleteStaleBackups();
 
+    // The zip is written straight to disk entry by entry: building it in
+    // memory runs out of memory for a backup of a few hundred MB.
+    final cacheDir = await getTemporaryDirectory();
+    final dateStr = DateFormat('yyyyMMdd').format(DateTime.now());
+    final outputPath = p.join(cacheDir.path, 'holo_backup_$dateStr.zip');
+    final output = OutputFileStream(outputPath);
+    final zip = ZipFileEncoder()..createWithStream(output);
+    try {
+      await _addBackupEntries(zip, db, dbFile, allRecordings, onProgress, cancelToken);
+      cancelToken?.throwIfCancelled();
+      onProgress?.call(0.95, 'Finishing backup...');
+      await _letUiPaint();
+      await zip.close();
+    } catch (_) {
+      // A cancelled or failed export leaves no half-written zip behind.
+      await output.close();
+      final partial = File(outputPath);
+      if (partial.existsSync()) await partial.delete();
+      rethrow;
+    }
+
+    onProgress?.call(1.0, 'Backup complete');
+    return outputPath;
+  }
+
+  Future<void> _addBackupEntries(
+    ZipFileEncoder zip,
+    AppDatabase db,
+    File dbFile,
+    List<Recording> allRecordings,
+    void Function(double, String)? onProgress,
+    BackupCancelToken? cancelToken,
+  ) async {
     // Add manifest
     final manifest = {
       'schemaVersion': manifestSchemaVersion,
@@ -64,28 +120,42 @@ class BackupService {
       'audioFileCount': allRecordings.length,
     };
     final manifestBytes = utf8.encode(jsonEncode(manifest));
-    archive.addFile(ArchiveFile('backup_manifest.json', manifestBytes.length, manifestBytes));
+    zip.addArchiveFile(ArchiveFile('backup_manifest.json', manifestBytes.length, manifestBytes));
 
     // Add settings (D-S5): the same map as "Export settings"
     final settingsBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(await buildSettingsMap()));
-    archive.addFile(ArchiveFile(_settingsEntry, settingsBytes.length, settingsBytes));
+    zip.addArchiveFile(ArchiveFile(_settingsEntry, settingsBytes.length, settingsBytes));
 
-    // Add database file (entry name stays vesper.sqlite — import looks it up by name)
-    onProgress?.call(0.2, 'Adding database...');
-    final dbBytes = await dbFile.readAsBytes();
-    archive.addFile(ArchiveFile(AppDatabase.fileName, dbBytes.length, dbBytes));
+    // Progress follows bytes written (0.2 → 0.95), and each step is announced
+    // BEFORE its synchronous zip write, with a pause so the dialog can paint
+    // it. The old count ("10/11") stayed on screen through the slowest step.
+    final withAudio = [
+      for (final r in allRecordings)
+        if (File(r.audioFilePath).existsSync()) r,
+    ];
+    final totalBytes = dbFile.lengthSync() + withAudio.fold<int>(0, (sum, r) => sum + File(r.audioFilePath).lengthSync());
+    var doneBytes = 0;
+    double progressNow() => 0.2 + 0.75 * (totalBytes == 0 ? 1 : doneBytes / totalBytes);
+
+    // Add database file (import looks it up by name)
+    onProgress?.call(progressNow(), 'Adding database...');
+    await _letUiPaint();
+    _addFromDisk(zip, dbFile, AppDatabase.fileName);
+    doneBytes += dbFile.lengthSync();
 
     // Add audio files and transcript JSON files
-    final totalFiles = allRecordings.length;
+    final totalFiles = withAudio.length;
     int addedFiles = 0;
 
     final usedNames = <String>{};
 
-    for (final recording in allRecordings) {
+    for (final recording in withAudio) {
       cancelToken?.throwIfCancelled();
       final audioFile = File(recording.audioFilePath);
       if (audioFile.existsSync()) {
-        final audioBytes = await audioFile.readAsBytes();
+        final audioBytes = audioFile.lengthSync();
+        onProgress?.call(progressNow(), 'Adding recording ${addedFiles + 1} of $totalFiles (${megabytes(audioBytes)})...');
+        await _letUiPaint();
         final ext = p.extension(recording.audioFilePath);
         var baseName = _sanitizeFilename(recording.title);
         if (baseName.isEmpty) baseName = 'recording';
@@ -99,7 +169,8 @@ class BackupService {
         }
         usedNames.add(exportName);
 
-        archive.addFile(ArchiveFile('audio/$exportName$ext', audioBytes.length, audioBytes));
+        _addFromDisk(zip, audioFile, 'audio/$exportName$ext', store: true);
+        doneBytes += audioBytes;
 
         // Export transcript as JSON with same base name
         final transcript = await db.getTranscriptForRecording(recording.id);
@@ -115,32 +186,156 @@ class BackupService {
             chatList: chat,
           );
           final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(transcriptData));
-          archive.addFile(ArchiveFile('transcripts/$exportName.json', jsonBytes.length, jsonBytes));
+          zip.addArchiveFile(ArchiveFile('transcripts/$exportName.json', jsonBytes.length, jsonBytes));
         }
 
         addedFiles++;
       }
-      final progress = 0.3 + (0.6 * (addedFiles / (totalFiles == 0 ? 1 : totalFiles)));
-      onProgress?.call(progress, 'Adding files ($addedFiles/$totalFiles)...');
     }
+  }
 
-    cancelToken?.throwIfCancelled();
+  /// Gives the UI a frame to show the latest progress before a synchronous
+  /// zip write (a few hundred ms per 100 MB) blocks this isolate.
+  static Future<void> _letUiPaint() => Future<void>.delayed(const Duration(milliseconds: 20));
 
-    // Encode to zip
-    onProgress?.call(0.9, 'Compressing...');
-    final zipData = ZipEncoder().encode(archive);
+  /// "88 MB", "0.4 MB" (MB = 1024², as holoBytes).
+  static String megabytes(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB';
 
-    cancelToken?.throwIfCancelled();
+  /// Copies the finished backup [zipPath] into [dir] in 1 MB chunks, reporting
+  /// 0..1 by bytes, and returns only after the copy is flushed and closed (so
+  /// "Saved" never shows for a file still being written). Then deletes the
+  /// cache copy. A failed copy leaves no partial file behind.
+  ///
+  /// Never opens an existing file: the name gets " (1)", " (2)"… instead.
+  /// Under scoped storage holo can't open another app's file (the old app's
+  /// same-day holo_backup_YYYYMMDD.zip in Download/RECORDINGS gave "Permission
+  /// to access file … is denied"), and the user's file must not be replaced.
+  /// Failures throw [BackupSaveException] with a plain-words reason.
+  Future<String> saveBackupTo(String zipPath, String dir, {void Function(double)? onProgress}) async {
+    final source = File(zipPath);
+    if (!await source.exists()) {
+      throw const BackupSaveException('The backup is no longer in holo’s storage. Make a new backup.');
+    }
+    final total = await source.length();
+    final (target, created) = await _createUnderFreeName(dir, p.basename(zipPath));
+    final input = await source.open();
+    RandomAccessFile? output = created;
+    try {
+      final buffer = Uint8List(1 << 20);
+      var done = 0;
+      while (true) {
+        final n = await input.readInto(buffer);
+        if (n == 0) break;
+        await output.writeFrom(buffer, 0, n);
+        done += n;
+        onProgress?.call(total == 0 ? 1 : done / total);
+      }
+      await output.flush();
+      await output.close();
+      output = null;
+    } catch (e) {
+      // [target] is a file this call created, so removing the partial copy
+      // never touches anything else.
+      try {
+        await output?.close();
+        if (await target.exists()) await target.delete();
+      } catch (_) {}
+      throw BackupSaveException(_saveFailureReason(e));
+    } finally {
+      await input.close();
+    }
+    await source.delete();
+    return target.path;
+  }
 
-    // Write to cache dir
-    final cacheDir = await getTemporaryDirectory();
-    final dateStr = DateFormat('yyyyMMdd').format(DateTime.now());
-    final outputPath = p.join(cacheDir.path, 'holo_backup_$dateStr.zip');
-    final outputFile = File(outputPath);
-    await outputFile.writeAsBytes(zipData);
+  /// Creates a NEW file in [dir] named [name], or "name (1).ext", "name (2).ext"…
+  /// when that name is taken. A name that exists, or that can't be created
+  /// (a file another app owns can be invisible to holo), is skipped.
+  static Future<(File, RandomAccessFile)> _createUnderFreeName(String dir, String name) async {
+    final base = p.basenameWithoutExtension(name);
+    final ext = p.extension(name);
+    Object? lastError;
+    for (var i = 0; i < 20; i++) {
+      final file = File(p.join(dir, i == 0 ? name : '$base ($i)$ext'));
+      try {
+        if (await file.exists()) continue;
+        await file.create(exclusive: true);
+      } catch (e) {
+        lastError = e;
+        continue;
+      }
+      try {
+        return (file, await file.open(mode: FileMode.write));
+      } catch (e) {
+        try {
+          await file.delete(); // the empty file this call just created
+        } catch (_) {}
+        throw BackupSaveException(_saveFailureReason(e));
+      }
+    }
+    throw BackupSaveException(_saveFailureReason(lastError));
+  }
 
-    onProgress?.call(1.0, 'Backup complete');
-    return outputPath;
+  /// Why a save failed, in words the user can act on.
+  static String _saveFailureReason(Object? e) {
+    final errno = e is FileSystemException ? e.osError?.errorCode : null;
+    return switch (errno) {
+      28 || 122 => 'There isn’t enough free space there. Free up space or pick another folder.', // ENOSPC, EDQUOT
+      2 || 20 => 'That folder isn’t there any more. Pick another folder.', // ENOENT, ENOTDIR
+      1 || 13 || 30 => 'That folder doesn’t allow holo to save files. Pick another folder, or use Share.', // EPERM, EACCES, EROFS
+      _ => 'Couldn’t save there. Pick another folder, or use Share.',
+    };
+  }
+
+  /// Deletes exports left in holo's cache by earlier runs: unsaved or shared
+  /// backups (holo_backup_*.zip, hundreds of MB each) and settings files
+  /// (holo_settings_*.json), plus zips the file picker cached for a restore.
+  /// Run before a backup or settings export and at app start.
+  static Future<void> deleteStaleBackups() async {
+    try {
+      final cache = await getTemporaryDirectory();
+      if (!cache.existsSync()) return;
+      for (final f in cache.listSync().whereType<File>()) {
+        final name = p.basename(f.path);
+        if ((name.startsWith('holo_backup_') && name.endsWith('.zip')) ||
+            (name.startsWith('holo_settings_') && name.endsWith('.json'))) {
+          await f.delete();
+        }
+      }
+      final picked = Directory(p.join(cache.path, 'file_picker'));
+      if (picked.existsSync()) {
+        for (final f in picked.listSync(recursive: true).whereType<File>()) {
+          if (f.path.toLowerCase().endsWith('.zip')) await f.delete();
+        }
+      }
+    } catch (_) {
+      // Housekeeping only: never fail an export or app start over it.
+    }
+  }
+
+  /// Adds [file] to [zip], read from disk in chunks. [store] skips deflate:
+  /// audio is already compressed, and deflating an entry holds its whole
+  /// compressed copy in memory.
+  static void _addFromDisk(ZipFileEncoder zip, File file, String name, {bool store = false}) {
+    final input = InputFileStream(file.path);
+    try {
+      zip.addArchiveFile(ArchiveFile.stream(name, input)..compression = store ? CompressionType.none : null);
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  /// Streams one zip entry to [path] without holding it in memory. Rewinds
+  /// first, so a retry after a failed write starts from the entry's start.
+  static Future<void> _writeEntry(ArchiveFile entry, String path) async {
+    entry.rawContent?.getStream(decompress: false).reset();
+    final out = OutputFileStream(path);
+    try {
+      entry.writeContent(out);
+    } finally {
+      await out.close();
+    }
   }
 
   // The key strings double as JSON field names in exported settings files, so
@@ -191,7 +386,7 @@ class BackupService {
         'default_tag_model': AppConstants.defaultTagModel,
         'custom_models': const <String>[],
         'configured_tags': const <String>[],
-        'allow_ai_suggested_tags': false,
+        'allow_ai_suggested_tags': true, // on unless turned off (2026-11-11)
         'max_concurrent_chunks': 15,
         'summary_prompt': '',
         'tag_prompt': '',
@@ -237,6 +432,7 @@ class BackupService {
   }
 
   Future<String> exportSettings() async {
+    await deleteStaleBackups();
     final settings = await buildSettingsMap();
     final cacheDir = await getTemporaryDirectory();
     final dateStr = DateFormat('yyyyMMdd').format(DateTime.now());
@@ -271,17 +467,37 @@ class BackupService {
       throw Exception('Settings file not found');
     }
 
-    final content = await file.readAsString();
-    final Map<String, dynamic> data = jsonDecode(content);
+    // A holo export is a JSON object with at least one known settings key
+    // (exports always carry all of them; v1-era files had no `version`).
+    // Broken JSON, other JSON, or a binary file is refused before anything
+    // is written.
+    Object? data;
+    try {
+      data = jsonDecode(await file.readAsString());
+    } on FormatException {
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    } on FileSystemException {
+      // Not UTF-8 text (a binary file renamed .json): the read can't decode it.
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    }
+    if (data is! Map<String, dynamic> || !_settingsKeys.any(data.containsKey)) {
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    }
     await applySettingsMap(data);
   }
+
+  /// The plain sentence shown under "Couldn’t import settings" for [e].
+  static String settingsImportFailureReason(Object e) => switch (e) {
+        SettingsImportException(:final message) => message,
+        _ => 'The file couldn’t be read. Try again, or pick another file.',
+      };
 
   /// Writes the known keys of an exported settings map into SharedPreferences.
   /// Unknown keys are ignored; model ids retired since the export are remapped.
   Future<void> applySettingsMap(Map<String, dynamic> data) async {
     final version = data['version'] as int? ?? 0;
     if (version > _settingsFileVersion) {
-      throw Exception(
+      throw SettingsImportException(
         'This settings file was created by a newer version of the app (v$version). '
         'Please update the app to restore it.',
       );
@@ -327,6 +543,10 @@ class BackupService {
         await prefs.setStringList(key, value.whereType<String>().toList());
       }
     }
+    // Reload the in-memory registry now, before callers invalidate
+    // `customModelsProvider` (it reads the registry synchronously, so it would
+    // otherwise rebuild with the pre-import list until a restart).
+    await CustomModelStore.load();
   }
 
   Future<bool> importBackup(
@@ -342,12 +562,26 @@ class BackupService {
       throw Exception('Backup file not found');
     }
 
-    final bytes = await zipFile.readAsBytes();
     cancelToken?.throwIfCancelled();
 
-    onProgress?.call(0.1, 'Extracting archive...');
-    final archive = ZipDecoder().decodeBytes(bytes);
+    // Read from disk as needed, never the whole zip at once: a 440 MB backup
+    // crashed the app with an out-of-memory error.
+    final input = InputFileStream(zipFilePath, bufferSize: 1 << 20);
+    try {
+      onProgress?.call(0.1, 'Extracting archive...');
+      final archive = ZipDecoder().decodeStream(input);
+      return await _restoreArchive(archive, onProgress, db, cancelToken);
+    } finally {
+      await input.close();
+    }
+  }
 
+  Future<bool> _restoreArchive(
+    Archive archive,
+    void Function(double, String)? onProgress,
+    AppDatabase? db,
+    BackupCancelToken? cancelToken,
+  ) async {
     // Find and validate manifest
     final manifestFile = archive.findFile('backup_manifest.json');
     if (manifestFile == null) {
@@ -387,8 +621,7 @@ class BackupService {
     if (walFile.existsSync()) await walFile.delete();
     if (shmFile.existsSync()) await shmFile.delete();
 
-    final dbFile = File(dbPath);
-    await dbFile.writeAsBytes(dbArchiveFile.content as List<int>);
+    await _writeEntry(dbArchiveFile, dbPath);
 
     // Settings (zips from before v4 have none; the DB restore stands alone)
     final settingsFile = archive.findFile(_settingsEntry);
@@ -405,7 +638,7 @@ class BackupService {
     final prefs = await SharedPreferences.getInstance();
     final customFolder = prefs.getString('storage_folder');
     String storageDir;
-    final internalDir = Directory('${docsDir.path}/Vesper');
+    final internalDir = Directory('${docsDir.path}/holo');
     if (!await internalDir.exists()) await internalDir.create(recursive: true);
 
     if (customFolder != null && customFolder.isNotEmpty) {
@@ -460,13 +693,13 @@ class BackupService {
         try {
           final targetFile = File(targetPath);
           if (await targetFile.exists()) await targetFile.delete();
-          await targetFile.writeAsBytes(file.content as List<int>);
+          await _writeEntry(file, targetPath);
         } catch (_) {
           // SAF grant lost (e.g. after reinstall); fall back to internal storage
           targetPath = p.join(internalDir.path, archiveFilename);
           final fallbackFile = File(targetPath);
           if (await fallbackFile.exists()) await fallbackFile.delete();
-          await fallbackFile.writeAsBytes(file.content as List<int>);
+          await _writeEntry(file, targetPath);
         }
 
         // Update DB path if it differs from the new location

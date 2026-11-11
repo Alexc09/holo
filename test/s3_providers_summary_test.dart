@@ -10,12 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/transcription/services/background_summary_manager.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/transcription/services/background_summary_manager.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 import 't1_fake_http.dart';
 
@@ -84,7 +84,7 @@ void main() {
   }
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'data_use_consent': true});
     KeyHealth.resetForTest();
     http.requests.clear();
     http.handler = (_) => FakeReply.json(500, {'error': 'unexpected request'});

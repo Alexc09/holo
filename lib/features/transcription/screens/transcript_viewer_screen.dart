@@ -41,6 +41,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../providers/recording_page_providers.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
@@ -349,6 +350,9 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   // --------------------------------------------------------------- actions
 
   Future<void> _startTranscription() async {
+    // Data use declined or never agreed: the disclosure first, nothing sent
+    // on Decline.
+    if (!await ensureDataUseConsent(context) || !mounted) return;
     final settings = await ref.read(settingsProvider.future);
     final provider =
         ApiProvider.fromId(ApiPricing.getProvider(settings.defaultTranscriptionModel)) ?? ApiProvider.openai;
@@ -378,6 +382,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         icon: HoloIcons.waveform,
       );
       if (!ok || !mounted) return;
+      // Before the reset, so Decline keeps the old transcript.
+      if (!await ensureDataUseConsent(context) || !mounted) return;
       await ref.read(databaseProvider).resetTranscription(widget.recordingId);
       ref.invalidate(transcriptProvider(widget.recordingId));
       ref.invalidate(chatViewModelProvider(widget.recordingId));
@@ -392,6 +398,10 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       _toast('No speech to summarize', kind: ToastKind.info, sub: 'This recording’s transcript has no lines.');
       return;
     }
+    if (!await ensureDataUseConsent(context) || !mounted) return;
+    // The ⋮ row it grew from may be gone after the consent dialog.
+    if (origin != null && !origin.mounted) origin = null;
+    // ignore: use_build_context_synchronously
     await showSummarizeTray(context, ref, recordingId: widget.recordingId, data: data, isRetry: retry, origin: origin);
   }
 
@@ -936,7 +946,10 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             deepLink: _deepLink,
                             onTranscribe: _startTranscription,
                             onTranscribeAgain: recording == null ? null : () => _transcribeAgain(recording, true),
-                            onRetry: () => ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId),
+                            onRetry: () async {
+                              if (!await ensureDataUseConsent(context) || !mounted) return;
+                              await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId);
+                            },
                             onDismissFailure: () => ref.read(backgroundTranscriptionProvider.notifier).dismissFailure(widget.recordingId),
                             onRenameSpeaker: (id, cur) => data == null ? null : _renameSpeaker(data, id, cur),
                             previewing: _preview?.speaker,
@@ -1139,8 +1152,14 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                           transcriptChars: data.transcript.fullText.length,
                           model: chatState?.selectedModel,
                           onModelChanged: (m) => ref.read(chatViewModelProvider(widget.recordingId).notifier).selectModel(m),
-                          onSend: (text) {
-                            _ask = null;
+                          onSend: (text) async {
+                            setState(() => _ask = null);
+                            if (!await ensureDataUseConsent(context)) {
+                              // Declined: nothing sent; the question goes back in the field.
+                              if (mounted) setState(() => _ask = text);
+                              return;
+                            }
+                            if (!mounted) return;
                             ref.read(chatViewModelProvider(widget.recordingId).notifier).sendMessage(text);
                           },
                           onStop: () => ref.read(chatViewModelProvider(widget.recordingId).notifier).stop(),

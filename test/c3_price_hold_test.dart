@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/rich_select.dart';
 
 import 'c3_helpers.dart';
 

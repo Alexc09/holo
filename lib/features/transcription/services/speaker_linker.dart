@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:vesper/core/api/transcription_client.dart';
+import 'package:holo/core/api/transcription_client.dart';
 
 /// Long recordings are transcribed in chunks, and every provider labels the
 /// speakers of each chunk independently (`A` = whoever spoke first in that

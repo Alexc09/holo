@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/widgets/orb_ring_painter.dart';
+import 'package:holo/core/widgets/orb_ring_painter.dart';
 
 void main() {
   group('smoothing math', () {

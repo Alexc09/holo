@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/settings/providers/custom_models_provider.dart';
 import '../config/api_provider.dart';
+import '../config/custom_models.dart';
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
 import '../utils/constants.dart';
@@ -1543,7 +1544,7 @@ mixin _PriceBubbleHost<W extends StatefulWidget> on State<W>, TickerProvider {
         child: ExcludeSemantics(
           // The row's semantics hint already says this.
           child: CustomSingleChildLayout(
-            delegate: _BubbleLayout(
+            delegate: HoldBubbleLayout(
               row: rect,
               top: MediaQuery.paddingOf(context).top + 4,
               t: _bubbleAnim,
@@ -1566,8 +1567,9 @@ const double _kHoldSlop = 10;
 
 /// Wins the gesture arena after a 450 ms still hold (moving > 10 dp first
 /// rejects it), so the child's tap — and a scroll — never sees that press.
-class _HoldRecognizer extends PrimaryPointerGestureRecognizer {
-  _HoldRecognizer({super.debugOwner}) : super(deadline: _kHoldDelay, preAcceptSlopTolerance: _kHoldSlop, postAcceptSlopTolerance: null);
+/// Public for the prompt chips' hold preview.
+class HoldRecognizer extends PrimaryPointerGestureRecognizer {
+  HoldRecognizer({super.debugOwner}) : super(deadline: _kHoldDelay, preAcceptSlopTolerance: _kHoldSlop, postAcceptSlopTolerance: null);
 
   VoidCallback? onHold;
   VoidCallback? onRelease;
@@ -1718,8 +1720,8 @@ class _HoldForPriceState extends State<HoldForPrice> with SingleTickerProviderSt
         // cannot scroll the row away from its bubble.
         child: RawGestureDetector(
           gestures: {
-            _HoldRecognizer: GestureRecognizerFactoryWithHandlers<_HoldRecognizer>(
-              () => _HoldRecognizer(debugOwner: this),
+            HoldRecognizer: GestureRecognizerFactoryWithHandlers<HoldRecognizer>(
+              () => HoldRecognizer(debugOwner: this),
               (r) => r
                 ..onHold = _show
                 ..onRelease = _hideBubble,
@@ -1735,8 +1737,8 @@ class _HoldForPriceState extends State<HoldForPrice> with SingleTickerProviderSt
 /// Puts the price bubble 8 dp above the held row, centred on it and kept
 /// 12 dp inside the screen; below the row when there is no room above. While
 /// it fades in it rises 4 dp into place (drops 4 dp when below).
-class _BubbleLayout extends SingleChildLayoutDelegate {
-  _BubbleLayout({required this.row, required this.top, required this.t, required this.rise}) : super(relayout: t);
+class HoldBubbleLayout extends SingleChildLayoutDelegate {
+  HoldBubbleLayout({required this.row, required this.top, required this.t, required this.rise}) : super(relayout: t);
 
   final Rect row;
   final double top;
@@ -1751,16 +1753,16 @@ class _BubbleLayout extends SingleChildLayoutDelegate {
       BoxConstraints(maxWidth: math.max(0, constraints.maxWidth - _pad * 2), maxHeight: constraints.maxHeight);
 
   @override
-  Offset getPositionForChild(Size size, Size child) {
-    final below = row.top - _gap - child.height < top;
-    final double x = (row.center.dx - child.width / 2).clamp(_pad, math.max(_pad, size.width - _pad - child.width)).toDouble();
-    final y = below ? row.bottom + _gap : row.top - _gap - child.height;
+  Offset getPositionForChild(Size size, Size childSize) {
+    final below = row.top - _gap - childSize.height < top;
+    final double x = (row.center.dx - childSize.width / 2).clamp(_pad, math.max(_pad, size.width - _pad - childSize.width)).toDouble();
+    final y = below ? row.bottom + _gap : row.top - _gap - childSize.height;
     final shift = rise * (1 - t.value) * (below ? -1 : 1);
     return Offset(x, y + shift);
   }
 
   @override
-  bool shouldRelayout(_BubbleLayout old) => old.row != row || old.top != top || old.t != t || old.rise != rise;
+  bool shouldRelayout(HoldBubbleLayout old) => old.row != row || old.top != top || old.t != t || old.rise != rise;
 }
 
 /// The small glass bubble: bold "name · provider", the
@@ -1774,7 +1776,6 @@ class RichPriceBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
-    final g = h.glass;
     final type = h.textStyles;
     final base = HoloType.tabular(type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.4));
     final sep = Text(' · ', style: base.copyWith(color: h.textSubtle));
@@ -1807,7 +1808,23 @@ class RichPriceBubble extends StatelessWidget {
         ],
       ),
     );
-    body = DecoratedBox(
+    return GlassBubble(child: body);
+  }
+}
+
+/// The price bubble's glass shell (16 dp corners, top edge light, strong
+/// blur, soft drop shadow) around [child]. Reduced transparency: solid
+/// surface, no blur. Also the prompt chips' hold preview.
+class GlassBubble extends StatelessWidget {
+  const GlassBubble({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final g = h.glass;
+    Widget body = DecoratedBox(
       decoration: BoxDecoration(
         color: g.solid ? h.surface : g.fillStrong,
         borderRadius: BorderRadius.circular(16),
@@ -1815,7 +1832,7 @@ class RichPriceBubble extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          body,
+          child,
           if (!g.solid) Positioned(top: 0, left: 12, right: 12, height: 1, child: ColoredBox(color: g.edge)),
         ],
       ),
@@ -2132,10 +2149,16 @@ List<RichSelectItem<AIModel>> modelSelectItems(List<AIModel> models, {String? Fu
 /// ("OpenAI", "Gemini", "OpenRouter", "Bedrock", "Meta" — as the design's
 /// bubble line 1); null when the id has no known rate. Speech-to-text without
 /// an [estimate] gets the hour figure: "About $0.36 for an hour of audio".
-/// OpenRouter models add "Price set by OpenRouter".
+/// Built-in OpenRouter models add "Price set by OpenRouter", custom models
+/// "Price you entered".
 RichSelectPrice? modelPrice(AIModel m, {String? estimate}) {
   final provider = ApiProvider.fromId(m.provider)?.label ?? m.providerLabel;
-  final note = m.provider == ApiProvider.openrouter.id ? 'Price set by OpenRouter' : null;
+  // A custom model's rates are the ones the user typed in the tray.
+  final note = CustomModelStore.providerOf(m.id) != null
+      ? 'Price you entered'
+      : m.provider == ApiProvider.openrouter.id
+          ? 'Price set by OpenRouter'
+          : null;
   final perMinute = ApiPricing.transcriptionPricing[m.id];
   if (perMinute != null) {
     return RichSelectPrice.perMinute(

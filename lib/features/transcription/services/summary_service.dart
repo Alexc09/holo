@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:vesper/core/api/anthropic_client.dart';
-import 'package:vesper/core/api/bedrock_client.dart';
-import 'package:vesper/core/api/gemini_client.dart';
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/core/utils/markdown_text.dart';
-import 'package:vesper/core/utils/transcript_context.dart';
-import 'package:vesper/features/chat/services/chat_service.dart';
+import 'package:holo/core/api/anthropic_client.dart';
+import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/gemini_client.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/utils/markdown_text.dart';
+import 'package:holo/core/utils/transcript_context.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
 
 /// How a summary should read. The tray offers these four; edits to the
 /// instructions in the tray apply to that recording only (D-R2).
@@ -438,6 +438,9 @@ class SummaryPromptBuilder {
     return SummaryPromptParts.split(savedSummaryPrompt).withInstructions(o);
   }
 
+  /// What `{{speakers}}` becomes: "Hannah, Marcus", or "unknown" with none.
+  static String speakerLine(List<String> speakers) => speakers.isEmpty ? 'unknown' : speakers.join(', ');
+
   /// Fills the template and appends the contract. When the template has no
   /// `{{transcript}}`, the transcript is appended; when it has no
   /// `{{speakers}}`, the speaker list is added (holo "adds the transcript
@@ -451,7 +454,7 @@ class SummaryPromptBuilder {
     required List<String> speakers,
     List<String> unnamedSpeakers = const [],
   }) {
-    final speakerLine = speakers.isEmpty ? 'unknown' : speakers.join(', ');
+    final speakerLine = SummaryPromptBuilder.speakerLine(speakers);
     var body = template.replaceAll(speakersPlaceholder, speakerLine);
     final hadSpeakers = template.contains(speakersPlaceholder);
     final hadTranscript = template.contains(transcriptPlaceholder);
@@ -530,7 +533,13 @@ String describeAiError(Object error) {
   if (status == 429 || lower.contains('rate limit') || lower.contains('throttl')) {
     return 'Rate limited';
   }
-  if (status == 404 || lower.contains('model not found') || lower.contains('invalid model')) {
+  // OpenRouter: "x is not a valid model ID"; Bedrock: "The provided model
+  // identifier is invalid." (a made-up custom model id).
+  if (status == 404 ||
+      lower.contains('model not found') ||
+      lower.contains('invalid model') ||
+      lower.contains('not a valid model') ||
+      lower.contains('model identifier is invalid')) {
     return 'Model not found';
   }
   if (lower.contains('timed out') || lower.contains('timeout')) return 'Model timed out';

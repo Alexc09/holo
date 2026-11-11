@@ -7,15 +7,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPressable;
-import 'package:vesper/core/widgets/glass_surface.dart';
-import 'package:vesper/features/chat/screens/chat_screen.dart';
-import 'package:vesper/features/chat/view_models/chat_view_model.dart';
-import 'package:vesper/features/chat/widgets/chat_composer.dart';
-import 'package:vesper/features/transcription/widgets/jump_to_end.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable;
+import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/chat/screens/chat_screen.dart';
+import 'package:holo/features/chat/view_models/chat_view_model.dart';
+import 'package:holo/features/chat/widgets/chat_composer.dart';
+import 'package:holo/features/transcription/widgets/jump_to_end.dart';
 
 import 'screens/harness.dart';
 

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/transcription/widgets/audio_player_bar.dart';
-import 'package:vesper/features/transcription/widgets/recording_player.dart';
-import 'package:vesper/features/transcription/widgets/recording_trays.dart';
-import 'package:vesper/features/transcription/widgets/waveform_scrubber.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/transcription/widgets/audio_player_bar.dart';
+import 'package:holo/features/transcription/widgets/recording_player.dart';
+import 'package:holo/features/transcription/widgets/recording_trays.dart';
+import 'package:holo/features/transcription/widgets/waveform_scrubber.dart';
 
 import 'screens/harness.dart';
 

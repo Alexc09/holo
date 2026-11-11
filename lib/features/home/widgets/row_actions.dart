@@ -16,7 +16,7 @@ Future<String?> transcriptText(WidgetRef ref, String recordingId) async {
   final segments = await db.getSegments(t.id);
   if (segments.isEmpty) return t.fullText.isEmpty ? null : t.fullText;
   return segments
-      .map((s) => '${TranscriptContext.speakerName(s)} (${TranscriptContext.timestamp(s.startMs)}): ${s.segmentText}')
+      .map((s) => '${TranscriptContext.displayName(s)} (${TranscriptContext.timestamp(s.startMs)}): ${s.segmentText}')
       .join('\n\n');
 }
 

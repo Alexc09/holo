@@ -141,7 +141,7 @@ Download the APK from the [Releases](../../releases) page and install it with ad
 adb install -r holo-v1.1.0.apk
 ```
 
-The package name is still `com.vesper.app` from the app's old name, so installs of earlier versions update in place and keep their data.
+The package name is `com.holo.assistant`. Versions released under the app's earlier package name don't update in place; this one installs beside them.
 
 You can also copy the APK to the phone and open it from a file manager, after allowing installs from unknown sources.
 

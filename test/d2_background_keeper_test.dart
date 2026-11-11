@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/services/background_work_keeper.dart';
-import 'package:vesper/core/services/job_notifications.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/services/job_notifications.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 /// Records the foreground-service calls the keeper makes.
 class FakeBackend implements ForegroundServiceBackend {

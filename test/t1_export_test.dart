@@ -4,10 +4,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/utils/duration_formatter.dart';
-import 'package:vesper/core/utils/filename_sanitizer.dart';
-import 'package:vesper/features/transcription/services/export_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/utils/duration_formatter.dart';
+import 'package:holo/core/utils/filename_sanitizer.dart';
+import 'package:holo/features/transcription/services/export_service.dart';
+import 'package:holo/features/transcription/widgets/transcript_tab.dart' show formatTranscriptLines;
 
 TranscriptSegment seg(int i, String speaker, int start, int end, String text) => TranscriptSegment(
       id: i,
@@ -46,6 +47,19 @@ void main() {
     final vtt = service.generateVtt(segments);
     expect(vtt, startsWith('WEBVTT\n\n00:00:00.000 --> 00:00:04.500\n<v Ann>Hello.\n'));
     expect(vtt, contains('01:02:03.004 --> 01:02:05.999\n<v Ben>An hour in.'));
+  });
+
+  // QA core #10: an unnamed speaker was "[B]" in the file while the app and
+  // the summary in the same file say "Speaker B".
+  test('an unnamed speaker is "Speaker B" in every format, as in the app', () {
+    final mixed = [seg(0, 'Sam', 0, 1000, 'Hi.'), seg(1, 'B', 1000, 2000, 'Hello.')];
+    final txt = service.generateTxt(title: 'Garden', segments: mixed);
+    expect(txt, contains('[Sam] (00:00 - 00:01)'));
+    expect(txt, contains('[Speaker B] (00:01 - 00:02)'));
+    expect(txt, isNot(contains('[B]')));
+    expect(service.generateSrt(mixed), contains('[Speaker B] Hello.'));
+    expect(service.generateVtt(mixed), contains('<v Speaker B>Hello.'));
+    expect(formatTranscriptLines(mixed), 'Sam (00:00): Hi.\n\nSpeaker B (00:01): Hello.');
   });
 
   test('empty transcript exports valid empty files', () {

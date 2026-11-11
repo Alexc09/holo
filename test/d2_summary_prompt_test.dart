@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 /// What the Summarize tray's step 2 shows, and what is sent, for the saved
 /// Settings summary prompt.

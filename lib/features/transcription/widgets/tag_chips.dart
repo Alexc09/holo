@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/utils/pricing.dart';
@@ -14,10 +16,23 @@ import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/retag_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../providers/recording_page_providers.dart';
 import '../providers/tag_provider.dart';
 import '../services/tag_service.dart';
 import 'transcript_states.dart';
+
+/// The toast after Suggest tags / Retag (message, sub): what actually changed
+/// on the recording, not how many tags the model returned.
+(String, String?) tagRunToast(({int added, int removed}) change, {required bool hasTags}) {
+  String tags(int n) => '$n tag${n == 1 ? '' : 's'}';
+  const keep = 'Your own tags always stay';
+  final (added, removed) = (change.added, change.removed);
+  if (added > 0 && removed > 0) return ('Added ${tags(added)}, removed $removed', keep);
+  if (added > 0) return ('Added ${tags(added)}', keep);
+  if (removed > 0) return ('Removed ${tags(removed)}', keep);
+  return hasTags ? ('No new tags', 'Your tags didn’t change') : ('No tags suggested', null);
+}
 
 /// Tag chips under the title: tinted chips with ×, "+ Add tag",
 /// and the AI chip (Suggest tags / Retag / Tagging…). Removing a tag shows an
@@ -44,12 +59,21 @@ class TagChipsState extends ConsumerState<TagChips> {
   /// ⋮ › Suggest tags calls this too.
   Future<void> runAutoTag() async {
     if (_tagging) return;
+    if (!await ensureDataUseConsent(context) || !mounted) return;
     final settings = await ref.read(settingsProvider.future);
     // Same rule as Settings › Tags › Retag: allowed tags only, new ones only
     // with "Let AI suggest new tags" on; with neither, no API call.
     final scope = tagRunScope(settings);
     if (scope == null) {
-      if (mounted) showHoloToast(context, noTagsAllowedMessage.$1, kind: ToastKind.error, sub: noTagsAllowedMessage.$2);
+      if (mounted) {
+        showHoloToast(
+          context,
+          noTagsAllowedMessage.$1,
+          kind: ToastKind.error,
+          sub: noTagsAllowedMessage.$2,
+          action: ToastAction('Tag settings', () => context.push(HoloRoutes.settingsPage(SettingsPage.tags))),
+        );
+      }
       return;
     }
     final db = ref.read(databaseProvider);
@@ -66,10 +90,12 @@ class TagChipsState extends ConsumerState<TagChips> {
         model: model,
         keys: settings.providerKeys,
         allowedTags: scope.allowedTags,
-        customPrompt: settings.tagPrompt,
+        customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: scope.allowNew,
+        summary: transcript.summary,
       );
-      await TagService.applyAutoTags(db, widget.recordingId, result.tags);
+      final change = await TagService.applyAutoTags(db, widget.recordingId, result.tags);
+      final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
       final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
       await db.insertUsageLog(UsageLogsCompanion(
         operationType: const Value('tagging'),
@@ -84,12 +110,8 @@ class TagChipsState extends ConsumerState<TagChips> {
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
       ref.invalidate(recordingCostProvider(widget.recordingId));
       if (mounted) {
-        showHoloToast(
-          context,
-          result.tags.isEmpty ? 'No tags suggested' : '${result.tags.length} tag${result.tags.length == 1 ? '' : 's'} suggested',
-          kind: ToastKind.ai,
-          sub: 'Your own tags always stay',
-        );
+        final (message, sub) = tagRunToast(change, hasTags: hasTags);
+        showHoloToast(context, message, kind: ToastKind.ai, sub: sub);
       }
     } catch (e) {
       if (mounted) showHoloToast(context, 'Couldn’t suggest tags', kind: ToastKind.error, sub: '$e');
@@ -386,7 +408,9 @@ class _AddTagsStepState extends State<_AddTagsStep> {
                   autofocus: widget.available.isEmpty,
                   style: t.body,
                   decoration: const InputDecoration(hintText: 'Tag name'),
-                  onSubmitted: (_) => _addNew(),
+                  // onEditingComplete (not onSubmitted) so Enter keeps the
+                  // keyboard up for the next tag; onSubmitted would unfocus.
+                  onEditingComplete: _addNew,
                 ),
               ),
               const SizedBox(width: HoloSpace.s2),

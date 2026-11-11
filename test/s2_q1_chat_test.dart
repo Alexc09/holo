@@ -2,13 +2,13 @@
 // reply (#7), and the empty chat's suggestions above the composer (#10).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/chat/widgets/answer_markdown.dart';
-import 'package:vesper/features/chat/widgets/chat_bubbles.dart';
-import 'package:vesper/features/chat/widgets/chat_composer.dart';
-import 'package:vesper/features/chat/widgets/citation_layout.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/chat/widgets/answer_markdown.dart';
+import 'package:holo/features/chat/widgets/chat_bubbles.dart';
+import 'package:holo/features/chat/widgets/chat_composer.dart';
+import 'package:holo/features/chat/widgets/citation_layout.dart';
 
 import 'screens/harness.dart';
 

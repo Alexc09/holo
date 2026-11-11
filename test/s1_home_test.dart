@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/glass_surface.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/home/widgets/date_sections.dart';
-import 'package:vesper/features/home/providers/sort_order_provider.dart';
-import 'package:vesper/features/home/widgets/home_formatting.dart';
-import 'package:vesper/features/home/widgets/home_greeting.dart';
-import 'package:vesper/features/library/providers/library_filter_provider.dart';
-import 'package:vesper/features/library/services/folder_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/home/widgets/date_sections.dart';
+import 'package:holo/features/home/providers/sort_order_provider.dart';
+import 'package:holo/features/home/widgets/home_formatting.dart';
+import 'package:holo/features/home/widgets/home_greeting.dart';
+import 'package:holo/features/library/providers/library_filter_provider.dart';
+import 'package:holo/features/library/services/folder_service.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 Recording _rec(String id, {String title = 'Rec', String folder = 'Default', int durationMs = 60000, DateTime? createdAt}) =>

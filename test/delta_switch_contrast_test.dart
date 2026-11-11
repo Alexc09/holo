@@ -7,13 +7,13 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/glass_switch.dart';
-import 'package:vesper/core/widgets/spring_sheet.dart';
-import 'package:vesper/features/chat/widgets/chat_composer.dart';
-import 'package:vesper/features/onboarding/widgets/onboarding_kit.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_switch.dart';
+import 'package:holo/core/widgets/spring_sheet.dart';
+import 'package:holo/features/chat/widgets/chat_composer.dart';
+import 'package:holo/features/onboarding/widgets/onboarding_kit.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();

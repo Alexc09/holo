@@ -8,8 +8,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
 
 import 'fixtures.dart';
 import 'harness.dart';

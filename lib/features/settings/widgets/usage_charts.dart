@@ -1,7 +1,15 @@
 // Usage page charts: recorded time as bars (days / weeks / months, grow-in
-// unless reduced motion) and the By provider / By task bars (static).
+// unless reduced motion) and the By provider / By task bars, plus the motion
+// helpers the page uses when the period changes (TweenedValue, FadeSwap).
+//
+// Period change (user, 2026-11-10: "abrupt, like the whole page re-renders"):
+// numbers and bars MORPH to the new values over HoloMotion.m (300 ms) with
+// HoloMotion.inOut (on-screen change of value, so ease-in-out); words that
+// change cross-fade over HoloMotion.s (220 ms) ease-out. Everything retargets
+// from where it is, so quick taps never queue. Reduced motion: instant.
 
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -97,13 +105,88 @@ String recordedChartLabel(TimeBucketSize size) => switch (size) {
   TimeBucketSize.month => 'Hours recorded per month',
 };
 
+/// How long every number and bar on the usage page takes to morph to a new
+/// period's value: 300 ms, or nothing under reduced motion.
+Duration usageMorphDuration(BuildContext context) => context.reduceMotion ? Duration.zero : HoloMotion.m;
+
+/// Shows [value] eased from its previous value (300 ms, HoloMotion.inOut). A
+/// new value mid-way retargets from where the number is, so quick period taps
+/// never queue. No animation on first build or under reduced motion.
+class TweenedValue extends StatelessWidget {
+  const TweenedValue({super.key, required this.value, required this.builder});
+  final double value;
+  final Widget Function(BuildContext context, double value) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(end: value),
+    duration: usageMorphDuration(context),
+    curve: HoloMotion.inOut,
+    builder: (context, v, _) => builder(context, v),
+  );
+}
+
+/// Eases [child]'s height to its new size over the morph (300 ms
+/// HoloMotion.inOut, top-anchored). Reduced motion: the height just changes
+/// (AnimatedSize asserts at a zero duration, so it isn't used at all).
+class MorphSize extends StatelessWidget {
+  const MorphSize({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => context.reduceMotion
+      ? child
+      : AnimatedSize(duration: HoloMotion.m, curve: HoloMotion.inOut, alignment: Alignment.topCenter, child: child);
+}
+
+/// Cross-fades to a [child] with a new key (220 ms ease-out; instant under
+/// reduced motion). The leaving child is laid over the slot and takes no
+/// space, so the new child sizes the slot at once (an AnimatedSize around it
+/// eases the height). [fill]: the leaving child keeps the slot's width (text
+/// that wraps); otherwise its own width (a one-line label).
+class FadeSwap extends StatelessWidget {
+  const FadeSwap({super.key, required this.child, this.fill = true});
+  final Widget child;
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final dir = Directionality.of(context);
+    return AnimatedSwitcher(
+      duration: context.reduceMotion ? Duration.zero : HoloMotion.s,
+      switchInCurve: HoloMotion.out,
+      switchOutCurve: HoloMotion.out,
+      transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+      // Every child sits in a Positioned carrying its entry's key, so it keeps
+      // its element (and state) when it turns from current to leaving. An
+      // all-null Positioned is not positioned: the current child sizes the slot.
+      layoutBuilder: (current, previous) => Stack(
+        clipBehavior: Clip.none,
+        alignment: AlignmentDirectional.topStart,
+        children: [
+          for (final p in previous)
+            fill
+                ? Positioned(key: p.key, top: 0, left: 0, right: 0, child: p)
+                : Positioned.directional(key: p.key, textDirection: dir, top: 0, start: 0, child: p),
+          if (current != null) Positioned(key: current.key, child: current),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Recorded time as bars (days, weeks or months), the accent gradient running
 /// up the chart. The peak bar is full strength with its value above it; the
 /// rest sit at 45 %. Empty buckets show a 2 px stub so the baseline reads.
 /// Axis labels thin out (anchored on the newest bar) until they fit, at any
-/// text size. Bars grow in over 300 ms on open and on a period change (give
-/// the widget a new key); with reduced motion they're simply there.
-class RecordedChart extends StatelessWidget {
+/// text size. Bars grow in over 300 ms on open. New data (another period)
+/// MORPHS the chart: a bar for the same day / week / month slides and resizes
+/// into its new slot, new bars grow from the baseline, gone ones sink and
+/// fade, the peak label slides and counts to its new value, and the axis
+/// labels cross-fade (300 ms HoloMotion.inOut, retargeted from wherever the
+/// bars are when another change lands). Reduced motion: simply there.
+class RecordedChart extends StatefulWidget {
   const RecordedChart({super.key, required this.size, required this.buckets, required this.today});
   final TimeBucketSize size;
   final List<TimeBucket> buckets;
@@ -111,27 +194,178 @@ class RecordedChart extends StatelessWidget {
 
   static const double barsHeight = 80;
 
+  @override
+  State<RecordedChart> createState() => _RecordedChartState();
+}
+
+/// One bar as drawn: its rect, the gradient fill's strength (1 peak, .45 the
+/// rest, 0 none) and the empty-bucket stub's strength.
+@immutable
+class RecordedBar {
+  const RecordedBar(this.rect, this.fill, this.stub);
+  final Rect rect;
+  final double fill;
+  final double stub;
+
+  /// Flat on the baseline, same fill: where an arriving bar grows from.
+  RecordedBar get flat => RecordedBar(Rect.fromLTWH(rect.left, rect.bottom, rect.width, 0), fill, 0);
+
+  /// Flat and clear: where a leaving bar goes.
+  RecordedBar get gone => RecordedBar(Rect.fromLTWH(rect.left, rect.bottom, rect.width, 0), 0, 0);
+
+  static RecordedBar lerp(RecordedBar a, RecordedBar b, double t) =>
+      RecordedBar(Rect.lerp(a.rect, b.rect, t)!, lerpDouble(a.fill, b.fill, t)!, lerpDouble(a.stub, b.stub, t)!);
+}
+
+typedef _BarKey = (TimeBucketSize, DateTime);
+typedef _Peak = ({double center, double minutes, double opacity});
+
+_Peak _lerpPeak(_Peak a, _Peak b, double t) => (
+  center: lerpDouble(a.center, b.center, t)!,
+  minutes: lerpDouble(a.minutes, b.minutes, t)!,
+  opacity: lerpDouble(a.opacity, b.opacity, t)!,
+);
+
+class _RecordedChartState extends State<RecordedChart> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: HoloMotion.m);
+  late final Animation<double> _t = CurvedAnimation(parent: _c, curve: HoloMotion.inOut);
+
+  /// The bars area at the last layout; bars are laid out in its pixels.
+  Size? _area;
+
+  /// The running morph: each bucket's bar (from, to).
+  Map<_BarKey, (RecordedBar, RecordedBar)> _bars = const {};
+  List<(RecordedBar, RecordedBar)> _pairs = const [];
+  _Peak? _peakFrom, _peakTo;
+  bool _started = false;
+
+  List<int> get _values => [for (final b in widget.buckets) b.minutes];
+
+  int? get _peak {
+    final values = _values;
+    if (values.isEmpty) return null;
+    final top = values.reduce(math.max);
+    return top > 0 ? values.lastIndexOf(top) : null;
+  }
+
+  /// Every bar of the current data, laid out in [area].
+  Map<_BarKey, RecordedBar> _layout(Size area) {
+    final values = _values;
+    final n = values.length;
+    if (n == 0) return const {};
+    final rects = RecordedBarsPainter.barsFor(values, area);
+    final peak = _peak;
+    final slot = area.width / n;
+    final bw = math.min(28.0, math.max(1.0, slot * .62));
+    return {
+      for (var i = 0; i < n; i++)
+        (widget.size, widget.buckets[i].start): switch (rects[i]) {
+          null => RecordedBar(Rect.fromLTWH(slot * i + (slot - bw) / 2, area.height - 2, bw, 2), 0, 1),
+          final r => RecordedBar(r, i == peak ? 1 : .45, 0),
+        },
+    };
+  }
+
+  _Peak? _peakIn(Size area) {
+    final peak = _peak;
+    if (peak == null) return null;
+    return (
+      center: area.width / widget.buckets.length * (peak + .5),
+      minutes: widget.buckets[peak].minutes.toDouble(),
+      opacity: 1.0,
+    );
+  }
+
+  /// Sets the morph from what is on screen now (nothing if [fromEmpty]) to the
+  /// current data in [area]; [snap] puts everything straight at the end.
+  void _morphTo(Size area, {bool fromEmpty = false, bool snap = false}) {
+    final t = _t.value;
+    final now = <_BarKey, RecordedBar>{};
+    if (!fromEmpty) {
+      for (final MapEntry(:key, value: (a, b)) in _bars.entries) {
+        final bar = RecordedBar.lerp(a, b, t);
+        if (bar.rect.height > .01) now[key] = bar;
+      }
+    }
+    final next = _layout(area);
+    _bars = {
+      for (final k in {...now.keys, ...next.keys})
+        k: snap && next[k] != null ? (next[k]!, next[k]!) : (now[k] ?? next[k]!.flat, next[k] ?? now[k]!.gone),
+    };
+    _pairs = _bars.values.toList();
+
+    final peakNow = fromEmpty || _peakFrom == null || _peakTo == null ? null : _lerpPeak(_peakFrom!, _peakTo!, t);
+    final peakNext = _peakIn(area);
+    // On open (or a resize) the label is simply there; later it slides and counts.
+    if (fromEmpty || snap) {
+      _peakFrom = _peakTo = peakNext;
+    } else {
+      _peakFrom = peakNow ?? (peakNext == null ? null : (center: peakNext.center, minutes: peakNext.minutes, opacity: 0.0));
+      _peakTo = peakNext ?? (peakNow == null ? null : (center: peakNow.center, minutes: peakNow.minutes, opacity: 0.0));
+    }
+  }
+
+  static bool _sameBuckets(List<TimeBucket> a, List<TimeBucket> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Grow in on open: the first layout lays the bars out from flat.
+    if (context.reduceMotion) {
+      _c.value = 1;
+    } else {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(RecordedChart old) {
+    super.didUpdateWidget(old);
+    final area = _area;
+    if (area == null || (old.size == widget.size && _sameBuckets(old.buckets, widget.buckets))) return;
+    _morphTo(area);
+    if (context.reduceMotion) {
+      _c.value = 1;
+    } else {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
   String _axisLabel(int i) {
-    final d = buckets[i].start;
-    if (size == TimeBucketSize.day && buckets.length <= 7) return 'SMTWTFS'[d.weekday % 7];
-    if (size == TimeBucketSize.month) {
+    final d = widget.buckets[i].start;
+    if (widget.size == TimeBucketSize.day && widget.buckets.length <= 7) return 'SMTWTFS'[d.weekday % 7];
+    if (widget.size == TimeBucketSize.month) {
       final m = DateFormat('MMM', 'en_US').format(d);
-      return d.year == today.year ? m : "$m '${d.year % 100}";
+      return d.year == widget.today.year ? m : "$m '${d.year % 100}";
     }
     return DateFormat('MMM d', 'en_US').format(d);
   }
 
   String _spokenLabel(int i) {
-    final d = buckets[i].start;
-    return switch (size) {
+    final d = widget.buckets[i].start;
+    return switch (widget.size) {
       TimeBucketSize.day => DateFormat('EEEE, MMMM d', 'en_US').format(d),
       TimeBucketSize.week => 'Week of ${DateFormat('MMMM d', 'en_US').format(d)}',
       TimeBucketSize.month => DateFormat('MMMM y', 'en_US').format(d),
     };
   }
 
-  List<int> get _strides => switch (size) {
-    TimeBucketSize.day => buckets.length <= 7 ? const [1] : const [1, 7, 14, 28],
+  List<int> get _strides => switch (widget.size) {
+    TimeBucketSize.day => widget.buckets.length <= 7 ? const [1] : const [1, 7, 14, 28],
     TimeBucketSize.week => const [1, 2, 4, 8, 13, 26],
     TimeBucketSize.month => const [1, 2, 3, 6, 12, 24, 60],
   };
@@ -139,12 +373,10 @@ class RecordedChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
-    final n = buckets.length;
+    final size = widget.size;
+    final n = widget.buckets.length;
     if (n == 0) return const SizedBox.shrink();
-    final values = [for (final b in buckets) b.minutes];
-    final top = values.reduce(math.max);
-    int? peak;
-    if (top > 0) peak = values.lastIndexOf(top);
+    final values = _values;
     final scaler = MediaQuery.textScalerOf(context);
     final dir = Directionality.of(context);
     final axisStyle = h.textStyles.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: h.textSubtle);
@@ -168,9 +400,8 @@ class RecordedChart extends StatelessWidget {
     final labelSizes = [for (final l in labels) measure(l, axisStyle)];
     final widest = labelSizes.map((s) => s.width).reduce(math.max);
     final axisHeight = labelSizes.first.height;
-    final peakText = peak == null ? null : formatRecorded(Duration(minutes: top));
-    final peakSize = peakText == null ? Size.zero : measure(peakText, peakStyle);
-    final reduce = context.reduceMotion;
+    // One line of the peak style, kept with or without a peak so nothing jumps.
+    final peakRow = measure('0', peakStyle).height + 4;
     final spoken = [
       for (var i = 0; i < n; i++)
         if (values[i] > 0) '${_spokenLabel(i)}: ${formatRecorded(Duration(minutes: values[i]))}',
@@ -188,6 +419,13 @@ class RecordedChart extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, c) {
             final w = c.maxWidth;
+            final area = Size(w, RecordedChart.barsHeight);
+            if (area != _area) {
+              // First layout: grow in from flat. A resize: straight to the end.
+              final first = _area == null;
+              _area = area;
+              _morphTo(area, fromEmpty: first, snap: !first);
+            }
             final slot = w / n;
             final stride = _strides.firstWhere((k) => k * slot >= widest + 6, orElse: () => n);
             double left(double center, double width) => (center - width / 2).clamp(0.0, math.max(0.0, w - width));
@@ -195,57 +433,64 @@ class RecordedChart extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: peakSize.height + 4,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      if (peak != null)
-                        Positioned(
-                          left: left(slot * (peak + .5), peakSize.width),
-                          top: 0,
-                          child: Text(peakText!, style: peakStyle, maxLines: 1, softWrap: false),
-                        ),
-                    ],
+                  height: peakRow,
+                  child: AnimatedBuilder(
+                    animation: _t,
+                    builder: (context, _) {
+                      final from = _peakFrom, to = _peakTo;
+                      if (from == null || to == null) return const SizedBox.shrink();
+                      final p = _lerpPeak(from, to, _t.value);
+                      final text = formatRecorded(Duration(minutes: p.minutes.round()));
+                      final width = measure(text, peakStyle).width;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: left(p.center, width),
+                            top: 0,
+                            child: Opacity(
+                              opacity: p.opacity.clamp(0.0, 1.0),
+                              child: Text(text, style: peakStyle, maxLines: 1, softWrap: false),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 SizedBox(
-                  height: barsHeight,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: reduce ? 1 : 0, end: 1),
-                    duration: reduce ? Duration.zero : HoloMotion.m,
-                    curve: HoloMotion.out,
-                    builder: (context, t, _) => CustomPaint(
-                      size: Size.infinite,
-                      painter: RecordedBarsPainter(
-                        values: values,
-                        peak: peak,
-                        stops: h.palette.gradientAccent,
-                        stub: h.line,
-                        progress: t,
-                      ),
-                    ),
+                  height: RecordedChart.barsHeight,
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: RecordedBarsPainter(bars: _pairs, t: _t, stops: h.palette.gradientAccent, stub: h.line),
                   ),
                 ),
                 const SizedBox(height: 6),
                 SizedBox(
                   height: axisHeight,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (var i = n - 1; i >= 0; i -= stride)
-                        Positioned(
-                          left: left(slot * (i + .5), labelSizes[i].width),
-                          top: 0,
-                          child: Text(
-                            labels[i],
-                            maxLines: 1,
-                            softWrap: false,
-                            style: i == n - 1 && size == TimeBucketSize.day && n <= 7
-                                ? axisStyle.copyWith(color: h.text)
-                                : axisStyle,
-                          ),
-                        ),
-                    ],
+                  child: FadeSwap(
+                    child: SizedBox(
+                      key: ValueKey('${labels.join('|')}/$stride'),
+                      height: axisHeight,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (var i = n - 1; i >= 0; i -= stride)
+                            Positioned(
+                              left: left(slot * (i + .5), labelSizes[i].width),
+                              top: 0,
+                              child: Text(
+                                labels[i],
+                                maxLines: 1,
+                                softWrap: false,
+                                style: i == n - 1 && size == TimeBucketSize.day && n <= 7
+                                    ? axisStyle.copyWith(color: h.text)
+                                    : axisStyle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -257,22 +502,16 @@ class RecordedChart extends StatelessWidget {
   }
 }
 
+/// Paints the recorded-time bars at [t] of their morph: each (from, to) pair
+/// lerped, the fill as the accent gradient and empty buckets as a stub.
 class RecordedBarsPainter extends CustomPainter {
-  RecordedBarsPainter({
-    required this.values,
-    required this.peak,
-    required this.stops,
-    required this.stub,
-    this.progress = 1,
-  });
+  RecordedBarsPainter({required this.bars, required this.t, required this.stops, required this.stub})
+    : super(repaint: t);
 
-  final List<int> values;
-  final int? peak;
+  final List<(RecordedBar, RecordedBar)> bars;
+  final Animation<double> t;
   final List<Color> stops;
   final Color stub;
-
-  /// 0 → 1 grow-in.
-  final double progress;
 
   /// Bar rects for [size]: centred in equal slots, at most 28 wide, a
   /// non-zero value at least 3 tall; null for an empty bucket.
@@ -298,50 +537,36 @@ class RecordedBarsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rects = barsFor(values, size, progress: progress);
-    final shader = LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: stops.length > 1 ? stops : [stops.first, stops.first],
-    ).createShader(Offset.zero & size);
-    final slot = size.width / values.length;
-    final bw = math.min(28.0, math.max(1.0, slot * .62));
-    final radius = math.min(bw / 2, 4.0);
-    for (var i = 0; i < rects.length; i++) {
-      final r = rects[i];
-      if (r == null) {
-        final x = slot * i + (slot - bw) / 2;
+    final fill = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: stops.length > 1 ? stops : [stops.first, stops.first],
+      ).createShader(Offset.zero & size);
+    final stubPaint = Paint();
+    for (final (a, b) in bars) {
+      final bar = RecordedBar.lerp(a, b, t.value);
+      final r = bar.rect;
+      if (r.height <= 0) continue;
+      if (bar.stub > 0) {
         canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - 2, bw, 2), const Radius.circular(1)),
-          Paint()..color = stub,
+          RRect.fromRectAndRadius(r, Radius.circular(math.min(1.0, r.height / 2))),
+          stubPaint..color = stub.withValues(alpha: stub.a * bar.stub.clamp(0.0, 1.0)),
         );
-        continue;
       }
-      final paint = Paint()
-        ..shader = shader
-        ..color = Color.fromRGBO(0, 0, 0, i == peak ? 1 : .45);
-      canvas.drawRRect(
-        RRect.fromRectAndCorners(r, topLeft: Radius.circular(radius), topRight: Radius.circular(radius)),
-        paint,
-      );
+      if (bar.fill > 0) {
+        final radius = Radius.circular(math.min(r.width / 2, 4.0));
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(r, topLeft: radius, topRight: radius),
+          fill..color = Color.fromRGBO(0, 0, 0, bar.fill.clamp(0.0, 1.0)),
+        );
+      }
     }
   }
 
   @override
   bool shouldRepaint(RecordedBarsPainter old) =>
-      old.progress != progress ||
-      old.peak != peak ||
-      old.stub != stub ||
-      old.stops != stops ||
-      !_same(old.values, values);
-
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
+      old.bars != bars || old.t != t || old.stub != stub || old.stops != stops;
 }
 
 /// One bar of the By provider / By task chart.
@@ -378,36 +603,44 @@ class UsageBars extends StatelessWidget {
                     children: [
                       // Same line when both fit; the amount wraps under the
                       // label otherwise (never truncated).
+                      // A new period: the amount counts and the bar slides
+                      // to the new value (TweenedValue).
                       Wrap(
                         alignment: WrapAlignment.spaceBetween,
                         spacing: HoloSpace.s3,
                         children: [
                           Text(r.label, style: style),
-                          Text(
-                            holoMoney(r.value),
-                            style: style.copyWith(fontWeight: FontWeight.w600, fontFeatures: HoloFonts.tabular),
+                          TweenedValue(
+                            value: r.value,
+                            builder: (context, v) => Text(
+                              holoMoney(v),
+                              style: style.copyWith(fontWeight: FontWeight.w600, fontFeatures: HoloFonts.tabular),
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      LayoutBuilder(
-                        builder: (context, c) {
-                          final w = r.value <= 0 ? 0.0 : math.max(4.0, r.value / max * c.maxWidth);
-                          return Container(
-                            height: 10,
-                            alignment: Alignment.centerLeft,
-                            decoration: BoxDecoration(color: h.raised, borderRadius: BorderRadius.circular(5)),
-                            child: w <= 0
-                                ? null
-                                : Container(
-                                    width: w,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(5),
-                                      gradient: LinearGradient(colors: [h.accentInk, end]),
+                      TweenedValue(
+                        value: r.value <= 0 ? 0 : r.value / max,
+                        builder: (context, f) => LayoutBuilder(
+                          builder: (context, c) {
+                            final w = f <= 0 ? 0.0 : math.max(4.0, f * c.maxWidth);
+                            return Container(
+                              height: 10,
+                              alignment: Alignment.centerLeft,
+                              decoration: BoxDecoration(color: h.raised, borderRadius: BorderRadius.circular(5)),
+                              child: w <= 0
+                                  ? null
+                                  : Container(
+                                      width: w,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(5),
+                                        gradient: LinearGradient(colors: [h.accentInk, end]),
+                                      ),
                                     ),
-                                  ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),

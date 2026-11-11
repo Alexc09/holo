@@ -4,11 +4,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/widgets/glass_surface.dart';
-import 'package:vesper/core/widgets/prompt_editor.dart';
-import 'package:vesper/features/home/widgets/home_search.dart';
-import 'package:vesper/features/home/widgets/list_header.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/core/widgets/prompt_editor.dart';
+import 'package:holo/features/home/widgets/home_search.dart';
+import 'package:holo/features/home/widgets/list_header.dart';
 
 import 'c3_helpers.dart';
 

@@ -7,10 +7,10 @@ library;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/features/onboarding/providers/onboarding_provider.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
 
 import 'harness.dart';
 

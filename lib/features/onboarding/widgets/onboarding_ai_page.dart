@@ -127,7 +127,7 @@ class OnboardingAiPage extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ObPrimaryButton(label: 'Continue', onPressed: notifier.next),
+          ObPrimaryButton(label: 'Continue', onPressed: () => notifier.next(from: OnboardingStep.ai)),
           const SizedBox(height: HoloSpace.s2),
           _KeyLine(note),
         ],

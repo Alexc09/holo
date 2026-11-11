@@ -1,4 +1,4 @@
-package com.vesper.app
+package com.holo.assistant
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -19,7 +19,7 @@ class RecentRecordingsWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == "com.vesper.app.WIDGET_REFRESH") {
+        if (intent.action == "com.holo.assistant.WIDGET_REFRESH") {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
             if (ids != null) {
@@ -50,8 +50,9 @@ class RecentRecordingsWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_header_record_btn, headerIconRes)
 
             val recordIntent = Intent(context, MainActivity::class.java).apply {
-                action = "com.vesper.app.HOTKEY_TOGGLE"
+                action = "com.holo.assistant.HOTKEY_TOGGLE"
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                IntentToken.attach(context, this)
             }
             val recordPendingIntent = PendingIntent.getActivity(
                 context, 100, recordIntent,
@@ -80,9 +81,10 @@ class RecentRecordingsWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(slot.date, formatDate(createdAt))
 
                     val openIntent = Intent(context, MainActivity::class.java).apply {
-                        action = "com.vesper.app.OPEN_RECORDING"
+                        action = "com.holo.assistant.OPEN_RECORDING"
                         putExtra("recording_id", id)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        IntentToken.attach(context, this)
                     }
                     val openPendingIntent = PendingIntent.getActivity(
                         context, 200 + i, openIntent,

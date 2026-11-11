@@ -133,7 +133,7 @@ int segmentIndexAt(List<TranscriptSegment> segs, int ms) {
 
 /// Copied lines in the design's format (D-R11): `Emma (0:00): text`.
 String formatTranscriptLines(Iterable<TranscriptSegment> segments) => segments
-    .map((s) => '${TranscriptContext.speakerName(s)} (${DurationFormat.timer(Duration(milliseconds: s.startMs))}): ${s.segmentText}')
+    .map((s) => '${TranscriptContext.displayName(s)} (${DurationFormat.timer(Duration(milliseconds: s.startMs))}): ${s.segmentText}')
     .join('\n\n');
 
 class TranscriptTab extends StatefulWidget {

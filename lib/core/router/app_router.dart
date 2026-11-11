@@ -51,6 +51,8 @@ void openRecordingFromOutside(GoRouter router, String recordingId) {
 
 GoRouter createAppRouter({bool showOnboarding = false}) => GoRouter(
   initialLocation: showOnboarding ? HoloRoutes.onboarding : HoloRoutes.home,
+  // Until onboarding is done, a cold-start `route` from outside can't skip it.
+  overridePlatformDefaultLocation: showOnboarding,
   routes: [
     GoRoute(
       path: HoloRoutes.home,

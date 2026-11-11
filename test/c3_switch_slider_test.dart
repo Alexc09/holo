@@ -3,9 +3,9 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/widgets/glass_switch.dart';
-import 'package:vesper/core/widgets/number_slider.dart';
-import 'package:vesper/core/widgets/segmented_control.dart';
+import 'package:holo/core/widgets/glass_switch.dart';
+import 'package:holo/core/widgets/number_slider.dart';
+import 'package:holo/core/widgets/segmented_control.dart';
 
 import 'c3_helpers.dart';
 

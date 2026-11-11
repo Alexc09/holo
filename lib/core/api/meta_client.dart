@@ -8,9 +8,9 @@ import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/services/key_health.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
 
 /// Meta "Muse Voice Transcribe" diarizing ASR.
 ///

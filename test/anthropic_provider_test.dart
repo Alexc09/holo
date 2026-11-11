@@ -8,15 +8,15 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/api/anthropic_client.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/features/chat/services/chat_service.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/api/anthropic_client.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);

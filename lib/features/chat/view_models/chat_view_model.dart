@@ -5,6 +5,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/config/api_provider.dart';
+import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
@@ -16,6 +18,23 @@ import '../../settings/providers/settings_provider.dart';
 import '../../transcription/providers/transcription_provider.dart';
 import '../../transcription/services/summary_service.dart';
 import '../services/chat_service.dart';
+
+/// What the failure toast's action opens.
+enum ChatErrorFix {
+  /// "Add key": Settings › API keys.
+  addKey,
+
+  /// "Fix key": Settings › API keys.
+  fixKey,
+
+  /// "Custom models": Settings › Custom models (a custom model's id).
+  customModels,
+
+  /// "Retry": asks the unanswered question again (a dropped connection, a
+  /// busy or failing service, an empty answer). Also keeps the toast up
+  /// through a stray tap, which closes toasts without an action.
+  retry,
+}
 
 class ChatState {
   /// Every message for this recording, oldest first. Kept forever (D-R5);
@@ -32,8 +51,20 @@ class ChatState {
   /// Plain-English reason the last send failed, e.g. "Key rejected".
   final String? error;
 
-  /// Raw exception text behind [error], for a details line or logs.
+  /// The toast's title for [error], naming the provider ("OpenRouter
+  /// rejected your key"). Never raw exception text.
+  final String? errorTitle;
+
+  /// The toast's plain next step ("Update it in Settings › API keys, then
+  /// tap Retry."). Never raw exception text.
   final String? errorDetail;
+
+  /// Goes up by one on every failed send, so the same reason twice is still
+  /// two toasts (QA: the 2nd and 3rd "No API key" were silent).
+  final int errorSeq;
+
+  /// The toast's action for [error], or null for none.
+  final ChatErrorFix? errorFix;
   final AIModel selectedModel;
 
   const ChatState({
@@ -42,12 +73,20 @@ class ChatState {
     this.streamingText,
     this.totalCost = 0,
     this.error,
+    this.errorTitle,
     this.errorDetail,
+    this.errorSeq = 0,
+    this.errorFix,
     required this.selectedModel,
   });
 
   /// Number of questions asked so far.
   int get questionCount => messages.where((m) => m.role == 'user').length;
+
+  /// Questions that got no answer: the send failed (no key, rejected key, no
+  /// connection...). Shown as "Not answered" with Retry. The question being
+  /// sent right now is not one of them.
+  Set<String> get unansweredIds => ChatViewModel._unanswered(messages, sending: isSending);
 
   bool get isEmpty => messages.isEmpty && streamingText == null;
 
@@ -60,7 +99,10 @@ class ChatState {
     String? Function()? streamingText,
     double? totalCost,
     String? Function()? error,
+    String? Function()? errorTitle,
     String? Function()? errorDetail,
+    int? errorSeq,
+    ChatErrorFix? Function()? errorFix,
     AIModel? selectedModel,
   }) {
     return ChatState(
@@ -69,14 +111,19 @@ class ChatState {
       streamingText: streamingText != null ? streamingText() : this.streamingText,
       totalCost: totalCost ?? this.totalCost,
       error: error != null ? error() : this.error,
+      errorTitle: errorTitle != null ? errorTitle() : this.errorTitle,
       errorDetail: errorDetail != null ? errorDetail() : this.errorDetail,
+      errorSeq: errorSeq ?? this.errorSeq,
+      errorFix: errorFix != null ? errorFix() : this.errorFix,
       selectedModel: selectedModel ?? this.selectedModel,
     );
   }
 }
 
 class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
-  late final AppDatabase _db;
+  // Not final: `ref.invalidate` (Transcribe again) runs [build] again on
+  // this same notifier.
+  late AppDatabase _db;
   StreamSubscription<String>? _subscription;
   Completer<void>? _done;
   bool _stopRequested = false;
@@ -155,6 +202,7 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       messages: const [],
       totalCost: 0,
       error: () => null,
+      errorTitle: () => null,
       errorDetail: () => null,
     ));
     return removed;
@@ -192,6 +240,69 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
     return _inFlight = _send(text);
   }
 
+  /// Sends a question that got no answer ([ChatState.unansweredIds]) again,
+  /// in place: the old row goes and the question is asked anew at the end,
+  /// with the model selected now.
+  Future<void> retry(ChatMessage question) async {
+    if (state.valueOrNull?.isSending == true) return;
+    await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
+    await sendMessage(question.content);
+  }
+
+  /// Source of [ChatState.errorSeq]: app-wide, so a number never repeats
+  /// after [build] runs again (the screen toasts when it changes).
+  static int _errorCount = 0;
+
+  /// See [ChatState.unansweredIds]: a question not followed by an answer.
+  static Set<String> _unanswered(List<ChatMessage> messages, {required bool sending}) => {
+        for (var i = 0; i < messages.length; i++)
+          if (messages[i].role == 'user' &&
+              (i + 1 < messages.length ? messages[i + 1].role != 'assistant' : !sending))
+            messages[i].id,
+      };
+
+  /// The toast for a failed send: [describeAiError]'s reason, worded like
+  /// transcription failures (`describeTranscriptionError`) and named after
+  /// the model's [provider] (an OpenRouter key failing says OpenRouter), with
+  /// the action that fixes it. [modelId] names a custom model that isn't
+  /// found. Never raw exception text.
+  static ({String reason, String title, String detail, ChatErrorFix? fix}) describeFailure(
+    Object error,
+    ApiProvider provider, {
+    String? modelId,
+  }) {
+    final reason = describeAiError(error);
+    final name = provider.label;
+    final custom = modelId != null && CustomModelStore.providerOf(modelId) != null;
+    final (title, detail, fix) = switch (reason) {
+      'No API key' => ('No $name key yet', 'Add one in Settings › API keys, then tap Retry.', ChatErrorFix.addKey),
+      'Key rejected' => (
+          '$name rejected your key',
+          'Update it in Settings › API keys, then tap Retry.',
+          ChatErrorFix.fixKey,
+        ),
+      'Model not available in this region' => (
+          'Model not available in this region',
+          'Your $name key works, but this model isn’t turned on in the selected region. Change the region in Settings › API keys.',
+          ChatErrorFix.fixKey,
+        ),
+      'Rate limited' => ('$name is busy right now', 'Try again in a minute.', ChatErrorFix.retry),
+      'No connection' => ('No connection', 'Check your connection and try again.', ChatErrorFix.retry),
+      'Model timed out' => ('$name took too long to answer', 'Try again.', ChatErrorFix.retry),
+      'Provider error' => ('$name had a problem on its side', 'Try again in a few minutes.', ChatErrorFix.retry),
+      'Model not found' => custom
+          ? (
+              '$name doesn’t recognise this model',
+              'Check the ID “$modelId” in Settings › Custom models.',
+              ChatErrorFix.customModels,
+            )
+          : ('$name doesn’t recognise this model', 'Pick another model and try again.', null),
+      'Model declined to answer' => ('The model declined to answer', 'Try asking another way.', null),
+      _ => ('Couldn’t get an answer', 'Something went wrong. Try again.', ChatErrorFix.retry),
+    };
+    return (reason: reason, title: title, detail: detail, fix: fix);
+  }
+
   Future<void> _send(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
@@ -208,7 +319,10 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
     if (transcript == null || transcript.fullText.isEmpty) {
       state = AsyncData(current.copyWith(
         error: () => 'No transcript yet',
+        errorTitle: () => 'No transcript yet',
         errorDetail: () => 'This recording has no transcript to ask about.',
+        errorSeq: ++_errorCount,
+        errorFix: () => null,
       ));
       return;
     }
@@ -235,6 +349,7 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       isSending: true,
       streamingText: () => '',
       error: () => null,
+      errorTitle: () => null,
       errorDetail: () => null,
     ));
 
@@ -251,9 +366,12 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       final provider = ChatService.providerOf(model.id);
       if (settings.apiKeyFor(provider).isEmpty) throw MissingKeyException(provider);
 
-      final history = (messages.length > 1
-              ? messages.sublist(0, messages.length - 1)
-              : <ChatMessage>[])
+      final earlier = messages.length > 1 ? messages.sublist(0, messages.length - 1) : <ChatMessage>[];
+      final unanswered = _unanswered(earlier, sending: false);
+      final history = earlier
+          // A question that failed has no answer; leave it out so the turns
+          // still alternate.
+          .where((m) => !unanswered.contains(m.id))
           // An answer stopped before its first word is saved empty; providers
           // reject empty turns.
           .map((m) => {'role': m.role, 'content': m.content.isEmpty && m.stopped ? stoppedPlaceholder : m.content})
@@ -329,6 +447,25 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
           : ApiPricing.estimateTokens(raw);
       final cost = sent ? ApiPricing.calculateChatCost(billedModel, inputTokens, outputTokens) : 0.0;
 
+      // The stream ended (a dropped connection can close it cleanly) with no
+      // text and no stop: not an answer. The question stays "Not answered"
+      // and the toast says so; a prompt the service reports billing is
+      // still logged.
+      if (sent && !stopped && parsed.text.trim().isEmpty) {
+        if ((usageInput ?? 0) > 0) {
+          await _db.insertUsageLog(UsageLogsCompanion(
+            operationType: const Value('chat'),
+            model: Value(billedModel),
+            provider: Value(ApiPricing.getProvider(billedModel)),
+            inputTokens: Value(inputTokens),
+            outputTokens: Value(outputTokens),
+            costUsd: Value(cost),
+            recordingId: Value(recordingId),
+          ));
+        }
+        throw const _EmptyAnswer();
+      }
+
       // Always an answer row, so a question never hangs without a reply: a
       // stop before any text arrived saves an empty "stopped" answer (the
       // chat shows "Stopped"). Once sent, its prompt tokens were billed.
@@ -371,11 +508,16 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       _done = null;
       final currentState = state.valueOrNull;
       if (currentState != null) {
+        // The question stays, marked "Not answered" with Retry.
+        final failure = describeFailure(e, ChatService.providerOf(model.id), modelId: model.id);
         state = AsyncData(currentState.copyWith(
           isSending: false,
           streamingText: () => null,
-          error: () => describeAiError(e),
-          errorDetail: () => e.toString(),
+          error: () => failure.reason,
+          errorTitle: () => failure.title,
+          errorDetail: () => failure.detail,
+          errorSeq: ++_errorCount,
+          errorFix: () => failure.fix,
         ));
       }
     }
@@ -398,3 +540,12 @@ final chatViewModelProvider =
     AsyncNotifierProvider.family<ChatViewModel, ChatState, String>(
   ChatViewModel.new,
 );
+
+/// A stream that ended with no text and no Stop ([describeFailure]: "Couldn’t
+/// get an answer").
+class _EmptyAnswer implements Exception {
+  const _EmptyAnswer();
+
+  @override
+  String toString() => '';
+}

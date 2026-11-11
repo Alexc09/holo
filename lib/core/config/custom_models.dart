@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/utils/constants.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/utils/constants.dart';
 
 /// A model the user added themselves by pasting its ID: an AWS Bedrock model
 /// ID or an OpenRouter `maker/model` ID. The user supplies the per-1M-token

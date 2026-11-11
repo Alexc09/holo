@@ -70,59 +70,67 @@ class _StoragePageState extends ConsumerState<StoragePage> {
   }
 
   // -------------------------------------------------------------------------
-  // Getting a finished file off the phone (v1: save to a folder or share)
-
-  Future<void> _deliver(String path, BackupFileAction action) async {
-    final name = path.split('/').last;
-    if (action == BackupFileAction.share) {
-      await Share.shareXFiles([XFile(path)]);
-      return;
-    }
-    final dir = await FilePicker.platform.getDirectoryPath();
-    if (dir == null || !mounted) return;
-    try {
-      await File(path).copy('$dir/$name');
-      if (mounted) showHoloToast(context, 'Saved $name', kind: ToastKind.success, sub: dir);
-    } catch (_) {
-      if (mounted) {
-        showHoloToast(context, 'Couldn’t save there', kind: ToastKind.error, sub: 'Pick another folder, or use Share');
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
   // Full backup
 
   Future<void> _exportBackup() async {
     final notifier = ref.read(backupProvider.notifier)..reset();
     final nav = Navigator.of(context);
-    final picked = showHoloDialog<BackupFileAction>(
+    // Back / the scrim close it once the backup is ready (never while it is
+    // being made or saved: BackupProgressDialog's PopScope). Closing keeps
+    // the zip in the cache; deleteStaleBackups sweeps it at the next export
+    // or app start.
+    final closed = showHoloDialog<void>(
       context,
-      dismissible: false,
       builder: (ctx) => Consumer(
         builder: (context, ref, _) => BackupProgressDialog(
           state: ref.watch(backupProvider),
           restoring: false,
           onCancel: notifier.cancel,
           onDismiss: () => Navigator.of(ctx).pop(),
-          onShare: () => Navigator.of(ctx).pop(BackupFileAction.share),
-          onSave: () => Navigator.of(ctx).pop(BackupFileAction.save),
+          onShare: () => _shareBackup(ctx),
+          onSave: () => _saveBackup(ctx),
         ),
       ),
     );
     await notifier.exportBackup();
     if (!mounted) return;
-    final done = ref.read(backupProvider);
-    if (done.cancelled) {
+    if (ref.read(backupProvider).cancelled) {
       nav.pop();
       notifier.reset();
       showHoloToast(context, 'Export cancelled', kind: ToastKind.info, sub: 'Nothing was saved');
       return;
     }
-    final action = await picked;
-    final path = done.resultPath;
+    await closed;
     notifier.reset();
-    if (action != null && path != null && mounted) await _deliver(path, action);
+  }
+
+  /// Share sheet. Dismissed → stay on "Backup ready". Shared → close and
+  /// delete holo's copy: share_plus gives the other app its own copy (in
+  /// cache/share_plus), so ours is no longer needed.
+  Future<void> _shareBackup(BuildContext dialog) async {
+    final path = ref.read(backupProvider).resultPath;
+    if (path == null) return;
+    final result = await Share.shareXFiles([XFile(path)]);
+    if (result.status == ShareResultStatus.dismissed) return;
+    await ref.read(backupProvider.notifier).discard();
+    if (dialog.mounted) Navigator.of(dialog).pop();
+  }
+
+  /// Folder picker, then a copy with progress in the dialog. The toast shows
+  /// only after the copy is flushed and closed, with the name actually used
+  /// ("… (1).zip" when the name was taken). On failure the dialog goes back
+  /// to "Backup ready" and says why, so the user can pick another folder or
+  /// share.
+  Future<void> _saveBackup(BuildContext dialog) async {
+    final dir = await FilePicker.platform.getDirectoryPath();
+    if (dir == null || !mounted) return;
+    try {
+      final saved = await ref.read(backupProvider.notifier).saveBackup(dir);
+      if (dialog.mounted) Navigator.of(dialog).pop();
+      if (mounted) showHoloToast(context, 'Saved ${saved.split('/').last}', kind: ToastKind.success, sub: dir);
+    } catch (_) {
+      // The reason is on the dialog (BackupState.saveError).
+    }
   }
 
   Future<void> _restoreBackup() async {
@@ -135,18 +143,19 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       icon: HoloIcons.upload,
     );
     if (!ok) return;
+    // No withData: the picker would load the whole zip into Java memory and a
+    // 440 MB backup crashed the app. The picker already copies the file into
+    // the app's cache, so the restore reads that copy from disk.
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
-      withData: true,
     );
-    final bytes = result?.files.single.bytes;
-    if (bytes == null || !mounted) return;
-    // Copy to cache first: avoids content-URI permission errors on Android 13+.
-    final tmp = await getTemporaryDirectory();
-    final file = File('${tmp.path}/import_backup.zip');
-    await file.writeAsBytes(bytes);
-    if (!mounted) return;
+    final path = result?.files.single.path;
+    if (path == null) return;
+    if (!mounted) {
+      await _deleteQuietly(path);
+      return;
+    }
 
     final notifier = ref.read(backupProvider.notifier)..reset();
     final nav = Navigator.of(context);
@@ -167,7 +176,11 @@ class _StoragePageState extends ConsumerState<StoragePage> {
         ),
       ),
     );
-    await notifier.importBackup(file.path);
+    try {
+      await notifier.importBackup(path);
+    } finally {
+      await _deleteQuietly(path); // the picker's cached copy
+    }
     if (!mounted) return;
     if (ref.read(backupProvider).cancelled) {
       nav.pop();
@@ -176,42 +189,40 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     }
   }
 
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      await File(path).delete();
+    } catch (_) {}
+  }
+
   // -------------------------------------------------------------------------
   // Settings only
 
-  Future<BackupFileAction?> _fileReady(String path) => showHoloDialog<BackupFileAction>(
-        context,
-        builder: (ctx) => HoloDialogPanel(
-          title: 'Settings file ready',
-          icon: HoloIcons.checkCircle,
-          message: '${path.split('/').last} is ready. API keys are never included.',
-          actions: [
-            HoloButton(label: 'Done', kind: HoloButtonKind.text, onTap: () => Navigator.of(ctx).pop()),
-            HoloButton(
-              label: 'Share',
-              icon: HoloIcons.share,
-              kind: HoloButtonKind.tonal,
-              onTap: () => Navigator.of(ctx).pop(BackupFileAction.share),
-            ),
-            HoloButton(
-              label: 'Save to phone',
-              icon: HoloIcons.download,
-              autofocus: true,
-              onTap: () => Navigator.of(ctx).pop(BackupFileAction.save),
-            ),
-          ],
-        ),
-      );
-
+  /// Same flow as a full backup: "Settings file ready" with only Share and
+  /// Save to phone (never-overwrite save, reasons on failure). Back / the
+  /// scrim close it; the JSON stays in the cache for the stale sweep.
   Future<void> _exportSettings() async {
-    try {
-      final path = await BackupService().exportSettings();
-      if (!mounted) return;
-      final action = await _fileReady(path);
-      if (action != null && mounted) await _deliver(path, action);
-    } catch (e) {
-      if (mounted) showHoloToast(context, 'Couldn’t export settings', kind: ToastKind.error, sub: '$e');
+    final notifier = ref.read(backupProvider.notifier)..reset();
+    await notifier.exportSettings();
+    if (!mounted) return;
+    final error = ref.read(backupProvider).error;
+    if (error != null) {
+      notifier.reset();
+      showHoloToast(context, 'Couldn’t export settings', kind: ToastKind.error, sub: error);
+      return;
     }
+    await showHoloDialog<void>(
+      context,
+      builder: (ctx) => Consumer(
+        builder: (context, ref, _) => BackupProgressDialog(
+          state: ref.watch(backupProvider),
+          restoring: false,
+          onShare: () => _shareBackup(ctx),
+          onSave: () => _saveBackup(ctx),
+        ),
+      ),
+    );
+    notifier.reset();
   }
 
   Future<void> _importSettings() async {
@@ -247,7 +258,9 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       ref.invalidate(homeSortOrderProvider);
       showHoloToast(context, 'Settings imported', kind: ToastKind.success, sub: 'Your API keys were not changed');
     } catch (e) {
-      if (mounted) showHoloToast(context, 'Couldn’t import settings', kind: ToastKind.error, sub: '$e');
+      if (mounted) {
+        showHoloToast(context, 'Couldn’t import settings', kind: ToastKind.error, sub: BackupService.settingsImportFailureReason(e));
+      }
     }
   }
 

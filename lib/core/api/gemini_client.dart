@@ -6,10 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/utils/constants.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/utils/constants.dart';
 
 class GeminiException implements Exception {
   final int? statusCode;

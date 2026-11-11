@@ -115,7 +115,7 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
       MorphingTray.of(context).go(
         TrayStep(
           title: _p.keyLabel,
-          builder: (_) => KeyWorksStep(provider: _p, tail: keyTail(key), region: region),
+          builder: (_) => KeyWorksStep(provider: _p, tail: keyTail(key), region: region, note: result.note),
         ),
         replace: true,
       );
@@ -270,10 +270,13 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
 
 /// Step 2: "Key works" (52 px gradient ✓, Figtree 18/600, detail, Done).
 class KeyWorksStep extends StatelessWidget {
-  const KeyWorksStep({super.key, required this.provider, required this.tail, required this.region});
+  const KeyWorksStep({super.key, required this.provider, required this.tail, required this.region, this.note});
   final ApiProvider provider;
   final String tail;
   final String region;
+
+  /// [KeyCheckResult.note]: e.g. Bedrock works but Claude isn't turned on.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +306,10 @@ class KeyWorksStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: h.textStyles.secondary.copyWith(fontFeatures: HoloFonts.tabular),
           ),
+          if (note != null) ...[
+            const SizedBox(height: HoloSpace.s3),
+            Text(note!, textAlign: TextAlign.center, style: h.textStyles.secondary.copyWith(color: h.textSubtle)),
+          ],
           const SizedBox(height: HoloSpace.s5),
           HoloButton(
             label: 'Done',

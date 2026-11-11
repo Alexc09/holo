@@ -8,11 +8,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/library/providers/library_filter_provider.dart';
-import 'package:vesper/features/library/services/folder_service.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/library/providers/library_filter_provider.dart';
+import 'package:holo/features/library/services/folder_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/widgets/folder_chip_rail.dart';
-import 'package:vesper/features/transcription/widgets/editable_segment_tile.dart';
-import 'package:vesper/features/transcription/widgets/recording_trays.dart' show SpeakerAvatar;
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/widgets/folder_chip_rail.dart';
+import 'package:holo/features/transcription/widgets/editable_segment_tile.dart';
+import 'package:holo/features/transcription/widgets/recording_trays.dart' show SpeakerAvatar;
 
 Widget _app(Widget child, TextDirection dir) => ProviderScope(
       child: MaterialApp(

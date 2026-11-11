@@ -1,5 +1,5 @@
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/utils/duration_formatter.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/utils/duration_formatter.dart';
 
 /// Builds the transcript text that is sent to a model, from the stored
 /// segments. Speaker names come from each segment's `speakerLabel` (the
@@ -23,17 +23,24 @@ class TranscriptContext {
 
   /// False while the speaker still carries the provider's id (nobody renamed
   /// them and no voice match named them).
-  static bool isNamed(TranscriptSegment segment) {
-    final label = segment.speakerLabel.trim();
+  static bool isNamed(TranscriptSegment segment) => _isNamed(segment.speakerId, segment.speakerLabel);
+
+  static bool _isNamed(String speakerId, String speakerLabel) {
+    final label = speakerLabel.trim();
     if (label.isEmpty) return false;
-    return !(label == segment.speakerId.trim() && _idLike.hasMatch(label));
+    return !(label == speakerId.trim() && _idLike.hasMatch(label));
   }
 
   /// The name the AI sees and chat sources show: the speaker's name, else
   /// "Speaker B", or "Unknown speaker" for an unattributed line.
-  static String displayName(TranscriptSegment segment) {
-    if (isNamed(segment)) return segment.speakerLabel.trim();
-    final id = segment.speakerId.trim();
+  static String displayName(TranscriptSegment segment) => nameFor(segment.speakerId, segment.speakerLabel);
+
+  /// [displayName] from a speaker id and its stored label, for places with
+  /// no segment at hand (speaker trays, the "Said by" filter, which only has
+  /// labels: pass the label as both).
+  static String nameFor(String speakerId, String speakerLabel) {
+    if (_isNamed(speakerId, speakerLabel)) return speakerLabel.trim();
+    final id = speakerId.trim();
     if (!RegExp(r'[A-Za-z0-9]').hasMatch(id) || id.toLowerCase() == 'unknown') return 'Unknown speaker';
     return 'Speaker $id';
   }

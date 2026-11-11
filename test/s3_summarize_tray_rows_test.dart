@@ -6,16 +6,16 @@
 // 320 dp with 2.0× text, in light and midnight.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
-import 'package:vesper/core/widgets/creature.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPressable;
-import 'package:vesper/features/settings/providers/custom_models_provider.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/core/widgets/creature.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable;
+import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 import 'screens/harness.dart';
 

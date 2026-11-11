@@ -1,4 +1,4 @@
-import 'package:vesper/core/config/api_provider.dart';
+import 'package:holo/core/config/api_provider.dart';
 
 /// Every provider key the app may hold, so services route a request by the
 /// model's provider without a per-key parameter. Empty strings count as no

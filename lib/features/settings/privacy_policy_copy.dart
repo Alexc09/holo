@@ -27,7 +27,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 8 November 2026';
+const privacyPolicyUpdated = 'Last updated: 10 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -163,7 +163,7 @@ const privacyPolicySections = <PolicySection>[
     PolicyLine('If this policy changes, the new version comes with an app update and the date at the top changes.'),
   ]),
   PolicySection('Contact', [
-    PolicyLine('Contact details coming soon.'),
+    PolicyLine('Questions about this policy or your data? Email hello@useholo.dev.'),
   ]),
 ];
 

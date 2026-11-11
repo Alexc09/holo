@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 void main() {
   group('ApiPricing.estimateSummaryCost', () {

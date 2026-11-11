@@ -7,15 +7,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/utils/pricing.dart';
-import 'package:vesper/features/onboarding/providers/onboarding_provider.dart';
-import 'package:vesper/features/onboarding/widgets/onboarding_ai_page.dart';
-import 'package:vesper/features/onboarding/widgets/onboarding_kit.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
+import 'package:holo/features/onboarding/widgets/onboarding_ai_page.dart';
+import 'package:holo/features/onboarding/widgets/onboarding_kit.dart';
 
 import 'screens/harness.dart';
 

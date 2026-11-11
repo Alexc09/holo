@@ -355,65 +355,70 @@ class _Ghost extends StatelessWidget {
         if (f == null || child == null) return const SizedBox.shrink();
         final tip = controller._tip;
         final size = MediaQuery.sizeOf(context);
+        // An OverlayEntry sits above the route's Material: without one of its
+        // own, the tip's Text gets the yellow debug underline.
         return IgnorePointer(
-          child: Stack(
-            children: [
-              Positioned(
-                left: f.rect.left,
-                top: f.rect.top,
-                width: f.rect.width,
-                height: f.rect.height,
-                child: Opacity(
-                  opacity: f.opacity.clamp(0, 1),
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..scaleByDouble(f.scale, f.scale, 1, 1)
-                      ..rotateZ(reduce ? 0 : f.tilt),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: h.isDark ? h.surface : h.background,
-                          borderRadius: BorderRadius.circular(HoloRadius.panel),
-                          boxShadow: h.shadowFloating,
-                        ),
-                        // The border is painted on top so the row keeps its
-                        // full height (an inset border cut 2 dp off the tile).
-                        foregroundDecoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(HoloRadius.panel),
-                          border: Border.all(color: h.glass.line),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: child,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (tip != null && f.opacity > .5)
+          child: Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              children: [
                 Positioned(
-                  left: (f.rect.left + 16).clamp(12.0, size.width - 12),
-                  top: math.max(12, f.rect.top - 44),
-                  child: GlassSurface(
-                    strong: true,
-                    borderRadius: BorderRadius.circular(HoloRadius.pill),
-                    padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: size.width - 48),
-                      child: Text(
-                        tip,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: h.textStyles.caption.copyWith(
-                          color: controller._tipOk ? h.text : h.textSubtle,
-                          fontWeight: FontWeight.w600,
+                  left: f.rect.left,
+                  top: f.rect.top,
+                  width: f.rect.width,
+                  height: f.rect.height,
+                  child: Opacity(
+                    opacity: f.opacity.clamp(0, 1),
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..scaleByDouble(f.scale, f.scale, 1, 1)
+                        ..rotateZ(reduce ? 0 : f.tilt),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: h.isDark ? h.surface : h.background,
+                            borderRadius: BorderRadius.circular(HoloRadius.panel),
+                            boxShadow: h.shadowFloating,
+                          ),
+                          // The border is painted on top so the row keeps its
+                          // full height (an inset border cut 2 dp off the tile).
+                          foregroundDecoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(HoloRadius.panel),
+                            border: Border.all(color: h.glass.line),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: child,
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
+                if (tip != null && f.opacity > .5)
+                  Positioned(
+                    left: (f.rect.left + 16).clamp(12.0, size.width - 12),
+                    top: math.max(12, f.rect.top - 44),
+                    child: GlassSurface(
+                      strong: true,
+                      borderRadius: BorderRadius.circular(HoloRadius.pill),
+                      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: size.width - 48),
+                        child: Text(
+                          tip,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: h.textStyles.caption.copyWith(
+                            color: controller._tipOk ? h.text : h.textSubtle,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },

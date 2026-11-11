@@ -11,22 +11,25 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/app_router.dart' show openRecordingFromOutside;
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/job_notifications.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/home/screens/home_screen.dart';
-import 'package:vesper/features/recording/screens/recording_screen.dart';
-import 'package:vesper/features/transcription/services/background_summary_manager.dart';
-import 'package:vesper/features/transcription/screens/transcript_viewer_screen.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/app_router.dart' show openRecordingFromOutside;
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/job_notifications.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/home/screens/home_screen.dart';
+import 'package:holo/features/recording/screens/recording_screen.dart';
+import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/transcription/services/background_summary_manager.dart';
+import 'package:holo/features/transcription/screens/transcript_viewer_screen.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 'screens/harness.dart';
 import 't1_fake_http.dart';
+
+const _running = HeadlessRecordingState(status: HeadlessRecordingStatus.recording, title: 'Team sync');
 
 void main() {
   group('silent recording', () {
@@ -51,7 +54,7 @@ void main() {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       HttpOverrides.global = http;
       http.requests.clear();
-      SharedPreferences.setMockInitialValues({'auto_tag': false});
+      SharedPreferences.setMockInitialValues({'auto_tag': false, 'data_use_consent': true});
       FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-d2'});
       KeyHealth.resetForTest();
       tmp = await Directory.systemTemp.createTemp('d2_silent_');
@@ -105,6 +108,7 @@ void main() {
 
     test('a silent result skips auto-tag and auto-summary even when both are on', () async {
       SharedPreferences.setMockInitialValues({
+        'data_use_consent': true,
         'auto_tag': true,
         'auto_summary': true,
         'configured_tags': ['travel', 'work'],
@@ -164,16 +168,32 @@ void main() {
     });
 
     testWidgets('cold start on /record: the recorder opens over Home and Back lands on Home', (tester) async {
-      // The recording notification's `notificationInitialRoute` on a cold start.
+      // The recording notification's `notificationInitialRoute` on a cold start
+      // (that notification only exists while a recording runs).
       tester.binding.platformDispatcher.defaultRouteNameTestValue = HoloRoutes.record;
       addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
       await run(tester, () async {
-        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, recording: _running);
         expect(find.byType(RecordingScreen), findsOneWidget);
+        expect(h.recorder.state.title, 'Team sync', reason: 'attached, not restarted');
         expect(h.router.canPop(), isTrue, reason: 'nothing under the recorder');
 
         await tester.binding.handlePopRoute();
         await h.settle(1500);
+        expect(find.byType(RecordingScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(h.router.routerDelegate.currentConfiguration.uri.path, HoloRoutes.home);
+      });
+    });
+
+    testWidgets('cold start on /record with nothing running: starts nothing, ends on Home', (tester) async {
+      // A `route` extra from another app. Only the in-app opener may start a recording.
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = HoloRoutes.record;
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        await h.settle(1500);
+        expect(h.recorder.state.isActive, isFalse, reason: 'no recording started');
         expect(find.byType(RecordingScreen), findsNothing);
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(h.router.routerDelegate.currentConfiguration.uri.path, HoloRoutes.home);

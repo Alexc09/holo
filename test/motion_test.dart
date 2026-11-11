@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/motion/motion.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/router/holo_page_transitions.dart';
-import 'package:vesper/core/theme/motion.dart';
+import 'package:holo/core/motion/motion.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/router/holo_page_transitions.dart';
+import 'package:holo/core/theme/motion.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 /// Every named spring in holo_motion.dart (Dart has no reflection: add new

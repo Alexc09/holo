@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 void main() {
   group('SummaryParser.parse', () {

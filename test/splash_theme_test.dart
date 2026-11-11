@@ -2,16 +2,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/theme/theme_provider.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/theme/theme_provider.dart';
 
 /// The native splash follows the app theme: Dart reports the theme on the
-/// `vesper/hotkey` channel (`setSplashTheme`, argument = HoloThemeId.name)
+/// `holo/hotkey` channel (`setSplashTheme`, argument = HoloThemeId.name)
 /// once at startup and on every change.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('vesper/hotkey');
+  const channel = MethodChannel('holo/hotkey');
   late List<MethodCall> calls;
 
   setUp(() {

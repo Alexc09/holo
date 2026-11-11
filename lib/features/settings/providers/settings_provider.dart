@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/config/api_provider.dart';
-import 'package:vesper/core/config/custom_models.dart';
-import 'package:vesper/core/config/provider_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/utils/constants.dart';
@@ -67,11 +67,37 @@ class SettingsState {
   /// `{{tags}}` → `{{allowed_tags}}` (the design's name for the token).
   static String migrateTagPrompt(String prompt) => prompt.replaceAll(legacyTagsToken, '{{allowed_tags}}');
 
+  /// `{{transcript}}` holds the recording's summary, or the whole
+  /// transcript when it has none (TagService.input).
   static const defaultTagPrompt =
-      'Based on the following transcript, select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
+      'Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
 
   static const defaultTagPromptWithSuggestions =
-      'Based on the following transcript, select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
+      'Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
+
+  /// The defaults before tagging read the summary (2026-11-10), each paired
+  /// with its replacement. Saved on every install, so a stored copy is not a
+  /// user edit and is upgraded on load; anything else is left alone.
+  static const legacyDefaultTagPrompts = {
+    'Based on the following transcript, select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}':
+        defaultTagPrompt,
+    'Based on the following transcript, select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}':
+        defaultTagPromptWithSuggestions,
+  };
+
+  /// True for a stored tag prompt that is not the user's own text: empty or
+  /// either default. loadSettings saves the strict default on every install,
+  /// so the stored text alone can't say which default applies.
+  static bool isDefaultTagPrompt(String prompt) =>
+      prompt.isEmpty || prompt == defaultTagPrompt || prompt == defaultTagPromptWithSuggestions;
+
+  /// The default for the current "Let AI suggest new tags" switch: strict
+  /// (only allowed tags) when off, suggestions (prefer allowed tags) when on.
+  String get defaultTagPromptForSwitch => allowAiSuggestedTags ? defaultTagPromptWithSuggestions : defaultTagPrompt;
+
+  /// The tagging prompt every AI tagging call sends: the user's own prompt
+  /// if they wrote one (it overrides both defaults), else the switch's default.
+  String get effectiveTagPrompt => isDefaultTagPrompt(tagPrompt) ? defaultTagPromptForSwitch : tagPrompt;
 
   const SettingsState({
     this.openaiApiKey = '',
@@ -91,7 +117,7 @@ class SettingsState {
     this.autoTag = true,
     this.defaultTagModel = AppConstants.defaultTagModel,
     this.configuredTags = const [],
-    this.allowAiSuggestedTags = false,
+    this.allowAiSuggestedTags = true,
     this.maxConcurrentChunks = 15,
     this.summaryPrompt = defaultSummaryPrompt,
     this.tagPrompt = defaultTagPrompt,
@@ -257,6 +283,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     if (storedTagPrompt != null && storedTagPrompt.contains(SettingsState.legacyTagsToken)) {
       await prefs.setString(_keyTagPrompt, SettingsState.migrateTagPrompt(storedTagPrompt));
     }
+    final upgradedTagPrompt = SettingsState.legacyDefaultTagPrompts[prefs.getString(_keyTagPrompt)];
+    if (upgradedTagPrompt != null) await prefs.setString(_keyTagPrompt, upgradedTagPrompt);
     // The old plain-text default was auto-persisted on every install, so it
     // is upgraded to the structured default; real user edits are kept.
     if (!prefs.containsKey(_keySummaryPrompt) ||
@@ -282,7 +310,9 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       autoTag: prefs.getBool(_keyAutoTag) ?? true,
       defaultTagModel: await validModel(_keyDefaultTagModel, AppConstants.defaultTagModel),
       configuredTags: prefs.getStringList(_keyConfiguredTags) ?? [],
-      allowAiSuggestedTags: prefs.getBool(_keyAllowAiSuggestedTags) ?? false,
+      // On unless the user turned it off (2026-11-11): an unset key means
+      // they never touched the switch, so it gets the new default.
+      allowAiSuggestedTags: prefs.getBool(_keyAllowAiSuggestedTags) ?? true,
       maxConcurrentChunks: prefs.getInt(_keyMaxConcurrentChunks) ?? 15,
       summaryPrompt: prefs.getString(_keySummaryPrompt) ?? SettingsState.defaultSummaryPrompt,
       tagPrompt: prefs.getString(_keyTagPrompt) ?? SettingsState.defaultTagPrompt,

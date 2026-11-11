@@ -12,9 +12,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
 
 import '../screens/harness.dart';
 

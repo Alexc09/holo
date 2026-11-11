@@ -8,11 +8,11 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/api/bedrock_client.dart';
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/config/api_provider.dart';
-import 'package:vesper/core/config/provider_keys.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 import 't1_fake_http.dart';
 

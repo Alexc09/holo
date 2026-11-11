@@ -3,8 +3,8 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/transcription/services/transcript_edit_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/transcription/services/transcript_edit_service.dart';
 
 void main() {
   late AppDatabase db;

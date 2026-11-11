@@ -1,4 +1,4 @@
-package com.vesper.app
+package com.holo.assistant
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -17,7 +17,7 @@ class RecordWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == "com.vesper.app.WIDGET_REFRESH") {
+        if (intent.action == "com.holo.assistant.WIDGET_REFRESH") {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
             if (ids != null) {
@@ -37,8 +37,9 @@ class RecordWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_record_icon, iconRes)
 
             val intent = Intent(context, MainActivity::class.java).apply {
-                action = "com.vesper.app.HOTKEY_TOGGLE"
+                action = "com.holo.assistant.HOTKEY_TOGGLE"
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                IntentToken.attach(context, this)
             }
             val pendingIntent = PendingIntent.getActivity(
                 context, 0, intent,

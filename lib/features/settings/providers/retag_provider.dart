@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:vesper/core/config/pref_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 
@@ -10,6 +10,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/tag_service.dart';
 import 'settings_provider.dart';
+import '../widgets/data_use_disclosure.dart' show hasDataUseConsent;
 
 /// The tag service every AI tagging run uses (bulk Retag here, the
 /// recording page's Suggest tags / Retag); overridden in tests.
@@ -62,6 +63,8 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
   Future<void> startRetag() async {
     if (state.isRunning) return;
+    // No data-use consent, nothing sent (Re-tag all asks first).
+    if (!await hasDataUseConsent()) return;
 
     final settings = _ref.read(settingsProvider).valueOrNull;
     if (settings == null) return;
@@ -75,11 +78,11 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
     final db = _ref.read(databaseProvider);
     final recordings = await db.select(db.recordings).get();
-    final withTranscripts = <({String id, String text})>[];
+    final withTranscripts = <({String id, String text, String? summary})>[];
     for (final r in recordings) {
       final transcript = await db.getTranscriptForRecording(r.id);
       if (transcript != null && transcript.fullText.isNotEmpty) {
-        withTranscripts.add((id: r.id, text: transcript.fullText));
+        withTranscripts.add((id: r.id, text: transcript.fullText, summary: transcript.summary));
       }
     }
 
@@ -113,6 +116,8 @@ class RetagNotifier extends StateNotifier<RetagState> {
     // Process in parallel batches of 20
     const batchSize = 20;
     for (var i = 0; i < withTranscripts.length; i += batchSize) {
+      // Data use withdrawn mid-run: no further batches.
+      if (!await hasDataUseConsent()) break;
       final batch = withTranscripts.skip(i).take(batchSize).toList();
       // Generate first, then swap the AI tags in one step: a failed call
       // (offline, key rejected, provider down) leaves the old tags alone.
@@ -126,8 +131,9 @@ class RetagNotifier extends StateNotifier<RetagState> {
             bedrockApiKey: bedrockApiKey,
             bedrockRegion: bedrockRegion,
             allowedTags: configuredTags.isNotEmpty ? configuredTags : null,
-            customPrompt: settings.tagPrompt,
+            customPrompt: settings.effectiveTagPrompt,
             allowAiSuggestedTags: allowAiSuggested,
+            summary: rec.summary,
           );
           await TagService.applyAutoTags(db, rec.id, result.tags);
           final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);

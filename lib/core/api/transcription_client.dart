@@ -2,7 +2,7 @@ import 'dart:async';
 
 // Circular on purpose (speaker_linker imports this file for the result
 // types); Dart allows it and it keeps SpeakerLinks next to the result.
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
 
 class TranscriptionSegment {
   final String speaker;

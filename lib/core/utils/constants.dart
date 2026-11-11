@@ -1,4 +1,4 @@
-import 'package:vesper/core/config/api_provider.dart';
+import 'package:holo/core/config/api_provider.dart';
 
 /// The mascot drawn next to a model in menus, the summary by-line and the
 /// chat model chip. The more capable the model, the more formidable the

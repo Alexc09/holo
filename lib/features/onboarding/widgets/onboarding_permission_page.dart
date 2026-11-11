@@ -70,7 +70,7 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
     _advance = Timer(const Duration(milliseconds: 720), () {
       if (!mounted) return;
       // Only if the user is still on this step.
-      if (ref.read(onboardingProvider).step == _step) ref.read(onboardingProvider.notifier).next();
+      ref.read(onboardingProvider.notifier).next(from: _step);
     });
   }
 
@@ -88,19 +88,23 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
     final title = mic
         ? (granted ? 'Microphone is on' : 'holo needs your microphone')
         : (granted ? 'Notifications are on' : 'Know when it’s ready');
-    // "Android will ask next" only while there is still a system prompt to come.
+    // "Android will ask next" only while there is still a system prompt to come
+    // (after "Don't allow" twice Android never asks again).
+    final asksNext = !granted && !view.permanentlyDenied;
     final lead = mic
-        ? '${granted ? '' : 'Android will ask next. '}holo only listens while you record, and the audio stays on this phone '
+        ? '${asksNext ? 'Android will ask next. ' : ''}holo only listens while you record, and the audio stays on this phone '
             'until you choose to transcribe it.'
         : 'Notifications keep a recording or transcript going with the screen off, and tell you when a summary is ready. That’s all they’re for.';
     final deniedNote = mic
-        ? 'holo can’t record without the microphone. You can allow it here, or later in Android Settings → Apps → holo.'
+        ? (view.permanentlyDenied
+            ? 'holo can’t record without the microphone, and Android won’t ask again. Turn it on in Settings › Apps › holo › Permissions.'
+            : 'holo can’t record without the microphone. You can allow it here, or later in Android Settings → Apps → holo.')
         : 'No problem. Long recordings may pause when the screen turns off. You can turn this on later in Settings.';
     final allow = mic ? 'Allow microphone' : 'Allow notifications';
 
     final Widget footer;
     if (granted) {
-      footer = ObPrimaryButton(label: 'Continue', onPressed: notifier.next);
+      footer = ObPrimaryButton(label: 'Continue', onPressed: () => notifier.next(from: _step));
     } else {
       footer = Column(
         mainAxisSize: MainAxisSize.min,
@@ -116,7 +120,7 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
           // can still be skipped from the header (D-S10).
           if (!mic) ...[
             const SizedBox(height: HoloSpace.s2),
-            Center(child: ObTextButton(label: 'Not now', onPressed: _asking ? null : notifier.next)),
+            Center(child: ObTextButton(label: 'Not now', onPressed: _asking ? null : () => notifier.next(from: _step))),
           ],
         ],
       );

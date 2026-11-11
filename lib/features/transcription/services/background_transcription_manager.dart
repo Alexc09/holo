@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/utils/constants.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/utils/constants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +23,7 @@ import '../../../core/utils/pricing.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../chat/services/chat_service.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../providers/transcription_provider.dart';
 import 'background_summary_manager.dart';
 import 'speaker_linker.dart';
@@ -225,11 +226,20 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     _connectivity = _ref.read(connectivitySourceProvider);
     unawaited(_connectivity.isOnline().then(_setOnline));
     _connectivitySub = _connectivity.onlineChanges.listen(_setOnline);
+
+    // A deleted recording leaves the line: no upload, and the offline banner
+    // and "Waiting for a connection…" notification drop it.
+    _deletedSub = _ref.read(databaseProvider).deletedRecordings.listen((id) {
+      if (mounted) unawaited(cancelQueued(id));
+    });
   }
+
+  StreamSubscription<String>? _deletedSub;
 
   @override
   void dispose() {
     _connectivitySub?.cancel();
+    _deletedSub?.cancel();
     super.dispose();
   }
 
@@ -295,6 +305,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     // In state before the first await, so a double tap can't start two jobs.
     final task = TranscriptionTask(recordingId: recordingId);
     state = {...state, recordingId: task};
+
+    // No data-use consent, no upload: tapped actions ask first
+    // (ensureDataUseConsent); auto-transcribe and the widget hand-over just
+    // don't start, so the row stays "Not transcribed".
+    if (!await hasDataUseConsent()) {
+      state = Map.of(state)..remove(recordingId);
+      return;
+    }
 
     final db = _ref.read(databaseProvider);
     final recording = await db.getRecording(recordingId);
@@ -371,6 +389,15 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     }
 
     try {
+      // Consent withdrawn while it waited (onboarding replay › Decline):
+      // back to "Not transcribed", nothing sent.
+      if (!await hasDataUseConsent()) {
+        task.complete(error: 'Cancelled');
+        state = Map.of(state)..remove(recording.id);
+        await db.markJobIdle(recording.id);
+        return;
+      }
+
       // Await the provider so we always get the user's saved value rather than
       // silently falling back to the default if settings haven't loaded yet.
       final settings = await _ref.read(settingsProvider.future);
@@ -585,6 +612,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   Future<void> _maybeAutoTag(String recordingId, {ChatService? chat}) async {
     try {
+      if (!await hasDataUseConsent()) return;
       final settings = _ref.read(settingsProvider).valueOrNull;
       if (settings == null || !settings.autoTag) return;
 
@@ -608,12 +636,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         model: model,
         keys: keys,
         allowedTags: configuredTags.isNotEmpty ? configuredTags : null,
-        customPrompt: settings.tagPrompt,
+        customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: allowAiSuggested,
+        summary: transcript.summary,
       );
 
-      // Replaces the AI tags of an earlier transcript; manual tags stay.
-      await TagService.applyAutoTags(db, recordingId, result.tags);
+      // Replaces the AI tags of an earlier transcript (even with none: they
+      // came from the old text); manual tags stay.
+      await TagService.applyAutoTags(db, recordingId, result.tags, clearWhenNone: true);
 
       final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
       await db.insertUsageLog(UsageLogsCompanion(
@@ -632,16 +662,27 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   }
 
   /// Puts a job that is still waiting (queued or offline) back to "Not
-  /// transcribed". Running jobs can't be stopped.
-  Future<void> cancelQueued(String recordingId) async {
+  /// transcribed". Running jobs can't be stopped. True when a job was taken
+  /// out (swipe-delete's Undo puts it back).
+  Future<bool> cancelQueued(String recordingId) async {
     final index = _queue.indexWhere((j) => j.recording.id == recordingId);
-    if (index < 0) return;
+    if (index < 0) return false;
     final job = _queue.removeAt(index);
     job.task.complete(error: 'Cancelled');
     state = Map.of(state)..remove(recordingId);
     BackgroundWorkKeeper.end('transcribe:$recordingId');
     _pump();
     await _ref.read(databaseProvider).markJobIdle(recordingId);
+    return true;
+  }
+
+  /// Data use withdrawn (Settings › About & privacy): every job still
+  /// waiting goes back to "Not transcribed". A running upload can't be
+  /// stopped; nothing after it (tags, summary) is sent.
+  Future<void> cancelAllQueued() async {
+    for (final id in [for (final j in _queue) j.recording.id]) {
+      await cancelQueued(id);
+    }
   }
 
   void dismissTask(String recordingId) {

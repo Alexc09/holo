@@ -6,8 +6,8 @@ import 'package:ffmpeg_kit_flutter_new_audio/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/database/app_database.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/database/app_database.dart';
 
 import 'reference_extractor.dart';
 import 'speaker_linker.dart';

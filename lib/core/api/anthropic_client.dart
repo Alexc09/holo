@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/utils/pricing.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/utils/pricing.dart';
 
 class AnthropicException implements Exception {
   final int? statusCode;

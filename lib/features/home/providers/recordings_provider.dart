@@ -102,7 +102,7 @@ class StorageStats {
   final int recordingCount;
   /// Σ `recordings.fileSize`.
   final int audioBytes;
-  /// `vesper.sqlite` + its `-wal` journal, i.e. transcripts, summaries, chat.
+  /// `holo.sqlite` + its `-wal` journal, i.e. transcripts, summaries, chat.
   final int databaseBytes;
   const StorageStats({required this.recordingCount, required this.audioBytes, required this.databaseBytes});
   int get totalBytes => audioBytes + databaseBytes;

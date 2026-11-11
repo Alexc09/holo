@@ -33,10 +33,10 @@ class BackgroundWorkKeeper {
   static const title = 'holo';
 
   /// holo small icon (`@drawable/ic_stat_holo`), resolved through the
-  /// `com.vesper.app.NOTIFICATION_ICON` meta-data in AndroidManifest.xml. Also
+  /// `com.holo.assistant.NOTIFICATION_ICON` meta-data in AndroidManifest.xml. Also
   /// passed on hand-over so the recording notification's icon is replaced.
   static const notificationIcon =
-      NotificationIcon(metaDataName: 'com.vesper.app.NOTIFICATION_ICON');
+      NotificationIcon(metaDataName: 'com.holo.assistant.NOTIFICATION_ICON');
 
   /// Platform calls; replaced in tests.
   @visibleForTesting

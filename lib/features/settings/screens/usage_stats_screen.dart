@@ -5,8 +5,14 @@
 // provider / By task bar chart and the recent requests, each linked to its
 // recording ("Deleted recording" once it's gone: costs stay, D-S6).
 //
-// Motion: the bars grow in (300 ms ease-out, none with reduced motion); the
-// period tab indicator moves and the panel fades in over 120 ms.
+// Motion: the bars grow in on open (300 ms, none with reduced motion); the
+// period tab label colours trade over 120 ms. A period change keeps the old
+// numbers up until ALL of the new period's have loaded (dimmed to 50 % if
+// that takes over 300 ms; never a spinner), then the whole page morphs at
+// once: numbers count, bars slide (usage_charts.dart), changed words
+// cross-fade and heights ease. Reduced motion: an instant swap.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,6 +90,18 @@ String weekRange(DateTime from, DateTime lastDay) {
 
 enum _Breakdown { provider, task }
 
+/// What the page shows: one period's numbers, all loaded.
+typedef _Shown = ({
+  UsagePeriod period,
+  UsageDashboard dashboard,
+  RecordedTime recorded,
+  ({int count, DateTime? oldest})? requests,
+});
+
+/// How long the old numbers may sit at full strength while a new period
+/// loads before they dim (a local query is usually done well before).
+const _staleAfter = Duration(milliseconds: 300);
+
 class UsageStatsScreen extends ConsumerStatefulWidget {
   const UsageStatsScreen({super.key});
 
@@ -94,10 +112,13 @@ class UsageStatsScreen extends ConsumerStatefulWidget {
 class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: _periods.length, vsync: this);
   _Breakdown _breakdown = _Breakdown.provider;
-  UsageDashboard? _last;
-  RecordedTime? _lastRecorded;
+  _Shown? _shown;
+  int _index = 0;
+  Timer? _staleTimer;
+  bool _stale = false;
 
-  UsagePeriod get _period => _periods[_tabs.index];
+  /// The tapped period (what is loading); [_shown] may still be the last one.
+  UsagePeriod get _period => _periods[_index];
 
   @override
   void initState() {
@@ -111,13 +132,20 @@ class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with Single
   }
 
   void _onTab() {
-    if (_tabs.indexIsChanging) return;
-    HoloHaptics.selection();
-    setState(() {});
+    // Load on the tap, not after the 120 ms label fade.
+    if (_tabs.index != _index) {
+      _staleTimer?.cancel();
+      _staleTimer = Timer(_staleAfter, () {
+        if (mounted) setState(() => _stale = true);
+      });
+      setState(() => _index = _tabs.index);
+    }
+    if (!_tabs.indexIsChanging) HoloHaptics.selection();
   }
 
   @override
   void dispose() {
+    _staleTimer?.cancel();
     _tabs.removeListener(_onTab);
     _tabs.dispose();
     super.dispose();
@@ -125,15 +153,20 @@ class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with Single
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(usageDashboardProvider(_period));
-    final d = async.valueOrNull ?? _last;
-    if (async.hasValue) _last = async.value;
-    final requests = ref.watch(_requestsProvider(_period)).valueOrNull;
-    final recordedAsync = ref.watch(recordedTimeProvider(_period));
-    final recorded = recordedAsync.valueOrNull ?? _lastRecorded;
-    if (recordedAsync.hasValue) _lastRecorded = recordedAsync.value;
+    final dash = ref.watch(usageDashboardProvider(_period));
+    final rec = ref.watch(recordedTimeProvider(_period));
+    final req = ref.watch(_requestsProvider(_period));
+    // The old period stays up until every number of the new one is in, then
+    // the page moves to them together (no spinner, no half-updated page). A
+    // failed request count doesn't hold the page back.
+    if (dash.hasValue && rec.hasValue && (req.hasValue || req.hasError)) {
+      _shown = (period: _period, dashboard: dash.requireValue, recorded: rec.requireValue, requests: req.valueOrNull);
+      _staleTimer?.cancel();
+      _stale = false;
+    }
+    final shown = _shown;
 
-    if (d == null || recorded == null) {
+    if (shown == null) {
       return SettingsScaffold(
         barTitle: '',
         title: 'API usage',
@@ -146,53 +179,76 @@ class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with Single
       );
     }
 
+    final period = shown.period;
+    final d = shown.dashboard;
+    final requests = shown.requests;
     final count = requests?.count ?? d.recent.length;
-    final caption = requests == null ? '' : requestsCaption(_period, requests.count, requests.oldest);
+    final caption = requests == null ? '' : requestsCaption(period, requests.count, requests.oldest);
     // Free requests are rare, so a zero all-time cost means "never used".
-    final everUsed = d.allTimeCost > 0 || (_period == UsagePeriod.all && count > 0);
+    final everUsed = d.allTimeCost > 0 || (period == UsagePeriod.all && count > 0);
+    final periodLabel = _periodLabels[_periods.indexOf(period)];
+    // The tapped period still loading after 300 ms: the old numbers dim in
+    // place (the tabs don't) until the new ones arrive.
+    Widget dim(Widget child) => AnimatedOpacity(
+      opacity: _stale && period != _period ? .5 : 1,
+      duration: HoloMotion.xs,
+      curve: HoloMotion.out,
+      child: child,
+    );
 
     return SettingsScaffold(
       barTitle: '',
       title: 'API usage',
       padded: false,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s2),
-          child: RecordedTimeCard(data: recorded),
-        ),
-        if (caption.isNotEmpty)
+        dim(
           Padding(
-            padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s3),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                caption,
-                style: context.holo.textStyles.caption.copyWith(
-                  fontWeight: FontWeight.w400,
-                  fontFeatures: HoloFonts.tabular,
-                ),
-              ),
-            ),
+            padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s2),
+            child: RecordedTimeCard(data: shown.recorded),
           ),
-        QuietTabs.compact(controller: _tabs, labels: _periodLabels, semanticLabel: 'Time period'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s8),
-          child: AnimatedSwitcher(
-            duration: HoloMotion.tabFade,
-            switchInCurve: HoloMotion.out,
-            switchOutCurve: HoloMotion.out,
-            transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
-            layoutBuilder: (current, previous) =>
-                Stack(alignment: Alignment.topCenter, children: [current ?? const SizedBox.shrink()]),
-            child: KeyedSubtree(
-              key: ValueKey(_period),
-              child: count == 0 && d.recent.isEmpty
-                  ? _UsageZero(none: !everUsed, periodLabel: _periodLabels[_tabs.index])
-                  : _UsagePanel(
-                      dashboard: d,
-                      breakdown: _breakdown,
-                      onBreakdown: (b) => setState(() => _breakdown = b),
+        ),
+        dim(
+          MorphSize(
+            child: caption.isEmpty
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s3),
+                    child: Semantics(
+                      liveRegion: true,
+                      label: caption,
+                      child: ExcludeSemantics(
+                        child: FadeSwap(
+                          child: Text(
+                            caption,
+                            key: ValueKey(caption),
+                            style: context.holo.textStyles.caption.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontFeatures: HoloFonts.tabular,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
+          ),
+        ),
+        QuietTabs.compact(controller: _tabs, labels: _periodLabels, semanticLabel: 'Time period'),
+        dim(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s8),
+            // One panel for every period: its bars and amounts morph and new
+            // activity rows fade in. Only empty <-> not empty cross-fades.
+            child: MorphSize(
+              child: FadeSwap(
+                child: count == 0 && d.recent.isEmpty
+                    ? _UsageZero(key: ValueKey(everUsed ? periodLabel : ''), none: !everUsed, periodLabel: periodLabel)
+                    : _UsagePanel(
+                        key: const ValueKey('panel'),
+                        dashboard: d,
+                        breakdown: _breakdown,
+                        onBreakdown: (b) => setState(() => _breakdown = b),
+                      ),
+              ),
             ),
           ),
         ),
@@ -202,7 +258,7 @@ class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with Single
 }
 
 class _UsagePanel extends ConsumerWidget {
-  const _UsagePanel({required this.dashboard, required this.breakdown, required this.onBreakdown});
+  const _UsagePanel({super.key, required this.dashboard, required this.breakdown, required this.onBreakdown});
   final UsageDashboard dashboard;
   final _Breakdown breakdown;
   final ValueChanged<_Breakdown> onBreakdown;
@@ -245,6 +301,8 @@ class _UsagePanel extends ConsumerWidget {
               ),
               const SizedBox(height: HoloSpace.s4),
               UsageBars(
+                // Morphs across periods; By provider <-> By task swaps.
+                key: ValueKey(breakdown),
                 rows: rows,
                 semanticLabel: breakdown == _Breakdown.provider ? 'Spend by provider' : 'Spend by task',
               ),
@@ -252,10 +310,75 @@ class _UsagePanel extends ConsumerWidget {
           ),
         ),
         const GroupLabel('Recent activity'),
-        for (final a in d.recent) ActivityRow(activity: a, models: models),
+        _ActivityList(recent: d.recent, models: models),
       ],
     );
   }
+}
+
+/// The activity rows, one per request, kept by id across periods (a shorter
+/// period's list is the top of a longer one's): rows already on screen stay
+/// put, rows a new period adds fade in together (HoloMotion.s ease-out, no
+/// stagger: this is switched often). Rows on screen when the page opens are
+/// just there. Reduced motion: no fade.
+class _ActivityList extends StatefulWidget {
+  const _ActivityList({required this.recent, required this.models});
+  final List<UsageActivity> recent;
+  final List<AIModel> models;
+
+  @override
+  State<_ActivityList> createState() => _ActivityListState();
+}
+
+class _ActivityListState extends State<_ActivityList> {
+  late final Set<int> _seen = {for (final a in widget.recent) a.log.id};
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      for (final a in widget.recent)
+        _FadeInRow(
+          key: ValueKey(a.log.id),
+          fade: !_seen.contains(a.log.id),
+          child: ActivityRow(activity: a, models: widget.models),
+        ),
+    ];
+    _seen.addAll(widget.recent.map((a) => a.log.id));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
+
+class _FadeInRow extends StatefulWidget {
+  const _FadeInRow({super.key, required this.fade, required this.child});
+  final bool fade;
+  final Widget child;
+
+  @override
+  State<_FadeInRow> createState() => _FadeInRowState();
+}
+
+class _FadeInRowState extends State<_FadeInRow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: HoloMotion.s, value: 1);
+  late final Animation<double> _a = CurvedAnimation(parent: _c, curve: HoloMotion.out);
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.fade && !context.reduceMotion) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _a, child: widget.child);
 }
 
 /// `.act-row`: 40 px round icon · "Summary · model" · recording link (or
@@ -384,7 +507,7 @@ double _chWidth(BuildContext context, TextStyle style) {
 }
 
 class _UsageZero extends StatelessWidget {
-  const _UsageZero({required this.none, required this.periodLabel});
+  const _UsageZero({super.key, required this.none, required this.periodLabel});
   final bool none;
   final String periodLabel;
 
@@ -498,7 +621,9 @@ final recordedTimeProvider = FutureProvider.autoDispose.family<RecordedTime, Usa
 });
 
 /// Leads with time: "This week · Nov 1 – 7", "4 h 12 min recorded", "$3.20
-/// API cost · 12 recordings", then the labelled bars. Follows the period tabs.
+/// API cost · 12 recordings", then the labelled bars. Follows the period tabs:
+/// on a new period the numbers count to their new values, the bars morph, the
+/// words that change cross-fade and the card's height eases (usage_charts.dart).
 class RecordedTimeCard extends StatelessWidget {
   const RecordedTimeCard({super.key, required this.data});
   final RecordedTime data;
@@ -527,20 +652,32 @@ class RecordedTimeCard extends StatelessWidget {
       spacing: HoloSpace.s3,
       runSpacing: 2,
       children: [
-        Semantics(header: true, child: Text(title, style: h.textStyles.barTitle.copyWith(letterSpacing: -0.18))),
+        Semantics(
+          header: true,
+          child: FadeSwap(
+            fill: false,
+            child: Text(title, key: ValueKey(title), style: h.textStyles.barTitle.copyWith(letterSpacing: -0.18)),
+          ),
+        ),
         if (range.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Text(
-              range,
-              style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w600, fontFeatures: HoloFonts.tabular),
+            child: FadeSwap(
+              fill: false,
+              child: Text(
+                range,
+                key: ValueKey(range),
+                style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w600, fontFeatures: HoloFonts.tabular),
+              ),
             ),
           ),
       ],
     );
 
     final List<Widget> body;
+    final Key bodyKey;
     if (d.recordings == 0 && d.cost <= 0) {
+      bodyKey = ValueKey(period);
       body = [
         const _FaintTiles.recap(),
         Semantics(
@@ -555,6 +692,7 @@ class RecordedTimeCard extends StatelessWidget {
     } else {
       final width = MediaQuery.sizeOf(context).width;
       final heroSize = (width * 0.12).clamp(40.0, 52.0);
+      bodyKey = const ValueKey('numbers');
       body = [
         MergeSemantics(
           child: Wrap(
@@ -564,17 +702,20 @@ class RecordedTimeCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  formatRecorded(d.total),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: HoloFonts.display,
-                    fontSize: heroSize,
-                    fontWeight: FontWeight.w600,
-                    height: 1.1,
-                    letterSpacing: -0.02 * heroSize,
-                    color: h.text,
-                    fontFeatures: HoloFonts.tabular,
+                child: TweenedValue(
+                  value: d.total.inSeconds.toDouble(),
+                  builder: (context, seconds) => Text(
+                    formatRecorded(Duration(seconds: seconds.round())),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: HoloFonts.display,
+                      fontSize: heroSize,
+                      fontWeight: FontWeight.w600,
+                      height: 1.1,
+                      letterSpacing: -0.02 * heroSize,
+                      color: h.text,
+                      fontFeatures: HoloFonts.tabular,
+                    ),
                   ),
                 ),
               ),
@@ -587,20 +728,34 @@ class RecordedTimeCard extends StatelessWidget {
         ),
         Transform.translate(
           offset: const Offset(0, -HoloSpace.s2),
+          // Announced once with the final numbers, not every counting frame.
           child: Semantics(
             liveRegion: true,
-            child: Text(
-              '${holoMoney(d.cost)} API cost · ${plural(d.recordings, 'recording')}',
-              style: h.textStyles.secondary.copyWith(fontFeatures: HoloFonts.tabular),
+            label: '${holoMoney(d.cost)} API cost · ${plural(d.recordings, 'recording')}',
+            child: ExcludeSemantics(
+              child: TweenedValue(
+                value: d.cost,
+                builder: (context, cost) => TweenedValue(
+                  value: d.recordings.toDouble(),
+                  builder: (context, n) => Text(
+                    '${holoMoney(cost)} API cost · ${plural(n.round(), 'recording')}',
+                    style: h.textStyles.secondary.copyWith(fontFeatures: HoloFonts.tabular),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-        Text(
-          recordedChartLabel(d.size),
-          style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w600, color: h.textMuted),
+        FadeSwap(
+          child: Text(
+            recordedChartLabel(d.size),
+            key: ValueKey(d.size),
+            style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w600, color: h.textMuted),
+          ),
         ),
-        RecordedChart(key: ValueKey(period), size: d.size, buckets: d.buckets, today: d.today),
-        if (d.topTags.isNotEmpty) _TopTags(tags: d.topTags),
+        // Not keyed by period: one chart that morphs between periods.
+        RecordedChart(size: d.size, buckets: d.buckets, today: d.today),
+        if (d.topTags.isNotEmpty) FadeSwap(child: _TopTags(key: ValueKey(d.topTags.toString()), tags: d.topTags)),
       ];
     }
 
@@ -635,12 +790,29 @@ class RecordedTimeCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s4, HoloSpace.s4, HoloSpace.s3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                head,
-                for (final w in body) ...[const SizedBox(height: HoloSpace.s3), w],
-              ],
+            // A new period can change the card's height (tags, empty
+            // state, a wrapped range): it eases instead of jumping.
+            child: MorphSize(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  head,
+                  const SizedBox(height: HoloSpace.s3),
+                  // Empty <-> numbers cross-fades; the numbers body morphs.
+                  FadeSwap(
+                    child: Column(
+                      key: bodyKey,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < body.length; i++) ...[
+                          if (i > 0) const SizedBox(height: HoloSpace.s3),
+                          body[i],
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -651,7 +823,7 @@ class RecordedTimeCard extends StatelessWidget {
 
 /// `.rc-tags`: a hairline, "Top tags", then up to 3 quiet chips with counts.
 class _TopTags extends StatelessWidget {
-  const _TopTags({required this.tags});
+  const _TopTags({super.key, required this.tags});
   final List<(String, int)> tags;
 
   @override

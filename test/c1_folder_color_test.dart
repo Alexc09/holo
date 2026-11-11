@@ -3,10 +3,10 @@
 // of every folder from the 9th on getting the 8th.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/library/widgets/library_rows.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/library/widgets/library_rows.dart';
 
 void main() {
   final h = HoloTheme.from(HoloThemeId.light.palette);

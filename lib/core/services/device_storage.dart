@@ -26,8 +26,8 @@ class StorageSpace {
 class DeviceStorage {
   DeviceStorage._();
 
-  // Same channel MainActivity already serves (wire name stays "vesper").
-  static const _channel = MethodChannel('vesper/hotkey');
+  // Same channel MainActivity already serves.
+  static const _channel = MethodChannel('holo/hotkey');
 
   /// 2 GB, decimal like Android's own storage screen.
   static const lowStorageThresholdBytes = 2 * 1000 * 1000 * 1000;

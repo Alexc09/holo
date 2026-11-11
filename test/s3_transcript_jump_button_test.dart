@@ -8,15 +8,15 @@
 // in one frame.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPressable;
-import 'package:vesper/core/widgets/glass_surface.dart';
-import 'package:vesper/features/transcription/widgets/editable_segment_tile.dart';
-import 'package:vesper/features/transcription/widgets/jump_to_end.dart';
-import 'package:vesper/features/transcription/widgets/transcript_tab.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable;
+import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/transcription/widgets/editable_segment_tile.dart';
+import 'package:holo/features/transcription/widgets/jump_to_end.dart';
+import 'package:holo/features/transcription/widgets/transcript_tab.dart';
 
 import 'screens/harness.dart';
 

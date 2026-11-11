@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:vesper/core/config/pref_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/config/custom_models.dart';
 import 'core/theme/holo_theme_ext.dart';
+import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
@@ -97,7 +100,10 @@ void main() async {
 
   runApp(
     ProviderScope(
-      child: VesperApp(showOnboarding: !onboardingComplete),
+      child: HoloApp(showOnboarding: !onboardingComplete),
     ),
   );
+
+  // Unsaved or shared backup zips from earlier runs (hundreds of MB each).
+  unawaited(BackupService.deleteStaleBackups());
 }

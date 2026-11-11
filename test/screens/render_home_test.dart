@@ -9,11 +9,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/features/home/screens/home_screen.dart';
-import 'package:vesper/features/library/providers/library_filter_provider.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/home/screens/home_screen.dart';
+import 'package:holo/features/library/providers/library_filter_provider.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 'fixtures.dart' show at, demoAudioDir;
 import 'harness.dart';

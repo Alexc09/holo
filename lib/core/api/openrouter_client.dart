@@ -1,6 +1,6 @@
-import 'package:vesper/core/api/openai_client.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/config/api_provider.dart';
+import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/api_provider.dart';
 
 /// One row of OpenRouter's `GET /api/v1/models` list. Prices are USD per 1M
 /// tokens (OpenRouter publishes USD per token as strings).
@@ -49,7 +49,8 @@ class OpenRouterClient extends OpenAIClient {
         );
 
   /// Every model OpenRouter offers, with prices. Public endpoint (no key
-  /// needed), so it also works before the user has pasted one.
+  /// needed: construct with `apiKey: ''` and no Authorization header is
+  /// sent), so it also works before the user has pasted one.
   Future<List<OpenRouterModelInfo>> listModels() async {
     final response = await dio.get<Map<String, dynamic>>(ApiConfig.openRouterModelsPath);
     return parseModelList(response.data ?? const {});

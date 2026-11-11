@@ -42,7 +42,7 @@ class _Disclosure extends StatelessWidget {
 
     final Widget footer;
     if (onFile != null) {
-      footer = ObPrimaryButton(label: 'Continue', onPressed: notifier.next);
+      footer = ObPrimaryButton(label: 'Continue', onPressed: () => notifier.next(from: OnboardingStep.dataUse));
     } else {
       footer = ObButtonPair(
         secondaryLabel: 'Decline',

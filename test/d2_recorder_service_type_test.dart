@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/services/background_work_keeper.dart';
-import 'package:vesper/features/recording/services/recording_notification.dart';
+import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/features/recording/services/recording_notification.dart';
 
 /// Drives the real recorder start/stop and the keeper's plugin backend
 /// through a fake `flutter_foreground_task/methods` channel, to check which

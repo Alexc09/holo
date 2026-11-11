@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_colors.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/theme/theme_cross_fade.dart';
-import 'package:vesper/core/theme/theme_provider.dart';
-import 'package:vesper/core/widgets/holo_screen_background.dart';
+import 'package:holo/core/theme/app_colors.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/theme/theme_cross_fade.dart';
+import 'package:holo/core/theme/theme_provider.dart';
+import 'package:holo/core/widgets/holo_screen_background.dart';
 
 void main() {
   test('saved theme ids parse with the pastel fallback', () {

@@ -3,17 +3,17 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/duration_formatter.dart';
-import 'package:vesper/core/widgets/quiet_tabs.dart';
-import 'package:vesper/features/chat/screens/chat_screen.dart';
-import 'package:vesper/features/home/widgets/home_formatting.dart';
-import 'package:vesper/features/transcription/widgets/audio_player_bar.dart';
-import 'package:vesper/features/transcription/widgets/editable_segment_tile.dart';
-import 'package:vesper/features/transcription/widgets/summary_tab.dart';
-import 'package:vesper/features/transcription/widgets/transcript_tab.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/duration_formatter.dart';
+import 'package:holo/core/widgets/quiet_tabs.dart';
+import 'package:holo/features/chat/screens/chat_screen.dart';
+import 'package:holo/features/home/widgets/home_formatting.dart';
+import 'package:holo/features/transcription/widgets/audio_player_bar.dart';
+import 'package:holo/features/transcription/widgets/editable_segment_tile.dart';
+import 'package:holo/features/transcription/widgets/summary_tab.dart';
+import 'package:holo/features/transcription/widgets/transcript_tab.dart';
 
 import 'screens/harness.dart';
 

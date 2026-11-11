@@ -4,21 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/device_storage.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/recording/providers/recorder_sheet_provider.dart';
-import 'package:vesper/features/recording/screens/open_recorder.dart';
-import 'package:vesper/features/recording/screens/recording_screen.dart';
-import 'package:vesper/features/recording/services/audio_recorder_service.dart';
-import 'package:vesper/features/recording/services/headless_recording_controller.dart';
-import 'package:vesper/features/recording/widgets/recorder_format.dart';
-import 'package:vesper/features/recording/widgets/recorder_ghost.dart';
-import 'package:vesper/features/widgets/services/widget_data_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/recording/providers/recorder_sheet_provider.dart';
+import 'package:holo/features/recording/screens/open_recorder.dart';
+import 'package:holo/features/recording/screens/recording_screen.dart';
+import 'package:holo/features/recording/services/audio_recorder_service.dart';
+import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/recording/widgets/recorder_format.dart';
+import 'package:holo/features/recording/widgets/recorder_ghost.dart';
+import 'package:holo/features/widgets/services/widget_data_service.dart';
 
 /// The real controller's state machine without the microphone, files or the
 /// foreground service.

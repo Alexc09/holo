@@ -9,6 +9,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
@@ -77,7 +78,7 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
               previewing: previewing,
               builder: (playing) => _TrayRow(
                 leading: SpeakerAvatar(name: e.value, color: colorFor(e.key), size: 32, unlinked: unlinked.contains(e.key)),
-                label: e.value,
+                label: TranscriptContext.nameFor(e.key, e.value),
                 highlight: playing,
                 trailing: playing ? const VoicePlayingDot() : null,
                 // D24: hold a name to hear that voice; a tap while it plays stops it.

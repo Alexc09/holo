@@ -2,12 +2,12 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/confirm_dialog.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart';
-import 'package:vesper/core/widgets/grow_from.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/confirm_dialog.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart';
+import 'package:holo/core/widgets/grow_from.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
 
 /// Home stand-in with a button that opens whatever [onOpen] does.
 Widget _app(void Function(BuildContext) onOpen) => MaterialApp(

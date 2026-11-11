@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
 
 TranscriptionSegment seg(String spk, double start, String text) =>
     TranscriptionSegment(speaker: spk, start: start, end: start + 2, text: text);

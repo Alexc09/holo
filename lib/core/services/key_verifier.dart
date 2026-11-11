@@ -12,10 +12,6 @@ enum KeyCheckStatus {
   /// The service refused the key (401/403), or nothing was pasted.
   invalid,
 
-  /// Bedrock only: the key was accepted but model access isn't granted in
-  /// the chosen region.
-  wrongRegion,
-
   /// The service couldn't be reached (offline, DNS, timeout).
   network,
 
@@ -38,12 +34,17 @@ class KeyCheckResult {
   /// The service's own error text, for logs; never shown as-is.
   final String? serverMessage;
 
+  /// A gentle caveat on a working key (Bedrock: the key works but Claude
+  /// isn't turned on for the account). Shown under "Key works".
+  final String? note;
+
   const KeyCheckResult({
     required this.provider,
     required this.status,
     required this.message,
     this.statusCode,
     this.serverMessage,
+    this.note,
   });
 
   bool get isOk => status == KeyCheckStatus.ok;
@@ -60,7 +61,9 @@ class KeyCheckResult {
 /// - OpenRouter: `GET /api/v1/key` (free; the key's own label and limits).
 /// - Bedrock: a 1-word Converse call to Claude Haiku 5.5 in the chosen
 ///   region (a tiny fraction of a cent). The control plane rejects bearer API
-///   keys, so there is no free endpoint; this also proves the region works.
+///   keys, so there is no free endpoint. AWS checks the key before the model,
+///   so "Claude isn't enabled / allowed / offered here" still means the key
+///   works: it is saved with a note (QA: a Nova-only account couldn't save).
 /// - Meta: half a second of silent WAV to Muse. Meta bills whole seconds
 ///   rounded down, so this costs nothing.
 class KeyVerifier {
@@ -232,13 +235,14 @@ class KeyVerifier {
     Set<int> okStatuses = const {},
     bool Function(int code, String server)? invalidWhen,
   }) async {
-    KeyCheckResult result(KeyCheckStatus status, String message, {int? code, String? server}) =>
+    KeyCheckResult result(KeyCheckStatus status, String message, {int? code, String? server, String? note}) =>
         KeyCheckResult(
           provider: provider,
           status: status,
           message: message,
           statusCode: code,
           serverMessage: server,
+          note: note,
         );
 
     try {
@@ -259,30 +263,17 @@ class KeyVerifier {
         return result(KeyCheckStatus.invalid, invalid, code: code, server: server);
       }
 
-      final kind = KeyHealth.classify(provider, code, server ?? '');
-      if (kind == KeyIssueKind.wrongRegion) {
-        return result(
-          KeyCheckStatus.wrongRegion,
-          'Your key works, but Claude isn’t turned on for your account in ${region ?? 'this region'}. '
-          'Pick the region where you enabled model access.',
-          code: code,
-          server: server,
-        );
+      if (provider == ApiProvider.bedrock) {
+        if (code == 401 || _isBedrockAuthFailure(server ?? '')) {
+          return result(KeyCheckStatus.invalid, invalid, code: code, server: server);
+        }
+        final note = bedrockNote(code, server ?? '', region ?? 'this region');
+        if (note != null) return result(KeyCheckStatus.ok, ok, code: code, server: server, note: note);
       }
-      if (kind == KeyIssueKind.invalid) {
+      // Bedrock: any other answer can't be read, so it falls through to
+      // "couldn't check" (with Save without checking), never "rejected".
+      if (provider != ApiProvider.bedrock && KeyHealth.classify(provider, code, server ?? '') != null) {
         return result(KeyCheckStatus.invalid, invalid, code: code, server: server);
-      }
-      // Bedrock answers an unknown model id / profile for this region with
-      // 400 "model identifier is invalid" or 404; both mean the region.
-      if (provider == ApiProvider.bedrock &&
-          (code == 404 || (server ?? '').toLowerCase().contains('model identifier is invalid'))) {
-        return result(
-          KeyCheckStatus.wrongRegion,
-          'Your key works, but Claude isn’t available in ${region ?? 'this region'}. '
-          'Pick another region.',
-          code: code,
-          server: server,
-        );
       }
       if (code == 429) {
         return result(
@@ -305,6 +296,34 @@ class KeyVerifier {
         server: e.toString(),
       );
     }
+  }
+
+  /// Bedrock's words for a key AWS didn't accept: a bad, expired or
+  /// malformed token, or a bad signature. Only these mean "rejected".
+  static bool _isBedrockAuthFailure(String server) {
+    final m = server.toLowerCase();
+    return const ['security token', 'api key', 'bearer token', 'token is expired', 'expired token', 'signature', 'unrecognized client', 'credential']
+        .any(m.contains);
+  }
+
+  /// The note for a Bedrock check that AWS answered only after accepting the
+  /// key (QA: a Nova-only account's key couldn't be saved), or null when the
+  /// answer isn't one of those. Call after [_isBedrockAuthFailure].
+  @visibleForTesting
+  static String? bedrockNote(int code, String server, String region) {
+    const others = 'Other Bedrock models still work: add one in Settings › Custom models.';
+    final m = server.toLowerCase();
+    if (KeyHealth.classify(ApiProvider.bedrock, code, server) == KeyIssueKind.wrongRegion) {
+      return 'Claude isn’t turned on for this AWS account in $region. $others';
+    }
+    if (code == 403 && m.contains('not authorized to perform')) {
+      return 'This key isn’t allowed to use Claude in $region. $others';
+    }
+    // An unknown model id / profile for this region: 400 or 404.
+    if (code == 400 || code == 404) {
+      return 'Claude Haiku 5.5 isn’t offered in $region. $others';
+    }
+    return null;
   }
 
   /// Error text from an OpenAI / Anthropic / Google / OpenRouter / AWS / Meta error body,

@@ -33,8 +33,17 @@ class TagService {
   /// and `{{allowed_tags}}` (shown as the "{allowed_tags}" chip).
   static const tagTokens = ['{{tags}}', '{{allowed_tags}}'];
 
-  /// Only the first [maxChars] characters of a transcript are sent.
-  static const int maxChars = 2000;
+  /// What tagging reads, and what `{{transcript}}` becomes: the recording's
+  /// summary when it has one (the stored plain text), else the WHOLE
+  /// transcript. Before 2026-11-10 it was the transcript's first 2,000
+  /// characters.
+  static ({String text, bool isSummary}) input({required String transcriptText, String? summary}) {
+    final s = summary?.trim() ?? '';
+    return s.isNotEmpty ? (text: s, isSummary: true) : (text: transcriptText, isSummary: false);
+  }
+
+  /// What `{{allowed_tags}}` / `{{tags}}` become: "meeting, product, planning".
+  static String tagList(List<String> tags) => tags.join(', ');
 
   /// Suggest-only: asks the model for tags and returns them. Nothing is
   /// written to the database — see [applyAutoTags].
@@ -48,51 +57,48 @@ class TagService {
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
+    String? summary,
   }) async {
-    final truncated = transcriptText.length > maxChars
-        ? transcriptText.substring(0, maxChars)
-        : transcriptText;
+    final src = input(transcriptText: transcriptText, summary: summary);
+    final noun = src.isSummary ? 'summary' : 'transcript';
+    // Text the prompt doesn't place itself goes first, labelled, so "the
+    // summary above" / "the transcript above" is true either way.
+    final labelled = '${src.isSummary ? 'Summary' : 'Transcript'}:\n${src.text}\n\n';
 
     final String prompt;
-    final String context;
 
     if (customPrompt != null && customPrompt.isNotEmpty) {
       // `{{allowed_tags}}` is the design's token (editor chip "{allowed_tags}");
       // `{{tags}}` is the v1 spelling, still accepted for stored prompts.
       final wantsTags = tagTokens.any(customPrompt.contains);
       if (wantsTags && (allowedTags == null || allowedTags.isEmpty)) {
-        prompt = 'Based on the text above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
-        context = truncated;
+        prompt = '${labelled}Based on the $noun above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
       } else {
         String expanded = customPrompt;
         if (allowedTags != null && allowedTags.isNotEmpty) {
           for (final token in tagTokens) {
-            expanded = expanded.replaceAll(token, allowedTags.join(', '));
+            expanded = expanded.replaceAll(token, tagList(allowedTags));
           }
         }
-        if (expanded.contains('{{transcript}}')) {
-          expanded = expanded.replaceAll('{{transcript}}', truncated);
-          prompt = expanded;
-          context = '';
-        } else {
-          prompt = expanded;
-          context = truncated;
-        }
+        prompt = expanded.contains('{{transcript}}')
+            ? expanded.replaceAll('{{transcript}}', src.text)
+            : '$labelled$expanded';
       }
     } else {
       if (allowedTags != null && allowedTags.isNotEmpty) {
         prompt = allowAiSuggestedTags
-            ? 'Based on the text above, select 0-5 tags that best categorize the content. Prefer tags from this list: [${allowedTags.join(", ")}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]'
-            : 'Based on the text above, select 0-5 tags from this list that best categorize the content: [${allowedTags.join(", ")}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]';
+            ? '${labelled}Based on the $noun above, select 0-5 tags that best categorize the content. Prefer tags from this list: [${allowedTags.join(", ")}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]'
+            : '${labelled}Based on the $noun above, select 0-5 tags from this list that best categorize the content: [${allowedTags.join(", ")}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]';
       } else {
-        prompt = 'Based on the text above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
+        prompt = '${labelled}Based on the $noun above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
       }
-      context = truncated;
     }
 
+    // No separate context: the text is in the prompt, so the plain system
+    // prompt is used (not the chat assistant's "Transcript:" one).
     final result = await _chatService.sendMessage(
       prompt,
-      context,
+      '',
       [],
       model: model,
       keys: keys,
@@ -116,6 +122,7 @@ class TagService {
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
+    String? summary,
   }) async {
     final r = await generateTags(
       transcriptText,
@@ -127,6 +134,7 @@ class TagService {
       allowedTags: allowedTags,
       customPrompt: customPrompt,
       allowAiSuggestedTags: allowAiSuggestedTags,
+      summary: summary,
     );
     return TagSuggestion(tags: r.tags, inputTokens: r.inputTokens, outputTokens: r.outputTokens, billedModel: r.billedModel);
   }
@@ -135,11 +143,29 @@ class TagService {
   /// the user added by hand ("your own tags always stay"). A suggested tag
   /// that already exists as a manual tag is left as manual, not duplicated.
   /// Use this for retag and auto-tag instead of `deleteTagsForRecording`.
-  static Future<void> applyAutoTags(AppDatabase db, String recordingId, List<String> tags) async {
-    await db.deleteAutoTagsForRecording(recordingId);
-    if (tags.isNotEmpty) {
-      await db.insertTagsForRecording(recordingId, tags);
+  ///
+  /// When nothing usable comes back (an empty reply, or only tags the user
+  /// already added by hand) the recording keeps the tags it has, unless
+  /// [clearWhenNone] (auto-tag after a new transcript, whose old AI tags
+  /// came from the old text). Returns how many AI tags were added and removed.
+  static Future<({int added, int removed})> applyAutoTags(
+    AppDatabase db,
+    String recordingId,
+    List<String> tags, {
+    bool clearWhenNone = false,
+  }) async {
+    final existing = await db.getTagsForRecording(recordingId);
+    final manual = {for (final t in existing) if (!t.isAutoGenerated) t.tag};
+    final fresh = tags.where((t) => !manual.contains(t)).toSet();
+    if (fresh.isEmpty && !clearWhenNone) return (added: 0, removed: 0);
+    final stale = existing.where((t) => t.isAutoGenerated && !fresh.contains(t.tag)).toList();
+    for (final t in stale) {
+      await db.deleteTag(t.id);
     }
+    final oldAuto = {for (final t in existing) if (t.isAutoGenerated) t.tag};
+    final added = fresh.difference(oldAuto);
+    if (added.isNotEmpty) await db.insertTagsForRecording(recordingId, added.toList());
+    return (added: added.length, removed: stale.length);
   }
 
   /// Parses the model's JSON array of tags. When [allowedTags] is given only

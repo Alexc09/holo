@@ -9,22 +9,26 @@ import '../../../core/widgets/holo_icon.dart';
 
 /// Pull down at the top of Home's list to open search (D17).
 ///
-/// Only a real finger drag counts: the drag must START with the list resting
-/// at its top (not mid-bounce), and search opens when that finger is lifted
-/// [threshold] dp or more past the top. Overscroll from a fling or any other
-/// momentum never shows the cue and never opens search. Feed it the list's
-/// scroll notifications with [onNotification].
+/// Only a real finger drag counts: the drag must START at the list's top,
+/// either resting there or still springing back from an earlier pull (the
+/// finger catches the list and keeps pulling; a quick retry must work), and
+/// search opens when that finger is lifted [threshold] dp or more past the
+/// top. A drag that starts down the list never counts, and overscroll from a
+/// fling or any other momentum never shows the cue or opens search. Feed it
+/// the list's scroll notifications with [onNotification].
 class PullToSearch {
   PullToSearch({required this.canStart, required this.onOpen});
 
   /// How far the list must be pulled past its top (list travel, not finger
-  /// travel: Bouncing physics damps it, so this is ~170 dp of finger travel).
-  static const double threshold = 80;
+  /// travel: Bouncing physics damps it, so this is ~130 dp of finger travel,
+  /// about Android's pull-to-refresh). 80 needed ~170-200 dp, which slow,
+  /// deliberate pulls often fell short of (user report 2026-11-10).
+  static const double threshold = 64;
 
   /// Back under this disarms, so a finger resting on the line can't buzz.
   static const double _disarmAt = threshold - 6;
 
-  /// Whether a pull may start now (rows exist, not searching or selecting).
+  /// Whether a pull may start now (not searching or selecting).
   final bool Function() canStart;
   final VoidCallback onOpen;
 
@@ -43,9 +47,10 @@ class PullToSearch {
     final m = n.metrics;
     final pulled = math.max(0.0, m.minScrollExtent - m.pixels);
     if (n is ScrollStartNotification) {
-      // A drag (dragDetails) from the resting top. Ballistic, programmatic
-      // and mid-bounce starts don't count.
-      final atTop = (m.pixels - m.minScrollExtent).abs() <= 0.5;
+      // A drag (dragDetails) from the top: resting there, or caught while
+      // springing back above it. Ballistic and programmatic starts, and drags
+      // that start down the list, don't count.
+      final atTop = m.pixels <= m.minScrollExtent + 0.5;
       _dragging = n.dragDetails != null && atTop && canStart();
       if (_dragging) _following = true;
       if (!_following) _reset();

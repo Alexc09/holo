@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/core/widgets/creature.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/core/widgets/creature.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/settings/providers/custom_models_provider.dart';
 
 import 'c3_helpers.dart';
 

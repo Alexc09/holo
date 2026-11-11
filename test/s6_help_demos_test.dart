@@ -15,13 +15,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/tutorial/demos/demo_kit.dart';
-import 'package:vesper/features/tutorial/screens/tutorial_screen.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/tutorial/demos/demo_kit.dart';
+import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
 
 import 'screens/harness.dart' show loadAppFonts;
 

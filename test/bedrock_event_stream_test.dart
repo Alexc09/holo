@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/bedrock_client.dart';
+import 'package:holo/core/api/bedrock_client.dart';
 
 Uint8List _u32(int value) => Uint8List(4)..buffer.asByteData().setUint32(0, value);
 Uint8List _u16(int value) => Uint8List(2)..buffer.asByteData().setUint16(0, value);

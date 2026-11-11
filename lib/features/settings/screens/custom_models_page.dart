@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/openrouter_client.dart';
+import '../../../core/config/api_provider.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/router/holo_routes.dart';
@@ -14,6 +16,7 @@ import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../chat/services/chat_service.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/custom_model_tray.dart';
@@ -55,6 +58,12 @@ class CustomModelsPage extends ConsumerWidget {
       origin: origin,
       customIds: {for (final m in custom) m.id},
       builtInIds: {for (final m in AppConstants.availableModels) m.id},
+      check: (m) async => ChatService().checkModel(
+        m.id,
+        ApiProvider.fromId(m.provider) ?? ApiProvider.bedrock,
+        await loadProviderKeys(),
+      ),
+      lookupPrices: OpenRouterClient(apiKey: '').fetchModelPricing,
     );
     if (result == null) return;
     final models = ref.read(customModelsProvider.notifier);
@@ -113,7 +122,8 @@ class CustomModelsPage extends ConsumerWidget {
       children: [
         // The panel sits right under the text.
         const SheetSub(
-          'Add any Bedrock or OpenRouter model by its ID. holo uses the prices to estimate and track costs.',
+          'Add any Bedrock or OpenRouter model by its ID. holo uses the prices to estimate and track costs.\n'
+          'Custom models can be used for summaries, chat and tags, not for transcription.',
           bottom: 0,
         ),
         SettingsPanel(

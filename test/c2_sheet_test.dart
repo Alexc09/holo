@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart' show HoloRadius;
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPanelSurface;
-import 'package:vesper/core/widgets/holo_screen_background.dart';
-import 'package:vesper/core/widgets/spring_sheet.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart' show HoloRadius;
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPanelSurface;
+import 'package:holo/core/widgets/holo_screen_background.dart';
+import 'package:holo/core/widgets/spring_sheet.dart';
 
 const _screen = Size(400, 800);
 

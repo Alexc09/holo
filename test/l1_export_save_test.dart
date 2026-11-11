@@ -6,10 +6,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/transcription/services/export_saver.dart';
-import 'package:vesper/features/transcription/services/export_service.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/transcription/services/export_saver.dart';
+import 'package:holo/features/transcription/services/export_service.dart';
 
 TranscriptSegment seg(int i, String speaker, String text) => TranscriptSegment(
       id: i,

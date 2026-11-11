@@ -12,20 +12,20 @@ import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
-import 'package:vesper/core/config/pref_keys.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/services/key_verifier.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart' show HoloSpace;
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/motion/motion.dart' show PressScale;
-import 'package:vesper/core/widgets/creature.dart' show Creature;
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/features/onboarding/providers/onboarding_provider.dart';
-import 'package:vesper/features/onboarding/screens/onboarding_screen.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
+import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart' show HoloSpace;
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/motion/motion.dart' show PressScale;
+import 'package:holo/core/widgets/creature.dart' show Creature;
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
+import 'package:holo/features/onboarding/screens/onboarding_screen.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 
 import 'screens/harness.dart' show loadAppFonts;
 
@@ -187,6 +187,37 @@ void main() {
         OnboardingStep.dataUse,
         OnboardingStep.intro,
       ]);
+    });
+
+    // next(from:) only moves from the step (and key page) it names, so a late
+    // Continue from a page that already left can't skip the next one.
+    test('a stale next(from:) for an earlier step or key page is ignored', () async {
+      final h = _Harness();
+      await h.n.init(replay: false);
+      h.n.next(from: OnboardingStep.intro);
+      await h.n.agree();
+      h.n.pickVoice(ApiProvider.meta);
+      h.n.pickText(ApiProvider.bedrock);
+      h.n.next(from: OnboardingStep.intro);
+      expect(h.s.step, OnboardingStep.ai);
+      h.n.next(from: OnboardingStep.ai);
+      expect((h.s.step, h.s.keyIndex), (OnboardingStep.key, 0));
+      h.n.next(from: OnboardingStep.ai);
+      expect((h.s.step, h.s.keyIndex), (OnboardingStep.key, 0));
+      h.n.next(from: OnboardingStep.key, keyIndex: 0);
+      expect((h.s.step, h.s.keyIndex), (OnboardingStep.key, 1));
+      h.n.next(from: OnboardingStep.key, keyIndex: 0);
+      expect((h.s.step, h.s.keyIndex), (OnboardingStep.key, 1));
+      h.n.next(from: OnboardingStep.key, keyIndex: 1);
+      expect(h.s.step, OnboardingStep.mic);
+      h.n.next(from: OnboardingStep.key, keyIndex: 1);
+      expect(h.s.step, OnboardingStep.mic);
+      h.n.next(from: OnboardingStep.mic);
+      expect(h.s.step, OnboardingStep.notif);
+      h.n.next(from: OnboardingStep.mic);
+      expect(h.s.step, OnboardingStep.notif);
+      h.n.next(from: OnboardingStep.notif);
+      expect(h.s.step, OnboardingStep.done);
     });
 
     test('Meta + Bedrock asks for two keys, in order, and Back walks them back', () async {
@@ -911,6 +942,69 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       h.container.dispose();
     });
+
+    // QA core #9: after "Don't allow" twice Android won't ask again, so the
+    // step must not promise a prompt; it points to Settings instead.
+    testWidgets('permanently denied microphone: no "Android will ask", says to turn it on in Settings', (tester) async {
+      final h = _Harness();
+      h.perms.mic = PermissionStatus.permanentlyDenied;
+      await pumpIntro(tester, h, const Size(412, 915), 1);
+      h.n.next();
+      await tester.runAsync(h.n.decline);
+      h.n.continueWithoutAi();
+      await tester.runAsync(_flush);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(h.s.mic.permanentlyDenied, isTrue);
+      expect(find.textContaining('Android will ask'), findsNothing);
+      expect(find.textContaining('Turn it on in Settings › Apps › holo › Permissions.'), findsOneWidget);
+      expect(find.text('Open Android settings'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      h.container.dispose();
+    });
+
+    // Phone bug (2026-11-10): a grant schedules the 720 ms auto-advance and
+    // shows Continue, whose "•••" beat runs next() 300 ms after the tap. A tap
+    // 420–720 ms after the grant used to land after the auto-advance and move
+    // a second step, so Notifications flashed past straight to Done.
+    for (final mic in [true, false]) {
+      testWidgets('${mic ? 'mic' : 'notifications'} grant: a late Continue after the auto-advance moves only one step',
+          (tester) async {
+        final h = _Harness();
+        await pumpIntro(tester, h, const Size(412, 915), 1);
+        h.n.next();
+        await tester.runAsync(h.n.decline);
+        h.n.continueWithoutAi();
+        if (!mic) h.n.next();
+        await tester.runAsync(_flush);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final from = mic ? OnboardingStep.mic : OnboardingStep.notif;
+        final to = mic ? OnboardingStep.notif : OnboardingStep.done;
+        expect(h.s.step, from);
+
+        await tester.tap(find.text(mic ? 'Allow microphone' : 'Allow notifications'));
+        await tester.pump();
+        expect(find.text('Continue'), findsOneWidget, reason: 'granted: Continue shows');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Continue')); // beat → next() at ~800 ms
+        await tester.pump(const Duration(milliseconds: 250)); // auto-advance at 720 ms
+        expect(h.s.step, to);
+        await tester.pump(const Duration(milliseconds: 100)); // the late Continue lands
+        expect(h.s.step, to);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(h.s.step, to);
+        expect(find.text(mic ? 'Know when it’s ready' : 'You’re all set'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+        h.container.dispose();
+      });
+    }
 
     // Q1 #20: every provider row has its own glyph (all default models are the
     // cheapest tier, so their creatures were identical); no creatures, no logos.

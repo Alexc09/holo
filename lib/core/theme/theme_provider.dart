@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:vesper/core/config/pref_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/splash_theme.dart';
 import 'holo_tokens.dart';

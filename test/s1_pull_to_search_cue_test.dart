@@ -4,13 +4,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/features/home/widgets/home_greeting.dart';
-import 'package:vesper/features/home/widgets/home_top_bar.dart' show HomeSearchBar;
-import 'package:vesper/features/home/widgets/pull_search_cue.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/features/home/widgets/home_greeting.dart';
+import 'package:holo/features/home/widgets/home_top_bar.dart' show HomeSearchBar;
+import 'package:holo/features/home/widgets/pull_search_cue.dart';
+import 'package:holo/features/home/widgets/recording_list_tile.dart';
 
 import 'screens/harness.dart';
 
@@ -206,6 +207,93 @@ void main() {
       await g.up();
       await springBack(tester);
       expect(find.byType(HomeSearchBar), findsNothing);
+    });
+  });
+
+  // User report (2026-11-10): "sometimes when I drag down (maybe slower) the
+  // search doesn't show". Causes: the line sat ~170-200 dp of finger travel
+  // away (a slow, deliberate pull often stopped short), and the quick retry
+  // after a short pull was ignored outright while the list sprang back
+  // (~640 ms), because a pull had to start with the list exactly at rest.
+
+  /// A finger drag from [from], [travel] dp straight down in [step] dp moves
+  /// every [dtMs] ms, then lifted. True when search opened.
+  Future<bool> dragDown(WidgetTester tester, ScreenHarness h, Offset from,
+      {double travel = 170, double step = 2, int dtMs = 16}) async {
+    final g = await tester.startGesture(from);
+    for (var moved = 0.0; moved < travel; moved += step) {
+      await g.moveBy(Offset(0, step));
+      await tester.pump(Duration(milliseconds: dtMs));
+    }
+    await g.up();
+    await h.settle(600);
+    return find.byType(HomeSearchBar).evaluate().isNotEmpty;
+  }
+
+  Offset firstRow(WidgetTester tester) => tester.getCenter(find.byType(RecordingListTile).first);
+
+  for (final scenario in ['first', 'week', 'many']) {
+    testWidgets('$scenario list: a slow drag (60 dp/s) from a row, ~170 dp, opens search', (tester) async {
+      await run(tester, () async {
+        final h = await pumpHome(tester, scenario: scenario);
+        expect(await dragDown(tester, h, firstRow(tester), step: 1), isTrue);
+      });
+    });
+  }
+
+  testWidgets('short list: a fast flick from the top that pulls past the line opens search', (tester) async {
+    await run(tester, () async {
+      final h = await pumpHome(tester, scenario: 'first');
+      await tester.timedDragFrom(firstRow(tester), const Offset(0, 220), const Duration(milliseconds: 120));
+      await h.settle(600);
+      expect(find.byType(HomeSearchBar), findsOneWidget);
+    });
+  });
+
+  testWidgets('long list: a fast flick from the top that pulls past the line opens search', (tester) async {
+    await run(tester, () async {
+      final h = await pumpHome(tester, scenario: 'many');
+      await tester.timedDragFrom(tester.getCenter(find.byType(HomeGreeting)), const Offset(0, 220),
+          const Duration(milliseconds: 120));
+      await h.settle(600);
+      expect(find.byType(HomeSearchBar), findsOneWidget);
+    });
+  });
+
+  testWidgets('a short slow drag under the line springs back and opens nothing', (tester) async {
+    await run(tester, () async {
+      final h = await pumpHome(tester, scenario: 'week');
+      expect(await dragDown(tester, h, firstRow(tester), travel: 90), isFalse);
+      expect(pulled(tester), lessThan(1), reason: 'back at the top (the spring rests within 1/dpr)');
+    });
+  });
+
+  testWidgets('a quick retry while the list still springs back from a short pull opens search', (tester) async {
+    await run(tester, () async {
+      final h = await pumpHome(tester, scenario: 'week');
+      final g = await touch(tester);
+      await pullTo(tester, g, PullToSearch.threshold - 24);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(pulled(tester), greaterThan(5), reason: 'still springing back when the finger lands again');
+      final g2 = await touch(tester);
+      await pullTo(tester, g2, PullToSearch.threshold + 8);
+      expect(find.text('Release to search'), findsOneWidget);
+      await g2.up();
+      await h.settle(600);
+      expect(find.byType(HomeSearchBar), findsOneWidget);
+    });
+  });
+
+  testWidgets('no recordings: pulling down opens search too (the top bar offers it)', (tester) async {
+    await run(tester, () async {
+      final h = await pumpHome(tester, scenario: 'empty');
+      final g = await touch(tester);
+      await pullTo(tester, g, PullToSearch.threshold + 8);
+      expect(find.text('Release to search'), findsOneWidget);
+      await g.up();
+      await h.settle(600);
+      expect(find.byType(HomeSearchBar), findsOneWidget);
     });
   });
 

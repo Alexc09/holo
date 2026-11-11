@@ -2,11 +2,11 @@
 // chat sources "0:04 · B"). Unnamed speakers reach the model as "Speaker B",
 // and the model is told not to name them.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/utils/transcript_context.dart';
-import 'package:vesper/features/chat/services/chat_service.dart';
-import 'package:vesper/features/settings/providers/settings_provider.dart';
-import 'package:vesper/features/transcription/services/summary_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/utils/transcript_context.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/summary_service.dart';
 
 TranscriptSegment seg(int id, String speakerId, String label, String text, {int startMs = 0}) => TranscriptSegment(
       id: id,

@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/config/api_config.dart';
-import 'package:vesper/core/services/key_health.dart';
-import 'package:vesper/core/utils/constants.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/utils/constants.dart';
 
 class OpenAIException implements Exception {
   final int? statusCode;
@@ -63,7 +64,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         () => Dio(BaseOptions(
           baseUrl: baseUrl,
           headers: {
-            'Authorization': 'Bearer $apiKey',
+            // No key = a public endpoint only (OpenRouter's model list).
+            if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
             ...headers,
           },
           connectTimeout: ApiConfig.openAiConnectTimeout,
@@ -189,10 +191,12 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
+    int? maxTokens,
   }) async {
     final body = <String, dynamic>{
       'model': model,
       'messages': buildMessages(messages, systemPrompt: systemPrompt),
+      'max_tokens': ?maxTokens,
     };
 
     // Retries transient failures (timeouts, dropped connections, 408/429/5xx)
@@ -254,7 +258,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         ),
       );
     } on DioException catch (e) {
-      throw _handleDioError(e);
+      throw await _handleDioErrorAsync(e);
     }
     unawaited(KeyHealth.reportSuccess(provider));
 
@@ -322,6 +326,26 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       statusCode: code,
       isRetryable: code == 408 || code == 429 || (code != null && code >= 500),
     );
+  }
+
+  /// [_handleDioError] for the streaming path, where the error body arrives
+  /// as an unread [ResponseBody]: drained first, so the service's own text
+  /// ("x is not a valid model ID") isn't replaced by Dio's generic sentence
+  /// (as `BedrockClient` does). Never throws.
+  Future<OpenAIException> _handleDioErrorAsync(DioException e) async {
+    final response = e.response;
+    final data = response?.data;
+    if (response != null && data is ResponseBody) {
+      Object? decoded;
+      try {
+        final bytes = await data.stream
+            .fold<BytesBuilder>(BytesBuilder(copy: false), (b, chunk) => b..add(chunk))
+            .timeout(const Duration(seconds: 3));
+        decoded = jsonDecode(utf8.decode(bytes.takeBytes(), allowMalformed: true));
+      } catch (_) {}
+      response.data = decoded is Map<String, dynamic> ? decoded : null;
+    }
+    return _handleDioError(e);
   }
 
   OpenAIException _handleDioError(DioException e) {

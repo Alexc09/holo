@@ -94,7 +94,9 @@ Future<void> openRecorderSheet(BuildContext context, {BuildContext? origin, Stri
 
 /// Starts a new recording titled with [recorderDefaultTitle] into [folder]
 /// (else Default). On failure shows "Couldn’t start recording" and returns
-/// false. Never call it with a recording running.
+/// false: the sub-line says the microphone permission is off when it is
+/// (checked at the moment of failure), else the busy-microphone hint or the
+/// error. Never call it with a recording running.
 Future<bool> startRecorderRecording(
   ProviderContainer container,
   GlassToasts toasts, {
@@ -115,10 +117,25 @@ Future<bool> startRecorderRecording(
     toasts.show(
       'Couldn’t start recording',
       kind: ToastKind.error,
-      sub: error == null ? 'The microphone may be in use by another app.' : '$error',
+      sub: await _micPermissionOff()
+          ? micPermissionOffHint
+          : (error == null ? 'The microphone may be in use by another app.' : '$error'),
     );
   }
   return false;
+}
+
+/// The start-failure sub-line when RECORD_AUDIO isn't granted.
+const micPermissionOffHint = 'Microphone permission is off. Turn it on in Settings › Apps › holo › Permissions.';
+
+/// True when the microphone permission is not granted right now. A failed
+/// check counts as granted, so the toast falls back to the usual text.
+Future<bool> _micPermissionOff() async {
+  try {
+    return !(await Permission.microphone.status).isGranted;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Microphone permission + free space, before a new recording. Shows the

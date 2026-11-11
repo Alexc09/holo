@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../features/transcription/services/placeholder_examples.dart';
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
 import 'holo_icon.dart';
+import 'rich_select.dart' show GlassBubble, HoldBubbleLayout, HoldRecognizer;
 
 /// `{x}` (what the editor shows) ⇄ `{{x}}` (what v1 stores and the AI
 /// services fill in). Only the given placeholder names are converted, so any
@@ -431,6 +433,8 @@ class _Chips extends StatelessWidget {
     final h = context.holo;
     final type = h.textStyles;
     final names = [for (final n in this.names) if (!PromptPlaceholders.legacy.contains(n)) n];
+    // Only the tagging prompt has {allowed_tags}; its {transcript} is plain text.
+    final tagging = this.names.contains('allowed_tags');
     // Inside the field's tap region: tapping a chip keeps the caret and keyboard.
     return TextFieldTapRegion(
       child: Semantics(
@@ -447,31 +451,35 @@ class _Chips extends StatelessWidget {
                 Semantics(
                   button: true,
                   label: 'Insert $n',
+                  hint: PlaceholderExamples.of(n, tagging: tagging)?.description,
                   onTap: () => onInsert(n),
                   child: ExcludeSemantics(
-                    child: PressScale(
-                      scale: 0.95,
-                      child: GestureDetector(
-                        key: ValueKey('prompt-chip-$n'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onInsert(n),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(n == names.first ? 0 : 4, 4, n == names.last ? 0 : 4, 4),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 36),
-                            padding: const EdgeInsets.fromLTRB(10, 0, 12, 0),
-                            decoration: BoxDecoration(
-                              color: h.raised,
-                              borderRadius: BorderRadius.circular(HoloRadius.pill),
-                              border: Border.all(color: h.line),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                HoloIcon(HoloIcons.plus, size: 16, color: h.accentText),
-                                const SizedBox(width: 6),
-                                Text('{$n}', style: type.caption.copyWith(color: h.accentText, fontWeight: FontWeight.w600)),
-                              ],
+                    child: _HoldExample(
+                      example: PlaceholderExamples.of(n, tagging: tagging),
+                      child: PressScale(
+                        scale: 0.95,
+                        child: GestureDetector(
+                          key: ValueKey('prompt-chip-$n'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onInsert(n),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(n == names.first ? 0 : 4, 4, n == names.last ? 0 : 4, 4),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 36),
+                              padding: const EdgeInsets.fromLTRB(10, 0, 12, 0),
+                              decoration: BoxDecoration(
+                                color: h.raised,
+                                borderRadius: BorderRadius.circular(HoloRadius.pill),
+                                border: Border.all(color: h.line),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  HoloIcon(HoloIcons.plus, size: 16, color: h.accentText),
+                                  const SizedBox(width: 6),
+                                  Text('{$n}', style: type.caption.copyWith(color: h.accentText, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -480,6 +488,173 @@ class _Chips extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Press and hold a chip (450 ms; moving > 10 dp first cancels, so the row
+/// still scrolls) for a glass bubble showing what the placeholder becomes:
+/// `{name}`, one plain line, and the example in monospace (each line ≤ 2
+/// rows, at most 4 lines then "…"). Light haptic on show; release hides it.
+/// The hold wins the gesture arena, so it never inserts; a tap still does.
+class _HoldExample extends StatefulWidget {
+  const _HoldExample({required this.example, required this.child});
+
+  final PlaceholderExample? example;
+  final Widget child;
+
+  @override
+  State<_HoldExample> createState() => _HoldExampleState();
+}
+
+class _HoldExampleState extends State<_HoldExample> with SingleTickerProviderStateMixin {
+  final OverlayPortalController _portal = OverlayPortalController(debugLabel: 'Placeholder example');
+  late final AnimationController _ctl;
+  late final CurvedAnimation _anim;
+  Rect? _rect;
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Same timing as the price bubble: in 160 ms (fade + rise 4), out 120.
+    _ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), reverseDuration: const Duration(milliseconds: 120))
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.dismissed && !_on && _portal.isShowing) _portal.hide();
+      });
+    _anim = CurvedAnimation(parent: _ctl, curve: HoloMotion.out, reverseCurve: HoloMotion.out.flipped);
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _show() {
+    final chip = context.findRenderObject();
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (chip is! RenderBox || !chip.hasSize || overlay is! RenderBox) return;
+    setState(() {
+      _on = true;
+      _rect = MatrixUtils.transformRect(chip.getTransformTo(overlay), Offset.zero & chip.size);
+    });
+    _portal.show();
+    _ctl.forward(from: 0);
+    HoloHaptics.light();
+  }
+
+  void _hide() {
+    if (!_on) return;
+    setState(() => _on = false);
+    _ctl.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ex = widget.example;
+    if (ex == null) return widget.child;
+    return RawGestureDetector(
+      gestures: {
+        HoldRecognizer: GestureRecognizerFactoryWithHandlers<HoldRecognizer>(
+          () => HoldRecognizer(debugOwner: this),
+          (r) => r
+            ..onHold = _show
+            ..onRelease = _hide,
+        ),
+      },
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) {
+          final rect = _rect;
+          if (rect == null) return const SizedBox.shrink();
+          final mq = MediaQuery.of(context);
+          final top = mq.padding.top + 4;
+          return IgnorePointer(
+            child: ExcludeSemantics(
+              // The chip's semantics hint carries the description.
+              child: LayoutBuilder(builder: (context, c) {
+                // Never taller than the roomier side (above the chip, or
+                // below it down to the keyboard), so big text still fits.
+                final above = rect.top - 8 - top;
+                final below = c.maxHeight - math.max(mq.padding.bottom, mq.viewInsets.bottom) - 4 - rect.bottom - 8;
+                return CustomSingleChildLayout(
+                  delegate: HoldBubbleLayout(row: rect, top: top, t: _anim, rise: context.reduceMotion ? 0 : 4),
+                  child: FadeTransition(
+                    opacity: _anim,
+                    child: PlaceholderExampleBubble(example: ex, maxHeight: math.max(120, math.max(above, below))),
+                  ),
+                );
+              }),
+            ),
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The hold bubble's content (public for tests): bold `{name}`, the plain
+/// description, then the example in monospace on a faint inset, cut off at
+/// [maxHeight] (large text).
+class PlaceholderExampleBubble extends StatelessWidget {
+  const PlaceholderExampleBubble({super.key, required this.example, this.maxHeight = double.infinity});
+
+  final PlaceholderExample example;
+  final double maxHeight;
+
+  static const int maxLines = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final type = h.textStyles;
+    final mono = type.caption.copyWith(fontFamily: 'monospace', fontWeight: FontWeight.w400, color: h.text, height: 1.4);
+    final lines = example.example.split('\n');
+    final shown = lines.length > maxLines ? lines.sublist(0, maxLines) : lines;
+    return Material(
+      type: MaterialType.transparency,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
+        child: GlassBubble(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('{${example.name}}', style: type.secondary.copyWith(fontWeight: FontWeight.w600, color: h.accentText, height: 1.4)),
+                const SizedBox(height: 2),
+                Text(example.description, style: type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.4)),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: h.text.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(10)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      // Clips instead of overflowing when the bubble is
+                      // capped; nothing scrolls, the finger is down.
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final l in shown) Text(l, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono),
+                            if (lines.length > maxLines) Text('…', style: mono.copyWith(color: h.textSubtle)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

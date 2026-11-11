@@ -1,6 +1,6 @@
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:vesper/core/services/background_work_keeper.dart';
-import 'package:vesper/core/utils/duration_formatter.dart';
+import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/utils/duration_formatter.dart';
 
 const String kRecordingToggleAction = 'rec_toggle';
 const String kRecordingStopAction = 'rec_stop';
@@ -37,7 +37,7 @@ class _RecordingTaskHandler extends TaskHandler {
 void initRecordingForegroundTask() {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
-      channelId: 'vesper_recording',
+      channelId: 'holo_recording',
       channelName: 'Recording',
       channelDescription: 'Shown while holo is recording audio.',
       onlyAlertOnce: true,
@@ -66,7 +66,12 @@ String _notificationText(Duration elapsed, bool paused) {
   return paused ? 'Paused  $timer' : timer;
 }
 
-Future<void> startRecordingNotification() async {
+/// Starts the microphone foreground service. Returns true only once Android
+/// has accepted it (the plugin waits until `startForeground` succeeded). On
+/// false nothing may record: Android refuses a microphone service started
+/// from the background, and a recorder running without it is silent to the
+/// user and gets frozen with the app.
+Future<bool> startRecordingNotification() async {
   if (await FlutterForegroundTask.checkNotificationPermission() !=
       NotificationPermission.granted) {
     await FlutterForegroundTask.requestNotificationPermission();
@@ -81,7 +86,7 @@ Future<void> startRecordingNotification() async {
   if (await FlutterForegroundTask.isRunningService) {
     await FlutterForegroundTask.stopService();
   }
-  await FlutterForegroundTask.startService(
+  final result = await FlutterForegroundTask.startService(
     serviceId: 4521,
     serviceTypes: [ForegroundServiceTypes.microphone],
     notificationTitle: 'Taking notes...',
@@ -91,6 +96,10 @@ Future<void> startRecordingNotification() async {
     notificationInitialRoute: '/record',
     callback: recordingTaskCallback,
   );
+  if (result is ServiceRequestSuccess) return true;
+  // Give the service back to any background jobs (or stop it).
+  await BackgroundWorkKeeper.setRecordingActive(false);
+  return false;
 }
 
 Future<void> updateRecordingNotification({

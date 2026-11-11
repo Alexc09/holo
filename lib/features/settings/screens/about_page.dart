@@ -12,12 +12,42 @@ import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
+import '../../transcription/services/background_transcription_manager.dart';
+import '../providers/settings_provider.dart';
 import '../widgets/data_use_disclosure.dart';
 import '../widgets/privacy_policy.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
 final _packageInfoProvider = FutureProvider<PackageInfo>((ref) => PackageInfo.fromPlatform());
+
+/// On: the same disclosure as onboarding (Decline / Agree & continue).
+/// Off: [withdrawDataUse].
+Future<void> _setDataUse(BuildContext context, WidgetRef ref, bool on) async {
+  if (on) {
+    await showDataUseDisclosure(context, agreeLabel: 'Agree & continue');
+  } else {
+    await withdrawDataUse(ref.read);
+  }
+  ref.invalidate(dataUseConsentProvider);
+}
+
+/// Consent withdrawn at once: waiting transcriptions leave the line and
+/// Auto-transcribe turns off, so nothing more is sent.
+Future<void> withdrawDataUse(T Function<T>(ProviderListenable<T> provider) read) async {
+  await withdrawDataUseConsent();
+  await read(backgroundTranscriptionProvider.notifier).cancelAllQueued();
+  final s = read(settingsProvider).valueOrNull;
+  if (s != null && s.autoTranscribe) await read(settingsProvider.notifier).toggleAutoTranscribe();
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "11 Nov 2026", as onboarding's "You agreed on …".
+String _date(DateTime d) {
+  final l = d.toLocal();
+  return '${l.day} ${_months[l.month - 1]} ${l.year}';
+}
 
 const ffmpegNotice = 'Includes FFmpeg (https://ffmpeg.org), used under the LGPL-3.0, '
     'linked as separate shared libraries and not modified by holo. '
@@ -32,6 +62,7 @@ class AboutPage extends ConsumerWidget {
     final info = ref.watch(_packageInfoProvider).valueOrNull;
     final version = info?.version ?? '…';
     final build = info?.buildNumber ?? '…';
+    final agreedAt = ref.watch(dataUseConsentProvider).valueOrNull;
 
     return SettingsSubPageScaffold(
       page: SettingsPage.about,
@@ -74,6 +105,14 @@ class AboutPage extends ConsumerWidget {
               label: 'How holo uses your data',
               help: 'What gets sent where, and when',
               onTap: () => showDataUseDisclosure(context),
+            ),
+            SwitchRow(
+              label: 'Send data to AI providers',
+              help: agreedAt == null
+                  ? 'Recording still works. Transcripts, summaries and chat stay off.'
+                  : 'You agreed on ${_date(agreedAt)}. Turn off to stop sending anything.',
+              value: agreedAt != null,
+              onChanged: (on) => _setDataUse(context, ref, on),
             ),
             SettingsRow(
               icon: HoloIcons.lock,

@@ -39,8 +39,8 @@ abstract class ExportFolderPlatform {
 }
 
 class MethodChannelExportFolderPlatform implements ExportFolderPlatform {
-  // Same channel MainActivity already serves (wire name stays "vesper").
-  static const _channel = MethodChannel('vesper/hotkey');
+  // Same channel MainActivity already serves.
+  static const _channel = MethodChannel('holo/hotkey');
 
   @override
   Future<ExportFolder?> pick({String? initialUri}) async {

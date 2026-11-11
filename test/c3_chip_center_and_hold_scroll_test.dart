@@ -7,10 +7,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart' show HoloSpace;
-import 'package:vesper/core/utils/constants.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/features/chat/widgets/chat_empty_state.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart' show HoloSpace;
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/chat/widgets/chat_empty_state.dart';
 
 import 'c3_helpers.dart';
 import 'screens/harness.dart' show loadAppFonts;

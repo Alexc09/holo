@@ -12,8 +12,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
 
 final _dir = Platform.environment['HOLO_SPK_DIR'] ??
     '${Directory.systemTemp.path}/holo-spkexp2';

@@ -1,5 +1,5 @@
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/database/app_database.dart' show TranscriptSegment;
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/database/app_database.dart' show TranscriptSegment;
 
 import 'speaker_linker.dart';
 

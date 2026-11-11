@@ -2,14 +2,14 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
-import 'package:vesper/features/transcription/services/speaker_match_service.dart';
-import 'package:vesper/features/transcription/widgets/match_speakers_tray.dart';
-import 'package:vesper/features/transcription/widgets/recording_trays.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
+import 'package:holo/features/transcription/services/speaker_match_service.dart';
+import 'package:holo/features/transcription/widgets/match_speakers_tray.dart';
+import 'package:holo/features/transcription/widgets/recording_trays.dart';
 
 const tid = 't1';
 
@@ -179,7 +179,7 @@ void main() {
       expect(find.text('“line 0”'), findsOneWidget);
       expect(find.text('After · Ann · 0:30'), findsOneWidget);
       expect(find.text('“line 2”'), findsOneWidget);
-      expect(find.text('Is C the same person as …?'), findsOneWidget);
+      expect(find.text('Is Speaker C the same person as …?'), findsOneWidget);
       expect(find.bySemanticsLabel('Same person as Ann'), findsOneWidget);
       expect(find.bySemanticsLabel('Same person as Ben'), findsOneWidget);
       expect(find.text('Keep separate'), findsOneWidget);
@@ -203,13 +203,13 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Same person as Ann'));
       await tester.pumpAndSettle();
       expect(await ids(db), ['A', 'B', 'A', 'B', 'A']);
-      expect(toasts, ['C merged into Ann']);
-      expect(find.text('Is C the same person as …?'), findsNothing);
+      expect(toasts, ['Speaker C merged into Ann']); // an unnamed speaker reads as in the app (QA core #10)
+      expect(find.text('Is Speaker C the same person as …?'), findsNothing);
       await lastUndo!();
       await tester.pumpAndSettle();
       expect(await ids(db), ['A', 'B', 'A', 'B', 'C']);
       expect(changes.last.unlinked, ['C']);
-      expect(find.text('Is C the same person as …?'), findsOneWidget);
+      expect(find.text('Is Speaker C the same person as …?'), findsOneWidget);
     });
 
     testWidgets('▶ next to a line plays that line (capped), tap again stops; answers are equal buttons', (tester) async {

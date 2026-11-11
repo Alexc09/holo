@@ -8,12 +8,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/transcription/services/speaker_linker.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/transcription/services/speaker_linker.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 import 'fixtures.dart' show demoAudioDir;
 import 'harness.dart';

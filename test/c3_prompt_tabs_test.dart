@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/widgets/prompt_editor.dart';
-import 'package:vesper/core/widgets/quiet_tabs.dart';
+import 'package:holo/core/widgets/prompt_editor.dart';
+import 'package:holo/core/widgets/quiet_tabs.dart';
 
 import 'c3_helpers.dart';
 

@@ -10,23 +10,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/services/device_storage.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/glass_toasts.dart';
-import 'package:vesper/features/home/widgets/record_dock.dart';
-import 'package:vesper/features/home/providers/recordings_provider.dart';
-import 'package:vesper/features/recording/providers/recorder_sheet_provider.dart';
-import 'package:vesper/features/recording/screens/open_recorder.dart';
-import 'package:vesper/features/recording/screens/recording_screen.dart';
-import 'package:vesper/features/recording/services/audio_recorder_service.dart';
-import 'package:vesper/features/recording/services/headless_recording_controller.dart';
-import 'package:vesper/features/recording/widgets/recorder_ghost.dart';
-import 'package:vesper/features/recording/widgets/recorder_header.dart';
-import 'package:vesper/features/recording/widgets/recorder_title_field.dart';
-import 'package:vesper/features/widgets/services/widget_data_service.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/home/widgets/record_dock.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/recording/providers/recorder_sheet_provider.dart';
+import 'package:holo/features/recording/screens/open_recorder.dart';
+import 'package:holo/features/recording/screens/recording_screen.dart';
+import 'package:holo/features/recording/services/audio_recorder_service.dart';
+import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/recording/widgets/recorder_ghost.dart';
+import 'package:holo/features/recording/widgets/recorder_header.dart';
+import 'package:holo/features/recording/widgets/recorder_title_field.dart';
+import 'package:holo/features/widgets/services/widget_data_service.dart';
 
 class _FakeRecorder extends HeadlessRecordingController {
   _FakeRecorder(AppDatabase db) : super(AudioRecorderService(), db, WidgetDataService(db));
@@ -78,11 +78,13 @@ void main() {
   var permissionRequests = 0;
 
   /// [permission]: what the system prompt answers (permission_handler codes:
-  /// 0 denied, 1 granted, 4 permanently denied).
+  /// 0 denied, 1 granted, 4 permanently denied). [status]: what a later status
+  /// check answers (defaults to [permission]).
   Future<void> pump(
     WidgetTester tester, {
     bool reduceMotion = false,
     int permission = 1,
+    int? status,
     String startMode = 'ok',
     HeadlessRecordingState? running,
   }) async {
@@ -93,7 +95,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter.baseflow.com/permissions/methods'),
       (call) async {
-        if (call.method != 'requestPermissions') return permission;
+        if (call.method != 'requestPermissions') return status ?? permission;
         permissionRequests++;
         return {for (final p in (call.arguments as List).cast<int>()) p: permission};
       },
@@ -353,6 +355,31 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('starting fails with the microphone permission off: the toast says so', (tester) async {
+    // Granted at the prompt, revoked by the time the start fails.
+    await pump(tester, startMode: 'fail', status: 0);
+    await tapAndWait(tester);
+    expect(recorder.starts, 1);
+    expect(find.byType(RecordingScreen), findsNothing);
+    expect(toasts().single.message, 'Couldn’t start recording');
+    expect(toasts().single.sub, 'Microphone permission is off. Turn it on in Settings › Apps › holo › Permissions.');
+    await finish(tester);
+  });
+
+  testWidgets('widget path (no preflight): permission off says so, granted keeps the busy-mic text', (tester) async {
+    await pump(tester, startMode: 'fail', status: 0);
+    final glass = container.read(glassToastsProvider);
+    expect(await startRecorderRecording(container, glass), isFalse);
+    expect(toasts().last.sub, micPermissionOffHint);
+    await finish(tester);
+
+    await pump(tester, startMode: 'fail', status: 1);
+    expect(await startRecorderRecording(container, container.read(glassToastsProvider)), isFalse);
+    expect(toasts().last.sub, 'The microphone may be in use by another app.');
+    expect(permissionRequests, 0, reason: 'only checked, never prompted');
+    await finish(tester);
+  });
+
   testWidgets('starting throws: the error shows in the toast, nothing is left behind', (tester) async {
     await pump(tester, startMode: 'throw');
     await tapAndWait(tester);
@@ -400,17 +427,17 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('/record pushed with nothing running (no opener) still asks, then starts with its final title', (tester) async {
+  testWidgets('/record pushed with nothing running (no opener): asks nothing, starts nothing, back on /', (tester) async {
+    // A `route` from outside the app; only the in-app opener may start a recording.
     await pump(tester);
     router.push(HoloRoutes.record);
-    await tester.pump();
-    await tester.pump();
-    final first = tester.widget<RecorderTitleField>(find.byType(RecorderTitleField)).initialTitle;
-    expect(first, startsWith('Recording '), reason: 'never "Untitled recording" first');
-    await tester.pumpAndSettle();
-    expect(permissionRequests, 1);
-    expect(recorder.starts, 1);
-    expect(recorder.state.title, first);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(permissionRequests, 0);
+    expect(recorder.starts, 0);
+    expect(find.byType(RecordingScreen), findsNothing);
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/');
     await finish(tester);
   });
 }

@@ -1,4 +1,4 @@
-package com.vesper.app
+package com.holo.assistant
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,6 +9,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
@@ -21,17 +23,26 @@ import android.view.animation.PathInterpolator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.pravera.flutter_foreground_task.service.ForegroundService
 
 class MainActivity : FlutterActivity() {
 
-    private val channelName = "vesper/hotkey"
+    private val channelName = "holo/hotkey"
     // Fired by the home-screen widgets to toggle recording without showing UI.
-    private val toggleAction = "com.vesper.app.HOTKEY_TOGGLE"
-    private val openRecordingAction = "com.vesper.app.OPEN_RECORDING"
+    private val toggleAction = "com.holo.assistant.HOTKEY_TOGGLE"
+    private val openRecordingAction = "com.holo.assistant.OPEN_RECORDING"
     private val jobsChannelId = "holo_jobs"
     private var channel: MethodChannel? = null
     private var pendingToggle = false
     private var pendingRecordingId: String? = null
+    // A widget toggle keeps holo in front until Dart's toggleDone: Android only lets a
+    // microphone foreground service start from the foreground. If Dart never answers, hide
+    // after this long, but only when the service is running (else stay visible).
+    private val handler = Handler(Looper.getMainLooper())
+    private val toggleHideTimeoutMs = 3000L
+    private val hideFallback = Runnable {
+        if (ForegroundService.isRunningServiceState.value) moveTaskToBack(true)
+    }
     // "Save to device" folder picker (ACTION_OPEN_DOCUMENT_TREE).
     private val pickExportFolderRequest = 0x4801
     private var pendingFolderResult: MethodChannel.Result? = null
@@ -40,12 +51,45 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installSplashExit()
-        if (intent?.action == toggleAction) {
-            pendingToggle = true
-        } else if (intent?.action == openRecordingAction) {
-            pendingRecordingId = intent.getStringExtra("recording_id")
+        val launch = intent
+        if (launch != null && isGuardedAction(launch)) {
+            // Only a fresh launch acts. A restore after process death or a Recents relaunch
+            // redelivers the original intent, which must not toggle or navigate again.
+            val replay = savedInstanceState != null ||
+                (launch.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+            if (!replay && IntentToken.isValid(this, launch)) {
+                if (launch.action == toggleAction) {
+                    pendingToggle = true
+                } else {
+                    pendingRecordingId = launch.getStringExtra("recording_id")
+                }
+            }
+            // Neutralise it: a recreation reuses getIntent(), so it now reads as a plain launch.
+            setIntent(Intent(launch).apply {
+                action = Intent.ACTION_MAIN
+                removeExtra(IntentToken.EXTRA)
+                removeExtra("recording_id")
+            })
         }
     }
+
+    /// Cold-start `route` extra (FlutterActivity's initial route). MainActivity is exported, so
+    /// only what holo's own notifications send is kept: "/" and "/transcript/<uuid>" (the
+    /// background-work notification) and "/record" (the recording notification; the recorder
+    /// only attaches to a running recording when opened this way). Anything else falls back
+    /// to the app's normal first screen.
+    override fun getInitialRoute(): String? {
+        val route = super.getInitialRoute() ?: return null
+        return if (route == "/" || route == "/record" || transcriptRoute.matches(route)) route else null
+    }
+
+    private val transcriptRoute =
+        Regex("^/transcript/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    /// HOTKEY_TOGGLE / OPEN_RECORDING. MainActivity is exported, so these actions alone prove
+    /// nothing; callers act on them only with a valid [IntentToken].
+    private fun isGuardedAction(intent: Intent) =
+        intent.action == toggleAction || intent.action == openRecordingAction
 
     /// Android 12+ splash exit: the Voice-bars mark shrinks a little and fades (200 ms, ease-out),
     /// then the plain splash colour lifts (160 ms) so Home appears under nothing but the background.
@@ -96,13 +140,17 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == toggleAction) {
-            fireToggle()
-            moveTaskToBack(true)
-        } else if (intent.action == openRecordingAction) {
-            val recordingId = intent.getStringExtra("recording_id")
-            if (recordingId != null) {
-                channel?.invokeMethod("onOpenRecording", recordingId)
+        if (isGuardedAction(intent)) {
+            // Without the token it's a plain launch: the app comes forward, nothing else.
+            if (!IntentToken.isValid(this, intent)) return
+            if (intent.action == toggleAction) {
+                // Stays in front until Dart says the toggle is done (toggleDone).
+                fireToggle()
+            } else {
+                val recordingId = intent.getStringExtra("recording_id")
+                if (recordingId != null) {
+                    channel?.invokeMethod("onOpenRecording", recordingId)
+                }
             }
         } else {
             // Tap on the background-work notification (flutter_foreground_task
@@ -135,6 +183,7 @@ class MainActivity : FlutterActivity() {
             if (recordingId != null) {
                 action = openRecordingAction
                 putExtra("recording_id", recordingId)
+                IntentToken.attach(this@MainActivity, this)
             }
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
@@ -192,7 +241,6 @@ class MainActivity : FlutterActivity() {
                     if (pendingToggle) {
                         pendingToggle = false
                         fireToggle()
-                        moveTaskToBack(true)
                     }
                     if (pendingRecordingId != null) {
                         val id = pendingRecordingId
@@ -220,6 +268,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "moveToBackground" -> {
                     moveTaskToBack(true)
+                    result.success(null)
+                }
+                // End of a widget toggle: hide (started or stopped) or stay in front (start failed).
+                "toggleDone" -> {
+                    handler.removeCallbacks(hideFallback)
+                    if (call.arguments as? Boolean == true) moveTaskToBack(true)
                     result.success(null)
                 }
                 // Free/total bytes on the partition holding the app's files
@@ -362,6 +416,13 @@ class MainActivity : FlutterActivity() {
             pendingToggle = true
             return
         }
+        handler.removeCallbacks(hideFallback)
+        handler.postDelayed(hideFallback, toggleHideTimeoutMs)
         runOnUiThread { ch.invokeMethod("onHotkeyToggle", null) }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(hideFallback)
+        super.onDestroy()
     }
 }

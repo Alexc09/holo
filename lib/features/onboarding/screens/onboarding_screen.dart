@@ -98,7 +98,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Widget _pageFor(OnboardingState s, OnboardingNotifier notifier) => switch (s.step) {
-        OnboardingStep.intro => OnboardingIntro(onGetStarted: notifier.next, arriveFresh: _introFresh),
+        OnboardingStep.intro => OnboardingIntro(onGetStarted: () => notifier.next(from: OnboardingStep.intro), arriveFresh: _introFresh),
         OnboardingStep.dataUse => OnboardingDataUsePage(declined: s.declined),
         OnboardingStep.ai => const OnboardingAiPage(),
         OnboardingStep.key =>

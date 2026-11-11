@@ -3,9 +3,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/api/transcription_client.dart';
-import 'package:vesper/features/transcription/services/background_transcription_manager.dart';
-import 'package:vesper/features/transcription/services/transcription_service.dart';
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 /// A 60 s-per-part provider that reports a half-way and a finished upload,
 /// then answers a moment later.

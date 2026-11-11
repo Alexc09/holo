@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 /// intent, which is relayed here. The channel and method names are the native
 /// side's wire contract and are kept as-is.
 class WidgetToggleService {
-  static const _channel = MethodChannel('vesper/hotkey');
+  static const _channel = MethodChannel('holo/hotkey');
 
   void Function(String recordingId)? _onOpenRecording;
 
@@ -27,5 +27,25 @@ class WidgetToggleService {
 
   Future<void> moveToBackground() async {
     await _channel.invokeMethod('moveToBackground');
+  }
+
+  /// Ends a widget toggle. MainActivity keeps holo in front until this
+  /// arrives (or, after ~3 s, only if the foreground service is running):
+  /// [hide] sends it to the background, false leaves it visible.
+  Future<void> toggleDone({required bool hide}) async {
+    await _channel.invokeMethod('toggleDone', hide);
+  }
+
+  /// Widget tap with nothing recording: runs [start] while holo is still in
+  /// front (Android only allows the microphone service from the foreground),
+  /// then hides holo only if the recording started.
+  Future<bool> startThenHide(Future<bool> Function() start) async {
+    var started = false;
+    try {
+      started = await start();
+    } finally {
+      await toggleDone(hide: started);
+    }
+    return started;
   }
 }

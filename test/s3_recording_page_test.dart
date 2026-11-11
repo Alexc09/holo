@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
-import 'package:vesper/features/chat/widgets/citation_layout.dart';
-import 'package:vesper/features/transcription/widgets/transcript_tab.dart';
-import 'package:vesper/features/transcription/widgets/waveform_scrubber.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/chat/widgets/citation_layout.dart';
+import 'package:holo/features/transcription/widgets/transcript_tab.dart';
+import 'package:holo/features/transcription/widgets/waveform_scrubber.dart';
 
 TranscriptSegment seg(int id, int order, int startMs, int endMs, String speaker, String text) => TranscriptSegment(
       id: id,

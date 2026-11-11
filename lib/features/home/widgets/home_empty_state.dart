@@ -6,7 +6,8 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/glass_mic.dart';
 
 /// Empty library (copy per D-H7): the 3D glass microphone,
-/// "Nothing recorded yet", one line, "Record is right below" and Import audio.
+/// "Nothing recorded yet", one line and Import audio ("Record is right below"
+/// removed, user 2026-11-10).
 /// Short screens use the 58 dp mic so nothing scrolls.
 class HomeEmptyState extends StatelessWidget {
   const HomeEmptyState({super.key, required this.onImport, this.onMicShown, required this.short});
@@ -43,23 +44,6 @@ class HomeEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: type.secondary.copyWith(height: 1.5),
             ),
-          ),
-          SizedBox(height: short ? HoloSpace.s2 : HoloSpace.s4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(color: h.surface, shape: BoxShape.circle),
-                child: Center(
-                  child: RotatedBox(quarterTurns: 2, child: HoloIcon(HoloIcons.arrowUp, size: 14, color: h.textMuted)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text('Record is right below',
-                  style: type.caption.copyWith(fontWeight: FontWeight.w600, color: h.textMuted, letterSpacing: .24)),
-            ],
           ),
           SizedBox(height: short ? HoloSpace.s2 : HoloSpace.s5),
           HoloPressable(

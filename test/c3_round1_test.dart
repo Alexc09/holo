@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/holo_theme_ext.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/core/widgets/quiet_tabs.dart';
-import 'package:vesper/core/widgets/rich_select.dart';
-import 'package:vesper/core/widgets/segmented_control.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/core/widgets/quiet_tabs.dart';
+import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/core/widgets/segmented_control.dart';
 
 import 'c3_helpers.dart';
 

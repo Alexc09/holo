@@ -24,6 +24,7 @@ import '../../library/providers/library_filter_provider.dart';
 import '../../library/services/folder_service.dart';
 import '../../recording/providers/recorder_sheet_provider.dart';
 import '../../recording/screens/open_recorder.dart' show openRecorderSheet;
+import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../providers/recordings_provider.dart';
@@ -98,7 +99,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// Rows deleted by a swipe to the left: their dust sweeps leftward too.
   final Set<String> _dustMirror = {};
   late final _pull = PullToSearch(
-    canStart: () => !_searching && !_selectionMode && _rows.isNotEmpty,
+    // Wherever the top bar offers search (an empty folder or library too).
+    canStart: () => !_searching && !_selectionMode,
     onOpen: () => _openSearch(),
   );
 
@@ -550,6 +552,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       _pendingDeletes[id] = recording;
       if (mirror) _dustMirror.add(id);
     });
+    // Out of the upload line now (the row stays in the DB until the toast
+    // leaves); Undo puts it back.
+    final transcription = container.read(backgroundTranscriptionProvider.notifier);
+    final wasQueued = transcription.cancelQueued(id);
     final dust = _dust[id];
     if (dust != null && dust.isAttached) {
       await dust.dissolve(onGap: () {
@@ -587,6 +593,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         settled = true;
         toasts.removeListener(onToasts);
         _pendingCommits.remove(id);
+        unawaited(wasQueued.then((queued) {
+          if (queued) return transcription.startTranscription(id);
+        }));
         if (!mounted) return;
         setState(() {
           _pendingDeletes.remove(id);
@@ -1160,7 +1169,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
             },
       // No hold on a row resting open.
       hold: open ? null : _holdFor(row),
-      onRetry: () => ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(id),
+      onRetry: () async {
+        if (!await ensureDataUseConsent(context) || !mounted) return;
+        await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(id);
+      },
       semanticActions: _selectionMode
           ? null
           : {

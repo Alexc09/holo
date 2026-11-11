@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:vesper/core/config/pref_keys.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
@@ -36,11 +36,13 @@ class AudioImportService {
   /// ".m4a, .mp4, .mp3, …" for the "can't import" message.
   static String get supportedList => allowedExtensions.map((e) => '.$e').join(', ');
 
+  /// No `withData`: the picker would load each file into Java memory, and a
+  /// big file crashes the app. [importFile] copies from the picker's cached
+  /// copy on disk instead.
   Future<List<PlatformFile>?> pickAudioFiles() async {
     final result = await FilePicker.platform.pickFiles(
       type: pickerType,
       allowMultiple: true,
-      withData: true,
     );
     return result?.files;
   }
@@ -142,7 +144,7 @@ class AudioImportService {
       } catch (_) {}
     }
     final docsDir = await getApplicationDocumentsDirectory();
-    final dir = Directory(p.join(docsDir.path, 'Vesper'));
+    final dir = Directory(p.join(docsDir.path, 'holo'));
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }

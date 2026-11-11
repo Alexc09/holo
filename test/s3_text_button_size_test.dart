@@ -2,13 +2,13 @@
 // and a 20 dp icon. At 320 dp and 2.0x text none of its places overflow.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/router/holo_routes.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/features/transcription/widgets/audio_player_bar.dart' show CostLink;
-import 'package:vesper/features/transcription/widgets/transcript_states.dart';
-import 'package:vesper/features/transcription/widgets/transcript_tab.dart';
+import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/features/transcription/widgets/audio_player_bar.dart' show CostLink;
+import 'package:holo/features/transcription/widgets/transcript_states.dart';
+import 'package:holo/features/transcription/widgets/transcript_tab.dart';
 
 import 'screens/harness.dart';
 

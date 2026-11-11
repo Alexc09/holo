@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/database/app_database.dart';
+import 'package:holo/core/database/app_database.dart';
 
 RecordingsCompanion rec(String id, {String folder = 'Default', bool transcribed = false, DateTime? at, int durationMs = 60000, int fileSize = 1000}) =>
     RecordingsCompanion.insert(

@@ -11,6 +11,7 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/markdown_text.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
+import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -131,6 +132,9 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
   /// recordingId → speaker id → position by first appearance (colour index).
   Map<String, Map<String, int>> _speakerOrder = const {};
 
+  /// With no query: the "Said by" speaker and the recordings they speak in.
+  (String, Set<String>)? _speakerIn;
+
   @override
   void initState() {
     super.initState();
@@ -170,6 +174,8 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
         _loadedFor = '';
         _loading = false;
       });
+      final speaker = _filters.speaker;
+      if (speaker != null) _loadSpeakerIn(speaker);
       return;
     }
     setState(() => _loading = true);
@@ -232,6 +238,19 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
     });
   }
 
+  /// "Said by" with nothing typed: which recordings [speaker] speaks in.
+  Future<void> _loadSpeakerIn(String speaker) async {
+    final db = ref.read(databaseProvider);
+    final segments = await db.searchSegments('', speakerLabel: speaker);
+    final ids = <String>{};
+    for (final tid in segments.map((s) => s.transcriptId).toSet()) {
+      final t = await (db.select(db.transcripts)..where((x) => x.id.equals(tid))).getSingleOrNull();
+      if (t != null) ids.add(t.recordingId);
+    }
+    if (!mounted || widget.query.trim().isNotEmpty || _filters.speaker != speaker) return;
+    setState(() => _speakerIn = (speaker, ids));
+  }
+
   List<Recording> get _filtered => widget.recordings.where((r) {
     if (_filters.folder != null && r.folder != _filters.folder) return false;
     if (_filters.tag != null) {
@@ -285,7 +304,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
         for (final s in speakers)
           ContextSheetItem(
             icon: HoloIcons.users,
-            label: s,
+            label: TranscriptContext.nameFor(s, s),
             selected: _filters.speaker == s,
             onTap: () {
               setState(() => _filters = _filters.copyWith(speaker: s));
@@ -332,18 +351,25 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
                   .map((t) => t.tag)
                   .toList(),
           };
+    final speakerIn = _speakerIn?.$1 == _filters.speaker ? _speakerIn?.$2 : null;
     final hits = browsing
         ? const <SearchHit>[]
-        : rankSearchHits(
-            recordings: _filtered,
-            query: q,
-            linesByRecording: _loadedFor == q ? _lines : const {},
-            summaryLinesByRecording: _loadedFor == q ? _summaryLines : const {},
-            tagsByRecording: tagsFor,
-          );
-    final waiting = q.isNotEmpty && (_loading || _loadedFor != q);
-    // Always live (design): no hit → ask about the newest recording.
-    final askTarget = hits.isNotEmpty ? hits.first.recording : widget.recordings.firstOrNull;
+        : q.isEmpty
+            // Filters alone: every recording they let through, in list order.
+            ? [
+                for (final r in _filtered)
+                  if (_filters.speaker == null || (speakerIn?.contains(r.id) ?? false))
+                    SearchHit(recording: r, inTitle: false, lines: const [], bullets: const []),
+              ]
+            : rankSearchHits(
+                recordings: _filtered,
+                query: q,
+                linesByRecording: _loadedFor == q ? _lines : const {},
+                summaryLinesByRecording: _loadedFor == q ? _summaryLines : const {},
+                tagsByRecording: tagsFor,
+              );
+    final waiting = q.isNotEmpty ? (_loading || _loadedFor != q) : (_filters.speaker != null && speakerIn == null);
+    final askTarget = askHoloTarget(hits, widget.recordings);
     return HomeSearchResults(
       query: q,
       filters: _filters,
@@ -364,12 +390,15 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
         await RecentSearches.clear();
       },
       onPickRecent: widget.onPickRecent,
-      onAsk: askTarget == null
-          ? null
-          : () {
-              _used(q);
-              widget.onAsk(askTarget.id, q);
-            },
+      onAsk: () {
+        if (askTarget == null) {
+          // The question stays in the search field.
+          showHoloToast(context, 'Nothing to ask yet', kind: ToastKind.info, sub: 'Transcribe a recording first, then ask holo about it');
+          return;
+        }
+        _used(q);
+        widget.onAsk(askTarget.id, q);
+      },
       onOpen: (hit) {
         _used(q);
         widget.onOpenRecording(hit.recording.id);
@@ -380,6 +409,21 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       },
     );
   }
+}
+
+/// Which recording "Ask holo" opens (its Chat, question filled in; design
+/// D-H9 chose one recording over asking across all of them): the best hit
+/// that has a transcript, else the newest transcribed recording. Never one
+/// without a transcript, whose Chat can't answer; null when none has one.
+Recording? askHoloTarget(List<SearchHit> hits, List<Recording> recordings) {
+  for (final h in hits) {
+    if (h.recording.isTranscribed) return h.recording;
+  }
+  Recording? newest;
+  for (final r in recordings) {
+    if (r.isTranscribed && (newest == null || r.createdAt.isAfter(newest.createdAt))) newest = r;
+  }
+  return newest;
 }
 
 /// What the search body shows, from its data (HomeSearchBody works the data
@@ -552,7 +596,8 @@ class HomeSearchResults extends StatelessWidget {
           ),
         );
       }
-      for (var i = 0; i < hits.length && i < 20; i++) {
+      // Typed searches show the best 20; filters alone list them all.
+      for (var i = 0; i < hits.length && (q.isEmpty || i < 20); i++) {
         children.add(
           _HitNode(
             hit: hits[i],
@@ -622,7 +667,7 @@ class HomeSearchResults extends StatelessWidget {
         children: [
           chip(HoloIcons.folder, 'Folder', filters.folder, onPickFolder),
           const SizedBox(width: HoloSpace.s2),
-          chip(HoloIcons.users, 'Speaker', filters.speaker, onPickSpeaker),
+          chip(HoloIcons.users, 'Speaker', filters.speaker == null ? null : TranscriptContext.nameFor(filters.speaker!, filters.speaker!), onPickSpeaker),
           const SizedBox(width: HoloSpace.s2),
           chip(HoloIcons.tag, 'Tag', filters.tag, onPickTag),
           if (filters.active) ...[
@@ -815,7 +860,7 @@ class _HitNode extends StatelessWidget {
                       for (final s in hit.lines.take(3))
                         _Kid(
                           semantics:
-                              '${TranscriptContext.speakerName(s)} at ${TranscriptContext.timestamp(s.startMs)}: ${s.segmentText}',
+                              '${TranscriptContext.displayName(s)} at ${TranscriptContext.timestamp(s.startMs)}: ${s.segmentText}',
                           onTap: () => onLine(s),
                           leading: Padding(
                             padding: const EdgeInsets.only(top: 5),
@@ -834,7 +879,7 @@ class _HitNode extends StatelessWidget {
                               ),
                             ),
                           ),
-                          who: TranscriptContext.speakerName(s),
+                          who: TranscriptContext.displayName(s),
                           time: TranscriptContext.timestamp(s.startMs),
                           text: snippetAround(s.segmentText, query),
                           query: query,

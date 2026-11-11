@@ -65,7 +65,7 @@ class OnboardingKeyPage extends ConsumerWidget {
 
     final Widget footer;
     if (ok) {
-      footer = ObPrimaryButton(label: 'Continue', onPressed: notifier.next);
+      footer = ObPrimaryButton(label: 'Continue', onPressed: () => notifier.next(from: OnboardingStep.key, keyIndex: index));
     } else {
       footer = Column(
         mainAxisSize: MainAxisSize.min,
@@ -84,7 +84,7 @@ class OnboardingKeyPage extends ConsumerWidget {
             children: [
               if (entry.mayStillWork && !checking)
                 ObTextButton(label: 'Save without checking', onPressed: () => notifier.saveUnchecked(p)),
-              ObTextButton(label: 'I’ll add it later', onPressed: checking ? null : notifier.next),
+              ObTextButton(label: 'I’ll add it later', onPressed: checking ? null : () => notifier.next(from: OnboardingStep.key, keyIndex: index)),
             ],
           ),
         ],

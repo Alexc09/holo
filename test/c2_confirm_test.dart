@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vesper/core/theme/app_theme.dart';
-import 'package:vesper/core/theme/holo_tokens.dart';
-import 'package:vesper/core/widgets/confirm_dialog.dart';
-import 'package:vesper/core/widgets/full_screen_overlay.dart' show HoloPanelSurface, HoloPressable;
-import 'package:vesper/core/widgets/holo_icon.dart';
-import 'package:vesper/core/widgets/morphing_tray.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/confirm_dialog.dart';
+import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPanelSurface, HoloPressable;
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/core/widgets/morphing_tray.dart';
 
 Future<void Function()> _setUp(
   WidgetTester tester, {

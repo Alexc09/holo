@@ -5,7 +5,7 @@ import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:vesper/core/api/transcription_client.dart';
+import 'package:holo/core/api/transcription_client.dart';
 
 import 'speaker_linker.dart';
 
