@@ -4,16 +4,15 @@
 // (.json, never API keys). Backup logic is D1's (read-only here).
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/device_storage.dart';
+import '../../../core/services/document_picker.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -133,7 +132,16 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     }
   }
 
+  /// Restore waits for a recording, an import or a transcription: a toast
+  /// says why. Asked again right before the database is replaced.
+  Future<bool> _restoreBlocked() async {
+    final blocked = await ref.read(backupProvider.notifier).restoreBlocker();
+    if (blocked != null && mounted) showHoloToast(context, blocked.title, sub: blocked.sub);
+    return blocked != null;
+  }
+
   Future<void> _restoreBackup() async {
+    if (await _restoreBlocked() || !mounted) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Restore from a backup?',
@@ -143,17 +151,13 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       icon: HoloIcons.upload,
     );
     if (!ok) return;
-    // No withData: the picker would load the whole zip into Java memory and a
-    // 440 MB backup crashed the app. The picker already copies the file into
-    // the app's cache, so the restore reads that copy from disk.
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['zip'],
-    );
-    final path = result?.files.single.path;
+    // Never bytes: a 440 MB backup in memory crashed the app. The picker
+    // copies the zip into holo's cache (DocumentPicker), and the restore
+    // streams that copy from disk.
+    final path = (await DocumentPicker.pickOne(mimeTypes: ['application/zip']))?.path;
     if (path == null) return;
     if (!mounted) {
-      await _deleteQuietly(path);
+      await DocumentPicker.discard(path);
       return;
     }
 
@@ -179,7 +183,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     try {
       await notifier.importBackup(path);
     } finally {
-      await _deleteQuietly(path); // the picker's cached copy
+      await DocumentPicker.discard(path); // the picker's cached copy
     }
     if (!mounted) return;
     if (ref.read(backupProvider).cancelled) {
@@ -187,12 +191,12 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       notifier.reset();
       showHoloToast(context, 'Restore cancelled', kind: ToastKind.info, sub: 'Nothing was changed');
     }
-  }
-
-  static Future<void> _deleteQuietly(String path) async {
-    try {
-      await File(path).delete();
-    } catch (_) {}
+    final blocked = ref.read(backupProvider).blocked;
+    if (blocked != null) {
+      nav.pop();
+      notifier.reset();
+      showHoloToast(context, blocked.title, sub: '${blocked.sub}. Nothing was changed');
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -235,18 +239,14 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       icon: HoloIcons.upload,
     );
     if (!ok) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['json'],
-      withData: true,
-    );
-    final bytes = result?.files.single.bytes;
-    if (bytes == null || !mounted) return;
+    final path = (await DocumentPicker.pickOne(mimeTypes: ['application/json']))?.path;
+    if (path == null) return;
+    if (!mounted) {
+      await DocumentPicker.discard(path);
+      return;
+    }
     try {
-      final tmp = await getTemporaryDirectory();
-      final file = File('${tmp.path}/import_settings.json');
-      await file.writeAsBytes(bytes);
-      await BackupService().importSettings(file.path);
+      await BackupService().importSettings(path);
       if (!mounted) return;
       // Everything the settings file can change that is held in memory.
       ref.invalidate(settingsProvider);
@@ -261,6 +261,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       if (mounted) {
         showHoloToast(context, 'Couldn’t import settings', kind: ToastKind.error, sub: BackupService.settingsImportFailureReason(e));
       }
+    } finally {
+      await DocumentPicker.discard(path);
     }
   }
 

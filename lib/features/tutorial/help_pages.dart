@@ -161,7 +161,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.bell, 'Leave it running', 'Transcripts and summaries keep going when you switch apps or lock the phone. The notification shows how far along they are.', trick: HelpTrick.backgroundWork),
       HelpTip(HoloIcons.check, 'When it’s done', 'A Transcript ready notification comes in if notifications are on. Tap it to open the recording. If an automatic summary or tags were skipped because a key is missing, it says so.'),
       HelpTip(HoloIcons.gear, 'Defaults', 'In Settings, pick default models and what happens on its own after you record.'),
-      HelpTip(HoloIcons.storage, 'Backup', 'Export everything to one file. API keys are never exported.'),
+      HelpTip(HoloIcons.storage, 'Backup', 'Export everything to one file. API keys are never exported. Restore waits until recording and transcribing are done.'),
     ],
   ),
 ];

@@ -1,13 +1,14 @@
 import 'dart:io';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/database/app_database.dart';
+import '../../../core/services/document_picker.dart';
 import 'recording_rename.dart';
 
 /// Imports audio files. The row is inserted FIRST with `jobStatus = importing`
@@ -23,10 +24,10 @@ class AudioImportService {
   static const allowedExtensions = ['m4a', 'mp4', 'mp3', 'wav', 'aac', 'ogg', 'flac', 'webm'];
 
   /// The picker shows every audio file (`audio/*`). Filtering by extension
-  /// (`FileType.custom`) let Android turn each extension into ONE MIME type
-  /// (m4a → audio/mpeg), so files the system labels audio/mp4 were greyed out.
-  /// The extension is checked after picking instead ([isSupported]).
-  static const pickerType = FileType.audio;
+  /// let Android turn each extension into ONE MIME type (m4a → audio/mpeg),
+  /// so files the system labels audio/mp4 were greyed out. The extension is
+  /// checked after picking instead ([isSupported]).
+  static const pickerType = 'audio/*';
 
   /// Whether [fileName]'s extension is one holo can transcribe.
   static bool isSupported(String fileName) {
@@ -37,16 +38,10 @@ class AudioImportService {
   /// ".m4a, .mp4, .mp3, …" for the "can't import" message.
   static String get supportedList => allowedExtensions.map((e) => '.$e').join(', ');
 
-  /// No `withData`: the picker would load each file into Java memory, and a
-  /// big file crashes the app. [importFile] copies from the picker's cached
-  /// copy on disk instead.
-  Future<List<PlatformFile>?> pickAudioFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: pickerType,
-      allowMultiple: true,
-    );
-    return result?.files;
-  }
+  /// Never bytes: a big file in memory crashes the app. The picker copies
+  /// each file into the cache ([DocumentPicker]); [importFile] copies from
+  /// that copy on disk, and the caller discards it afterwards.
+  Future<List<PlatformFile>?> pickAudioFiles() => DocumentPicker.pick(type: pickerType, multiple: true);
 
   /// Returns the new recording id. [onProgress] gets 0..1 while copying.
   Future<String> importFile(

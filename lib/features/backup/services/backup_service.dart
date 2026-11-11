@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
@@ -10,8 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/document_picker.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/filename_sanitizer.dart';
+import '../../home/services/recording_rename.dart';
 import 'transcript_json.dart';
 
 /// Lets the UI stop a running export (N41). An import can only be cancelled
@@ -51,6 +54,17 @@ class SettingsImportException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// A restore that has to wait (recording, importing, transcribing). [title]
+/// and [sub] are the toast's two lines.
+class RestoreBlockedException implements Exception {
+  const RestoreBlockedException(this.title, this.sub);
+  final String title;
+  final String sub;
+
+  @override
+  String toString() => '$title. $sub.';
 }
 
 class BackupService {
@@ -113,11 +127,19 @@ class BackupService {
     void Function(double, String)? onProgress,
     BackupCancelToken? cancelToken,
   ) async {
+    final withAudio = [
+      for (final r in allRecordings)
+        if (File(r.audioFilePath).existsSync()) r,
+    ];
+    final names = archiveNames(allRecordings);
+
     // Add manifest
     final manifest = {
       'schemaVersion': manifestSchemaVersion,
       'createdAt': DateTime.now().toIso8601String(),
       'audioFileCount': allRecordings.length,
+      // Restore finds each audio file and transcript by this, not by title.
+      _archiveNamesKey: {for (final r in withAudio) names[r.id]!: r.id},
     };
     final manifestBytes = utf8.encode(jsonEncode(manifest));
     zip.addArchiveFile(ArchiveFile('backup_manifest.json', manifestBytes.length, manifestBytes));
@@ -129,10 +151,6 @@ class BackupService {
     // Progress follows bytes written (0.2 → 0.95), and each step is announced
     // BEFORE its synchronous zip write, with a pause so the dialog can paint
     // it. The old count ("10/11") stayed on screen through the slowest step.
-    final withAudio = [
-      for (final r in allRecordings)
-        if (File(r.audioFilePath).existsSync()) r,
-    ];
     final totalBytes = dbFile.lengthSync() + withAudio.fold<int>(0, (sum, r) => sum + File(r.audioFilePath).lengthSync());
     var doneBytes = 0;
     double progressNow() => 0.2 + 0.75 * (totalBytes == 0 ? 1 : doneBytes / totalBytes);
@@ -147,8 +165,6 @@ class BackupService {
     final totalFiles = withAudio.length;
     int addedFiles = 0;
 
-    final usedNames = <String>{};
-
     for (final recording in withAudio) {
       cancelToken?.throwIfCancelled();
       final audioFile = File(recording.audioFilePath);
@@ -157,17 +173,7 @@ class BackupService {
         onProgress?.call(progressNow(), 'Adding recording ${addedFiles + 1} of $totalFiles (${megabytes(audioBytes)})...');
         await _letUiPaint();
         final ext = p.extension(recording.audioFilePath);
-        var baseName = _sanitizeFilename(recording.title);
-        if (baseName.isEmpty) baseName = 'recording';
-
-        // Deduplicate names
-        var exportName = baseName;
-        var counter = 1;
-        while (usedNames.contains(exportName)) {
-          exportName = '${baseName}_$counter';
-          counter++;
-        }
-        usedNames.add(exportName);
+        final exportName = names[recording.id]!;
 
         _addFromDisk(zip, audioFile, 'audio/$exportName$ext', store: true);
         doneBytes += audioBytes;
@@ -192,6 +198,32 @@ class BackupService {
         addedFiles++;
       }
     }
+  }
+
+  /// Manifest key: archive name without extension ("Team sync_1") → recording
+  /// id. Zips from before it have none; restore then uses [archiveNames].
+  static const _archiveNamesKey = 'archiveNames';
+
+  /// Each recording's archive name without extension: its sanitized title,
+  /// then "_1", "_2"… on a clash, numbered over ALL [recordings] in the order
+  /// given (newest first, as [AppDatabase.getAllRecordings] returns them),
+  /// whether or not their audio file exists. Export and restore both use it,
+  /// so a missing audio file can't shift the numbers.
+  @visibleForTesting
+  static Map<String, String> archiveNames(List<Recording> recordings) {
+    final used = <String>{};
+    final names = <String, String>{};
+    for (final r in recordings) {
+      var base = _sanitizeFilename(r.title);
+      if (base.isEmpty) base = 'recording';
+      var name = base;
+      for (var n = 1; used.contains(name); n++) {
+        name = '${base}_$n';
+      }
+      used.add(name);
+      names[r.id] = name;
+    }
+    return names;
   }
 
   /// Gives the UI a frame to show the latest progress before a synchronous
@@ -290,8 +322,9 @@ class BackupService {
 
   /// Deletes exports left in holo's cache by earlier runs: unsaved or shared
   /// backups (holo_backup_*.zip, hundreds of MB each) and settings files
-  /// (holo_settings_*.json), plus zips the file picker cached for a restore.
-  /// Run before a backup or settings export and at app start.
+  /// (holo_settings_*.json), plus zips and settings files the document picker
+  /// cached for a restore or import. Run before a backup or settings export
+  /// and at app start.
   static Future<void> deleteStaleBackups() async {
     try {
       final cache = await getTemporaryDirectory();
@@ -303,10 +336,11 @@ class BackupService {
           await f.delete();
         }
       }
-      final picked = Directory(p.join(cache.path, 'file_picker'));
+      final picked = Directory(p.join(cache.path, DocumentPicker.folderName));
       if (picked.existsSync()) {
         for (final f in picked.listSync(recursive: true).whereType<File>()) {
-          if (f.path.toLowerCase().endsWith('.zip')) await f.delete();
+          final lower = f.path.toLowerCase();
+          if (lower.endsWith('.zip') || lower.endsWith('.json')) await f.delete();
         }
       }
     } catch (_) {
@@ -549,11 +583,33 @@ class BackupService {
     await CustomModelStore.load();
   }
 
+  /// Why a restore must wait right now, or null. A restore replaces the
+  /// database and deletes the replaced recordings' audio, so it waits for a
+  /// recording in progress ([recording]: started, or paused) and for every
+  /// import and transcription, queued ones included: a queued job is already
+  /// marked "transcribing" and holds its file's path, and it would start
+  /// halfway through the restore.
+  static Future<RestoreBlockedException?> restoreBlocker(AppDatabase db, {required bool recording}) async {
+    if (recording) return const RestoreBlockedException('Can’t restore while recording', 'Stop the recording first');
+    final rows = await db.getAllRecordings();
+    if (rows.any((r) => r.jobStatus == JobStatus.importing)) {
+      return const RestoreBlockedException('Can’t restore while holo is importing', 'Try again when it’s done');
+    }
+    if (rows.any((r) => r.jobStatus == JobStatus.transcribing)) {
+      return const RestoreBlockedException('Can’t restore while holo is transcribing', 'Try again when it’s done');
+    }
+    return null;
+  }
+
+  /// [blocker] is asked again right before the database is replaced (a
+  /// recording may have started since Restore was tapped); when it gives a
+  /// reason, that [RestoreBlockedException] is thrown and nothing changes.
   Future<bool> importBackup(
     String zipFilePath, {
     void Function(double, String)? onProgress,
     AppDatabase? db,
     BackupCancelToken? cancelToken,
+    Future<RestoreBlockedException?> Function()? blocker,
   }) async {
     onProgress?.call(0.0, 'Reading backup file...');
 
@@ -570,7 +626,7 @@ class BackupService {
     try {
       onProgress?.call(0.1, 'Extracting archive...');
       final archive = ZipDecoder().decodeStream(input);
-      return await _restoreArchive(archive, onProgress, db, cancelToken);
+      return await _restoreArchive(archive, onProgress, db, cancelToken, blocker);
     } finally {
       await input.close();
     }
@@ -581,6 +637,7 @@ class BackupService {
     void Function(double, String)? onProgress,
     AppDatabase? db,
     BackupCancelToken? cancelToken,
+    Future<RestoreBlockedException?> Function()? blocker,
   ) async {
     // Find and validate manifest
     final manifestFile = archive.findFile('backup_manifest.json');
@@ -605,6 +662,15 @@ class BackupService {
 
     // Last point where cancelling is safe: nothing has been changed yet.
     cancelToken?.throwIfCancelled();
+
+    // Asked again right before anything changes.
+    final blocked = await blocker?.call();
+    if (blocked != null) throw blocked;
+
+    // The recordings about to be replaced. Their audio files are deleted
+    // only once the restore has fully succeeded, and only when no restored
+    // recording uses them (see _deleteReplacedAudio).
+    final replaced = await _currentRecordings(db);
 
     // Close existing connection before overwriting the database file
     onProgress?.call(0.3, 'Restoring database...');
@@ -656,27 +722,22 @@ class BackupService {
       storageDir = internalDir.path;
     }
 
+    // Archive name without extension ("Team sync_1") -> recording id: from
+    // the manifest when the zip has it, else worked out the way export names
+    // files ([archiveNames]). The restored audio file is "Team sync (1)".
+    final fromManifest = manifestJson[_archiveNamesKey];
+    final manifestNames = fromManifest is Map
+        ? {for (final e in fromManifest.entries) if (e.key is String && e.value is String) e.key as String: e.value as String}
+        : null;
+    var nameToId = manifestNames ?? <String, String>{};
+
     // Open a fresh DB to read recordings and update audio paths
     final audioDb = AppDatabase();
     try {
       final allRecordings = await audioDb.getAllRecordings();
-
-      // Build a map from sanitized export name -> recording
-      // This mirrors the export logic that sanitizes titles for archive filenames
-      final usedNames = <String>{};
-      final exportNameToRecording = <String, Recording>{};
-      for (final recording in allRecordings) {
-        final ext = p.extension(recording.audioFilePath);
-        var baseName = _sanitizeFilename(recording.title);
-        if (baseName.isEmpty) baseName = 'recording';
-        var exportName = baseName;
-        var counter = 1;
-        while (usedNames.contains(exportName)) {
-          exportName = '${baseName}_$counter';
-          counter++;
-        }
-        usedNames.add(exportName);
-        exportNameToRecording['$exportName$ext'] = recording;
+      final byId = {for (final r in allRecordings) r.id: r};
+      if (manifestNames == null) {
+        nameToId = {for (final e in archiveNames(allRecordings).entries) e.value: e.key};
       }
 
       // Extract audio files to storage folder and update DB paths
@@ -686,20 +747,27 @@ class BackupService {
 
       for (final file in audioArchiveFiles) {
         final archiveFilename = p.basename(file.name);
-        final recording = exportNameToRecording[archiveFilename];
+        final recording = byId[nameToId[p.basenameWithoutExtension(archiveFilename)]];
         if (recording == null) continue;
 
-        var targetPath = p.join(storageDir, archiveFilename);
-        try {
-          final targetFile = File(targetPath);
-          if (await targetFile.exists()) await targetFile.delete();
-          await _writeEntry(file, targetPath);
-        } catch (_) {
-          // SAF grant lost (e.g. after reinstall); fall back to internal storage
-          targetPath = p.join(internalDir.path, archiveFilename);
-          final fallbackFile = File(targetPath);
-          if (await fallbackFile.exists()) await fallbackFile.delete();
-          await _writeEntry(file, targetPath);
+        final ext = p.extension(archiveFilename);
+        final old = replaced[recording.id];
+        String targetPath;
+        if (old != null && old.title == recording.title && await _sameContent(old.audioFilePath, file)) {
+          // Restoring onto the same phone: this recording's file is already
+          // here, byte for byte. Keep it (no copy, same name).
+          targetPath = old.audioFilePath;
+        } else {
+          // Named like every recording ("Team sync.m4a", "Team sync (1).m4a"),
+          // never over a file already in the folder.
+          targetPath = await freeAudioPath(storageDir, recording.title, ext);
+          try {
+            await _writeEntry(file, targetPath);
+          } catch (_) {
+            // SAF grant lost (e.g. after reinstall); fall back to internal storage
+            targetPath = await freeAudioPath(internalDir.path, recording.title, ext);
+            await _writeEntry(file, targetPath);
+          }
         }
 
         // Update DB path if it differs from the new location
@@ -737,24 +805,22 @@ class BackupService {
             final jsonStr = utf8.decode(file.content as List<int>);
             final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-            // Match by title field in JSON, fall back to filename matching
-            final title = data[TranscriptJson.title] as String?;
-            Recording? recording;
-            if (title != null) {
-              final byTitle = allRecordings.where((r) => r.title == title);
-              if (byTitle.isNotEmpty) recording = byTitle.first;
+            final match = transcriptMatch(
+              allRecordings,
+              data,
+              p.basenameWithoutExtension(file.name),
+              nameToId,
+              fromManifest: manifestNames != null,
+            );
+            if (match.exact != null) {
+              // Its own recording: if that already has a transcript, done.
+              await restoreTranscriptJson(freshDb, match.exact!, data);
+            } else {
+              // Title only: the first same-titled recording still missing one.
+              for (final r in match.candidates) {
+                if (await restoreTranscriptJson(freshDb, r, data)) break;
+              }
             }
-            if (recording == null) {
-              final jsonBaseName = p.basenameWithoutExtension(file.name);
-              final byFile = allRecordings.where(
-                (r) => p.basenameWithoutExtension(r.audioFilePath) == jsonBaseName ||
-                    _sanitizeFilename(r.title) == jsonBaseName,
-              );
-              if (byFile.isEmpty) continue;
-              recording = byFile.first;
-            }
-
-            await restoreTranscriptJson(freshDb, recording, data);
           } catch (_) {
             // Skip malformed transcript files
           }
@@ -764,8 +830,100 @@ class BackupService {
       }
     }
 
+    await _deleteReplacedAudio(replaced.values.map((r) => r.audioFilePath));
+
     onProgress?.call(1.0, 'Restore complete');
     return true;
+  }
+
+  /// Every recording in the database the restore is about to replace, by id.
+  /// Empty when it can't be read: then nothing is deleted afterwards.
+  static Future<Map<String, Recording>> _currentRecordings(AppDatabase? db) async {
+    final source = db ?? AppDatabase();
+    try {
+      return {for (final r in await source.getAllRecordings()) r.id: r};
+    } catch (_) {
+      return const {};
+    } finally {
+      if (db == null) await source.close();
+    }
+  }
+
+  /// Whether the file at [path] holds exactly [entry]'s bytes: same size and
+  /// the same CRC-32 (the zip stores it; the file is read once, in chunks).
+  static Future<bool> _sameContent(String path, ArchiveFile entry) async {
+    try {
+      final file = File(path);
+      if (entry.crc32 == null || !await file.exists() || await file.length() != entry.size) return false;
+      var crc = 0;
+      await for (final chunk in file.openRead()) {
+        crc = getCrc32(chunk, crc);
+      }
+      return crc == entry.crc32;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// After a successful restore: deletes the audio files of the replaced
+  /// recordings ([oldPaths]) that no restored recording uses. Nothing else
+  /// is ever deleted, so other files in the folder stay. Quiet on failure.
+  static Future<void> _deleteReplacedAudio(Iterable<String> oldPaths) async {
+    final Set<String> inUse;
+    final restored = AppDatabase();
+    try {
+      // Lower case: on case-insensitive storage "a.m4a" and "A.m4a" are one file.
+      inUse = {for (final r in await restored.getAllRecordings()) r.audioFilePath.toLowerCase()};
+    } catch (_) {
+      return;
+    } finally {
+      await restored.close();
+    }
+    for (final path in oldPaths.toSet()) {
+      if (path.isEmpty || inUse.contains(path.toLowerCase())) continue;
+      try {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Which recording a transcript JSON belongs to, most exact link first:
+  /// 1. the manifest's archive name → id (zips with [_archiveNamesKey]);
+  /// 2. the JSON's own title AND creation time, when one recording has both;
+  /// 3. the archive name worked out by [archiveNames] (older zips);
+  /// 4. title only: [candidates], every recording with that title (or whose
+  ///    sanitized title is the file name), tried in turn.
+  @visibleForTesting
+  static ({Recording? exact, List<Recording> candidates}) transcriptMatch(
+    List<Recording> recordings,
+    Map<String, dynamic> data,
+    String jsonBaseName,
+    Map<String, String> nameToId, {
+    required bool fromManifest,
+  }) {
+    Recording? byIdOf(String? id) => recordings.where((r) => r.id == id).firstOrNull;
+    if (fromManifest) {
+      final r = byIdOf(nameToId[jsonBaseName]);
+      if (r != null) return (exact: r, candidates: const []);
+    }
+    final title = data[TranscriptJson.title] as String?;
+    final created = DateTime.tryParse(data[TranscriptJson.createdAt] as String? ?? '');
+    if (title != null && created != null) {
+      final same = recordings.where((r) => r.title == title && r.createdAt.isAtSameMomentAs(created)).toList();
+      if (same.length == 1) return (exact: same.single, candidates: const []);
+    }
+    if (!fromManifest) {
+      final r = byIdOf(nameToId[jsonBaseName]);
+      if (r != null) return (exact: r, candidates: const []);
+    }
+    return (
+      exact: null,
+      candidates: [
+        for (final r in recordings)
+          if ((title != null && r.title == title) || _sanitizeFilename(r.title) == jsonBaseName) r,
+      ],
+    );
   }
 
   /// Restores one transcript JSON file (any version of the contract) for

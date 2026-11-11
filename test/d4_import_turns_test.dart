@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:holo/core/api/meta_client.dart';
@@ -18,33 +18,6 @@ import 'package:holo/features/transcription/services/transcript_turns.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 
 import 't1_fake_http.dart';
-
-class _FakePicker extends FilePicker {
-  FileType? type;
-  List<String>? allowedExtensions;
-  bool? withData;
-
-  @override
-  Future<FilePickerResult?> pickFiles({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    bool allowCompression = true,
-    int compressionQuality = 30,
-    bool allowMultiple = false,
-    bool withData = false,
-    bool withReadStream = false,
-    bool lockParentWindow = false,
-    bool readSequential = false,
-  }) async {
-    this.type = type;
-    this.allowedExtensions = allowedExtensions;
-    this.withData = withData;
-    return FilePickerResult([PlatformFile(name: 'meeting.m4a', size: 3)]);
-  }
-}
 
 TranscriptionSegment seg(String speaker, double start, double end, String text) =>
     TranscriptionSegment(speaker: speaker, start: start, end: end, text: text);
@@ -81,13 +54,21 @@ void main() {
     });
 
     test('the picker asks for audio/*, not an extension list (m4a → one MIME on Android)', () async {
-      final fake = _FakePicker();
-      FilePicker.platform = fake;
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('holo/hotkey');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Object? args;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        args = call.arguments;
+        return [
+          {'path': '/cache/picked/1/meeting.m4a', 'name': 'meeting.m4a', 'size': 3},
+        ];
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final files = await AudioImportService().pickAudioFiles();
-      expect(fake.type, FileType.audio);
-      expect(fake.allowedExtensions, isNull);
-      expect(fake.withData, isFalse, reason: 'withData loads the file into Java memory: big files crash');
+      expect(args, {'type': 'audio/*', 'mimeTypes': null, 'multiple': true});
       expect(files!.single.name, 'meeting.m4a');
+      expect(files.single.bytes, isNull, reason: 'bytes in memory: big files crash');
     });
   });
 

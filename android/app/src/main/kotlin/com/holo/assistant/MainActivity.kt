@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import android.util.Log
 import android.animation.Animator
@@ -24,6 +25,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.pravera.flutter_foreground_task.service.ForegroundService
+import java.io.File
 
 class MainActivity : FlutterActivity() {
 
@@ -47,6 +49,9 @@ class MainActivity : FlutterActivity() {
     private val pickExportFolderRequest = 0x4801
     private var pendingFolderResult: MethodChannel.Result? = null
     private var previousExportFolder: String? = null
+    // Document picker (ACTION_OPEN_DOCUMENT): audio import, restore, settings import.
+    private val pickDocumentsRequest = 0x4802
+    private var pendingDocumentsResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -303,6 +308,12 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "pickExportFolder" -> pickExportFolder(call.argument<String>("initialUri"), result)
+                "pickDocuments" -> pickDocuments(
+                    call.argument<String>("type") ?: "*/*",
+                    call.argument<List<String>>("mimeTypes"),
+                    call.argument<Boolean>("multiple") == true,
+                    result,
+                )
                 "exportFolderName" -> {
                     val uri = call.argument<String>("uri")
                     result.success(if (uri == null) null else exportFolderName(Uri.parse(uri)))
@@ -359,7 +370,86 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// Opens the system document picker (the same one file_picker showed:
+    /// ACTION_OPEN_DOCUMENT, [baseType] narrowed to [mimeTypes]). The picked files
+    /// are copied into the cache off the UI thread and returned as
+    /// [{path, name, size}]; null when cancelled. Not file_picker: it never
+    /// closes the provider's input stream, and Android then kills holo when
+    /// that provider's process (android.process.media) dies.
+    private fun pickDocuments(baseType: String, mimeTypes: List<String>?, multiple: Boolean, result: MethodChannel.Result) {
+        if (pendingDocumentsResult != null) {
+            result.error("BUSY", "The file picker is already open", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            setType(baseType)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+            if (!mimeTypes.isNullOrEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+        }
+        pendingDocumentsResult = result
+        try {
+            startActivityForResult(intent, pickDocumentsRequest)
+        } catch (e: ActivityNotFoundException) {
+            pendingDocumentsResult = null
+            result.error("NO_PICKER", "No file picker on this phone", null)
+        }
+    }
+
+    private fun onDocumentsPicked(resultCode: Int, data: Intent?) {
+        val result = pendingDocumentsResult ?: return
+        pendingDocumentsResult = null
+        val uris = mutableListOf<Uri>()
+        if (resultCode == android.app.Activity.RESULT_OK && data != null) {
+            val clip = data.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
+            } else {
+                data.data?.let { uris.add(it) }
+            }
+        }
+        if (uris.isEmpty()) {
+            result.success(null)
+            return
+        }
+        Thread {
+            val dir = File(File(cacheDir, "picked"), System.nanoTime().toString())
+            try {
+                dir.mkdirs()
+                val picked = uris.map { copyPicked(it, dir) }
+                runOnUiThread { result.success(picked) }
+            } catch (e: Exception) {
+                dir.deleteRecursively()
+                runOnUiThread { result.error("COPY_FAILED", e.message, null) }
+            }
+        }.start()
+    }
+
+    /// Copies [uri] into [dir] under its display name ("name (1).m4a" when two
+    /// share one). Both streams are closed by use {}, so no provider
+    /// reference outlives the copy.
+    private fun copyPicked(uri: Uri, dir: File): Map<String, Any> {
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            ?.takeIf { it.isNotBlank() } ?: "file"
+        val safe = name.replace('/', '_').replace('\u0000', '_')
+        var out = File(dir, safe)
+        var n = 1
+        while (out.exists()) {
+            val dot = safe.lastIndexOf('.')
+            out = File(dir, if (dot > 0) "${safe.substring(0, dot)} ($n)${safe.substring(dot)}" else "$safe ($n)")
+            n++
+        }
+        val input = contentResolver.openInputStream(uri) ?: throw IllegalStateException("Couldn't open $name")
+        input.use { from -> out.outputStream().use { to -> from.copyTo(to, 1 shl 16) } }
+        return mapOf("path" to out.absolutePath, "name" to name, "size" to out.length())
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == pickDocumentsRequest) {
+            onDocumentsPicked(resultCode, data)
+            return
+        }
         if (requestCode != pickExportFolderRequest) {
             super.onActivityResult(requestCode, resultCode, data)
             return

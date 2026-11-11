@@ -59,3 +59,28 @@ Future<void> shareRecordingAudio(BuildContext context, Recording recording) asyn
   }
   await AudioShare.shareFiles([XFile(path)], subject: recording.title);
 }
+
+/// At app start (not awaited): deletes the share copies earlier runs left in
+/// the cache. share_plus copies every shared file into cache/share_plus and
+/// only clears that folder when the next share starts, so a shared recording
+/// could sit there for good. Files younger than [maxAge] stay: an app that
+/// took the share may still be reading one. cache/share_audio holds only the
+/// title-named links (or copies) of [shareRecordingAudio]; share_plus copied
+/// them before the share sheet opened, so it is cleared whole. Links are
+/// deleted, never what they point to. Quiet on failure.
+Future<void> sweepShareCaches({Duration maxAge = const Duration(hours: 1)}) async {
+  try {
+    final cache = (await AudioShare.tempDir()).path;
+    final copies = Directory(p.join(cache, 'share_plus'));
+    if (await copies.exists()) {
+      final cutoff = DateTime.now().subtract(maxAge);
+      await for (final e in copies.list(recursive: true, followLinks: false)) {
+        try {
+          if (e is File && (await e.lastModified()).isBefore(cutoff)) await e.delete();
+        } catch (_) {}
+      }
+    }
+    final links = Directory(p.join(cache, 'share_audio'));
+    if (await links.exists()) await links.delete(recursive: true);
+  } catch (_) {}
+}

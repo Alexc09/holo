@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../recording/services/headless_recording_controller.dart';
+import '../../transcription/services/background_transcription_manager.dart';
 import '../services/backup_service.dart';
 
 /// `saving`: the finished backup is being copied to a folder the user picked.
@@ -23,6 +25,9 @@ class BackupState {
   final bool requiresRestart;
   /// The last operation was stopped by the user (no error, no result).
   final bool cancelled;
+  /// The restore didn't start: a recording or a job began before the
+  /// database was replaced. Nothing was changed.
+  final RestoreBlockedException? blocked;
 
   const BackupState({
     this.operation = BackupOperation.idle,
@@ -35,6 +40,7 @@ class BackupState {
     this.settingsOnly = false,
     this.requiresRestart = false,
     this.cancelled = false,
+    this.blocked,
   });
 
   bool get isRunning => operation != BackupOperation.idle;
@@ -65,7 +71,13 @@ class BackupNotifier extends StateNotifier<BackupState> {
   final BackupService _service = BackupService();
   BackupCancelToken? _cancelToken;
 
-  BackupNotifier(this._db) : super(const BackupState());
+  final Future<RestoreBlockedException?> Function()? _restoreBlocker;
+
+  BackupNotifier(this._db, [this._restoreBlocker]) : super(const BackupState());
+
+  /// Why a restore must wait right now (recording, importing,
+  /// transcribing), or null. See [BackupService.restoreBlocker].
+  Future<RestoreBlockedException?> restoreBlocker() async => _restoreBlocker?.call();
 
   Future<void> exportBackup() async {
     if (state.isRunning) return;
@@ -110,6 +122,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
         },
         db: _db,
         cancelToken: token,
+        blocker: _restoreBlocker,
       );
       state = const BackupState(
         operation: BackupOperation.idle,
@@ -119,6 +132,8 @@ class BackupNotifier extends StateNotifier<BackupState> {
       );
     } on BackupCancelledException {
       state = const BackupState(cancelled: true);
+    } on RestoreBlockedException catch (e) {
+      state = BackupState(blocked: e);
     } catch (e) {
       state = BackupState(
         operation: BackupOperation.idle,
@@ -211,5 +226,11 @@ class BackupNotifier extends StateNotifier<BackupState> {
 
 final backupProvider = StateNotifierProvider<BackupNotifier, BackupState>((ref) {
   final db = ref.watch(databaseProvider);
-  return BackupNotifier(db);
+  return BackupNotifier(db, () async {
+    // Rows a closed app left "transcribing" are failures, not running jobs.
+    try {
+      await ref.read(interruptedJobsRecoveryProvider.future);
+    } catch (_) {}
+    return BackupService.restoreBlocker(db, recording: ref.read(headlessRecordingProvider).isActive);
+  });
 });

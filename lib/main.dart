@@ -10,9 +10,11 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/config/custom_models.dart';
+import 'core/services/document_picker.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
+import 'features/transcription/services/audio_share.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
 /// licence itself is picked up automatically, but the LGPL also requires
@@ -106,4 +108,8 @@ void main() async {
 
   // Unsaved or shared backup zips from earlier runs (hundreds of MB each).
   unawaited(BackupService.deleteStaleBackups());
+  // Copies file_picker left behind before holo had its own picker.
+  unawaited(DocumentPicker.deleteLegacyCache());
+  // Shared audio copies (cache/share_plus) older than an hour.
+  unawaited(sweepShareCaches());
 }

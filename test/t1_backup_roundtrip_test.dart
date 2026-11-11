@@ -261,14 +261,15 @@ void main() {
 
     test('stale backup zips in the cache (and restore picks) are deleted; other files stay', () async {
       final old = await File(p.join(cache.path, 'holo_backup_20200101.zip')).writeAsString('old');
-      final picked = await File(p.join(cache.path, 'file_picker', '123', 'holo_backup_20261110.zip')).create(recursive: true);
-      final other = await File(p.join(cache.path, 'file_picker', '456', 'meeting.m4a')).create(recursive: true);
+      final pickedZip = await File(p.join(cache.path, 'picked', '789', 'holo_backup_20261111.zip')).create(recursive: true);
+      final pickedJson = await File(p.join(cache.path, 'picked', '790', 'holo_settings_20261111.json')).create(recursive: true);
+      final importing = await File(p.join(cache.path, 'picked', '791', 'Lecture 4.mp3')).create(recursive: true);
       final unrelated = await File(p.join(cache.path, 'chunk_0.m4a')).writeAsString('x');
       await BackupService.deleteStaleBackups();
       expect(old.existsSync(), isFalse);
-      expect(picked.existsSync(), isFalse);
-      expect(other.existsSync(), isTrue);
       expect(unrelated.existsSync(), isTrue);
+      expect((pickedZip.existsSync(), pickedJson.existsSync()), (false, false));
+      expect(importing.existsSync(), isTrue, reason: 'an import may still be copying it');
 
       // An export cleans up first, too.
       await seed();
@@ -305,7 +306,7 @@ void main() {
     expect(recs.keys.toSet(), {'a', 'b', 'c'});
     final storage = p.join(docs.path, 'holo');
     expect(recs['a']!.audioFilePath, p.join(storage, 'Team sync.m4a'));
-    expect(recs['b']!.audioFilePath, p.join(storage, 'Team sync_1.m4a'));
+    expect(recs['b']!.audioFilePath, p.join(storage, 'Team sync (1).m4a'), reason: 'the "(1)" rule, like every recording');
     expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
     expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
     expect((await db.getTranscriptForRecording('a'))!.fullText, 'hello there');
@@ -316,6 +317,184 @@ void main() {
     expect(prefs.getBool('auto_tag'), isFalse, reason: 'settings.json restored');
     expect(prefs.getString('sort_order'), 'oldest');
     expect(prefs.getBool('data_use_consent'), isFalse, reason: 'consent is never imported');
+  });
+
+  test('restore never overwrites a file already in the folder: it picks "(1)", "(2)"', () async {
+    await seed();
+    final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
+    final storage = p.join(docs.path, 'holo');
+    final mine = await File(p.join(storage, 'Team sync.m4a')).writeAsBytes([9, 9]);
+    // The phone's copies differ from the zip's, so both are written anew.
+    await File(p.join(storage, 'a.m4a')).writeAsBytes([7]);
+    await File(p.join(storage, 'b.m4a')).writeAsBytes([7]);
+
+    expect(await service.importBackup(zip.path, db: db), isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final recs = {for (final r in await db.getAllRecordings()) r.id: r};
+    expect(recs['a']!.audioFilePath, p.join(storage, 'Team sync (1).m4a'));
+    expect(recs['b']!.audioFilePath, p.join(storage, 'Team sync (2).m4a'));
+    expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
+    expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
+    expect(mine.readAsBytesSync(), [9, 9], reason: 'the file already there is left alone');
+    expect(Directory(storage).listSync().map((f) => p.basename(f.path)).toSet(),
+        {'Team sync.m4a', 'Team sync (1).m4a', 'Team sync (2).m4a'},
+        reason: 'the replaced recordings\' old files (a.m4a, b.m4a) are gone');
+  });
+
+  group('restore onto the same phone keeps one audio file per recording', () {
+    Set<String> filesIn(String dir) => Directory(dir).listSync().map((f) => p.basename(f.path)).toSet();
+
+    test('3 restores in a row: one file per recording, a file holo never knew stays', () async {
+      await seed();
+      final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
+      final storage = p.join(docs.path, 'holo');
+      final decoy = await File(p.join(storage, 'decoy.m4a')).writeAsBytes([6, 6]);
+      await File(p.join(storage, 'a.m4a')).writeAsBytes([7]); // differs: restore 1 copies a, keeps b
+
+      for (var round = 1; round <= 3; round++) {
+        expect(await service.importBackup(zip.path, db: db), isTrue);
+        db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+        final recs = {for (final r in await db.getAllRecordings()) r.id: r};
+        expect(filesIn(storage), {'Team sync.m4a', 'b.m4a', 'decoy.m4a'}, reason: 'round $round');
+        expect(recs['a']!.audioFilePath, p.join(storage, 'Team sync.m4a'), reason: 'round $round');
+        expect(recs['b']!.audioFilePath, p.join(storage, 'b.m4a'), reason: 'same bytes, same title: reused (round $round)');
+        expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
+        expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
+      }
+      expect(decoy.readAsBytesSync(), [6, 6]);
+    });
+
+    test('a restore that fails part-way deletes nothing', () async {
+      await seed();
+      final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
+      // The phone's files live elsewhere and differ, so restore must write.
+      final old = await Directory(p.join(docs.path, 'old')).create();
+      for (final id in ['a', 'b']) {
+        final path = p.join(old.path, '$id.m4a');
+        await File(path).writeAsBytes([8, 8]);
+        await db.updateRecording(RecordingsCompanion(id: Value(id), audioFilePath: Value(path)));
+      }
+      final storage = p.join(docs.path, 'holo');
+      await Process.run('chmod', ['555', storage]); // nothing can be written there
+      addTearDown(() => Process.run('chmod', ['755', storage]));
+
+      await expectLater(service.importBackup(zip.path, db: db), throwsA(anything));
+      await Process.run('chmod', ['755', storage]);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      expect(filesIn(old.path), {'a.m4a', 'b.m4a'});
+      expect(File(p.join(old.path, 'a.m4a')).readAsBytesSync(), [8, 8]);
+    });
+  });
+
+  test('transcript fallback: "Team sync_1.json" (no title inside) still lands on the second "Team sync"', () async {
+    await seed();
+    final exported = unzip(await service.exportBackup(db));
+    final edited = Archive();
+    for (final f in exported.files) {
+      edited.addFile(ArchiveFile(f.name, f.size, f.readBytes()!));
+    }
+    edited.addFile(ArchiveFile.string('transcripts/Team sync_1.json', jsonEncode({'fullText': 'second one'})));
+    final zip = await File(p.join(root.path, 'edited.zip')).writeAsBytes(ZipEncoder().encode(edited));
+
+    expect(await service.importBackup(zip.path, db: db), isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final b = (await db.getAllRecordings()).firstWhere((r) => r.id == 'b');
+    expect(File(b.audioFilePath).readAsBytesSync(), [4, 5]);
+    expect((await db.getTranscriptForRecording('b'))!.fullText, 'second one');
+    expect((await db.getTranscriptForRecording('a'))!.fullText, 'hello there');
+  });
+
+  group('same-title recordings: each transcript lands on its own recording', () {
+    /// Both "Team sync" recordings get a transcript (a: "hello there", b:
+    /// "second text").
+    Future<void> seedBoth() async {
+      await seed();
+      await db.insertTranscript(TranscriptsCompanion.insert(id: 'tb', recordingId: 'b', fullText: 'second text'));
+    }
+
+    /// [zip] rewritten: transcripts of [stripIds] gone from its DB (so restore
+    /// has to use the JSON files), [edit] may change any entry (null drops it).
+    Future<String> rewrite(String zip, {List<String> stripIds = const [], List<int>? Function(String name, List<int> bytes)? edit}) async {
+      for (final id in stripIds) {
+        await db.customStatement('DELETE FROM transcripts WHERE recording_id = ?', [id]);
+      }
+      await db.close();
+      final dbBytes = File(await AppDatabase.databasePath()).readAsBytesSync();
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      final out = Archive();
+      for (final f in unzip(zip).files) {
+        final bytes = f.name == AppDatabase.fileName ? dbBytes : f.readBytes()!;
+        final edited = edit == null ? bytes : edit(f.name, bytes);
+        if (edited != null) out.addFile(ArchiveFile(f.name, edited.length, edited));
+      }
+      final file = File(p.join(root.path, 'rewritten_${DateTime.now().microsecondsSinceEpoch}.zip'));
+      return (await file.writeAsBytes(ZipEncoder().encode(out))).path;
+    }
+
+    Future<Map<String, Recording>> restore(String zip) async {
+      expect(await service.importBackup(zip, db: db), isTrue);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      return {for (final r in await db.getAllRecordings()) r.id: r};
+    }
+
+    Future<String?> textOf(String id) async => (await db.getTranscriptForRecording(id))?.fullText;
+
+    test('round trip: both transcripts and both audio files go to the right recording', () async {
+      await seedBoth();
+      final exported = await service.exportBackup(db);
+      final manifest = jsonDecode(text(unzip(exported), 'backup_manifest.json')) as Map<String, dynamic>;
+      expect(manifest['archiveNames'], {'Team sync': 'a', 'Team sync_1': 'b'});
+      final zip = await rewrite(exported, stripIds: ['a', 'b']);
+      final recs = await restore(zip);
+      expect((await textOf('a'), await textOf('b')), ('hello there', 'second text'));
+      expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
+      expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
+    });
+
+    test('the first one\'s audio missing at export: nothing shifts', () async {
+      await seedBoth();
+      await File(p.join(docs.path, 'holo', 'a.m4a')).delete();
+      final exported = await service.exportBackup(db);
+      final a = unzip(exported);
+      expect(a.files.where((f) => !f.name.endsWith('/')).map((f) => f.name).where((n) => n.contains('Team sync')).toSet(),
+          {'audio/Team sync_1.m4a', 'transcripts/Team sync_1.json'},
+          reason: 'numbered over every recording: b stays "_1"');
+      final zip = await rewrite(exported, stripIds: ['b']);
+      final recs = await restore(zip);
+      expect((await textOf('a'), await textOf('b')), ('hello there', 'second text'));
+      expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
+      expect(recs['a']!.audioFilePath, p.join(docs.path, 'holo', 'a.m4a'), reason: 'no audio in the zip for a: path untouched');
+    });
+
+    test('an old-format zip (no archive names in the manifest, JSON without createdAt) still restores', () async {
+      await seedBoth();
+      final zip = await rewrite(await service.exportBackup(db), stripIds: ['a', 'b'], edit: (name, bytes) {
+        if (name == 'backup_manifest.json') {
+          return utf8.encode(jsonEncode({'schemaVersion': 3, 'createdAt': '2026-10-01T10:00:00.000', 'audioFileCount': 3}));
+        }
+        if (name.startsWith('transcripts/')) {
+          final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>..remove('createdAt');
+          return utf8.encode(jsonEncode(data));
+        }
+        return bytes;
+      });
+      final recs = await restore(zip);
+      expect((await textOf('a'), await textOf('b')), ('hello there', 'second text'));
+      expect(File(recs['a']!.audioFilePath).readAsBytesSync(), [1, 2, 3]);
+      expect(File(recs['b']!.audioFilePath).readAsBytesSync(), [4, 5]);
+    });
+
+    test('title-only match never skips: a same-titled recording that has a transcript passes it on', () async {
+      await seed(); // a has a transcript, b none
+      // Only a hand-renamed JSON with a title: no archive-name or createdAt link.
+      final zip = await rewrite(await service.exportBackup(db), edit: (name, bytes) {
+        if (name.startsWith('transcripts/')) return null;
+        return bytes;
+      });
+      final odd = unzip(zip)..addFile(ArchiveFile.string('transcripts/renamed by hand.json', jsonEncode({'title': 'Team sync', 'fullText': 'loose one'})));
+      await restore((await File(p.join(root.path, 'odd.zip')).writeAsBytes(ZipEncoder().encode(odd))).path);
+      expect((await textOf('a'), await textOf('b')), ('hello there', 'loose one'));
+    });
   });
 
   test('a backup from a newer app version is refused before the DB is touched', () async {
