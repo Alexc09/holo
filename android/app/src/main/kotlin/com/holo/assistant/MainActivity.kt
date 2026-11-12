@@ -23,11 +23,31 @@ import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngine.EngineLifecycleListener
 import io.flutter.plugin.common.MethodChannel
 import com.pravera.flutter_foreground_task.service.ForegroundService
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+
+    /// A recording outlives this activity. While Dart says one is running
+    /// (setRecordingActive): finish() (Back at the root, SystemNavigator.pop)
+    /// moves holo to the background instead, and a destroyed activity (swiped
+    /// from Recents) leaves its Flutter engine running, so the recorder keeps
+    /// going, kept alive by the microphone foreground service. The next
+    /// MainActivity attaches to that engine (provideFlutterEngine) instead of
+    /// starting a second Dart isolate that knows nothing of the recording.
+    companion object {
+        @Volatile private var recordingActive = false
+        /// The engine the current or last MainActivity used, until it is destroyed.
+        private var liveEngine: FlutterEngine? = null
+        /// [liveEngine] has no activity (its last one was destroyed while recording).
+        private var liveEngineDetached = false
+        /// [liveEngine]'s Dart side has called dartReady.
+        private var liveEngineDartReady = false
+    }
+
+    private var reusedEngine = false
 
     private val channelName = "holo/hotkey"
     // Fired by the home-screen widgets to toggle recording without showing UI.
@@ -75,6 +95,54 @@ class MainActivity : FlutterActivity() {
                 removeExtra(IntentToken.EXTRA)
                 removeExtra("recording_id")
             })
+        }
+        if (reusedEngine) {
+            // The engine kept running: no initial route and no new dartReady, so a
+            // notification's "/transcript/<id>" and pending actions are delivered now.
+            val route = intent?.getStringExtra("route")
+            if (pendingRecordingId == null && route != null && transcriptRoute.matches(route)) {
+                pendingRecordingId = route.removePrefix("/transcript/")
+            }
+            if (liveEngineDartReady) deliverPending()
+        }
+    }
+
+    override fun provideFlutterEngine(context: android.content.Context): FlutterEngine? {
+        val engine = liveEngine ?: return null
+        // Recording: also take it over from an activity that is still finishing.
+        if (!recordingActive && !liveEngineDetached) return null
+        reusedEngine = true
+        return engine
+    }
+
+    /// Keep the engine (and the recorder in it) while recording; otherwise the
+    /// default: it ends with this activity.
+    override fun shouldDestroyEngineWithHost(): Boolean = !recordingActive
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        super.cleanUpFlutterEngine(flutterEngine)
+        if (flutterEngine === liveEngine) liveEngineDetached = true
+    }
+
+    /// Back at the root or SystemNavigator.pop while recording: to the background,
+    /// like Home, instead of ending the activity.
+    override fun finish() {
+        if (recordingActive) {
+            moveTaskToBack(true)
+            return
+        }
+        super.finish()
+    }
+
+    private fun deliverPending() {
+        if (pendingToggle) {
+            pendingToggle = false
+            fireToggle()
+        }
+        val id = pendingRecordingId
+        if (id != null) {
+            pendingRecordingId = null
+            channel?.invokeMethod("onOpenRecording", id)
         }
     }
 
@@ -212,6 +280,20 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        if (flutterEngine !== liveEngine) {
+            liveEngine = flutterEngine
+            liveEngineDartReady = false
+            flutterEngine.addEngineLifecycleListener(object : EngineLifecycleListener {
+                override fun onPreEngineRestart() {}
+                override fun onEngineWillDestroy() {
+                    if (liveEngine === flutterEngine) {
+                        liveEngine = null
+                        liveEngineDartReady = false
+                    }
+                }
+            })
+        }
+        liveEngineDetached = false
         // Register plugins individually so one failure doesn't kill the rest
         val plugins: List<Pair<String, () -> io.flutter.embedding.engine.plugins.FlutterPlugin>> = listOf(
             "audio_session" to { com.ryanheise.audio_session.AudioSessionPlugin() },
@@ -243,15 +325,13 @@ class MainActivity : FlutterActivity() {
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "dartReady" -> {
-                    if (pendingToggle) {
-                        pendingToggle = false
-                        fireToggle()
-                    }
-                    if (pendingRecordingId != null) {
-                        val id = pendingRecordingId
-                        pendingRecordingId = null
-                        channel?.invokeMethod("onOpenRecording", id)
-                    }
+                    liveEngineDartReady = true
+                    deliverPending()
+                    result.success(null)
+                }
+                // A recording started (true) or ended (false): see the companion object.
+                "setRecordingActive" -> {
+                    recordingActive = call.arguments as? Boolean == true
                     result.success(null)
                 }
                 "postJobNotification" -> {
@@ -287,6 +367,25 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                "sendEmail" -> {
+                    // Report an AI reply: a draft in the user's own email app.
+                    // ACTION_SENDTO + mailto: only email apps answer it; false
+                    // when there is none (Dart then copies the report).
+                    val to = call.argument<String>("to") ?: ""
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(call.argument<String>("uri") ?: "mailto:$to"))
+                        .putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+                        .putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("subject") ?: "")
+                        .putExtra(Intent.EXTRA_TEXT, call.argument<String>("body") ?: "")
+                    try {
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: ActivityNotFoundException) {
+                        result.success(false)
+                    }
+                }
+                "androidVersion" -> result.success("${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                // API level: notification Allow (no prompt before 33) and storage access (asked up to 29).
+                "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                 "moveToBackground" -> {
                     moveTaskToBack(true)
                     result.success(null)

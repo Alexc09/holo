@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'package:holo/core/config/pref_keys.dart';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -16,9 +13,33 @@ import '../../widgets/services/widget_data_service.dart';
 import '../providers/recording_provider.dart';
 import '../widgets/recorder_format.dart';
 import 'audio_recorder_service.dart';
+import 'recording_host.dart';
+import 'recording_journal.dart';
 import 'recording_notification.dart';
+import 'stop_recording.dart';
+import '../../../core/services/recordings_folder.dart';
 
 enum HeadlessRecordingStatus { idle, recording, paused }
+
+/// How a recording ended: [saved] (with its row's [id] and [folder]),
+/// [discarded] (Delete in the notification, Discard in the recorder) or
+/// [failed] (nothing could be saved).
+enum RecordingEndKind { saved, discarded, failed }
+
+/// Carried by the idle state that follows a recording, so whoever watches
+/// (the open recorder, after a stop from the notification or the widget)
+/// knows the outcome instead of guessing it.
+class RecordingEnd {
+  const RecordingEnd(this.kind, {this.id, this.folder = 'Default', this.transcribing = false});
+  final RecordingEndKind kind;
+
+  /// The saved recording's id ([RecordingEndKind.saved] only).
+  final String? id;
+  final String folder;
+
+  /// Its transcription is being queued ("Transcribe automatically").
+  final bool transcribing;
+}
 
 class HeadlessRecordingState {
   final HeadlessRecordingStatus status;
@@ -27,12 +48,17 @@ class HeadlessRecordingState {
   final String title;
   final String folder;
 
+  /// How the last recording ended; set only on the idle state a stop or a
+  /// discard leaves (null before any recording, and while one runs).
+  final RecordingEnd? lastEnd;
+
   const HeadlessRecordingState({
     this.status = HeadlessRecordingStatus.idle,
     this.elapsed = Duration.zero,
     this.recordingPath,
     this.title = '',
     this.folder = 'Default',
+    this.lastEnd,
   });
 
   bool get isActive => status != HeadlessRecordingStatus.idle;
@@ -80,11 +106,16 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
   void Function()? onNotificationPressed;
 
+  /// The notification's Stop: [stopRecordingAndTranscribe], set by
+  /// [headlessRecordingProvider] (so it auto-transcribes like every other
+  /// stop). Unset (tests): a plain [stopRecording].
+  Future<void> Function()? onStopRequested;
+
   void _onNotificationAction(Object data) {
     if (data == kRecordingToggleAction) {
       togglePause();
     } else if (data == kRecordingStopAction) {
-      stopRecording();
+      handleStopAction();
     } else if (data == kRecordingDeleteAction) {
       cancelRecording();
     } else if (data == kNotificationPressed) {
@@ -92,24 +123,9 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     }
   }
 
-  Future<String> _getStoragePath() async {
-    final prefs = await SharedPreferences.getInstance();
-    final customPath = prefs.getString(PrefKeys.storageFolder);
-    if (customPath != null && customPath.isNotEmpty) {
-      try {
-        final dir = Directory(customPath);
-        if (!await dir.exists()) await dir.create(recursive: true);
-        final testFile = File('${dir.path}/.write_test');
-        await testFile.writeAsString('');
-        await testFile.delete();
-        return customPath;
-      } catch (_) {}
-    }
-    final docsDir = await getApplicationDocumentsDirectory();
-    final storageDir = Directory('${docsDir.path}/holo');
-    if (!await storageDir.exists()) await storageDir.create(recursive: true);
-    return storageDir.path;
-  }
+  /// The picked folder when holo can save there, else its own
+  /// (recordings_folder.dart, shared with imports and restore).
+  Future<String> _getStoragePath() => recordingsFolderPath();
 
   Future<bool> startRecording({String? title, String folder = 'Default'}) async {
     if (state.isActive) return false;
@@ -144,7 +160,11 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       folder: folder,
     );
 
+    // The safety net: noted until the row is saved, so a process that dies
+    // mid-recording leaves audio the next start adds to the library.
     _startedAt = startedAt;
+    await _note();
+
     _stopwatch.reset();
     _stopwatch.start();
     _lastNotifiedSecond = -1;
@@ -172,7 +192,20 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     );
   }
 
-  Future<String?> stopRecording() async {
+  /// The notification's Stop button.
+  Future<void> handleStopAction() async {
+    final stop = onStopRequested;
+    if (stop != null) {
+      await stop();
+    } else {
+      await stopRecording();
+    }
+  }
+
+  /// Stops and saves. [transcribing] only goes into the outcome
+  /// ([RecordingEnd.transcribing]) for the open recorder's toast; callers
+  /// queue the job ([stopRecordingAndTranscribe]).
+  Future<String?> stopRecording({bool transcribing = false}) async {
     if (!state.isActive) return null;
 
     await stopRecordingNotification();
@@ -182,7 +215,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
     final path = await _audioService.stop();
     if (path == null) {
-      state = const HeadlessRecordingState();
+      state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed));
       return null;
     }
 
@@ -199,21 +232,37 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     // The file follows a title changed while recording (same rule as a
     // rename: "Title (1).m4a" on a clash; kept as is if it can't move).
     final finalPath = await matchAudioFileToTitle(path, state.title) ?? path;
+    if (finalPath != path) {
+      await RecordingJournal.add(
+        InProgressRecording(path: finalPath, title: state.title, folder: state.folder, startedAt: _startedAt ?? DateTime.now()),
+      );
+      await RecordingJournal.remove(path);
+    }
 
     final id = const Uuid().v4();
-    await _db.insertRecording(RecordingsCompanion(
-      id: Value(id),
-      title: Value(state.title),
-      folder: Value(state.folder),
-      audioFilePath: Value(finalPath),
-      durationMs: Value(durationMs),
-      fileSize: Value(fileSize),
-      isTranscribed: const Value(false),
-      // When it started, like its default title (the row showed the stop time).
-      createdAt: Value(_startedAt ?? DateTime.now()),
-    ));
+    final folder = state.folder;
+    try {
+      await _db.insertRecording(RecordingsCompanion(
+        id: Value(id),
+        title: Value(state.title),
+        folder: Value(folder),
+        audioFilePath: Value(finalPath),
+        durationMs: Value(durationMs),
+        fileSize: Value(fileSize),
+        isTranscribed: const Value(false),
+        // When it started, like its default title (the row showed the stop time).
+        createdAt: Value(_startedAt ?? DateTime.now()),
+      ));
+    } catch (_) {
+      // The note stays: the next start adds the audio to the library.
+      state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed));
+      rethrow;
+    }
+    await RecordingJournal.remove(finalPath);
 
-    state = const HeadlessRecordingState();
+    state = HeadlessRecordingState(
+      lastEnd: RecordingEnd(RecordingEndKind.saved, id: id, folder: folder, transcribing: transcribing),
+    );
     _widgetService.syncAll(false);
     return id;
   }
@@ -231,20 +280,34 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (path != null) {
       final file = File(path);
       if (await file.exists()) await file.delete();
+      await RecordingJournal.remove(path);
     }
 
-    state = const HeadlessRecordingState();
+    state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.discarded));
     _widgetService.syncRecordingState(false);
   }
 
   void updateTitle(String title) {
     if (!state.isActive) return;
     state = state.copyWith(title: title);
+    unawaited(_note());
   }
 
   void updateFolder(String folder) {
     if (!state.isActive) return;
     state = state.copyWith(folder: folder);
+    unawaited(_note());
+  }
+
+  /// Notes (or re-notes) the running recording with its current title and
+  /// folder, so one recovered after the process died keeps what the user
+  /// typed or picked, not what it started with.
+  Future<void> _note() async {
+    final path = state.recordingPath;
+    if (path == null) return;
+    await RecordingJournal.add(
+      InProgressRecording(path: path, title: state.title, folder: state.folder, startedAt: _startedAt ?? DateTime.now()),
+    );
   }
 
   void _startElapsedTimer() {
@@ -308,5 +371,18 @@ final headlessRecordingProvider =
   final audioService = ref.read(audioRecorderServiceProvider);
   final db = ref.read(databaseProvider);
   final widgetService = ref.read(widgetDataServiceProvider);
-  return HeadlessRecordingController(audioService, db, widgetService);
+  final controller = HeadlessRecordingController(audioService, db, widgetService)
+    ..onStopRequested = () async {
+      await stopRecordingAndTranscribe(ref.read);
+    };
+  // MainActivity keeps the recording alive through Back, finish() and a
+  // swipe from Recents only while it knows one is running ([RecordingHost]).
+  // Idle comes after the row is saved, so a stop is never cut short either.
+  var active = false;
+  controller.addListener((s) {
+    if (s.isActive == active) return;
+    active = s.isActive;
+    RecordingHost.setActive(active);
+  }, fireImmediately: false);
+  return controller;
 });

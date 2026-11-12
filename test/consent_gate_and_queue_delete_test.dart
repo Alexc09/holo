@@ -22,6 +22,7 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/network_status.dart';
+import 'package:holo/core/services/unfinished_audio.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -35,6 +36,7 @@ import 'package:holo/features/transcription/services/background_summary_manager.
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 't1_fake_http.dart';
+import 'unfinished_audio_test.dart' show unfinishedM4a;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -392,6 +394,38 @@ void main() {
       expect(status('a').isWaitingForNetwork, isTrue);
       expect(container.read(offlineNoticeProvider)?.label, 'Offline · 1 recording waiting to upload');
     });
+  });
+
+  // 1.1.2 round 3 (F1): a recording cut off when Android closed holo has no
+  // index (moov) and can't be decoded. Transcribe fails with the reason at
+  // once and sends nothing.
+  test('audio holo never finished: Transcribe fails with the reason, nothing uploaded', () async {
+    final dir = await Directory.systemTemp.createTemp('unfinished_');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/cut.m4a';
+    await File(path).writeAsBytes(unfinishedM4a());
+    await db.insertRecording(RecordingsCompanion(
+      id: const Value('u'),
+      title: const Value('Standup (recovered)'),
+      audioFilePath: Value(path),
+    ));
+    await consent(true);
+    final manager = container.read(backgroundTranscriptionProvider.notifier);
+
+    await manager.startTranscription('u');
+    await pumpEventQueue();
+
+    expect(http.requests, isEmpty);
+    expect(manager.getTask('u'), isNull);
+    expect(BackgroundWorkKeeper.hasActiveJobs, isFalse);
+    expect(status('u').state, TranscriptionState.failed);
+    expect(status('u').error, unfinishedAudioMessage);
+
+    // Retry: the same, still nothing sent.
+    await manager.retryTranscription('u');
+    await pumpEventQueue();
+    expect(http.requests, isEmpty);
+    expect(status('u').error, unfinishedAudioMessage);
   });
 }
 

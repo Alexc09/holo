@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../../core/services/device_storage.dart';
 import '../../home/widgets/home_formatting.dart';
 import '../providers/library_filter_provider.dart';
 
@@ -247,6 +248,8 @@ class FolderNotifier extends Notifier<FolderState> {
           if (await file.exists()) await file.delete();
         } catch (_) {}
       }
+      ref.invalidate(storageStatsProvider);
+      ref.invalidate(deviceStorageProvider);
     }
     final prefs = await SharedPreferences.getInstance();
     _custom.remove(folder);

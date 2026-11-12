@@ -8,11 +8,15 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/device_storage.dart';
 import '../../../core/services/document_picker.dart';
+import '../../../core/services/recordings_folder.dart';
+import '../../../core/services/storage_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -39,6 +43,31 @@ String storageHelper(StorageStats stats, StorageSpace? space) => [
       if (space != null) '${holoBytes(space.freeBytes)} free',
     ].join(' · ');
 
+/// Whether holo can save recordings in a folder ([canSaveRecordingsIn]),
+/// asked each time the page shows it.
+final _folderUsableProvider = FutureProvider.autoDispose.family<bool, String>((ref, path) => canSaveRecordingsIn(path));
+
+/// Android 10 and older: storage access as it stands (granted on 11+), so a
+/// refused folder can say the permission is the reason.
+final _storageAccessProvider = FutureProvider.autoDispose<StorageAccessResult>((ref) => StorageAccess.current());
+
+/// The note under a picked folder holo can't save in. [access] is why on
+/// Android 10 and older (Storage off), else null.
+String folderFallbackNote(String folder, StorageAccessResult? access) => access == null ||
+        access == StorageAccessResult.granted
+    ? 'holo can’t save in $folder, so recordings go to its own storage. Pick another folder.'
+    : 'holo needs Storage permission to save in $folder. Until it’s allowed, recordings go to its own storage.';
+
+/// The toast when a picked folder can't take recordings (QA: Music/… under
+/// scoped storage refused holo's old test file and recordings silently went
+/// to holo's own storage).
+const folderUnusableTitle = 'holo can’t save recordings in that folder';
+const folderUnusableSub = 'Android didn’t let holo save audio there. Pick another folder, such as one in Download.';
+
+/// Android 10 and older, storage access refused ([storageDeniedTitle]).
+const folderStorageDeniedSub = 'Allow it when Android asks. Until then, recordings stay in holo’s own storage.';
+const backupStorageDeniedSub = 'Allow it when Android asks, or use Share instead.';
+
 class StoragePage extends ConsumerStatefulWidget {
   const StoragePage({super.key});
 
@@ -46,10 +75,11 @@ class StoragePage extends ConsumerStatefulWidget {
   ConsumerState<StoragePage> createState() => _StoragePageState();
 }
 
-class _StoragePageState extends ConsumerState<StoragePage> {
+class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Both are plain FutureProviders: re-measure on every visit.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -58,12 +88,66 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from Android settings (Storage turned on there): check again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _recheckFolder();
+  }
+
+  void _recheckFolder() {
+    ref.invalidate(_storageAccessProvider);
+    ref.invalidate(_folderUsableProvider);
+  }
+
+  /// The fallback note's button: Android's prompt, or its settings once it
+  /// won't ask again.
+  Future<void> _fixStorageAccess(StorageAccessResult access) async {
+    if (access == StorageAccessResult.permanentlyDenied) {
+      await openAppSettings();
+      return;
+    }
+    await StorageAccess.ensure();
+    if (mounted) _recheckFolder();
+  }
+
   // -------------------------------------------------------------------------
   // Folder
 
+  /// Android 10 and older: storage access before a folder pick
+  /// ([StorageAccess]); a refusal says so (with Open settings once Android
+  /// won't ask again) instead of the folder later failing. [deniedSub]: what
+  /// happens without it.
+  Future<bool> _storageAllowed(String deniedSub) async {
+    final access = await StorageAccess.ensure();
+    if (access == StorageAccessResult.granted) return true;
+    if (!mounted) return false;
+    final blocked = access == StorageAccessResult.permanentlyDenied;
+    showHoloToast(
+      context,
+      storageDeniedTitle,
+      kind: ToastKind.error,
+      sub: blocked ? storageBlockedSub : deniedSub,
+      action: blocked ? ToastAction('Open settings', () => openAppSettings()) : null,
+    );
+    return false;
+  }
+
   Future<void> _changeFolder() async {
+    if (!await _storageAllowed(folderStorageDeniedSub) || !mounted) return;
     final dir = await FilePicker.platform.getDirectoryPath();
     if (dir == null || !mounted) return;
+    // Tested the way recordings are saved; a folder that refuses is never
+    // shown as the folder in use.
+    if (!await canSaveRecordingsIn(dir)) {
+      if (mounted) showHoloToast(context, folderUnusableTitle, kind: ToastKind.error, sub: folderUnusableSub);
+      return;
+    }
     await ref.read(settingsProvider.notifier).setStorageFolder(dir);
     if (mounted) showHoloToast(context, 'Recordings folder changed', kind: ToastKind.success, sub: dir);
   }
@@ -71,7 +155,20 @@ class _StoragePageState extends ConsumerState<StoragePage> {
   // -------------------------------------------------------------------------
   // Full backup
 
+  /// Android 10 and older: audio kept outside holo's own storage (a picked
+  /// folder in Download) can only be read with Storage allowed, so it is
+  /// asked for first. Refused, the backup is made anyway and says which
+  /// audio it had to leave out.
+  Future<void> _askStorageForSharedAudio() async {
+    if (!await StorageAccess.applies()) return;
+    final own = p.dirname(await internalRecordingsPath());
+    final recordings = await ref.read(databaseProvider).getAllRecordings();
+    if (recordings.any((r) => !p.isWithin(own, r.audioFilePath))) await StorageAccess.ensure();
+  }
+
   Future<void> _exportBackup() async {
+    await _askStorageForSharedAudio();
+    if (!mounted) return;
     final notifier = ref.read(backupProvider.notifier)..reset();
     final nav = Navigator.of(context);
     // Back / the scrim close it once the backup is ready (never while it is
@@ -121,6 +218,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
   /// to "Backup ready" and says why, so the user can pick another folder or
   /// share.
   Future<void> _saveBackup(BuildContext dialog) async {
+    if (!await _storageAllowed(backupStorageDeniedSub) || !mounted) return;
     final dir = await FilePicker.platform.getDirectoryPath();
     if (dir == null || !mounted) return;
     try {
@@ -275,6 +373,11 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final used = stats?.totalBytes ?? 0;
     final frac = space == null || used + space.freeBytes <= 0 ? null : used / (used + space.freeBytes);
     final strong = h.textStyles.body.copyWith(fontWeight: FontWeight.w600);
+    final folder = s?.storageFolder ?? '';
+    // Assumed usable until checked, so the path doesn't flicker.
+    final folderUsable = folder.isEmpty || (ref.watch(_folderUsableProvider(folder)).valueOrNull ?? true);
+    // Only asked about when the folder is refused (Android 10 and older: why).
+    final storageAccess = folderUsable ? null : ref.watch(_storageAccessProvider).valueOrNull;
 
     return SettingsSubPageScaffold(
       page: SettingsPage.storage,
@@ -328,9 +431,22 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                       Text('Recordings folder', style: strong),
                       const SizedBox(height: 2),
                       Text(
-                        (s?.storageFolder ?? '').isEmpty ? 'Default · inside holo’s own storage' : s!.storageFolder,
+                        folder.isEmpty || !folderUsable ? 'Default · inside holo’s own storage' : folder,
                         style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
                       ),
+                      // A folder picked earlier that holo can no longer
+                      // save in: recordings go to holo's own storage.
+                      if (folder.isNotEmpty && !folderUsable)
+                        FieldNote(folderFallbackNote(folder, storageAccess), error: true),
+                      if (folder.isNotEmpty && !folderUsable && storageAccess != null && storageAccess != StorageAccessResult.granted)
+                        Padding(
+                          padding: const EdgeInsets.only(top: HoloSpace.s2),
+                          child: HoloButton(
+                            label: storageAccess == StorageAccessResult.permanentlyDenied ? 'Open settings' : 'Allow storage',
+                            kind: HoloButtonKind.tonal,
+                            onTap: () => _fixStorageAccess(storageAccess),
+                          ),
+                        ),
                     ],
                   ),
                 ),

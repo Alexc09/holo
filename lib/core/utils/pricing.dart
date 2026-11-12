@@ -137,9 +137,11 @@ class ApiPricing {
   }
 
   /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta')
-  /// for a model id: built-ins by their price table, custom models by the
-  /// provider they were saved with, speech models by id. Unknown → 'openai'.
-  static String getProvider(String modelId) {
+  /// of a model holo knows: built-ins by their price table or model list,
+  /// custom models by the provider they were saved with. Null for anything
+  /// else (a deleted custom model, an id from an older build): such an id is
+  /// never routed anywhere (ChatService.providerOf).
+  static String? knownProvider(String modelId) {
     if (openaiPricing.containsKey(modelId)) return 'openai';
     if (anthropicPricing.containsKey(modelId)) return 'anthropic';
     if (geminiPricing.containsKey(modelId)) return 'gemini';
@@ -148,9 +150,17 @@ class ApiPricing {
     final custom = CustomModelStore.providerOf(modelId);
     if (custom != null) return custom;
     if (modelId == AppConstants.transcriptionModelMuse) return 'meta';
-    if (modelId.startsWith('gemini-')) return 'gemini';
-    return 'openai';
+    for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels]) {
+      if (m.id == modelId) return m.provider;
+    }
+    return null;
   }
+
+  /// [knownProvider], else a best guess for labels and usage logs only
+  /// ('gemini-…' → 'gemini', else 'openai'). Never use it to route a
+  /// request: an unknown id must not be sent (ChatService.providerOf).
+  static String getProvider(String modelId) =>
+      knownProvider(modelId) ?? (modelId.startsWith('gemini-') ? 'gemini' : 'openai');
 
   /// Money: "$0.00" for nothing, "<$0.01" under a cent,
   /// else two decimals with en-US grouping ("$0.39", "$86,398.95"). Callers

@@ -155,6 +155,23 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       if (prev != null && prev.hasValue && next is AsyncData) _reloadMessages();
     });
 
+    // This state outlives the page, so the model chip follows Settings: a
+    // new Chat default applies until the user picks a model here, and a
+    // picked model that is deleted (a custom model) falls back to the
+    // default instead of lingering (it could never be sent anyway).
+    _picked = false;
+    ref.listen(settingsProvider, (_, next) {
+      final s = next.valueOrNull;
+      if (s != null && !_picked) _useDefault(s.defaultChatModel);
+    });
+    ref.listen(allModelsProvider, (_, models) {
+      final current = state.valueOrNull;
+      if (current == null || models.any((m) => m.id == current.selectedModel.id)) return;
+      _picked = false;
+      final s = ref.read(settingsProvider).valueOrNull;
+      _useDefault(s?.defaultChatModel ?? AppConstants.defaultChatModel);
+    });
+
     final messages = await _db.getChatMessages(recordingId);
     final settings = await ref.read(settingsProvider.future);
     return ChatState(
@@ -179,10 +196,23 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   static double _sumCost(List<ChatMessage> messages) =>
       messages.fold<double>(0, (sum, m) => sum + (m.costUsd ?? 0));
 
+  /// Whether the user picked this chat's model (then a new Chat default in
+  /// Settings leaves it alone).
+  bool _picked = false;
+
   void selectModel(AIModel model) {
     final current = state.valueOrNull;
     if (current == null) return;
+    _picked = true;
     state = AsyncData(current.copyWith(selectedModel: model));
+  }
+
+  /// Selects the Chat default [id] (resolved like [build] does).
+  void _useDefault(String id) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final model = resolveModel(ref.read(allModelsProvider), id, AppConstants.defaultChatModel);
+    if (model.id != current.selectedModel.id) state = AsyncData(current.copyWith(selectedModel: model));
   }
 
   /// Deletes every message of this chat (D-R5 "Clear chat", D22 "New chat")
@@ -265,14 +295,35 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   /// transcription failures (`describeTranscriptionError`) and named after
   /// the model's [provider] (an OpenRouter key failing says OpenRouter), with
   /// the action that fixes it. [modelId] names a custom model that isn't
-  /// found. Never raw exception text.
+  /// found. Never raw exception text. [provider] is null for a model holo
+  /// doesn't know (never guessed).
   static ({String reason, String title, String detail, ChatErrorFix? fix}) describeFailure(
     Object error,
-    ApiProvider provider, {
+    ApiProvider? provider, {
     String? modelId,
   }) {
+    // A deleted custom model (or an id from an older build): nothing was
+    // sent (ChatService.providerOf).
+    if (error is ModelNotAvailableException) {
+      return (
+        reason: 'Model not found',
+        title: 'This model isn’t available any more',
+        detail: 'Pick another model and try again.',
+        fix: null,
+      );
+    }
+    // An empty reply or a refusal with no text (TODOS 1.1.2, d): never an
+    // empty bubble, always this, with Retry.
+    if (error is _EmptyAnswer) {
+      return (
+        reason: 'Empty answer',
+        title: 'The model returned no answer',
+        detail: 'Try again or pick another model.',
+        fix: ChatErrorFix.retry,
+      );
+    }
     final reason = describeAiError(error);
-    final name = provider.label;
+    final name = provider?.label ?? 'The provider';
     final custom = modelId != null && CustomModelStore.providerOf(modelId) != null;
     final (title, detail, fix) = switch (reason) {
       'No API key' => ('No $name key yet', 'Add one in Settings › API keys, then tap Retry.', ChatErrorFix.addKey),
@@ -363,7 +414,10 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
     try {
       final settings = await ref.read(settingsProvider.future);
 
+      // Never send an id holo doesn't know (a custom model deleted while
+      // this chat had it picked) — not to OpenAI, not anywhere.
       final provider = ChatService.providerOf(model.id);
+      if (provider == null) throw ModelNotAvailableException(model.id);
       if (settings.apiKeyFor(provider).isEmpty) throw MissingKeyException(provider);
 
       final earlier = messages.length > 1 ? messages.sublist(0, messages.length - 1) : <ChatMessage>[];
@@ -541,8 +595,8 @@ final chatViewModelProvider =
   ChatViewModel.new,
 );
 
-/// A stream that ended with no text and no Stop ([describeFailure]: "Couldn’t
-/// get an answer").
+/// A stream that ended with no text and no Stop, e.g. a refusal ([describeFailure]:
+/// "The model returned no answer").
 class _EmptyAnswer implements Exception {
   const _EmptyAnswer();
 

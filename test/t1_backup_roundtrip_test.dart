@@ -581,4 +581,40 @@ void main() {
     await expectLater(service.importBackup(zip, db: db, cancelToken: token), throwsA(isA<BackupCancelledException>()));
     expect((await db.getAllRecordings()).length, 3);
   });
+
+  // Old-Android retest B: audio in Download after Storage was turned off
+  // "exists" but can't be opened (PathAccessException). The backup used to
+  // fail as a whole with the raw exception; now that audio is left out and
+  // counted, and everything else is backed up.
+  group('audio holo may not read', () {
+    late String locked;
+
+    setUp(() async {
+      await seed();
+      locked = p.join(docs.path, 'holo', 'b.m4a');
+      await Process.run('chmod', ['000', locked]);
+    });
+
+    tearDown(() => Process.run('chmod', ['644', locked]));
+
+    test('exists but can’t be opened: skipped and counted, the rest backed up', () async {
+      expect(File(locked).existsSync(), isTrue);
+      expect(BackupService.canReadFile(File(locked)), isFalse);
+      var skipped = -1;
+      final zip = await service.exportBackup(db, onUnreadableAudio: (n) => skipped = n);
+      expect(skipped, 1);
+      final a = unzip(zip);
+      final audio = [for (final f in a.files) if (f.name.startsWith('audio/')) f.name];
+      expect(audio, hasLength(1), reason: 'a.m4a only');
+      expect(a.findFile(AppDatabase.fileName), isNotNull, reason: 'every transcript is in the database');
+    });
+
+    test('“Backup ready” carries the count', () async {
+      final notifier = BackupNotifier(db);
+      await notifier.exportBackup();
+      expect(notifier.state.error, isNull);
+      expect(notifier.state.resultPath, isNotNull);
+      expect(notifier.state.unreadableAudio, 1);
+    });
+  });
 }

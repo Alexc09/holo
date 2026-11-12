@@ -22,6 +22,7 @@ import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
 import '../../../core/services/network_status.dart';
 import '../../../core/services/notification_hint.dart';
+import '../../../core/services/unfinished_audio.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
@@ -157,6 +158,11 @@ final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
   }
 });
 
+/// A transcription stopped on purpose ([TranscriptionStop]), not a failure.
+bool isStoppedFailure(Object error) =>
+    error is TranscriptionStoppedException ||
+    (error is ChunkedTranscriptionException && error.cause is TranscriptionStoppedException);
+
 /// Turns a transcription failure into one or two short sentences for the
 /// row ("Couldn’t transcribe · first sentence") and the recording page.
 /// A failure that only means "no network": a dropped connection or timeout
@@ -184,12 +190,39 @@ String describeTranscriptionError(Object error, {required String providerLabel})
       return '$providerLabel rejected your key. Update it in Settings › API keys.';
     }
     if (code == 429) {
+      // Gemini words its rate limits "quota … billing" too, so its 429s say
+      // what they are ([TranscriptionFailure]) instead of "out of credit".
+      switch (e.failure) {
+        case TranscriptionFailure.dailyQuota:
+          return 'Your $providerLabel key has used today’s quota. '
+              'Try again tomorrow or add billing in Google AI Studio.';
+        case TranscriptionFailure.rateLimitPersisted:
+          return '$providerLabel’s rate limit didn’t clear. Try again later.';
+        case TranscriptionFailure.modelGone:
+        case null:
+          break;
+      }
       if (msg.contains('quota') || msg.contains('billing') || msg.contains('credit')) {
         return 'Your $providerLabel account is out of credit. Add credit, then retry.';
       }
       return '$providerLabel is busy right now. Try again in a minute.';
     }
     if (code == 413) return 'This recording is too large to upload.';
+    // A retired or unknown model: a 404 from the transcription request
+    // itself (Gemini's interactions), or an error that names the model
+    // (OpenAI's model_not_found, "The model `x` does not exist").
+    if (e.failure == TranscriptionFailure.modelGone ||
+        (msg.contains('model') &&
+            (msg.contains('model_not_found') ||
+                msg.contains('does not exist') ||
+                msg.contains('invalid model') ||
+                msg.contains('not found')))) {
+      return '$providerLabel doesn’t offer this transcription model any more. '
+          'Pick another one in Settings › Models & defaults, then retry.';
+    }
+    // Any other 404: the uploaded audio expired or is gone (Gemini's
+    // files.get while it waits for the upload).
+    if (code == 404) return 'The upload expired on $providerLabel’s side. Try again.';
     if (code == 400 || code == 415 || code == 422) {
       return '$providerLabel couldn’t read this audio. The file may be damaged or in an unsupported format.';
     }
@@ -367,6 +400,16 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       return;
     }
 
+    // Audio cut off when Android closed holo mid-recording: nothing can
+    // decode it, so it fails with the reason and nothing is uploaded.
+    if (audioNeverFinished(recording.audioFilePath)) {
+      state = Map.of(state)..remove(recordingId);
+      try {
+        await db.markJobFailed(recordingId, unfinishedAudioMessage);
+      } catch (_) {}
+      return;
+    }
+
     // Held from the moment it is queued (not only while running), so callers
     // that await startTranscription() — the widget hand-over in app.dart —
     // can rely on the foreground service staying up.
@@ -436,6 +479,15 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       }
     }
 
+    // Stops this job between requests: data use withdrawn
+    // ([cancelAllQueued] wakes it at once; any other path is noticed within
+    // seconds) or the recording deleted. A Gemini part can wait out a rate
+    // limit for up to 24 min; it must never send the audio after either.
+    final stop = TranscriptionStop(
+      check: () async => !await hasDataUseConsent() || await db.getRecording(recording.id) == null,
+    );
+    _stops[recording.id] = stop;
+
     try {
       // Consent withdrawn while it waited (onboarding replay › Decline):
       // back to "Not transcribed", nothing sent.
@@ -452,7 +504,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final maxConcurrent = settings.maxConcurrentChunks;
 
       // A stale id (a model dropped by a later build) falls back to the
-      // OpenAI default, which is also what getProvider() resolves it to.
+      // default (Gemini since 1.1.2).
       final model = AppConstants.transcriptionModels
               .any((m) => m.id == settings.defaultTranscriptionModel)
           ? settings.defaultTranscriptionModel
@@ -466,12 +518,6 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         await fail('No $providerLabel key yet. Add one in Settings › API keys.');
         return;
       }
-      final TranscriptionClient client = switch (apiProvider) {
-        ApiProvider.meta => MetaClient(apiKey: key),
-        ApiProvider.gemini => GeminiClient(apiKey: key, transcriptionModel: model),
-        _ => OpenAIClient(apiKey: key),
-      };
-
       // While the server works there are no progress events (one file after
       // its upload, or a part that takes minutes), so the percentage eases
       // toward the next milestone instead of freezing.
@@ -486,13 +532,40 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             jobId, transcriptionNotificationText(recording.title, p, percent: task.percent));
       }
 
+      // Parts waiting out Gemini's rate limit: while any does, the progress
+      // says "Waiting for Gemini (rate limit)…" instead of looking stuck.
+      var rateLimitedParts = 0;
+      void onRateLimitWait(bool waiting) {
+        rateLimitedParts = math.max(0, rateLimitedParts + (waiting ? 1 : -1));
+        final p = lastProgress?.withRateLimited(rateLimitedParts > 0);
+        if (p == null || task.isComplete) return;
+        task.progress = p;
+        lastProgress = p;
+        _notify();
+        showProgress();
+      }
+
+      final TranscriptionClient client = switch (apiProvider) {
+        ApiProvider.meta => MetaClient(apiKey: key),
+        ApiProvider.gemini => GeminiClient(
+            apiKey: key,
+            transcriptionModel: model,
+            parts: GeminiClient.partsFor(audioSec),
+            onRateLimitWait: onRateLimitWait,
+            stop: stop,
+          ),
+        _ => OpenAIClient(apiKey: key),
+      };
+
       // Joins speakers across chunks (long recordings) with the user's tag
       // model; null when that model's key is missing.
       final linkModel = settings.defaultTagModel;
-      final linker = keys.has(ChatService.providerOf(linkModel))
+      final linkProvider = ChatService.providerOf(linkModel);
+      final linker = linkProvider != null && keys.has(linkProvider)
           ? SpeakerLinker(
               model: linkModel,
               send: (prompt) async {
+                await stop.throwIfStopped();
                 final r = await ChatService().sendMessage(prompt, '', [], model: linkModel, keys: keys);
                 return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens);
               },
@@ -508,7 +581,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         recordingId: recording.id,
         durationMs: recording.durationMs,
         maxConcurrent: maxConcurrent,
-        onProgress: (progress) {
+        onProgress: (update) {
+          final progress = update.withRateLimited(rateLimitedParts > 0);
           task.progress = progress;
           lastProgress = progress;
           setFraction(progress.overallFraction);
@@ -537,6 +611,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
           _notify();
         },
         speakerLinker: linker,
+        stop: stop,
       );
       easeTimer?.cancel();
 
@@ -599,7 +674,16 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] ${recording.id} failed: $e');
-      if (!task.isComplete) {
+      if (!task.isComplete && (stop.isStopped || isStoppedFailure(e))) {
+        // Stopped on purpose: back to "Not transcribed" quietly (no failure
+        // row, toast or notification; the recording may be gone).
+        easeTimer?.cancel();
+        task.complete(error: 'Cancelled');
+        state = Map.of(state)..remove(recording.id);
+        try {
+          await db.markJobIdle(recording.id);
+        } catch (_) {}
+      } else if (!task.isComplete) {
         easeTimer?.cancel();
         if (isNetworkFailure(e) && !await _checkOnline()) {
           // Offline, not broken: wait at the front of the line and start
@@ -623,9 +707,13 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       }
     } finally {
       easeTimer?.cancel();
+      if (identical(_stops[recording.id], stop)) _stops.remove(recording.id);
       if (!requeued) BackgroundWorkKeeper.end(jobId);
     }
   }
+
+  /// The running jobs' stops, by recording id.
+  final _stops = <String, TranscriptionStop>{};
 
   /// Fresh probe, so a stale cached value can't hold a job forever.
   Future<bool> _checkOnline() async {
@@ -645,9 +733,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final prefs = await SharedPreferences.getInstance();
       final settings = await _ref.read(settingsProvider.future);
       final keys = await loadProviderKeys();
+      // An unknown model (deleted custom model) isn't a missing key: the
+      // job is skipped without a key note (nothing is ever sent for it).
       ApiProvider? keyless(String model) {
         final p = ChatService.providerOf(model);
-        return keys.has(p) ? null : p;
+        return p == null || keys.has(p) ? null : p;
       }
 
       final summaryOn = prefs.getBool(PrefKeys.autoSummary) ?? false;
@@ -694,7 +784,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final settings = await _ref.read(settingsProvider.future);
       final model = settings.defaultSummaryModel;
       final keys = await loadProviderKeys();
-      if (!keys.has(ChatService.providerOf(model))) return;
+      final provider = ChatService.providerOf(model);
+      if (provider == null || !keys.has(provider)) return;
 
       await _ref.read(backgroundSummaryProvider.notifier).startSummary(recordingId, modelId: model);
     } catch (e) {
@@ -723,7 +814,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
       final keys = await loadProviderKeys();
       final model = settings.defaultTagModel;
-      if (!keys.has(ChatService.providerOf(model))) return;
+      final provider = ChatService.providerOf(model);
+      if (provider == null || !keys.has(provider)) return;
 
       final tagService = TagService(chatService: chat);
       final result = await tagService.generateTags(
@@ -773,9 +865,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   }
 
   /// Data use withdrawn (Settings › About & privacy): every job still
-  /// waiting goes back to "Not transcribed". A running upload can't be
-  /// stopped; nothing after it (tags, summary) is sent.
+  /// waiting goes back to "Not transcribed", and every running one stops
+  /// before its next request (a part waiting out a rate limit wakes now and
+  /// sends nothing more). A request already on the wire finishes; its
+  /// answer isn't saved and nothing after it (tags, summary) is sent.
   Future<void> cancelAllQueued() async {
+    for (final s in _stops.values) {
+      s.stop();
+    }
     for (final id in [for (final j in _queue) j.recording.id]) {
       await cancelQueued(id);
     }
@@ -1030,6 +1127,11 @@ String transcriptionNotificationText(String title, TranscriptionProgress p, {int
   final pct = (p.progress.clamp(0.0, 1.0) * 100).round();
   final overall = percent == null ? '' : ' · $percent%';
   final chunked = p.totalChunks > 1;
+  if (p.rateLimited) {
+    return chunked
+        ? '${TranscriptionProgress.rateLimitLabel} $q$overall · ${p.completedChunks}/${p.totalChunks} parts'
+        : '${TranscriptionProgress.rateLimitLabel} $q';
+  }
   return switch (p.phase) {
     TranscriptionPhase.splitting => 'Preparing $q…',
     TranscriptionPhase.uploading when chunked =>

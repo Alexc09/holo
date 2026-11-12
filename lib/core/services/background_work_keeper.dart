@@ -106,6 +106,14 @@ class BackgroundWorkKeeper {
     return _jobs.isEmpty ? _enqueue(_stopIfIdle) : _enqueue(_push);
   }
 
+  /// App start, after interrupted-job recovery: a foreground service that is
+  /// running with no recording and no job in this process was left behind by
+  /// a killed process (Android restarts the sticky service with its last
+  /// "Transcribing…" frozen). Stops it, which clears the notification. Runs in
+  /// the service queue and re-checks after asking Android, so a recording or
+  /// job that starts meanwhile keeps its service.
+  static Future<void> stopLeftoverService() => _enqueue(_stopIfIdle);
+
   /// What the notification says right now (null when it isn't ours).
   @visibleForTesting
   static String? get shownText => _shownText;
@@ -208,7 +216,11 @@ class BackgroundWorkKeeper {
 
   static Future<void> _stopIfIdle() async {
     if (_recordingActive || _jobs.isNotEmpty) return;
-    if (await backend.isRunning) await backend.stop();
+    if (await backend.isRunning) {
+      // The recorder doesn't use this queue: it may have started meanwhile.
+      if (_recordingActive || _jobs.isNotEmpty) return;
+      await backend.stop();
+    }
     _startRefused = false;
     _shownText = null;
     _shownRoute = null;
@@ -292,9 +304,27 @@ void backgroundWorkTaskCallback() {
   FlutterForegroundTask.setTaskHandler(_BackgroundWorkTaskHandler());
 }
 
+/// Whether a task handler should stop the service it runs in: Android
+/// started it ([TaskStarter.system]), i.e. brought the sticky service back in
+/// a new process after holo was killed. The recording or jobs it showed died
+/// with the old process (all work runs in the app's main isolate), so it
+/// would only show a frozen "Transcribing…" / "Taking notes..." until a later
+/// job ended. Interrupted jobs come back as Retry when holo opens.
+bool stopsOnStart(TaskStarter starter) => starter == TaskStarter.system;
+
+/// Both task handlers' onStart (see [stopsOnStart]).
+Future<void> stopIfRestartedBySystem(TaskStarter starter) async {
+  if (!stopsOnStart(starter)) return;
+  try {
+    await FlutterForegroundTask.stopService();
+  } catch (e) {
+    if (kDebugMode) debugPrint('[BackgroundWorkKeeper] restarted service not stopped: $e');
+  }
+}
+
 class _BackgroundWorkTaskHandler extends TaskHandler {
   @override
-  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) => stopIfRestartedBySystem(starter);
 
   @override
   void onRepeatEvent(DateTime timestamp) {}

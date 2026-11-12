@@ -1,0 +1,1468 @@
+{
+ "status": "completed",
+ "model": "gemini-3.5-transcribe",
+ "object": "interaction",
+ "service_tier": "standard",
+ "steps": [
+  {
+   "content": [
+    {
+     "text": "Morning, everyone. Let's start with the launch plan for the new reading app. Sure. The design team finished the onboarding screens last Friday. 我看了那些設計，整體很好。 But the color contrast on the second screen is too low. Good catch. Can we fix that before the beta goes out on Thursday? I think so. It is a small change, maybe two hours of work. 還有一個問題，我們的服務器預算 is almost used up for this quarter. How much do we have left, roughly? 大概還剩 3000美元。 So we should be careful with the load tests. Then let's run the big load test only once on Wednesday night. Agreed. May, can you send the budget numbers to the whole team today? 沒問題，我下午發給大家。 Great, and I will update the launch checklist after this call.",
+     "annotations": [
+      {
+       "start_index": 0,
+       "end_index": 8,
+       "text": "Morning,",
+       "start_offset": "0s",
+       "end_offset": "0.400s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 9,
+       "end_index": 18,
+       "text": "everyone.",
+       "start_offset": "0.400s",
+       "end_offset": "1.300s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 19,
+       "end_index": 24,
+       "text": "Let's",
+       "start_offset": "1.400s",
+       "end_offset": "1.700s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 25,
+       "end_index": 30,
+       "text": "start",
+       "start_offset": "1.700s",
+       "end_offset": "2s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 31,
+       "end_index": 35,
+       "text": "with",
+       "start_offset": "2s",
+       "end_offset": "2.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 36,
+       "end_index": 39,
+       "text": "the",
+       "start_offset": "2.200s",
+       "end_offset": "2.300s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 40,
+       "end_index": 46,
+       "text": "launch",
+       "start_offset": "2.300s",
+       "end_offset": "2.800s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 47,
+       "end_index": 51,
+       "text": "plan",
+       "start_offset": "2.800s",
+       "end_offset": "3.100s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 52,
+       "end_index": 55,
+       "text": "for",
+       "start_offset": "3.100s",
+       "end_offset": "3.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 56,
+       "end_index": 59,
+       "text": "the",
+       "start_offset": "3.200s",
+       "end_offset": "3.300s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 60,
+       "end_index": 63,
+       "text": "new",
+       "start_offset": "3.300s",
+       "end_offset": "3.600s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 64,
+       "end_index": 71,
+       "text": "reading",
+       "start_offset": "3.600s",
+       "end_offset": "3.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 72,
+       "end_index": 76,
+       "text": "app.",
+       "start_offset": "3.900s",
+       "end_offset": "4.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 77,
+       "end_index": 82,
+       "text": "Sure.",
+       "start_offset": "4.600s",
+       "end_offset": "5.200s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 83,
+       "end_index": 86,
+       "text": "The",
+       "start_offset": "5.200s",
+       "end_offset": "5.300s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 87,
+       "end_index": 93,
+       "text": "design",
+       "start_offset": "5.300s",
+       "end_offset": "5.800s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 94,
+       "end_index": 98,
+       "text": "team",
+       "start_offset": "5.800s",
+       "end_offset": "6s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 99,
+       "end_index": 107,
+       "text": "finished",
+       "start_offset": "6s",
+       "end_offset": "6.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 108,
+       "end_index": 111,
+       "text": "the",
+       "start_offset": "6.400s",
+       "end_offset": "6.600s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 112,
+       "end_index": 122,
+       "text": "onboarding",
+       "start_offset": "6.600s",
+       "end_offset": "7.200s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 123,
+       "end_index": 130,
+       "text": "screens",
+       "start_offset": "7.200s",
+       "end_offset": "7.600s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 131,
+       "end_index": 135,
+       "text": "last",
+       "start_offset": "7.600s",
+       "end_offset": "7.900s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 136,
+       "end_index": 143,
+       "text": "Friday.",
+       "start_offset": "7.900s",
+       "end_offset": "8.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 144,
+       "end_index": 147,
+       "text": "我",
+       "start_offset": "8.800s",
+       "end_offset": "9s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 147,
+       "end_index": 150,
+       "text": "看",
+       "start_offset": "9s",
+       "end_offset": "9.200s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 150,
+       "end_index": 153,
+       "text": "了",
+       "start_offset": "9.200s",
+       "end_offset": "9.400s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 153,
+       "end_index": 156,
+       "text": "那",
+       "start_offset": "9.400s",
+       "end_offset": "9.600s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 156,
+       "end_index": 159,
+       "text": "些",
+       "start_offset": "9.600s",
+       "end_offset": "9.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 159,
+       "end_index": 162,
+       "text": "設",
+       "start_offset": "9.800s",
+       "end_offset": "10s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 162,
+       "end_index": 168,
+       "text": "計，",
+       "start_offset": "10s",
+       "end_offset": "10.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 168,
+       "end_index": 171,
+       "text": "整",
+       "start_offset": "10.600s",
+       "end_offset": "10.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 171,
+       "end_index": 174,
+       "text": "體",
+       "start_offset": "10.800s",
+       "end_offset": "11.100s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 174,
+       "end_index": 177,
+       "text": "很",
+       "start_offset": "11.100s",
+       "end_offset": "11.300s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 177,
+       "end_index": 183,
+       "text": "好。",
+       "start_offset": "11.300s",
+       "end_offset": "11.700s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 184,
+       "end_index": 187,
+       "text": "But",
+       "start_offset": "12.200s",
+       "end_offset": "12.500s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 188,
+       "end_index": 191,
+       "text": "the",
+       "start_offset": "12.500s",
+       "end_offset": "12.700s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 192,
+       "end_index": 197,
+       "text": "color",
+       "start_offset": "12.700s",
+       "end_offset": "13.100s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 198,
+       "end_index": 206,
+       "text": "contrast",
+       "start_offset": "13.100s",
+       "end_offset": "13.800s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 207,
+       "end_index": 209,
+       "text": "on",
+       "start_offset": "13.800s",
+       "end_offset": "14s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 210,
+       "end_index": 213,
+       "text": "the",
+       "start_offset": "14s",
+       "end_offset": "14.100s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 214,
+       "end_index": 220,
+       "text": "second",
+       "start_offset": "14.100s",
+       "end_offset": "14.700s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 221,
+       "end_index": 227,
+       "text": "screen",
+       "start_offset": "14.700s",
+       "end_offset": "15.200s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 228,
+       "end_index": 230,
+       "text": "is",
+       "start_offset": "15.200s",
+       "end_offset": "15.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 231,
+       "end_index": 234,
+       "text": "too",
+       "start_offset": "15.400s",
+       "end_offset": "15.600s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 235,
+       "end_index": 239,
+       "text": "low.",
+       "start_offset": "15.600s",
+       "end_offset": "16s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 240,
+       "end_index": 244,
+       "text": "Good",
+       "start_offset": "16.500s",
+       "end_offset": "16.800s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 245,
+       "end_index": 251,
+       "text": "catch.",
+       "start_offset": "16.800s",
+       "end_offset": "17.500s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 252,
+       "end_index": 255,
+       "text": "Can",
+       "start_offset": "17.600s",
+       "end_offset": "17.800s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 256,
+       "end_index": 258,
+       "text": "we",
+       "start_offset": "17.800s",
+       "end_offset": "17.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 259,
+       "end_index": 262,
+       "text": "fix",
+       "start_offset": "17.900s",
+       "end_offset": "18.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 263,
+       "end_index": 267,
+       "text": "that",
+       "start_offset": "18.200s",
+       "end_offset": "18.400s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 268,
+       "end_index": 274,
+       "text": "before",
+       "start_offset": "18.400s",
+       "end_offset": "18.800s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 275,
+       "end_index": 278,
+       "text": "the",
+       "start_offset": "18.800s",
+       "end_offset": "18.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 279,
+       "end_index": 283,
+       "text": "beta",
+       "start_offset": "18.900s",
+       "end_offset": "19.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 284,
+       "end_index": 288,
+       "text": "goes",
+       "start_offset": "19.200s",
+       "end_offset": "19.500s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 289,
+       "end_index": 292,
+       "text": "out",
+       "start_offset": "19.500s",
+       "end_offset": "19.700s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 293,
+       "end_index": 295,
+       "text": "on",
+       "start_offset": "19.700s",
+       "end_offset": "19.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 296,
+       "end_index": 305,
+       "text": "Thursday?",
+       "start_offset": "19.900s",
+       "end_offset": "20.500s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 306,
+       "end_index": 307,
+       "text": "I",
+       "start_offset": "21s",
+       "end_offset": "21.100s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 308,
+       "end_index": 313,
+       "text": "think",
+       "start_offset": "21.100s",
+       "end_offset": "21.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 314,
+       "end_index": 317,
+       "text": "so.",
+       "start_offset": "21.400s",
+       "end_offset": "21.900s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 318,
+       "end_index": 320,
+       "text": "It",
+       "start_offset": "22s",
+       "end_offset": "22.100s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 321,
+       "end_index": 323,
+       "text": "is",
+       "start_offset": "22.100s",
+       "end_offset": "22.300s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 324,
+       "end_index": 325,
+       "text": "a",
+       "start_offset": "22.300s",
+       "end_offset": "22.300s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 326,
+       "end_index": 331,
+       "text": "small",
+       "start_offset": "22.300s",
+       "end_offset": "22.700s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 332,
+       "end_index": 339,
+       "text": "change,",
+       "start_offset": "22.700s",
+       "end_offset": "23.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 340,
+       "end_index": 345,
+       "text": "maybe",
+       "start_offset": "23.400s",
+       "end_offset": "23.700s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 346,
+       "end_index": 349,
+       "text": "two",
+       "start_offset": "23.700s",
+       "end_offset": "24s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 350,
+       "end_index": 355,
+       "text": "hours",
+       "start_offset": "24s",
+       "end_offset": "24.300s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 356,
+       "end_index": 358,
+       "text": "of",
+       "start_offset": "24.300s",
+       "end_offset": "24.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 359,
+       "end_index": 364,
+       "text": "work.",
+       "start_offset": "24.400s",
+       "end_offset": "24.800s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 365,
+       "end_index": 368,
+       "text": "還",
+       "start_offset": "25.300s",
+       "end_offset": "25.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 368,
+       "end_index": 371,
+       "text": "有",
+       "start_offset": "25.500s",
+       "end_offset": "25.700s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 371,
+       "end_index": 374,
+       "text": "一",
+       "start_offset": "25.700s",
+       "end_offset": "25.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 374,
+       "end_index": 377,
+       "text": "個",
+       "start_offset": "25.800s",
+       "end_offset": "26s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 377,
+       "end_index": 380,
+       "text": "問",
+       "start_offset": "26s",
+       "end_offset": "26.200s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 380,
+       "end_index": 386,
+       "text": "題，",
+       "start_offset": "26.200s",
+       "end_offset": "26.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 386,
+       "end_index": 389,
+       "text": "我",
+       "start_offset": "26.800s",
+       "end_offset": "26.900s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 389,
+       "end_index": 392,
+       "text": "們",
+       "start_offset": "26.900s",
+       "end_offset": "27.100s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 392,
+       "end_index": 395,
+       "text": "的",
+       "start_offset": "27.100s",
+       "end_offset": "27.200s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 395,
+       "end_index": 398,
+       "text": "服",
+       "start_offset": "27.200s",
+       "end_offset": "27.400s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 398,
+       "end_index": 401,
+       "text": "務",
+       "start_offset": "27.400s",
+       "end_offset": "27.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 401,
+       "end_index": 404,
+       "text": "器",
+       "start_offset": "27.500s",
+       "end_offset": "27.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 404,
+       "end_index": 407,
+       "text": "預",
+       "start_offset": "27.800s",
+       "end_offset": "28s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 407,
+       "end_index": 410,
+       "text": "算",
+       "start_offset": "28s",
+       "end_offset": "28.300s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 411,
+       "end_index": 413,
+       "text": "is",
+       "start_offset": "28.300s",
+       "end_offset": "28.600s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 414,
+       "end_index": 420,
+       "text": "almost",
+       "start_offset": "28.600s",
+       "end_offset": "29.100s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 421,
+       "end_index": 425,
+       "text": "used",
+       "start_offset": "29.100s",
+       "end_offset": "29.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 426,
+       "end_index": 428,
+       "text": "up",
+       "start_offset": "29.500s",
+       "end_offset": "29.700s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 429,
+       "end_index": 432,
+       "text": "for",
+       "start_offset": "29.700s",
+       "end_offset": "30s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 433,
+       "end_index": 437,
+       "text": "this",
+       "start_offset": "30s",
+       "end_offset": "30.300s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 438,
+       "end_index": 446,
+       "text": "quarter.",
+       "start_offset": "30.300s",
+       "end_offset": "30.900s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 447,
+       "end_index": 450,
+       "text": "How",
+       "start_offset": "31.400s",
+       "end_offset": "31.600s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 451,
+       "end_index": 455,
+       "text": "much",
+       "start_offset": "31.600s",
+       "end_offset": "31.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 456,
+       "end_index": 458,
+       "text": "do",
+       "start_offset": "31.900s",
+       "end_offset": "32s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 459,
+       "end_index": 461,
+       "text": "we",
+       "start_offset": "32s",
+       "end_offset": "32.200s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 462,
+       "end_index": 466,
+       "text": "have",
+       "start_offset": "32.200s",
+       "end_offset": "32.400s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 467,
+       "end_index": 472,
+       "text": "left,",
+       "start_offset": "32.400s",
+       "end_offset": "33.100s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 473,
+       "end_index": 481,
+       "text": "roughly?",
+       "start_offset": "33.100s",
+       "end_offset": "33.600s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 482,
+       "end_index": 485,
+       "text": "大",
+       "start_offset": "34.100s",
+       "end_offset": "34.300s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 485,
+       "end_index": 488,
+       "text": "概",
+       "start_offset": "34.300s",
+       "end_offset": "34.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 488,
+       "end_index": 491,
+       "text": "還",
+       "start_offset": "34.500s",
+       "end_offset": "34.700s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 491,
+       "end_index": 494,
+       "text": "剩",
+       "start_offset": "34.700s",
+       "end_offset": "35s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 495,
+       "end_index": 499,
+       "text": "3000",
+       "start_offset": "35s",
+       "end_offset": "35.600s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 499,
+       "end_index": 502,
+       "text": "美",
+       "start_offset": "35.600s",
+       "end_offset": "35.700s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 502,
+       "end_index": 508,
+       "text": "元。",
+       "start_offset": "35.700s",
+       "end_offset": "36.200s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 509,
+       "end_index": 511,
+       "text": "So",
+       "start_offset": "36.500s",
+       "end_offset": "36.800s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 512,
+       "end_index": 514,
+       "text": "we",
+       "start_offset": "36.800s",
+       "end_offset": "37s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 515,
+       "end_index": 521,
+       "text": "should",
+       "start_offset": "37s",
+       "end_offset": "37.300s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 522,
+       "end_index": 524,
+       "text": "be",
+       "start_offset": "37.300s",
+       "end_offset": "37.500s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 525,
+       "end_index": 532,
+       "text": "careful",
+       "start_offset": "37.500s",
+       "end_offset": "38.100s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 533,
+       "end_index": 537,
+       "text": "with",
+       "start_offset": "38.100s",
+       "end_offset": "38.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 538,
+       "end_index": 541,
+       "text": "the",
+       "start_offset": "38.400s",
+       "end_offset": "38.500s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 542,
+       "end_index": 546,
+       "text": "load",
+       "start_offset": "38.500s",
+       "end_offset": "38.800s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 547,
+       "end_index": 553,
+       "text": "tests.",
+       "start_offset": "38.800s",
+       "end_offset": "39.400s",
+       "speaker": "spk:1",
+       "type": "word_info"
+      },
+      {
+       "start_index": 554,
+       "end_index": 558,
+       "text": "Then",
+       "start_offset": "39.900s",
+       "end_offset": "40.100s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 559,
+       "end_index": 564,
+       "text": "let's",
+       "start_offset": "40.100s",
+       "end_offset": "40.400s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 565,
+       "end_index": 568,
+       "text": "run",
+       "start_offset": "40.400s",
+       "end_offset": "40.600s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 569,
+       "end_index": 572,
+       "text": "the",
+       "start_offset": "40.600s",
+       "end_offset": "40.700s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 573,
+       "end_index": 576,
+       "text": "big",
+       "start_offset": "40.700s",
+       "end_offset": "41s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 577,
+       "end_index": 581,
+       "text": "load",
+       "start_offset": "41s",
+       "end_offset": "41.200s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 582,
+       "end_index": 586,
+       "text": "test",
+       "start_offset": "41.200s",
+       "end_offset": "41.500s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 587,
+       "end_index": 591,
+       "text": "only",
+       "start_offset": "41.500s",
+       "end_offset": "41.800s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 592,
+       "end_index": 596,
+       "text": "once",
+       "start_offset": "41.800s",
+       "end_offset": "42.400s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 597,
+       "end_index": 599,
+       "text": "on",
+       "start_offset": "42.500s",
+       "end_offset": "42.700s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 600,
+       "end_index": 609,
+       "text": "Wednesday",
+       "start_offset": "42.700s",
+       "end_offset": "43.100s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 610,
+       "end_index": 616,
+       "text": "night.",
+       "start_offset": "43.100s",
+       "end_offset": "43.400s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 617,
+       "end_index": 624,
+       "text": "Agreed.",
+       "start_offset": "43.900s",
+       "end_offset": "44.600s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 625,
+       "end_index": 629,
+       "text": "May,",
+       "start_offset": "44.700s",
+       "end_offset": "45.300s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 630,
+       "end_index": 633,
+       "text": "can",
+       "start_offset": "45.400s",
+       "end_offset": "45.600s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 634,
+       "end_index": 637,
+       "text": "you",
+       "start_offset": "45.600s",
+       "end_offset": "45.700s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 638,
+       "end_index": 642,
+       "text": "send",
+       "start_offset": "45.700s",
+       "end_offset": "46s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 643,
+       "end_index": 646,
+       "text": "the",
+       "start_offset": "46s",
+       "end_offset": "46.100s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 647,
+       "end_index": 653,
+       "text": "budget",
+       "start_offset": "46.100s",
+       "end_offset": "46.500s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 654,
+       "end_index": 661,
+       "text": "numbers",
+       "start_offset": "46.500s",
+       "end_offset": "46.900s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 662,
+       "end_index": 664,
+       "text": "to",
+       "start_offset": "46.900s",
+       "end_offset": "47s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 665,
+       "end_index": 668,
+       "text": "the",
+       "start_offset": "47s",
+       "end_offset": "47.100s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 669,
+       "end_index": 674,
+       "text": "whole",
+       "start_offset": "47.100s",
+       "end_offset": "47.400s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 675,
+       "end_index": 679,
+       "text": "team",
+       "start_offset": "47.400s",
+       "end_offset": "47.700s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 680,
+       "end_index": 686,
+       "text": "today?",
+       "start_offset": "47.700s",
+       "end_offset": "48.300s",
+       "speaker": "spk:0",
+       "type": "word_info"
+      },
+      {
+       "start_index": 687,
+       "end_index": 690,
+       "text": "沒",
+       "start_offset": "48.700s",
+       "end_offset": "48.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 690,
+       "end_index": 693,
+       "text": "問",
+       "start_offset": "48.800s",
+       "end_offset": "49.100s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 693,
+       "end_index": 699,
+       "text": "題，",
+       "start_offset": "49.100s",
+       "end_offset": "49.600s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 699,
+       "end_index": 702,
+       "text": "我",
+       "start_offset": "49.700s",
+       "end_offset": "49.900s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 702,
+       "end_index": 705,
+       "text": "下",
+       "start_offset": "49.900s",
+       "end_offset": "50.100s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 705,
+       "end_index": 708,
+       "text": "午",
+       "start_offset": "50.100s",
+       "end_offset": "50.300s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 708,
+       "end_index": 711,
+       "text": "發",
+       "start_offset": "50.300s",
+       "end_offset": "50.500s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 711,
+       "end_index": 714,
+       "text": "給",
+       "start_offset": "50.500s",
+       "end_offset": "50.800s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 714,
+       "end_index": 717,
+       "text": "大",
+       "start_offset": "50.800s",
+       "end_offset": "51s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 717,
+       "end_index": 723,
+       "text": "家。",
+       "start_offset": "51s",
+       "end_offset": "51.400s",
+       "speaker": "spk:2",
+       "type": "word_info"
+      },
+      {
+       "start_index": 724,
+       "end_index": 730,
+       "text": "Great,",
+       "start_offset": "51.800s",
+       "end_offset": "52.400s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 731,
+       "end_index": 734,
+       "text": "and",
+       "start_offset": "52.400s",
+       "end_offset": "52.600s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 735,
+       "end_index": 736,
+       "text": "I",
+       "start_offset": "52.600s",
+       "end_offset": "52.700s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 737,
+       "end_index": 741,
+       "text": "will",
+       "start_offset": "52.700s",
+       "end_offset": "52.900s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 742,
+       "end_index": 748,
+       "text": "update",
+       "start_offset": "52.900s",
+       "end_offset": "53.300s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 749,
+       "end_index": 752,
+       "text": "the",
+       "start_offset": "53.300s",
+       "end_offset": "53.400s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 753,
+       "end_index": 759,
+       "text": "launch",
+       "start_offset": "53.400s",
+       "end_offset": "53.700s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 760,
+       "end_index": 769,
+       "text": "checklist",
+       "start_offset": "53.700s",
+       "end_offset": "54.200s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 770,
+       "end_index": 775,
+       "text": "after",
+       "start_offset": "54.200s",
+       "end_offset": "54.500s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 776,
+       "end_index": 780,
+       "text": "this",
+       "start_offset": "54.500s",
+       "end_offset": "54.800s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      },
+      {
+       "start_index": 781,
+       "end_index": 786,
+       "text": "call.",
+       "start_offset": "54.800s",
+       "end_offset": "55.100s",
+       "speaker": "spk:3",
+       "type": "word_info"
+      }
+     ],
+     "type": "text"
+    }
+   ],
+   "type": "model_output"
+  }
+ ]
+}

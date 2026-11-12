@@ -16,6 +16,7 @@ import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/services/notification_access.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart' show HoloSpace;
 import 'package:holo/core/theme/holo_tokens.dart';
@@ -139,9 +140,15 @@ Future<void> _flush() async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // holo's notification settings (the shared Allow's fallback).
+  var notifSettingsOpened = 0;
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+    notifSettingsOpened = 0;
+    NotificationAccess.openSettings = () async => notifSettingsOpened++;
+    NotificationAccess.sdkInt = () async => 34;
   });
 
   group('step flow', () {
@@ -159,6 +166,8 @@ void main() {
       await h.n.agree();
       expect(h.s.step, OnboardingStep.ai);
       expect(h.s.showSkip, isTrue);
+      h.n.pickVoice(ApiProvider.openai);
+      h.n.pickText(ApiProvider.openai);
       expect(h.s.keyProviders, [ApiProvider.openai]);
 
       h.n.next();
@@ -318,6 +327,8 @@ void main() {
       await h.n.init(replay: false);
       h.n.next();
       await h.n.agree();
+      h.n.pickVoice(ApiProvider.openai); // OpenAI for both: one key step
+      h.n.pickText(ApiProvider.openai);
       h.n.next();
       return h;
     }
@@ -412,12 +423,49 @@ void main() {
       expect(h.s.notif.denied, isTrue);
       expect(h.s.notif.permanentlyDenied, isTrue);
       expect(await h.n.requestPermission(mic: false), isFalse);
-      expect(h.perms.settingsOpened, 1);
+      expect(notifSettingsOpened, 1, reason: 'holo’s notification settings, not the app page');
 
       // Allowed in Android Settings, back in the app.
       h.perms.notif = PermissionStatus.granted;
       await h.n.refreshPermissions();
       expect(h.s.notif.granted, isTrue);
+    });
+
+    // Old-Android QA: before Android 13 there is no prompt and the status is
+    // a plain "denied", so "Allow notifications" asked again, nothing showed,
+    // and the step said "No problem…".
+    test('Android 12 and older, notifications off: the step points to settings and Allow opens them', () async {
+      NotificationAccess.sdkInt = () async => 29;
+      final h = _Harness();
+      h.perms.mic = PermissionStatus.granted;
+      await h.n.init(replay: false);
+      await h.n.refreshPermissions();
+      expect(h.s.notif.granted, isFalse);
+      expect(h.s.notif.permanentlyDenied, isTrue, reason: 'only settings can turn them on');
+
+      // The fake's request would set notif to onRequest.
+      h.perms.onRequest = PermissionStatus.granted;
+      expect(await h.n.requestPermission(mic: false), isFalse);
+      expect(h.perms.notif, PermissionStatus.denied, reason: 'no request: Android would show nothing');
+      expect(notifSettingsOpened, 1);
+      expect(h.s.notif.permanentlyDenied, isTrue);
+
+      // Turned on there, back in the app.
+      h.perms.notif = PermissionStatus.granted;
+      await h.n.refreshPermissions();
+      expect(h.s.notif.granted, isTrue);
+    });
+
+    test('Android 12 and older, notifications on (the default): granted, nothing to do', () async {
+      NotificationAccess.sdkInt = () async => 24;
+      final h = _Harness();
+      h.perms.notif = PermissionStatus.granted;
+      await h.n.init(replay: false);
+      await h.n.refreshPermissions();
+      expect(h.s.notif.granted, isTrue);
+      expect(h.s.notif.permanentlyDenied, isFalse);
+      expect(await h.n.requestPermission(mic: false), isTrue);
+      expect(notifSettingsOpened, 0);
     });
   });
 
@@ -447,12 +495,13 @@ void main() {
       h.n.next();
       await _flush();
       expect(h.settings.saved['transcription'], voiceModelFor(ApiProvider.meta));
-      expect(h.settings.saved[PrefKeys.defaultChatModel], textModelsFor(ApiProvider.openai).chat);
-      expect(h.settings.saved['tag'], textModelsFor(ApiProvider.openai).tag);
+      expect(h.settings.saved[PrefKeys.defaultChatModel], textModelsFor(ApiProvider.gemini).chat);
+      expect(h.settings.saved['tag'], textModelsFor(ApiProvider.gemini).tag);
     });
 
     test('job lists follow the design', () {
-      expect(voiceProviders, [ApiProvider.openai, ApiProvider.gemini, ApiProvider.meta]);
+      // Gemini first since 1.1.2 (OpenAI's transcription ends Feb 2027).
+      expect(voiceProviders, [ApiProvider.gemini, ApiProvider.openai, ApiProvider.meta]);
       expect(textProviders, [
         ApiProvider.openai,
         ApiProvider.anthropic,
@@ -468,13 +517,30 @@ void main() {
       expect(textModelsFor(ApiProvider.bedrock).chat, 'global.anthropic.claude-haiku-5-5');
     });
 
+    test('1.1.2 defaults: Gemini for both jobs, one key; Continue saves the Gemini models', () async {
+      final h = _Harness();
+      await h.n.init(replay: false);
+      h.n.next();
+      await h.n.agree();
+      expect(h.s.voice, ApiProvider.gemini);
+      expect(h.s.text, ApiProvider.gemini);
+      expect(h.s.keyProviders, [ApiProvider.gemini]);
+      h.n.next();
+      await _flush();
+      expect(h.settings.saved['voice'], 'gemini');
+      expect(h.settings.saved['text'], 'gemini');
+      expect(h.settings.saved['transcription'], AppConstants.transcriptionModelGemini);
+      expect(h.settings.saved[PrefKeys.defaultChatModel], AppConstants.geminiFlashLite);
+      expect(voiceModelFor(ApiProvider.openai), AppConstants.transcriptionModelDiarize);
+    });
+
     test('Gemini + OpenRouter: two keys, P1 defaults saved, OpenRouter not offered for speech', () async {
       final h = _Harness();
       await h.n.init(replay: false);
       h.n.next();
       await h.n.agree();
       h.n.pickVoice(ApiProvider.openrouter); // speech: not offered
-      expect(h.s.voice, ApiProvider.openai);
+      expect(h.s.voice, ApiProvider.gemini);
       h.n.pickVoice(ApiProvider.gemini);
       h.n.pickText(ApiProvider.openrouter);
       expect(h.s.keyProviders, [ApiProvider.gemini, ApiProvider.openrouter]);
@@ -493,9 +559,9 @@ void main() {
       h.n.next();
       await h.n.agree();
       h.n.pickVoice(ApiProvider.anthropic); // speech: not offered
-      expect(h.s.voice, ApiProvider.openai);
+      expect(h.s.voice, ApiProvider.gemini);
       h.n.pickText(ApiProvider.anthropic);
-      expect(h.s.keyProviders, [ApiProvider.openai, ApiProvider.anthropic]);
+      expect(h.s.keyProviders, [ApiProvider.gemini, ApiProvider.anthropic]);
       h.n.next();
       await _flush();
       expect(h.settings.saved['text'], 'anthropic');
@@ -509,12 +575,12 @@ void main() {
       expect(h.s.voice, ApiProvider.meta);
       h.n.next();
       h.n.next();
-      h.n.pickText(ApiProvider.gemini);
+      h.n.pickText(ApiProvider.anthropic);
       h.n.next();
       await _flush();
       expect(h.settings.saved.containsKey('transcription'), isFalse);
-      expect(h.settings.saved['text'], 'gemini');
-      expect(h.settings.saved[PrefKeys.defaultChatModel], AppConstants.defaultTextModelFor(ApiProvider.gemini));
+      expect(h.settings.saved['text'], 'anthropic');
+      expect(h.settings.saved[PrefKeys.defaultChatModel], AppConstants.defaultTextModelFor(ApiProvider.anthropic));
     });
 
     test('Meta + Bedrock become Muse and Claude Haiku', () async {
@@ -601,7 +667,8 @@ void main() {
       expect(h.s.step, OnboardingStep.ai);
       expect(find.text('Which AI should holo use?'), findsOneWidget);
       expect(find.text('Continue'), findsOneWidget);
-      expect(find.textContaining('One OpenAI key covers both.', findRichText: true), findsOneWidget);
+      // 1.1.2 defaults: Gemini for everything, one key.
+      expect(find.textContaining('One Google Gemini key covers both.', findRichText: true), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // System Back goes to the previous step.
@@ -612,6 +679,60 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       h.container.dispose();
+    });
+
+    // 1.1.2 launch bug: Google's newer "AQ.…" Gemini keys were refused as
+    // "Gemini keys start with “AIza”" and Verify stayed off.
+    testWidgets('a Gemini "AQ." key: no shape hint, Verify runs and it connects', (tester) async {
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360 * 3, 720 * 3);
+      addTearDown(tester.view.reset);
+      final h = _Harness();
+      final router = GoRouter(
+        initialLocation: HoloRoutes.onboarding,
+        routes: [
+          GoRoute(path: HoloRoutes.home, builder: (_, _) => const Text('HOME', textDirection: TextDirection.ltr)),
+          GoRoute(
+            path: HoloRoutes.onboarding,
+            builder: (_, _) => OnboardingScreen(homePreviewBuilder: (_) => const ColoredBox(color: HoloShared.white)),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: h.container,
+        child: MaterialApp.router(theme: _theme, routerConfig: router),
+      ));
+      await tester.runAsync(_flush);
+      await tester.pump(const Duration(milliseconds: 500));
+      Future<void> settle() async {
+        await tester.runAsync(_flush);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      h.n.next();
+      await tester.runAsync(h.n.agree);
+      h.n.next(); // Gemini for both (the default): one key step
+      await settle();
+      expect(find.text('Paste your Google Gemini key'), findsOneWidget);
+
+      final aq = 'AQ.Ab8RN6${'x' * 40}9f3c'; // 53 characters, the user's form
+      expect(aq.length, 53);
+      await tester.enterText(find.byType(TextField), aq);
+      await tester.pump();
+      expect(find.textContaining('start with'), findsNothing, reason: 'no "start with AIza" hint');
+      await tester.tap(find.text('Verify key'));
+      await tester.pump();
+      expect(h.verifier.calls.single.$2, aq);
+      h.verifier.answer(KeyCheckStatus.ok, 'Key works');
+      await settle();
+      expect(find.text('Google Gemini · ends ••9f3c'), findsOneWidget, reason: 'only the last four characters');
+      expect(find.textContaining(aq), findsNothing);
+      expect(h.settings.saved[ApiProvider.gemini.secureStorageKey], aq);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('360 dp at text scale 2: key verify, permissions, Done and the reveal into Home', (tester) async {
@@ -653,6 +774,8 @@ void main() {
 
       h.n.next();
       await tester.runAsync(h.n.agree);
+      h.n.pickVoice(ApiProvider.openai); // OpenAI for both: one key step
+      h.n.pickText(ApiProvider.openai);
       h.n.next();
       await settle();
       expect(find.text('Paste your OpenAI key'), findsOneWidget);
@@ -1001,6 +1124,39 @@ void main() {
       h.container.dispose();
     });
 
+    // Old-Android QA: Android 7–12 have no notification prompt. With them
+    // off, the step says to turn them on in settings, and its button opens them.
+    testWidgets('Android 12 and older, notifications off: "Open Android settings" and a note that says why', (tester) async {
+      NotificationAccess.sdkInt = () async => 29;
+      final h = _Harness();
+      await pumpIntro(tester, h, const Size(412, 915), 1);
+      h.n.next();
+      await tester.runAsync(h.n.decline);
+      h.n.continueWithoutAi();
+      h.n.next();
+      await tester.runAsync(_flush);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(h.s.step, OnboardingStep.notif);
+      expect(find.text('Allow notifications'), findsNothing);
+      expect(
+        find.text('Notifications are off for holo. Turn them on in Android settings, then come back here. '
+            'Recording still works without them.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('No problem'), findsNothing);
+      await tester.tap(find.text('Open Android settings'));
+      await tester.runAsync(_flush);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(notifSettingsOpened, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      h.container.dispose();
+    });
+
     // Phone bug (2026-11-10): a grant schedules the 720 ms auto-advance and
     // shows Continue, whose "•••" beat runs next() 300 ms after the tap. A tap
     // 420–720 ms after the grant used to land after the auto-advance and move
@@ -1077,6 +1233,8 @@ void main() {
       await pumpIntro(tester, h, const Size(320, 915), 2);
       h.n.next();
       await tester.runAsync(h.n.agree);
+      h.n.pickVoice(ApiProvider.openai);
+      h.n.pickText(ApiProvider.openai);
       h.n.next(); // AI: OpenAI for both
       await tester.runAsync(_flush);
       for (var i = 0; i < 10; i++) {

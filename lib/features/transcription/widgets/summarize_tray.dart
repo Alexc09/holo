@@ -170,12 +170,28 @@ class _ModelStep extends StatefulWidget {
 class _ModelStepState extends State<_ModelStep> {
   AIModel? _hopping;
 
+  /// The row picked when the step opens: scrolled into view (centred) so a
+  /// default far down the list isn't off-screen, as the model menu does.
+  /// Keyed once, so a later pick never moves the key (and rebuilds rows).
+  final _selectedKey = GlobalKey();
+  late final String? _openedWith = widget.flow.model?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _selectedKey.currentContext;
+      if (mounted && ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final flow = widget.flow;
     final t = context.holo.textStyles;
-    // Step 1: one flat list in menu order (no group headers), each row
-    // the model-menu anatomy with this summary's estimate in the price slot
+    // Step 1: the model menu's order and provider headings (the same
+    // Claude model under Anthropic and Bedrock reads as two choices), each
+    // row the model-menu anatomy with this summary's estimate in the price slot
     // ("≈ $0.04", the same ApiPricing.estimateSummaryCost as step 3, so it
     // follows the transcript length and the style's length). Unknown rates
     // show no estimate. Full rates live in the hold bubble.
@@ -194,31 +210,39 @@ class _ModelStepState extends State<_ModelStep> {
         if (stackAbove == null || w > stackAbove) stackAbove = w;
       }
     }
+    final grouped = modelSelectItems(widget.models);
+    final keyAt = grouped.indexWhere((it) => it.value.id == _openedWith);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _StepSub('Step 1 of 3 · Choose the model that writes\u00a0it.'),
-        for (final m in widget.models)
+        for (final (i, it) in grouped.indexed) ...[
+          if (it.group != null && (i == 0 || grouped[i - 1].group != it.group))
+            // The rows bleed 12 dp into the tray padding; so does the
+            // heading, so its text lines up with the creatures as in a menu.
+            _Bleed(by: HoloSpace.s3, child: RichSelectGroupHeading(it.group!, first: i == 0)),
           _ModelRow(
-            model: m,
-            selected: flow.model?.id == m.id,
-            hop: _hopping?.id == m.id,
-            needsKey: !widget.keys.has(m.apiProvider),
-            trail: trail(m),
+            key: i == keyAt ? _selectedKey : null,
+            model: it.value,
+            selected: flow.model?.id == it.value.id,
+            hop: _hopping?.id == it.value.id,
+            needsKey: !widget.keys.has(it.value.apiProvider),
+            trail: trail(it.value),
             stackAbove: stackAbove,
             price: modelPrice(
-              m,
+              it.value,
               estimate: () {
-                final e = flow.estimate(m);
+                final e = flow.estimate(it.value);
                 return e == null ? null : aboutCostSentence(e.costUsd, 'for this recording');
               }(),
             ),
             onTap: () => setState(() {
-              flow.pick(m);
-              _hopping = m;
+              flow.pick(it.value);
+              _hopping = it.value;
             }),
           ),
+        ],
       ],
     );
   }
@@ -281,6 +305,7 @@ class _TrayFooter extends StatelessWidget {
 
 class _ModelRow extends StatelessWidget {
   const _ModelRow({
+    super.key,
     required this.model,
     required this.selected,
     required this.hop,

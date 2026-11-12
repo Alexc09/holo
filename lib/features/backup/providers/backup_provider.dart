@@ -28,6 +28,9 @@ class BackupState {
   /// The restore didn't start: a recording or a job began before the
   /// database was replaced. Nothing was changed.
   final RestoreBlockedException? blocked;
+  /// Recordings whose audio couldn't be read and isn't in the backup
+  /// (Android 10 and older, Storage turned off); "Backup ready" says so.
+  final int unreadableAudio;
 
   const BackupState({
     this.operation = BackupOperation.idle,
@@ -41,6 +44,7 @@ class BackupState {
     this.requiresRestart = false,
     this.cancelled = false,
     this.blocked,
+    this.unreadableAudio = 0,
   });
 
   bool get isRunning => operation != BackupOperation.idle;
@@ -83,6 +87,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     if (state.isRunning) return;
     final token = _cancelToken = BackupCancelToken();
     state = const BackupState(operation: BackupOperation.exporting, progress: 0, label: 'Starting...');
+    var unreadable = 0;
     try {
       final path = await _service.exportBackup(
         _db,
@@ -90,6 +95,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
           if (!token.isCancelled) state = state.copyWith(progress: progress, label: label);
         },
         cancelToken: token,
+        onUnreadableAudio: (n) => unreadable = n,
       );
       state = BackupState(
         operation: BackupOperation.idle,
@@ -97,6 +103,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
         label: 'Export complete',
         resultPath: path,
         resultBytes: await File(path).length(),
+        unreadableAudio: unreadable,
       );
     } on BackupCancelledException {
       state = const BackupState(cancelled: true);
@@ -170,6 +177,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
           resultPath: path,
           resultBytes: total,
           settingsOnly: ready.settingsOnly,
+          unreadableAudio: ready.unreadableAudio,
         );
     state = saving(0);
     try {
@@ -184,6 +192,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
         resultBytes: ready.resultBytes,
         saveError: e is BackupSaveException ? e.message : 'Couldn’t save there. Pick another folder, or use Share.',
         settingsOnly: ready.settingsOnly,
+        unreadableAudio: ready.unreadableAudio,
       );
       rethrow;
     }

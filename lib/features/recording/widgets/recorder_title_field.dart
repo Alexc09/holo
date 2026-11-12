@@ -58,41 +58,69 @@ class _RecorderTitleFieldState extends State<RecorderTitleField> {
   Widget build(BuildContext context) {
     final h = context.holo;
     final style = h.textStyles.barTitle;
+    // A text field can't end in "…": out of focus a plain Text shows the
+    // title with an ellipsis over the field's (hidden) text (QA, font scale
+    // 2.0: "Recording Nov 13, 1:39 A" was hard-clipped).
+    final showEllipsis = !_focus.hasFocus && _controller.text.isNotEmpty;
+    const padding = EdgeInsets.symmetric(horizontal: HoloSpace.s2, vertical: HoloSpace.s1);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 340),
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: _focus.hasFocus ? h.focus : h.focus.withValues(alpha: 0))),
         ),
-        child: Semantics(
-          label: 'Recording title',
-          child: TextField(
-            controller: _controller,
-            focusNode: _focus,
-            scrollController: _scroll,
-            onChanged: _changed,
-            onTapOutside: (_) => _focus.unfocus(),
-            textAlign: TextAlign.center,
-            // An Arabic or Hebrew title reads right-to-left (Q3 #11).
-            textDirection: _dir,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.sentences,
-            maxLines: 1,
-            inputFormatters: [LengthLimitingTextInputFormatter(120)],
-            style: style,
-            cursorColor: h.accentText,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: recorderUntitled,
-              hintStyle: style.copyWith(color: h.textSubtle),
-              contentPadding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2, vertical: HoloSpace.s1),
-              semanticCounterText: '',
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Semantics(
+              label: 'Recording title',
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                scrollController: _scroll,
+                onChanged: _changed,
+                onTapOutside: (_) => _focus.unfocus(),
+                textAlign: TextAlign.center,
+                // An Arabic or Hebrew title reads right-to-left (Q3 #11).
+                textDirection: _dir,
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 1,
+                inputFormatters: [LengthLimitingTextInputFormatter(120)],
+                style: showEllipsis ? style.copyWith(color: Colors.transparent) : style,
+                cursorColor: h.accentText,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  hintText: recorderUntitled,
+                  hintStyle: style.copyWith(color: h.textSubtle),
+                  contentPadding: padding,
+                  semanticCounterText: '',
+                ),
+              ),
             ),
-          ),
+            if (showEllipsis)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Padding(
+                      padding: padding,
+                      child: Text(
+                        _controller.text,
+                        textAlign: TextAlign.center,
+                        textDirection: _dir,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

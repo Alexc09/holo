@@ -12,14 +12,13 @@ enum ApiProvider {
     text: true,
     keyLabel: 'OpenAI API key',
     keyPlaceholder: 'sk-…',
-    keyHelp: 'Used for transcription, summaries and chat. Recommended.',
+    keyHelp: 'Used for transcription, summaries and chat.',
     keyWhere: 'Find it at platform.openai.com → API keys.',
     keyUrl: 'https://platform.openai.com/api-keys',
     keyNoneHint: 'Not added · transcripts, summaries and chat',
     keyRejectedMessage:
         'OpenAI didn’t accept this key. Check that you copied all of it. It starts with “sk-”.',
-    keyPrefix: 'sk-',
-    keyMinLength: 20,
+    keyForms: [('sk-', 20)],
   ),
   anthropic(
     'anthropic',
@@ -36,8 +35,7 @@ enum ApiProvider {
     keyRejectedMessage:
         'Anthropic didn’t accept this key. Create a new one at console.anthropic.com and paste it here.',
     // Keys start with `sk-ant-`, but only as a hint: `GET /v1/models` decides.
-    keyPrefix: 'sk-ant-',
-    keyMinLength: 20,
+    keyForms: [('sk-ant-', 20)],
     keyFormatStrict: false,
   ),
   gemini(
@@ -47,15 +45,16 @@ enum ApiProvider {
     speech: true,
     text: true,
     keyLabel: 'Google Gemini API key',
-    keyPlaceholder: 'AIza…',
-    keyHelp: 'Get a key at aistudio.google.com.',
+    keyPlaceholder: 'AIza… or AQ.…',
+    keyHelp: 'Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.',
     keyWhere: 'Get a key at aistudio.google.com.',
     keyUrl: 'https://aistudio.google.com/apikey',
     keyNoneHint: 'Not added · transcripts, summaries and chat',
     keyRejectedMessage:
         'Google didn’t accept this key. Create a new one in AI Studio and paste it here.',
-    keyPrefix: 'AIza',
-    keyMinLength: 30,
+    // Google issues two forms: "AIza…" (39 characters) and the newer
+    // "AQ.…" (53 seen); both go in the x-goog-api-key header.
+    keyForms: [('AIza', 30), ('AQ.', 40)],
   ),
   openrouter(
     'openrouter',
@@ -73,8 +72,7 @@ enum ApiProvider {
         'OpenRouter didn’t accept this key. Create a new one at openrouter.ai/keys and paste it here.',
     // OpenRouter documents `sk-or-v1-` + 64 hex, but only as a convention:
     // the shape is a hint, never a reason to refuse. `GET /api/v1/key` decides.
-    keyPrefix: 'sk-or-v1-',
-    keyMinLength: 20,
+    keyForms: [('sk-or-v1-', 20)],
     keyFormatStrict: false,
   ),
   bedrock(
@@ -91,8 +89,7 @@ enum ApiProvider {
     keyNoneHint: 'Not added · Claude and other Bedrock models',
     keyRejectedMessage:
         'AWS didn’t accept this key. Check the key and that Bedrock is enabled in the selected region.',
-    keyPrefix: '',
-    keyMinLength: 16,
+    keyForms: [('', 16)],
   ),
   meta(
     'meta',
@@ -108,8 +105,7 @@ enum ApiProvider {
     keyNoneHint: 'Not added · Muse Voice Transcribe',
     keyRejectedMessage:
         'Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.',
-    keyPrefix: '',
-    keyMinLength: 12,
+    keyForms: [('', 12)],
   );
 
   const ApiProvider(
@@ -125,8 +121,7 @@ enum ApiProvider {
     required this.keyUrl,
     required this.keyNoneHint,
     required this.keyRejectedMessage,
-    required this.keyPrefix,
-    required this.keyMinLength,
+    required this.keyForms,
     this.keyFormatStrict = true,
   });
 
@@ -154,11 +149,16 @@ enum ApiProvider {
   final String keyNoneHint;
   final String keyRejectedMessage;
 
-  /// Local format check: the key must start with this (may be empty) …
-  final String keyPrefix;
+  /// Local format check: the key must match one of these forms, each a
+  /// prefix (may be empty) and the shortest length a key of that form has.
+  final List<(String prefix, int minLength)> keyForms;
 
-  /// … and be at least this long.
-  final int keyMinLength;
+  /// True when this provider's keys start with something known (Gemini:
+  /// "AIza" or "AQ.") and [key] starts with none of them.
+  bool hasWrongPrefix(String key) {
+    final k = key.trim();
+    return keyForms.every((f) => f.$1.isNotEmpty && !k.startsWith(f.$1));
+  }
 
   /// True when a key that fails [looksLikeKey] is refused without a request
   /// (the wrong provider's key). False means the shape is only a hint:
@@ -187,7 +187,7 @@ enum ApiProvider {
   /// network; a plausible key can still be rejected by the service.
   bool looksLikeKey(String key) {
     final k = key.trim();
-    return k.startsWith(keyPrefix) && k.length >= keyMinLength;
+    return keyForms.any((f) => k.startsWith(f.$1) && k.length >= f.$2);
   }
 
   /// The red sentence for a key that fails [looksLikeKey], or null.
@@ -195,8 +195,9 @@ enum ApiProvider {
     final k = key.trim();
     if (k.isEmpty) return 'Paste your $longLabel key first.';
     if (looksLikeKey(k)) return null;
-    if (keyPrefix.isNotEmpty && !k.startsWith(keyPrefix)) {
-      return '$longLabel keys start with “$keyPrefix”. Check that you copied the whole key.';
+    if (hasWrongPrefix(k)) {
+      final starts = keyForms.map((f) => '“${f.$1}”').join(' or ');
+      return '$longLabel keys start with $starts. Check that you copied the whole key.';
     }
     return 'That looks too short for a $longLabel key. Check that you copied all of it.';
   }

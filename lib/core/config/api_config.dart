@@ -43,6 +43,18 @@ class ApiConfig {
   static const geminiFilesPath = '/v1beta/files';
   static const geminiFilePollInterval = Duration(seconds: 2);
   static const geminiFileMaxWait = Duration(minutes: 5);
+  // A transcription request answered 429 is sent again (same uploaded file)
+  // after Google's delay, else [geminiRateLimitDelay], until this much waiting
+  // in total. Tier 1 allows 10,000 input tokens a minute (~25 tokens per
+  // second of audio, so ~6.7 min of audio a minute; a 20-minute part is
+  // ~30,000), so parallel parts can need several minutes to get their turn.
+  // At least [geminiRateLimitWait], or this per part of the recording when
+  // that is more (GeminiClient.rateLimitWait): a long recording's later parts
+  // wait behind the earlier ones. Tier 1 probe 2026-11-12: one 20-min part
+  // (30,001 tokens) passes alone; 429s come from parallel bursts.
+  static const geminiRateLimitWait = Duration(minutes: 15);
+  static const geminiRateLimitWaitPerPart = Duration(minutes: 4);
+  static const geminiRateLimitDelay = Duration(seconds: 30);
 
   // OpenRouter (OpenAI-compatible)
   static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';

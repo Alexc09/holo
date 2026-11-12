@@ -62,16 +62,104 @@ class TranscriptionException implements Exception {
   /// Honoured for 429s when the server sends a `Retry-After` header.
   final Duration? retryAfter;
 
+  /// What the failure means when the status alone doesn't say it (see
+  /// [TranscriptionFailure]); null for the rest.
+  final TranscriptionFailure? failure;
+
   TranscriptionException(
     this.message, {
     this.statusCode,
     this.isRetryable = false,
     this.retryAfter,
+    this.failure,
   });
 
   @override
   String toString() => 'TranscriptionException($statusCode): $message';
 }
+
+/// Failures `describeTranscriptionError` words on their own.
+enum TranscriptionFailure {
+  /// The model isn't offered (a 404 from the transcription request itself).
+  modelGone,
+
+  /// A 429 that was waited out in the client until its cap and never cleared.
+  rateLimitPersisted,
+
+  /// A daily quota ("PerDay"): waiting minutes won't help today.
+  dailyQuota,
+}
+
+/// Thrown instead of sending when a transcription was stopped (the user's
+/// cancel, data use withdrawn, the recording deleted). Never retried, never
+/// shown as a failure.
+class TranscriptionStoppedException implements Exception {
+  const TranscriptionStoppedException();
+
+  @override
+  String toString() => 'TranscriptionStoppedException: stopped before sending';
+}
+
+/// Stops one transcription job between requests. [stop] wakes any [sleep]
+/// at once; [check] (data use withdrawn, recording deleted) is asked before
+/// every request ([shouldStop]) and every [checkEvery] while sleeping, so a
+/// part waiting out a rate limit never sends again after either.
+class TranscriptionStop {
+  TranscriptionStop({this.check, Duration? checkEvery}) : checkEvery = checkEvery ?? defaultCheckEvery;
+
+  /// True when the job must stop. Errors count as "keep going".
+  final Future<bool> Function()? check;
+  final Duration checkEvery;
+
+  /// How often a sleeping job asks [check] (tests shorten it).
+  static Duration defaultCheckEvery = const Duration(seconds: 5);
+
+  final _signal = Completer<void>();
+
+  bool get isStopped => _signal.isCompleted;
+
+  void stop() {
+    if (!_signal.isCompleted) _signal.complete();
+  }
+
+  /// Stopped already, or [check] says so now (which stops it).
+  Future<bool> shouldStop() async {
+    if (isStopped) return true;
+    try {
+      if (check != null && await check!()) stop();
+    } catch (_) {}
+    return isStopped;
+  }
+
+  /// Throws [TranscriptionStoppedException] when [shouldStop].
+  Future<void> throwIfStopped() async {
+    if (await shouldStop()) throw const TranscriptionStoppedException();
+  }
+
+  /// Waits [duration], or less when stopped meanwhile.
+  Future<void> sleep(Duration duration) async {
+    if (isStopped) return;
+    final done = Completer<void>();
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    final timer = Timer(duration, finish);
+    final poll = check == null
+        ? null
+        : Timer.periodic(checkEvery, (_) async {
+            if (await shouldStop()) finish();
+          });
+    unawaited(_signal.future.then((_) => finish()));
+    await done.future;
+    timer.cancel();
+    poll?.cancel();
+  }
+}
+
+/// [duration], cut short by [stop] when there is one.
+Future<void> sleepUnlessStopped(Duration duration, TranscriptionStop? stop) =>
+    stop == null ? Future<void>.delayed(duration) : stop.sleep(duration);
 
 /// An audio file ready to upload, plus cleanup for any temp file created to
 /// produce it.

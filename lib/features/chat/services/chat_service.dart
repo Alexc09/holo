@@ -100,13 +100,18 @@ class ChatService {
   }
 
   /// The provider a model id routes to (built-ins and custom models by
-  /// `ApiPricing.getProvider`; any `anthropic.` id is Bedrock).
-  static ApiProvider providerOf(String model) => model.contains('anthropic.')
-      ? ApiProvider.bedrock
-      : ApiProvider.fromId(ApiPricing.getProvider(model)) ?? ApiProvider.openai;
+  /// `ApiPricing.knownProvider`; a known `anthropic.` id is Bedrock). Null
+  /// for an id holo doesn't know (a deleted custom model): it is never sent,
+  /// least of all to a provider the user didn't choose.
+  static ApiProvider? providerOf(String model) {
+    final known = ApiProvider.fromId(ApiPricing.knownProvider(model));
+    if (known == null) return null;
+    return model.contains('anthropic.') ? ApiProvider.bedrock : known;
+  }
 
   /// [keys] with the legacy per-key parameters folded in, and the key the
-  /// model needs — or [MissingKeyException] when it isn't saved.
+  /// model needs — or [MissingKeyException] when it isn't saved, or
+  /// [ModelNotAvailableException] when holo doesn't know the model.
   static (ApiProvider, String, ProviderKeys) _route(
     String model,
     ProviderKeys? keys, {
@@ -117,6 +122,7 @@ class ChatService {
     final merged = (keys ?? ProviderKeys.none)
         .merge(openai: openaiKey, bedrock: bedrockApiKey, bedrockRegion: bedrockRegion);
     final provider = providerOf(model);
+    if (provider == null) throw ModelNotAvailableException(model);
     final key = merged[provider];
     if (key == null) throw MissingKeyException(provider);
     return (provider, key, merged);

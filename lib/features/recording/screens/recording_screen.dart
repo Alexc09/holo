@@ -22,10 +22,10 @@ import '../../../core/widgets/spring_sheet.dart';
 import '../../../core/widgets/toast_host.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/record_dock.dart' show RecordPillFace;
-import '../../transcription/services/background_transcription_manager.dart';
 import '../providers/recorder_sheet_provider.dart';
 import '../providers/recording_provider.dart';
 import '../services/headless_recording_controller.dart';
+import '../services/stop_recording.dart';
 import '../widgets/recorder_controls.dart';
 import '../widgets/recorder_format.dart';
 import '../widgets/recorder_ghost.dart';
@@ -207,29 +207,34 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     _level.paused = next.isPaused;
     if (_started && !_closing && prev != null && prev.isActive && !next.isActive) {
       // Stopped or deleted from the notification or the home-screen widget.
-      _endedElsewhere(prev);
+      _endedElsewhere(next.lastEnd);
     }
   }
 
-  Future<void> _endedElsewhere(HeadlessRecordingState prev) async {
+  /// The controller says how it ended ([RecordingEnd]); never guessed from
+  /// timestamps (a lookup by time missed every recording over ~30 s, since
+  /// rows carry the START time, and called them deleted).
+  Future<void> _endedElsewhere(RecordingEnd? end) async {
     _closing = true;
     final toasts = GlassToasts.of(context);
     final router = GoRouter.of(context);
-    final now = DateTime.now();
-    final saved = await _container
-        .read(databaseProvider)
-        .getRecordingsBetween(now.subtract(const Duration(seconds: 30)), now.add(const Duration(seconds: 5)))
-        .then((rows) => rows.where((r) => r.title == prev.title).firstOrNull)
-        .catchError((Object _) => null);
-    if (mounted) await _leave(saved != null ? _Exit.sink : _Exit.drop);
-    if (saved != null) {
-      toasts.show(
-        'Saved to ${saved.folder}',
-        kind: ToastKind.success,
-        action: ToastAction('Open', () => router.push(HoloRoutes.transcript(saved.id))),
-      );
-    } else {
-      toasts.show('Recording deleted', kind: ToastKind.delete);
+    final savedId = end?.kind == RecordingEndKind.saved ? end?.id : null;
+    if (mounted) await _leave(savedId != null ? _Exit.sink : _Exit.drop);
+    switch (end?.kind) {
+      case RecordingEndKind.saved when savedId != null:
+        toasts.show(
+          recorderSavedMessage(end!.folder, transcribing: end.transcribing),
+          kind: ToastKind.success,
+          action: ToastAction('Open', () => router.push(HoloRoutes.transcript(savedId))),
+        );
+      case RecordingEndKind.discarded:
+        toasts.show('Recording deleted', kind: ToastKind.delete);
+      case RecordingEndKind.failed:
+      case RecordingEndKind.saved:
+        toasts.show('Couldn’t save the recording', kind: ToastKind.error, sub: 'Nothing was recorded.');
+      case null:
+        // No outcome reported: say nothing rather than something wrong.
+        break;
     }
   }
 
@@ -255,15 +260,15 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     final started = DateTime.now();
     String? id;
     Object? error;
+    var transcribing = false;
     try {
-      id = await container.read(headlessRecordingProvider.notifier).stopRecording();
+      // The same stop as the widget and the notification (auto-transcribe).
+      (:id, :transcribing) = await stopRecordingAndTranscribe(container.read);
     } catch (e) {
       error = e;
     }
-    var transcribing = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      transcribing = id != null && (prefs.getBool(PrefKeys.autoTranscribe) ?? false);
       if (id != null) {
         await prefs.setString(
           PrefKeys.folderLastUsed,
@@ -272,9 +277,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       }
     } catch (_) {}
     container.invalidate(deviceStorageProvider);
-    if (transcribing) {
-      unawaited(container.read(backgroundTranscriptionProvider.notifier).startTranscription(id!));
-    }
     // Cause, then effect: the toast starts when the ghost lands in the pill.
     final wait = const Duration(milliseconds: 300) - DateTime.now().difference(started);
     if (wait > Duration.zero) await Future<void>.delayed(wait);
@@ -445,7 +447,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     );
     final timerH = timerStyle.fontSize! * 1.05;
 
-    final ring = OrbRing(
+    final orbRing = OrbRing(
       level: _level,
       orbDiameter: ringOrb,
       gap: ringGap,
@@ -459,45 +461,71 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
         child: RepaintBoundary(child: RecorderOrb(paused: paused)),
       ),
     );
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
+    final statusText = recorderStatusText(paused: paused, freeBytes: ref.watch(deviceStorageProvider).valueOrNull?.freeBytes);
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Follow(
-          expansion: _sheet.expansion,
-          transform: (f) => Matrix4.translationValues(0, -ringExtent * 0.25 * f - 6 * f, 0),
-          child: RecorderTitleField(
-            key: ValueKey(_session),
-            initialTitle: _initialTitle,
-            onChanged: (t) => ref.read(headlessRecordingProvider.notifier).updateTitle(t),
+    Widget content(double box, double width) {
+      // Large text at the half-height sheet (QA, font scale 2.0): the
+      // title, timer and status keep the system size and the ring shrinks
+      // (to half at most) so the status line isn't cut at the bottom edge.
+      // Past that the content still scrolls.
+      final fit = largeText
+          ? recorderRingFit(
+              box: box,
+              width: width,
+              ringExtent: ringExtent,
+              scaler: MediaQuery.textScalerOf(context),
+              title: h.textStyles.barTitle,
+              timer: timerStyle,
+              status: h.textStyles.secondary,
+              statusText: statusText,
+            )
+          : 1.0;
+      final ring = fit >= 1
+          ? orbRing
+          : SizedBox.square(
+              dimension: ringExtent * fit,
+              child: FittedBox(child: SizedBox.square(dimension: ringExtent, child: orbRing)),
+            );
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Follow(
+            expansion: _sheet.expansion,
+            transform: (f) => Matrix4.translationValues(0, -ringExtent * 0.25 * f - 6 * f, 0),
+            child: RecorderTitleField(
+              key: ValueKey(_session),
+              initialTitle: _initialTitle,
+              onChanged: (t) => ref.read(headlessRecordingProvider.notifier).updateTitle(t),
+            ),
           ),
-        ),
-        const SizedBox(height: HoloSpace.s3),
-        _Follow(expansion: _sheet.expansion, transform: (f) => _scale(1 + 0.5 * f), child: ring),
-        const SizedBox(height: HoloSpace.s3),
-        _Follow(
-          expansion: _sheet.expansion,
-          transform: (f) => Matrix4.translationValues(0, ringExtent * 0.25 * f + 6 * f, 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Follow(
-                expansion: _sheet.expansion,
-                alignment: Alignment.topCenter,
-                transform: (f) => _scale(1 + 0.25 * f),
-                child: _Timer(style: timerStyle),
-              ),
-              const SizedBox(height: HoloSpace.s1),
-              _Follow(
-                expansion: _sheet.expansion,
-                transform: (f) => Matrix4.translationValues(0, timerH * 0.25 * f, 0),
-                child: _StatusLine(paused: paused),
-              ),
-            ],
+          const SizedBox(height: HoloSpace.s3),
+          _Follow(expansion: _sheet.expansion, transform: (f) => _scale(1 + 0.5 * f), child: ring),
+          const SizedBox(height: HoloSpace.s3),
+          _Follow(
+            expansion: _sheet.expansion,
+            transform: (f) => Matrix4.translationValues(0, ringExtent * 0.25 * f + 6 * f, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Follow(
+                  expansion: _sheet.expansion,
+                  alignment: Alignment.topCenter,
+                  transform: (f) => _scale(1 + 0.25 * f),
+                  child: _Timer(style: timerStyle),
+                ),
+                const SizedBox(height: HoloSpace.s1),
+                _Follow(
+                  expansion: _sheet.expansion,
+                  transform: (f) => Matrix4.translationValues(0, timerH * 0.25 * f, 0),
+                  child: _StatusLine(paused: paused),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -522,7 +550,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s5),
-                            child: content,
+                            child: content(box, c.maxWidth - 2 * HoloSpace.s5),
                           ),
                         ),
                       ),
@@ -685,4 +713,40 @@ class _StatusLine extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// How much of its size the orb ring keeps (0.5 to 1) so the title, timer
+/// and status line fit in [box] at their system text size (QA, font scale
+/// 2.0: the status line was cut at the half-height sheet's edge).
+@visibleForTesting
+double recorderRingFit({
+  required double box,
+  required double width,
+  required double ringExtent,
+  required TextScaler scaler,
+  required TextStyle title,
+  required TextStyle timer,
+  required TextStyle status,
+  required String statusText,
+}) {
+  double height(String text, TextStyle style, double maxWidth, int maxLines) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+      maxLines: maxLines,
+      ellipsis: '…',
+    )..layout(maxWidth: math.max(0, maxWidth));
+    final h = tp.height;
+    tp.dispose();
+    return h;
+  }
+
+  // Column gaps (s3, s3, s1) and the title's s1 padding above and below.
+  const gaps = HoloSpace.s3 * 2 + HoloSpace.s1 * 3;
+  final text = height('Ag', title, math.min(340, width), 1) +
+      height('00:00', timer, double.infinity, 1) +
+      height(statusText, status, width, 2);
+  final room = box - text - gaps;
+  return (room / ringExtent).clamp(0.5, 1.0);
 }

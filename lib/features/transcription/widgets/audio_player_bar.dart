@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kDebugMode;
 
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/holo_tokens.dart' show HoloShared;
@@ -7,9 +7,26 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
+import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import 'recording_player.dart';
 import 'waveform_scrubber.dart';
+
+/// The toast when Play can't open the audio (a missing or unreadable file:
+/// just_audio's "(0) Source error").
+const cantOpenAudioTitle = 'Can’t open this recording’s audio';
+const cantOpenAudioSub = 'The audio file is missing or can’t be read.';
+
+/// Play/pause for the player card and the mini-player: a file that can't be
+/// opened says so instead of the button doing nothing.
+Future<void> togglePlayback(BuildContext context, Future<void> Function() toggle) async {
+  try {
+    await toggle();
+  } catch (e) {
+    if (kDebugMode) debugPrint('[Player] $e');
+    if (context.mounted) showHoloToast(context, cantOpenAudioTitle, kind: ToastKind.error, sub: cantOpenAudioSub);
+  }
+}
 
 /// The full player card: waveform
 /// scrubber, times, speed chip, −10 / +10, 56 dp gradient play button, and
@@ -36,7 +53,7 @@ class PlayerCard extends StatelessWidget {
           position: player.position,
           duration: player.duration,
           speed: player.speed,
-          onToggle: player.toggle,
+          onToggle: () => togglePlayback(context, player.toggle),
           onSeek: (d) => player.seekTo(d),
           onSkip: player.skip,
           onSpeed: player.cycleSpeed,
@@ -341,7 +358,7 @@ class MiniPlayer extends StatelessWidget {
           playing: player.playing,
           position: player.position,
           duration: player.duration,
-          onToggle: player.toggle,
+          onToggle: () => togglePlayback(context, player.toggle),
           onExpand: onExpand,
         ),
       );

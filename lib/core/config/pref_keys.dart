@@ -11,6 +11,11 @@ class PrefKeys {
   // Onboarding
   static const onboardingComplete = 'onboarding_complete';
 
+  /// Written once, at the first launch of 1.1.2 or later: true when onboarding
+  /// was already done (holo was in use before 1.1.2 made Gemini the default),
+  /// false on a fresh install. Not exported in backups.
+  static const installedBefore112 = 'installed_before_1_1_2';
+
   // Recording / transcription
   static const autoTranscribe = 'auto_transcribe';
   static const storageFolder = 'storage_folder';
@@ -102,4 +107,10 @@ class PrefKeys {
   /// on a transcription start has been shown (QA B5). Per install, not
   /// exported.
   static const notificationHintShown = 'notification_hint_shown';
+
+  /// String list (JSON each): recordings the microphone is writing right
+  /// now, from start until their row is saved or they are discarded
+  /// (RecordingJournal). One left over at the next start means the process
+  /// died mid-recording: its audio is added to the library. Not exported.
+  static const recordingsInProgress = 'recordings_in_progress';
 }

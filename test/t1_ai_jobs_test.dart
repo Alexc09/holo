@@ -98,7 +98,7 @@ void main() {
       expect(state().messages.map((m) => m.id), ['m0', 'm1', 'm2', 'm3']);
       expect(state().questionCount, 2);
       expect(state().totalCost, closeTo(0.75, 1e-9));
-      expect(state().selectedModel.id, AppConstants.defaultChatModel);
+      expect(state().selectedModel.id, AppConstants.openAiTextModel);
     });
 
     test('an answer is saved with citations mapped to segment ids, exact cost and a usage log', () async {
@@ -128,7 +128,7 @@ void main() {
       expect(answer.content, 'Ben says it is approved.');
       expect(ChatViewModel.sourcesOf(answer), [segIds[1]]);
       expect(answer.stopped, isFalse);
-      final cost = ApiPricing.calculateChatCost(AppConstants.defaultChatModel, 1000, 200);
+      final cost = ApiPricing.calculateChatCost(AppConstants.openAiTextModel, 1000, 200);
       expect(answer.costUsd, closeTo(cost, 1e-12));
       expect(s.totalCost, closeTo(cost, 1e-12));
 
@@ -308,7 +308,7 @@ void main() {
     test('saves the structured summary with its preset, prompt and cost', () async {
       await seed();
       http.handler = (_) => FakeReply(200, body: contractReply());
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel, preset: SummaryPreset.brief);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel, preset: SummaryPreset.brief);
       await container.read(backgroundSummaryProvider)[_rid]!.future;
 
       final sent = (http.requests.single.json['messages'] as List).cast<Map>().last['content'] as String;
@@ -319,7 +319,7 @@ void main() {
       expect(t.summaryStatus, SummaryStatus.idle);
       expect(t.summaryError, isNull);
       expect(t.summaryPreset, 'brief');
-      expect(t.summaryModel, AppConstants.defaultSummaryModel);
+      expect(t.summaryModel, AppConstants.openAiTextModel);
       expect(t.summaryPrompt, isNotEmpty);
       expect(t.summaryAt, isNotNull);
       final parsed = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary)!;
@@ -334,18 +334,18 @@ void main() {
     test('a failure is stored on the transcript in plain English, and a retry clears it', () async {
       await seed();
       http.handler = (_) => FakeReply.json(401, {'error': {'message': 'Incorrect API key provided'}});
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel);
       await container.read(backgroundSummaryProvider)[_rid]!.future;
 
       var t = await transcript();
       expect(t.summaryStatus, SummaryStatus.failed);
       expect(t.summaryError, 'Key rejected');
-      expect(t.summaryErrorModel, AppConstants.defaultSummaryModel);
+      expect(t.summaryErrorModel, AppConstants.openAiTextModel);
       expect(t.summary, 'Budget approved.', reason: 'the old summary is not wiped by a failed run');
       expect(container.read(backgroundSummaryProvider)[_rid]!.error, 'Key rejected');
 
       http.handler = (_) => FakeReply(200, body: contractReply());
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel);
       await container.read(backgroundSummaryProvider)[_rid]!.future;
       t = await transcript();
       expect(t.summaryStatus, SummaryStatus.idle);
@@ -354,7 +354,7 @@ void main() {
 
     test('no transcript: the task fails without a request', () async {
       await seed(transcript: false);
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel);
       await container.read(backgroundSummaryProvider)[_rid]!.future;
       expect(container.read(backgroundSummaryProvider)[_rid]!.error, 'No transcript found');
       expect(http.requests, isEmpty);
@@ -364,9 +364,9 @@ void main() {
       await seed();
       final gate = Completer<FakeReply>();
       http.handler = (_) => gate.future;
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel);
       final first = container.read(backgroundSummaryProvider)[_rid]!;
-      await manager().startSummary(_rid, modelId: AppConstants.defaultSummaryModel, preset: SummaryPreset.detailed);
+      await manager().startSummary(_rid, modelId: AppConstants.openAiTextModel, preset: SummaryPreset.detailed);
       expect(container.read(backgroundSummaryProvider)[_rid], same(first));
       manager().dismissTask(_rid);
       expect(container.read(backgroundSummaryProvider)[_rid], same(first));

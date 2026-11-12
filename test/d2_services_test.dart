@@ -378,7 +378,7 @@ void main() {
 
       var row = await db.getRecording('r1');
       expect(row!.jobStatus, JobStatus.failed);
-      expect(row.jobError, 'No OpenAI key yet. Add one in Settings › API keys.');
+      expect(row.jobError, 'No Gemini key yet. Add one in Settings › API keys.');
       expect(row.jobErrorAt, isNotNull);
 
       // The status provider reads the persisted row too.
@@ -386,7 +386,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final status = container.read(transcriptionStatusProvider('r1'));
       expect(status.state, TranscriptionState.failed);
-      expect(status.rowLabel, 'Couldn’t transcribe · No OpenAI key yet');
+      expect(status.rowLabel, 'Couldn’t transcribe · No Gemini key yet');
 
       await manager.dismissFailure('r1');
       row = await db.getRecording('r1');
@@ -453,7 +453,7 @@ void main() {
         await manager.getTask(id)!.future;
       }
       expect(status('d').state, TranscriptionState.failed);
-      expect((await db.getRecording('d'))!.jobError, 'No OpenAI key yet. Add one in Settings › API keys.');
+      expect((await db.getRecording('d'))!.jobError, 'No Gemini key yet. Add one in Settings › API keys.');
     });
 
     test('a queued job can be taken out of line', () async {

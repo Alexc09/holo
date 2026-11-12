@@ -24,6 +24,7 @@ import '../services/chat_service.dart';
 import '../view_models/chat_view_model.dart';
 import '../widgets/chat_bubbles.dart';
 import '../widgets/chat_empty_state.dart';
+import '../widgets/report_ai_tray.dart';
 import '../widgets/citation_layout.dart';
 
 /// `.tabpanel`: 16 dp top, 20 dp sides, as on the Summary and Transcript tabs.
@@ -340,6 +341,13 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                             model: _modelLabel(m.model),
                             costUsd: m.costUsd,
                             stopped: m.stopped,
+                            onReport: (origin) => showReportAiTray(
+                              context,
+                              text: CitationParser.strip(m.content),
+                              modelId: m.model,
+                              modelName: _modelLabel(m.model),
+                              origin: origin,
+                            ),
                           );
                   } else {
                     item = AiAnswer(

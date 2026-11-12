@@ -13,6 +13,7 @@ import '../../library/providers/library_filter_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../providers/recordings_provider.dart';
+import '../../../core/services/device_storage.dart';
 import '../services/audio_import_service.dart';
 import 'home_formatting.dart';
 
@@ -73,6 +74,7 @@ Future<void> runAudioImport(BuildContext context, WidgetRef ref) async {
   }
   ref.invalidate(recordingsProvider);
   ref.invalidate(storageStatsProvider);
+  ref.invalidate(deviceStorageProvider);
   final settings = ref.read(settingsProvider).valueOrNull;
   if (settings != null && settings.autoTranscribe) {
     for (final id in imported) {

@@ -3,13 +3,13 @@
 
 # Privacy policy
 
-_Last updated: 11 November 2026_
+_Last updated: 12 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
 ## The short version
 
-- **No server.** holo has no server and no account to sign up for. The people who make holo never receive your recordings, transcripts, keys or anything else.
+- **No server.** holo has no server and no account to sign up for. The people who make holo never receive your recordings, transcripts, keys or anything else, unless you email them yourself (for example to report an AI reply).
 - **Nothing tracks you.** No analytics, no crash reporting, no tracking and no ads.
 - **Your data stays on your phone.** Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on this phone.
 - **You choose what is sent.** When you use an AI feature, holo sends what that feature needs straight from your phone to the AI provider you set up, using your own API key.
@@ -35,6 +35,8 @@ holo works with API keys you get from each provider and paste in yourself.
 ## What goes to AI providers
 
 holo sends something only when you use a feature, and only to providers you’ve added a key for. It goes straight from your phone to the provider. There is no holo server in between.
+
+Everything holo sends travels over encrypted HTTPS connections.
 
 - **Audio, for transcripts**: goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
 - **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS Bedrock. Custom models you add run on AWS Bedrock or OpenRouter. Your question, your prompt and your list of allowed tags go with it.
@@ -96,6 +98,12 @@ holo isn’t made for children under 13. holo’s makers don’t collect persona
 
 If this policy changes, the new version comes with an app update and the date at the top changes.
 
+## Reporting an AI reply
+
+If an AI reply or summary is offensive or harmful, you can report it. holo opens your own email app with a draft to hello@useholo.app holding the reason you picked, your note, the model, the reported text and your holo and Android versions. A report is sent only if you choose to send that email; holo sends nothing itself.
+
 ## Contact
 
-Questions about this policy or your data? Email hello@useholo.dev.
+holo is made by Alex.
+
+Questions about this policy or your data? Email hello@useholo.app.

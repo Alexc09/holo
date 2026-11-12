@@ -114,7 +114,9 @@ class TagChipsState extends ConsumerState<TagChips> {
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);
       }
     } catch (e) {
-      if (mounted) showHoloToast(context, 'Couldn’t suggest tags', kind: ToastKind.error, sub: '$e');
+      if (mounted) {
+        showHoloToast(context, 'Couldn’t suggest tags', kind: ToastKind.error, sub: tagFailureText(e, settings.defaultTagModel));
+      }
     } finally {
       if (mounted) setState(() => _tagging = false);
     }

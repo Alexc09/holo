@@ -68,6 +68,19 @@ class GeminiClient implements TranscriptionClient {
   /// Pause between `files.get` polls while an upload is PROCESSING.
   final Duration filePollInterval;
 
+  /// Parts the recording is sent in (1 for a single file): scales how long a
+  /// part may wait out 429s ([rateLimitWait]).
+  final int parts;
+
+  /// True when a transcription request starts waiting out a 429, false when
+  /// that request is answered or gives up ("Waiting for Gemini (rate
+  /// limit)…" while any part waits).
+  final void Function(bool waiting)? onRateLimitWait;
+
+  /// The job's stop (cancel, data use withdrawn, recording deleted): asked
+  /// before every request and wakes a rate-limit wait early. Null: never.
+  final TranscriptionStop? stop;
+
   /// Shared per API key so repeated calls reuse keep-alive connections (same
   /// as [OpenAIClient]).
   static final _dioByKey = <String, Dio>{};
@@ -76,6 +89,9 @@ class GeminiClient implements TranscriptionClient {
     required String apiKey,
     this.transcriptionModel = AppConstants.transcriptionModelGemini,
     this.filePollInterval = ApiConfig.geminiFilePollInterval,
+    this.parts = 1,
+    this.onRateLimitWait,
+    this.stop,
   })  : _dio = _dioFor(apiKey),
         _apiKey = apiKey;
 
@@ -222,16 +238,20 @@ class GeminiClient implements TranscriptionClient {
   static TranscriptionResult parseTranscript(Map<String, dynamic> json) {
     final steps = json['steps'] as List? ?? const [];
     final texts = <String>[];
-    final words = <Map>[];
+    // Each word with the index of its text block (its byte offsets only
+    // compare with words of the same block).
+    final words = <(Map, int)>[];
+    var block = 0;
     for (final step in steps) {
       if (step is! Map || step['type'] != 'model_output') continue;
       for (final content in step['content'] as List? ?? const []) {
         if (content is! Map || content['type'] != 'text') continue;
+        block++;
         final text = content['text'] as String?;
         if (text != null && text.trim().isNotEmpty) texts.add(text.trim());
         for (final a in content['annotations'] as List? ?? const []) {
           if (a is Map && a['type'] == 'word_info' && (a['text'] as String?)?.trim().isNotEmpty == true) {
-            words.add(a);
+            words.add((a, block));
           }
         }
       }
@@ -250,19 +270,22 @@ class GeminiClient implements TranscriptionClient {
     String? speaker;
     var start = 0.0;
     var end = 0.0;
-    final buffer = <String>[];
+    final buffer = StringBuffer();
+    String? last; // the previous word in this turn
+    (Map, int)? prev; // the previous word (any turn), for its byte offsets
     void flush() {
       if (buffer.isEmpty) return;
       segments.add(TranscriptionSegment(
         speaker: speakerLabel(speaker),
         start: start,
         end: end < start ? start : end,
-        text: buffer.join(' '),
+        text: buffer.toString(),
       ));
       buffer.clear();
+      last = null;
     }
 
-    for (final w in words) {
+    for (final (w, b) in words) {
       final s = (w['speaker'] as String?) ?? '';
       if (buffer.isNotEmpty && s != speaker) flush();
       if (buffer.isEmpty) {
@@ -270,23 +293,80 @@ class GeminiClient implements TranscriptionClient {
         start = parseOffset(w['start_offset']);
       }
       end = parseOffset(w['end_offset']);
-      buffer.add((w['text'] as String).trim());
+      final text = (w['text'] as String).trim();
+      if (last != null) {
+        // Google's own text says whether a space sits between two words:
+        // the annotations' UTF-8 byte offsets touch when it doesn't
+        // ("我"[144,147] "看"[147,150]). Without offsets, the CJK rule.
+        final (pw, pb) = prev!;
+        final prevEnd = pw['end_index'];
+        final next = w['start_index'];
+        final spaced = pb == b && prevEnd is int && next is int && next >= prevEnd
+            ? next > prevEnd
+            : spaceBetween(last!, text);
+        if (spaced) buffer.write(' ');
+      }
+      buffer.write(text);
+      last = text;
+      prev = (w, b);
     }
     flush();
     return TranscriptionResult(
-      fullText: fullText.isNotEmpty ? fullText : segments.map((s) => s.text).join(' '),
+      fullText: fullText.isNotEmpty ? fullText : joinTokens(segments.map((s) => s.text)),
       segments: segments,
     );
   }
 
-  /// "spk_1" → "A", "spk_2" → "B" (the letters the other providers use);
-  /// anything else is kept, '' becomes "Unknown".
+  /// [tokens] joined the way the language writes them: a space between
+  /// words, none between Chinese characters or Japanese kana, nor before
+  /// CJK punctuation ([spaceBetween]).
+  static String joinTokens(Iterable<String> tokens) {
+    final out = StringBuffer();
+    String? last;
+    for (final t in tokens) {
+      if (t.isEmpty) continue;
+      if (last != null && spaceBetween(last, t)) out.write(' ');
+      out.write(t);
+      last = t;
+    }
+    return out.toString();
+  }
+
+  /// Whether a space goes between [prev] and [next]: not before CJK
+  /// punctuation ("，", "。"), and not between Han characters, kana or CJK
+  /// punctuation and a following Han character or kana ("好的", "計，整").
+  /// Korean (hangul) and everything else is spaced: Korean puts spaces
+  /// between words.
+  static bool spaceBetween(String prev, String next) {
+    if (prev.isEmpty || next.isEmpty) return false;
+    final a = prev.runes.last;
+    final b = next.runes.first;
+    if (_isCjkPunct(b)) return false;
+    return !((_isCjk(a) || _isCjkPunct(a)) && _isCjk(b));
+  }
+
+  /// Han (incl. extensions) and Japanese kana.
+  static bool _isCjk(int c) =>
+      (c >= 0x3040 && c <= 0x30FF) || // hiragana, katakana
+      (c >= 0x31F0 && c <= 0x31FF) || // katakana extensions
+      (c >= 0x3400 && c <= 0x4DBF) || // Han extension A
+      (c >= 0x4E00 && c <= 0x9FFF) || // Han
+      (c >= 0xF900 && c <= 0xFAFF) || // Han compatibility
+      (c >= 0x20000 && c <= 0x2FA1F); // Han extensions B+
+
+  /// CJK symbols and punctuation ("、。「」") and full-width forms ("，！？").
+  static bool _isCjkPunct(int c) => (c >= 0x3000 && c <= 0x303F) || (c >= 0xFF00 && c <= 0xFFEF);
+
+  /// Speaker ids → the letters the other providers use. gemini-3.5-transcribe
+  /// answers "spk:0", "spk:1"… (0-based; every raw response captured on
+  /// 2026-11-12) → "A", "B"; "spk_1", "spk_2"… (1-based) → "A", "B" too.
+  /// Anything else is kept, '' becomes "Unknown".
   static String speakerLabel(String? raw) {
     final s = raw?.trim() ?? '';
     if (s.isEmpty) return 'Unknown';
-    final m = RegExp(r'^spk_(\d+)$').firstMatch(s);
+    final m = RegExp(r'^spk([:_])(\d+)$').firstMatch(s);
     if (m == null) return s;
-    final n = int.parse(m.group(1)!);
+    final n = int.parse(m.group(2)!) + (m.group(1) == ':' ? 1 : 0);
     return n >= 1 && n <= 26 ? String.fromCharCode(64 + n) : s;
   }
 
@@ -414,15 +494,7 @@ class GeminiClient implements TranscriptionClient {
       try {
         final active = await waitUntilActive(file);
         final body = buildTranscribeBody(fileUri: active.uri, mimeType: mimeType, model: transcriptionModel);
-        final response = await _dio.post<Map<String, dynamic>>(
-          ApiConfig.geminiInteractionsPath,
-          data: body,
-          options: Options(
-            headers: {'Api-Revision': ApiConfig.geminiApiRevision},
-            receiveTimeout: ApiConfig.geminiTranscribeReceiveTimeout,
-          ),
-        );
-        final json = response.data ?? const <String, dynamic>{};
+        final json = await _interact(body);
         final status = json['status'] as String?;
         if (status == 'failed' || status == 'cancelled') {
           throw TranscriptionException('Gemini could not transcribe this audio ($status)', isRetryable: true);
@@ -438,12 +510,77 @@ class GeminiClient implements TranscriptionClient {
       }
     } on DioException catch (e) {
       final error = _handleDioError(e);
+      final status = e.response?.statusCode;
+      // A daily quota won't clear by retrying today; a 404 only means the
+      // model is gone when the transcription request itself got it (a
+      // files.get 404 is an expired or missing upload).
+      final daily = status == 429 && isDailyQuota(e.response?.data);
       throw TranscriptionException(
         error.message,
         statusCode: error.statusCode,
-        isRetryable: error.isRetryable,
-        retryAfter: _retryAfter(e.response),
+        isRetryable: error.isRetryable && !daily,
+        retryAfter: daily ? null : retryDelayOf(e.response),
+        failure: daily
+            ? TranscriptionFailure.dailyQuota
+            // A 429 elsewhere (upload, files.get) after the service's own
+            // retries reads like the waited-out one, never "out of credit".
+            : status == 429
+                ? TranscriptionFailure.rateLimitPersisted
+                : status == 404 && e.requestOptions.path == ApiConfig.geminiInteractionsPath
+                    ? TranscriptionFailure.modelGone
+                    : null,
       );
+    }
+  }
+
+  /// Longest a part waits out 429s in total: 15 min, or 4 min per part when
+  /// that is more. A Tier 1 key takes ~6.7 min of audio a minute, so a 2 h
+  /// recording (6 parts, ~180k tokens) needs ~18 min of budget and its last
+  /// parts wait the longest (24 min cap here).
+  /// Parts a recording of [audioSeconds] is sent in (the service sends one
+  /// file up to [maxChunkSeconds] + 30 s, else 20-minute parts).
+  static int partsFor(int audioSeconds) => audioSeconds <= 1230 ? 1 : (audioSeconds / 1200).ceil();
+
+  Duration get rateLimitWait {
+    final perPart = ApiConfig.geminiRateLimitWaitPerPart * parts;
+    return perPart > ApiConfig.geminiRateLimitWait ? perPart : ApiConfig.geminiRateLimitWait;
+  }
+
+  /// The transcription request. A 429 (rate limit) is sent again with the
+  /// same uploaded file, so waiting never uploads the audio twice, after
+  /// [retryDelayOf], until [rateLimitWait] in total. Then it fails as a
+  /// non-retryable 429 ([TranscriptionFailure.rateLimitPersisted]): the wait
+  /// already happened here. [stop] is asked before every send and cuts the
+  /// wait short; then nothing more is sent.
+  Future<Map<String, dynamic>> _interact(Map<String, dynamic> body) async {
+    var waited = Duration.zero;
+    try {
+      while (true) {
+        await stop?.throwIfStopped();
+        try {
+          final response = await _dio.post<Map<String, dynamic>>(
+            ApiConfig.geminiInteractionsPath,
+            data: body,
+            options: Options(
+              headers: {'Api-Revision': ApiConfig.geminiApiRevision},
+              receiveTimeout: ApiConfig.geminiTranscribeReceiveTimeout,
+            ),
+          );
+          return response.data ?? const <String, dynamic>{};
+        } on DioException catch (e) {
+          final delay = e.response?.statusCode == 429 ? retryDelayOf(e.response) : null;
+          if (delay == null) rethrow;
+          if (waited + delay > rateLimitWait) {
+            throw TranscriptionException(_handleDioError(e).message,
+                statusCode: 429, failure: TranscriptionFailure.rateLimitPersisted);
+          }
+          if (waited == Duration.zero) onRateLimitWait?.call(true);
+          waited += delay;
+          await sleepUnlessStopped(delay, stop);
+        }
+      }
+    } finally {
+      if (waited > Duration.zero) onRateLimitWait?.call(false);
     }
   }
 
@@ -518,7 +655,8 @@ class GeminiClient implements TranscriptionClient {
       if (DateTime.now().isAfter(deadline)) {
         throw TranscriptionException('Gemini took too long to process the upload', isRetryable: true);
       }
-      await Future<void>.delayed(filePollInterval);
+      await sleepUnlessStopped(filePollInterval, stop);
+      await stop?.throwIfStopped();
       final response = await _dio.get<Map<String, dynamic>>('${ApiConfig.geminiFilesPath}/${current.shortName}');
       current = GeminiFile.fromJson(response.data) ?? current;
     }
@@ -552,8 +690,10 @@ class GeminiClient implements TranscriptionClient {
   @override
   int get maxChunkSeconds => 1200;
 
-  // Free-tier keys allow few requests per minute; paid tier far more. Four
-  // in flight keeps a new key from tripping 429s on its first recording.
+  // Free-tier keys allow few requests per minute; paid tier far more. A
+  // Tier 1 key's limit is input tokens per minute (one 20-minute part is
+  // ~3x of it), which fewer parts in flight would not raise: parts that get
+  // a 429 wait their turn in [_interact] instead.
   @override
   int get maxConcurrentRequests => 4;
 
@@ -604,9 +744,46 @@ class GeminiClient implements TranscriptionClient {
     return GeminiException(message, statusCode: statusCode, isRetryable: retryable);
   }
 
-  Duration? _retryAfter(Response? response) {
+  /// When to try again: the `Retry-After` header, else (for a 429) Google's
+  /// `RetryInfo.retryDelay` ("37s") from `error.details`, else
+  /// `ApiConfig.geminiRateLimitDelay` (Gemini's limits are per minute). Null
+  /// for a daily quota ([isDailyQuota], checked first: Google's per-day 429s
+  /// carry a RetryInfo too) and other errors without the header.
+  @visibleForTesting
+  static Duration? retryDelayOf(Response? response) {
+    if (response?.statusCode == 429 && isDailyQuota(response?.data)) return null;
     final header = response?.headers.value('retry-after');
     final seconds = header == null ? null : int.tryParse(header.trim());
-    return seconds == null ? null : Duration(seconds: seconds);
+    if (seconds != null) return Duration(seconds: seconds < 1 ? 1 : seconds);
+    if (response?.statusCode != 429) return null;
+    final data = response?.data;
+    final error = data is Map ? data['error'] : null;
+    if (error is Map) {
+      for (final d in error['details'] as List? ?? const []) {
+        if (d is! Map || d['retryDelay'] == null) continue;
+        final s = parseOffset(d['retryDelay']);
+        if (s > 0) return Duration(milliseconds: (s * 1000).ceil().clamp(1000, 1 << 31));
+      }
+    }
+    return ApiConfig.geminiRateLimitDelay;
+  }
+
+  static final _perDay = RegExp(r'per ?day', caseSensitive: false);
+
+  /// A 429 body for a daily quota: a QuotaFailure violation whose `quotaId`
+  /// says PerDay ("GenerateRequestsPerDayPerProjectPerModel-FreeTier"), or a
+  /// message that does ("…per day…").
+  static bool isDailyQuota(Object? data) {
+    final error = data is Map ? data['error'] : null;
+    if (error is Map) {
+      for (final d in error['details'] as List? ?? const []) {
+        if (d is! Map) continue;
+        for (final v in d['violations'] as List? ?? const []) {
+          if (v is Map && _perDay.hasMatch('${v['quotaId'] ?? ''}')) return true;
+        }
+      }
+      return _perDay.hasMatch('${error['message'] ?? ''}');
+    }
+    return data is String && _perDay.hasMatch(data);
   }
 }

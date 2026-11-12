@@ -18,6 +18,7 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../chat/widgets/answer_markdown.dart';
+import '../../chat/widgets/report_ai_tray.dart';
 import '../services/background_summary_manager.dart';
 import '../services/summary_service.dart';
 import 'recording_trays.dart' show SpeakerAvatar;
@@ -261,7 +262,9 @@ class _FailedCard extends StatelessWidget {
       bodySpan: TextSpan(
         style: t.secondary,
         children: [
-          TextSpan(text: reason, style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
+          TextSpan(
+              text: summaryFailureText(reason),
+              style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
           if (at case final a?) TextSpan(text: ' · ${formatDay(a, withTime: false)}'),
           const TextSpan(text: '. Your transcript is safe. Try again, or pick another model.'),
         ],
@@ -435,7 +438,7 @@ class _SummaryBody extends StatelessWidget {
               children: [
                 HoloIcon(HoloIcons.alert, size: 18, color: holo.danger),
                 const SizedBox(width: HoloSpace.s2),
-                Expanded(child: Text('Rewrite didn’t finish · $failedReason. Showing the previous summary.', style: t.caption)),
+                Expanded(child: Text('Rewrite didn’t finish · ${summaryFailureText(failedReason!)}. Showing the previous summary.', style: t.caption)),
               ],
             ),
           ),
@@ -468,6 +471,20 @@ class _SummaryBody extends StatelessWidget {
             HoloTonalButton(label: 'Copy', icon: HoloIcons.copy, onTap: () => _copy(context)),
             HoloTonalButton(label: 'Regenerate', icon: HoloIcons.refresh, onTap: onRegenerate),
             HoloTextButton(label: 'Ask a follow-up', icon: HoloIcons.chat, onTap: onAskFollowUp),
+            Builder(
+              builder: (origin) => HoloTextButton(
+                label: 'Report',
+                icon: HoloIcons.alert,
+                color: holo.textMuted,
+                onTap: () => showReportAiTray(
+                  context,
+                  text: summary.toPlainText(),
+                  modelId: transcript.summaryModel ?? '',
+                  modelName: modelLabel,
+                  origin: origin,
+                ),
+              ),
+            ),
           ],
         ),
       ],

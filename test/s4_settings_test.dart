@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -672,7 +673,8 @@ void main() {
 
   group('Q3 worst cases', () {
     testWidgets('#7 the Recommended badge grows with the text and never covers "Connected" (320 dp, 2×)', (tester) async {
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-1234567890abcdef'});
+      // 1.1.2: the badge is on Google Gemini.
+      FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'AIzaSyTest1234567890abcdefghijklmnop'});
       await _phone(tester, width: 320);
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db, textScale: 2));
@@ -682,6 +684,49 @@ void main() {
       final connected = tester.getRect(find.textContaining('Connected').first);
       expect(badge.height, greaterThan(22), reason: '11 px at 2× needs more than 22');
       expect(badge.bottom, lessThanOrEqualTo(connected.top));
+      await _teardown(tester, db);
+    });
+
+    testWidgets('1.1.2 QA: Google Gemini, the recommended key, is listed first', (tester) async {
+      await _phone(tester);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await tester.pumpWidget(_app(const ApiKeysPage(), db: db));
+      await _settle(tester);
+      final names = ['Google Gemini', 'OpenAI', 'Anthropic', 'OpenRouter', 'AWS Bedrock', 'Meta'];
+      final tops = [for (final n in names) tester.getTopLeft(find.text(n)).dy];
+      expect(tops, [...tops]..sort(), reason: 'rows top to bottom: $names');
+      await _teardown(tester, db);
+    });
+
+    testWidgets('1.1.2 QA: Remove takes the key off with an Undo toast; Undo puts it back', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({'meta_api_key': 'LLM|meta-test-key-0006'});
+      KeyHealth.resetForTest(); // not a load left over from an earlier test
+      addTearDown(KeyHealth.resetForTest);
+      await _phone(tester, height: 1400); // every row on screen
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final toasts = GlassToasts();
+      // The tray sits above the page, so its toasts go to the app's controller.
+      await tester.pumpWidget(
+        _app(const ApiKeysPage(), db: db, overrides: [glassToastsProvider.overrideWithValue(toasts)]),
+      );
+      await _settle(tester);
+      Finder metaButton(String label) => find.descendant(of: find.widgetWithText(KeyRow, 'Meta'), matching: find.text(label));
+      expect(metaButton('Change'), findsOneWidget);
+
+      await tester.tap(metaButton('Change'));
+      await _settle(tester);
+      expect(find.text('Verify key'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await _settle(tester);
+      final removed = toasts.toasts.single;
+      expect(removed.message, 'Removed the Meta key');
+      expect(removed.undo, isNotNull);
+      expect(metaButton('Add key'), findsOneWidget);
+
+      removed.undo!();
+      await _settle(tester);
+      expect(metaButton('Change'), findsOneWidget);
+      expect(await const FlutterSecureStorage().read(key: 'meta_api_key'), 'LLM|meta-test-key-0006');
       await _teardown(tester, db);
     });
 

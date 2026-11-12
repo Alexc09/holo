@@ -21,6 +21,7 @@ import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
+import 'package:holo/features/transcription/services/transcription_service.dart';
 
 // ---------------------------------------------------------------------------
 // Fake HTTP
@@ -355,6 +356,13 @@ void main() {
       expect(GeminiClient.speakerLabel('spk_1'), 'A');
       expect(GeminiClient.speakerLabel('spk_26'), 'Z');
       expect(GeminiClient.speakerLabel('spk_27'), 'spk_27');
+      // What gemini-3.5-transcribe actually returns: a colon, from 0.
+      expect(GeminiClient.speakerLabel('spk:0'), 'A');
+      expect(GeminiClient.speakerLabel('spk:1'), 'B');
+      expect(GeminiClient.speakerLabel(' spk:2 '), 'C');
+      expect(GeminiClient.speakerLabel('spk:25'), 'Z');
+      expect(GeminiClient.speakerLabel('spk:26'), 'spk:26');
+      expect(GeminiClient.speakerLabel('spk-1'), 'spk-1');
       expect(GeminiClient.speakerLabel(''), 'Unknown');
       final plain = GeminiClient.parseTranscript({
         'status': 'completed',
@@ -376,6 +384,35 @@ void main() {
       expect(GeminiClient.parseTranscript({'steps': []}).segments, isEmpty);
     });
 
+    // Trimmed from a raw gemini-3.5-transcribe response (synthetic speech,
+    // 2026-11-12): words carry "spk:0" / "spk:1", not "spk_1" / "spk_2".
+    test('a real response ("spk:0" / "spk:1") becomes A/B turns, no raw ids', () {
+      final json = jsonDecode(File('test/fixtures/gemini/transcribe_spk_colon.json').readAsStringSync())
+          as Map<String, dynamic>;
+      final r = GeminiClient.parseTranscript(json);
+      expect(r.segments.map((s) => s.speaker).toList(), ['A', 'B', 'A', 'B']);
+      expect(r.segments.every((s) => !s.speaker.contains('spk')), isTrue);
+      expect(r.segments[0].text, startsWith("Hi, I'm Sam."));
+      expect(r.segments[0].start, 0);
+      expect(r.segments[1].text, startsWith('Hey there, my name is Kate.'));
+      expect(r.segments[1].start, closeTo(8.8, 1e-9));
+      expect(r.segments[3].text, endsWith('for Tuesday morning.'));
+    });
+
+    test('20-minute parts: each part\'s spk:N maps to the same letters before joining', () async {
+      final json = jsonDecode(File('test/fixtures/gemini/transcribe_spk_colon.json').readAsStringSync())
+          as Map<String, dynamic>;
+      final out = await SpeakerAwareChunkRunner(
+        totalChunks: 3,
+        chunkSeconds: 1200,
+        transcribeChunk: (i, _) async => GeminiClient.parseTranscript(json),
+      ).run();
+      expect(out.links.speakers, ['A', 'B']);
+      for (final c in out.chunks) {
+        expect(c.segments.map((s) => s.speaker).toSet(), {'A', 'B'});
+      }
+    });
+
     // Files API sequence: start → upload+finalize → files.get (poll) →
     // interactions → files.delete. [uploadState] is what the finalize answer
     // reports; [polls] how many files.get calls say PROCESSING before ACTIVE.
@@ -383,7 +420,9 @@ void main() {
       Object interaction = const {},
       String uploadState = 'PROCESSING',
       int polls = 1,
+      ResponseBody Function(int call)? interactions,
     }) {
+      var interactionCalls = 0;
       var seen = 0;
       const uploadUrl = 'https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=u1';
       const fileJson = {'name': 'files/abc', 'uri': 'https://generativelanguage.googleapis.com/v1beta/files/abc'};
@@ -405,7 +444,10 @@ void main() {
           return _json(200, {...fileJson, 'state': seen > polls ? 'ACTIVE' : 'PROCESSING'});
         }
         if (path == '/v1beta/files/abc' && o.method == 'DELETE') return _json(200, {});
-        if (path == '/v1beta/interactions') return _json(200, interaction);
+        if (path == '/v1beta/interactions') {
+          interactionCalls++;
+          return interactions?.call(interactionCalls) ?? _json(200, interaction);
+        }
         return _json(404, {});
       });
     }
@@ -486,6 +528,340 @@ void main() {
         throwsA(isA<TranscriptionException>().having((e) => e.isRetryable, 'retryable', isTrue)),
       );
       expect(adapter.requests.last.method, 'DELETE');
+    });
+
+    // 2026-11-12, new Tier 1 key, four 20-minute parts in parallel:
+    // "Rate limit exceeded for model gemini-3.5-transcribe (limit: 10000
+    // input tokens per minute on Tier 1)".
+    const tierMessage =
+        'Rate limit exceeded for model gemini-3.5-transcribe (limit: 10000 input tokens per minute on Tier 1)';
+    ResponseBody rateLimited({String? retryDelay, String message = tierMessage}) => _json(429, {
+          'error': {
+            'code': 429,
+            'message': message,
+            'status': 'RESOURCE_EXHAUSTED',
+            if (retryDelay != null)
+              'details': [
+                {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': retryDelay},
+              ],
+          }
+        });
+
+    Future<File> audio(String tag) async {
+      final file = File('${Directory.systemTemp.path}/p1_gemini_${tag}_${DateTime.now().microsecondsSinceEpoch}.m4a');
+      await file.writeAsBytes([0]);
+      addTearDown(() => file.delete());
+      return file;
+    }
+
+    List<String> calls(_FakeAdapter a) => a.requests.map((o) => '${o.method} ${o.uri.path}').toList();
+
+    test('transcribe(): a 429 waits Google\'s retryDelay and resends without uploading again', () async {
+      final file = await audio('429');
+      final adapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (n) => n <= 2 ? rateLimited(retryDelay: '7.2s') : _json(200, _geminiTranscription),
+      );
+      final client = GeminiClient(apiKey: 'AIzaRATE0000000000000000000000000000000', filePollInterval: Duration.zero);
+      client.dio.httpClientAdapter = adapter;
+      late TranscriptionResult r;
+      final delays = await _recordDelays(() async => r = await client.transcribe(file.path));
+      expect(r.segments.length, 3);
+      expect(delays, [const Duration(milliseconds: 7200), const Duration(milliseconds: 7200)]);
+      expect(calls(adapter), [
+        'POST /upload/v1beta/files',
+        'POST /upload/v1beta/files',
+        'POST /v1beta/interactions',
+        'POST /v1beta/interactions',
+        'POST /v1beta/interactions',
+        'DELETE /v1beta/files/abc',
+      ]);
+    });
+
+    test('transcribe(): no retryDelay → 30 s waits; gives up after 15 min as a non-retryable 429', () async {
+      final file = await audio('429max');
+      final adapter = geminiFilesAdapter(uploadState: 'ACTIVE', interactions: (_) => rateLimited());
+      final client = GeminiClient(apiKey: 'AIzaRATEMAX00000000000000000000000000000', filePollInterval: Duration.zero);
+      client.dio.httpClientAdapter = adapter;
+      Object? error;
+      final delays = await _recordDelays(() async {
+        try {
+          await client.transcribe(file.path);
+        } catch (e) {
+          error = e;
+        }
+      });
+      expect(delays.toSet(), {ApiConfig.geminiRateLimitDelay});
+      expect(delays.fold(Duration.zero, (a, b) => a + b), ApiConfig.geminiRateLimitWait);
+      expect(calls(adapter).where((c) => c == 'POST /v1beta/interactions').length, delays.length + 1);
+      expect(calls(adapter).where((c) => c == 'POST /upload/v1beta/files').length, 2, reason: 'uploaded once');
+      expect(calls(adapter).last, 'DELETE /v1beta/files/abc');
+      expect(
+        error,
+        isA<TranscriptionException>()
+            .having((e) => e.statusCode, 'status', 429)
+            .having((e) => e.isRetryable, 'retryable', isFalse)
+            .having((e) => e.message, 'message', tierMessage)
+            .having((e) => e.failure, 'failure', TranscriptionFailure.rateLimitPersisted),
+      );
+    });
+
+    // Lead 2026-11-12 (Tier 1 probe: a 20-min part passes alone): the cap
+    // scales with the recording, max(15 min, 4 min × parts).
+    test('the 429 wait cap is max(15 min, 4 min per part)', () {
+      GeminiClient c(int parts) => GeminiClient(apiKey: 'AIzaCAP000000000000000000000000000000000', parts: parts);
+      expect(c(1).rateLimitWait, const Duration(minutes: 15));
+      expect(c(3).rateLimitWait, const Duration(minutes: 15));
+      expect(c(4).rateLimitWait, const Duration(minutes: 16));
+      expect(c(6).rateLimitWait, const Duration(minutes: 24), reason: 'a 2 h recording');
+      expect(GeminiClient.partsFor(55), 1);
+      expect(GeminiClient.partsFor(1230), 1, reason: 'up to 20 min + 30 s is one file');
+      expect(GeminiClient.partsFor(1231), 2);
+      expect(GeminiClient.partsFor(7200), 6);
+    });
+
+    test('transcribe(): a 6-part recording waits up to 24 min, saying so while it waits', () async {
+      final file = await audio('429parts');
+      final adapter = geminiFilesAdapter(uploadState: 'ACTIVE', interactions: (_) => rateLimited());
+      final waits = <bool>[];
+      final client = GeminiClient(
+        apiKey: 'AIzaRATEPARTS0000000000000000000000000000',
+        filePollInterval: Duration.zero,
+        parts: 6,
+        onRateLimitWait: waits.add,
+      );
+      client.dio.httpClientAdapter = adapter;
+      Object? error;
+      final delays = await _recordDelays(() async {
+        try {
+          await client.transcribe(file.path);
+        } catch (e) {
+          error = e;
+        }
+      });
+      expect(delays.fold(Duration.zero, (a, b) => a + b), const Duration(minutes: 24));
+      expect(error, isA<TranscriptionException>().having((e) => e.statusCode, 'status', 429));
+      expect(waits, [true, false], reason: 'one start and one end, however many retries');
+    });
+
+    test('transcribe(): the wait is announced and cleared when the part goes through; none without a 429', () async {
+      final file = await audio('429ok');
+      final adapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (n) => n <= 3 ? rateLimited(retryDelay: '2s') : _json(200, _geminiTranscription),
+      );
+      final waits = <bool>[];
+      final client = GeminiClient(
+          apiKey: 'AIzaRATEOK00000000000000000000000000000000', filePollInterval: Duration.zero, onRateLimitWait: waits.add);
+      client.dio.httpClientAdapter = adapter;
+      await _recordDelays(() => client.transcribe(file.path));
+      expect(waits, [true, false]);
+
+      final quiet = <bool>[];
+      final ok = GeminiClient(
+          apiKey: 'AIzaQUIET000000000000000000000000000000000', filePollInterval: Duration.zero, onRateLimitWait: quiet.add);
+      ok.dio.httpClientAdapter = geminiFilesAdapter(uploadState: 'ACTIVE', interaction: _geminiTranscription);
+      await ok.transcribe(file.path);
+      expect(quiet, isEmpty);
+    });
+
+    test('transcribe(): a daily quota 429 is not waited on here', () async {
+      final file = await audio('429day');
+      final adapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (_) => rateLimited(message: 'Quota exceeded: GenerateRequestsPerDayPerProjectPerModel'),
+      );
+      final client = GeminiClient(apiKey: 'AIzaRATEDAY00000000000000000000000000000', filePollInterval: Duration.zero);
+      client.dio.httpClientAdapter = adapter;
+      Object? error;
+      final delays = await _recordDelays(() async {
+        try {
+          await client.transcribe(file.path);
+        } catch (e) {
+          error = e;
+        }
+      });
+      expect(delays, isEmpty);
+      expect(calls(adapter).where((c) => c == 'POST /v1beta/interactions').length, 1);
+      expect(error, isA<TranscriptionException>().having((e) => e.statusCode, 'status', 429));
+    });
+
+    test('retryDelayOf: Retry-After header, then RetryInfo, then the 30 s default', () {
+      Response<dynamic> resp(int status, {Object? data, String? retryAfter}) => Response(
+            requestOptions: RequestOptions(),
+            statusCode: status,
+            data: data,
+            headers: Headers.fromMap({if (retryAfter != null) 'retry-after': [retryAfter]}),
+          );
+      expect(GeminiClient.retryDelayOf(resp(429, retryAfter: '12')), const Duration(seconds: 12));
+      expect(GeminiClient.retryDelayOf(resp(503, retryAfter: '5')), const Duration(seconds: 5));
+      expect(GeminiClient.retryDelayOf(resp(503)), isNull);
+      expect(
+        GeminiClient.retryDelayOf(resp(429, data: {
+          'error': {
+            'details': [
+              {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '37s'}
+            ]
+          }
+        })),
+        const Duration(seconds: 37),
+      );
+      expect(GeminiClient.retryDelayOf(resp(429, data: {'error': {'message': tierMessage}})),
+          ApiConfig.geminiRateLimitDelay);
+      expect(GeminiClient.retryDelayOf(resp(429)), ApiConfig.geminiRateLimitDelay);
+    });
+
+    // Review M2: Google's per-day 429s carry a RetryInfo too, so the daily
+    // check comes first (it used to wait 15-24 min for nothing).
+    Map<String, dynamic> dailyBody({String message = 'You exceeded your current quota, please check your plan and billing details.'}) => {
+          'error': {
+            'code': 429,
+            'message': message,
+            'status': 'RESOURCE_EXHAUSTED',
+            'details': [
+              {
+                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                'violations': [
+                  {
+                    'quotaMetric': 'generativelanguage.googleapis.com/generate_requests_per_model_per_day',
+                    'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+                  }
+                ],
+              },
+              {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '41s'},
+            ],
+          }
+        };
+
+    test('a daily-quota 429 with a RetryInfo is not waited on (quotaId says PerDay)', () {
+      Response<dynamic> resp(Object data, {String? retryAfter}) => Response(
+            requestOptions: RequestOptions(),
+            statusCode: 429,
+            data: data,
+            headers: Headers.fromMap({if (retryAfter != null) 'retry-after': [retryAfter]}),
+          );
+      expect(GeminiClient.isDailyQuota(dailyBody()), isTrue);
+      expect(GeminiClient.retryDelayOf(resp(dailyBody())), isNull);
+      expect(GeminiClient.retryDelayOf(resp(dailyBody(), retryAfter: '41')), isNull);
+      expect(GeminiClient.isDailyQuota({'error': {'message': 'Quota exceeded for requests per day'}}), isTrue);
+      expect(GeminiClient.isDailyQuota({'error': {'message': tierMessage}}), isFalse);
+      // A per-minute quota with RetryInfo still waits.
+      final perMinute = dailyBody();
+      (((perMinute['error'] as Map)['details'] as List).first as Map)['violations'] = [
+        {'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier'}
+      ];
+      expect(GeminiClient.retryDelayOf(resp(perMinute)), const Duration(seconds: 41));
+    });
+
+    test('transcribe(): a daily quota with RetryInfo fails at once, not retryable, as "daily quota"', () async {
+      final file = await audio('429dayinfo');
+      final adapter = geminiFilesAdapter(uploadState: 'ACTIVE', interactions: (_) => _json(429, dailyBody()));
+      final client = GeminiClient(apiKey: 'AIzaRATEDAYINFO000000000000000000000000', filePollInterval: Duration.zero);
+      client.dio.httpClientAdapter = adapter;
+      Object? error;
+      final delays = await _recordDelays(() async {
+        try {
+          await client.transcribe(file.path);
+        } catch (e) {
+          error = e;
+        }
+      });
+      expect(delays, isEmpty);
+      expect(calls(adapter).where((c) => c == 'POST /v1beta/interactions').length, 1);
+      expect(
+        error,
+        isA<TranscriptionException>()
+            .having((e) => e.failure, 'failure', TranscriptionFailure.dailyQuota)
+            .having((e) => e.isRetryable, 'retryable', isFalse)
+            .having((e) => e.retryAfter, 'retryAfter', isNull),
+      );
+    });
+
+    // Review L4: only the transcription request's 404 means the model is gone.
+    test('transcribe(): a files.get 404 is not "model gone"; an interactions 404 is', () async {
+      final file = await audio('404');
+      final gone = _FakeAdapter((o) {
+        if (o.uri.path == '/upload/v1beta/files' && !o.uri.hasQuery) {
+          return ResponseBody.fromString('{}', 200, headers: {
+            Headers.contentTypeHeader: ['application/json'],
+            'x-goog-upload-url': ['https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=u1'],
+          });
+        }
+        if (o.uri.hasQuery) {
+          return _json(200, {
+            'file': {'name': 'files/abc', 'uri': 'u', 'state': 'PROCESSING'}
+          });
+        }
+        if (o.method == 'GET') return _json(404, {'error': {'code': 404, 'message': 'Requested entity was not found.', 'status': 'NOT_FOUND'}});
+        return _json(200, {});
+      });
+      final c1 = GeminiClient(apiKey: 'AIzaFILE404000000000000000000000000000000', filePollInterval: Duration.zero);
+      c1.dio.httpClientAdapter = gone;
+      Object? e1;
+      try {
+        await c1.transcribe(file.path);
+      } catch (e) {
+        e1 = e;
+      }
+      expect(e1, isA<TranscriptionException>().having((e) => e.statusCode, 'status', 404).having((e) => e.failure, 'failure', isNull));
+
+      final c2 = GeminiClient(apiKey: 'AIzaMODEL404000000000000000000000000000000', filePollInterval: Duration.zero);
+      c2.dio.httpClientAdapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (_) => _json(404, {'error': {'code': 404, 'message': 'Not found', 'status': 'NOT_FOUND'}}),
+      );
+      Object? e2;
+      try {
+        await c2.transcribe(file.path);
+      } catch (e) {
+        e2 = e;
+      }
+      expect(e2, isA<TranscriptionException>().having((e) => e.failure, 'failure', TranscriptionFailure.modelGone));
+    });
+
+    // Review M1: a part waiting out a 429 must stop at once when told to and
+    // never send the audio again.
+    test('transcribe(): a stop during the 429 wait wakes it at once; no further request', () async {
+      final file = await audio('429stop');
+      final stop = TranscriptionStop();
+      final adapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (n) {
+          Timer(const Duration(milliseconds: 50), stop.stop);
+          return rateLimited(retryDelay: '600s');
+        },
+      );
+      final waits = <bool>[];
+      final client = GeminiClient(
+          apiKey: 'AIzaRATESTOP0000000000000000000000000000', filePollInterval: Duration.zero, stop: stop, onRateLimitWait: waits.add);
+      client.dio.httpClientAdapter = adapter;
+      final clock = Stopwatch()..start();
+      await expectLater(client.transcribe(file.path), throwsA(isA<TranscriptionStoppedException>()));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 5)), reason: 'woken, not a 10-minute sleep');
+      expect(calls(adapter).where((c) => c == 'POST /v1beta/interactions').length, 1);
+      expect(calls(adapter).last, 'DELETE /v1beta/files/abc', reason: 'the upload is still removed from Google');
+      expect(waits, [true, false]);
+    });
+
+    test('transcribe(): data use withdrawn (or the recording deleted) during the wait: noticed, nothing resent', () async {
+      final file = await audio('429check');
+      var withdrawn = false;
+      final stop = TranscriptionStop(check: () async => withdrawn, checkEvery: const Duration(milliseconds: 20));
+      final adapter = geminiFilesAdapter(
+        uploadState: 'ACTIVE',
+        interactions: (n) {
+          withdrawn = true; // as if the user withdrew right after this send
+          return rateLimited(retryDelay: '600s');
+        },
+      );
+      final client = GeminiClient(
+          apiKey: 'AIzaRATECHECK000000000000000000000000000', filePollInterval: Duration.zero, stop: stop);
+      client.dio.httpClientAdapter = adapter;
+      final clock = Stopwatch()..start();
+      await expectLater(client.transcribe(file.path), throwsA(isA<TranscriptionStoppedException>()));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(calls(adapter).where((c) => c == 'POST /v1beta/interactions').length, 1);
+      expect(stop.isStopped, isTrue);
     });
   });
 
@@ -625,6 +1001,67 @@ void main() {
       expect(ApiProvider.gemini.keyFormatError(''), contains('Paste your Google Gemini key'));
     });
 
+    // 1.1.2 launch bug: Google's newer Gemini keys start "AQ." (53
+    // characters); holo refused them as not starting with "AIza".
+    group('Gemini "AQ." keys', () {
+      final aq = 'AQ.Ab8RN6${'x' * 40}9f3c';
+
+      test('accepted alongside "AIza"; each form keeps its own minimum length; junk refused', () {
+        expect(aq.length, 53);
+        final g = ApiProvider.gemini;
+        expect(g.looksLikeKey(aq), isTrue);
+        expect(g.looksLikeKey(' $aq '), isTrue);
+        expect(g.looksLikeKey('AIza${'x' * 35}'), isTrue);
+        expect(g.keyFormatError(aq), isNull);
+        expect(g.hasWrongPrefix(aq), isFalse);
+        for (final junk in ['AQ.${'x' * 20}', 'AIza${'x' * 20}', 'AQ${'x' * 51}', 'sk-${'x' * 50}', 'x' * 60]) {
+          expect(g.looksLikeKey(junk), isFalse, reason: junk);
+        }
+        expect(g.keyFormatError('AQ.short'), contains('too short'));
+        expect(g.keyFormatError('sk-${'x' * 50}'),
+            'Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key.');
+        expect(g.keyPlaceholder, 'AIza… or AQ.…');
+        // The other providers are unchanged.
+        expect(ApiProvider.openai.keyFormatError('pk-${'x' * 40}'), contains('start with “sk-”'));
+        expect(ApiProvider.bedrock.hasWrongPrefix('anything'), isFalse);
+      });
+
+      test('KeyVerifier checks it with Google (x-goog-api-key), no local refusal', () async {
+        final adapter = _FakeAdapter((o) => _json(200, {
+              'models': [
+                {'name': 'models/gemini-x'}
+              ]
+            }));
+        final r = await KeyVerifier(dio: Dio()..httpClientAdapter = adapter).verify(ApiProvider.gemini, aq);
+        expect(r.isOk, isTrue);
+        expect(adapter.requests.single.headers['x-goog-api-key'], aq);
+        expect(adapter.requests.single.uri.toString(), isNot(contains(aq)), reason: 'never in the URL');
+      });
+
+      test('GeminiClient sends it in the x-goog-api-key header, never the URL', () async {
+        final adapter = _FakeAdapter((o) => _json(200, _geminiTextResponse));
+        final client = GeminiClient(apiKey: aq);
+        client.dio.httpClientAdapter = adapter;
+        await client.generateContent([
+          {'role': 'user', 'content': 'hi'}
+        ], model: AppConstants.geminiFlashLite);
+        final req = adapter.requests.single;
+        expect(req.headers['x-goog-api-key'], aq);
+        expect(req.uri.toString(), isNot(contains(aq)));
+      });
+
+      test('shown only as its last four characters; a rejection never repeats it', () async {
+        expect(KeyHealth.tailOf(aq), '9f3c');
+        final adapter = _FakeAdapter((o) => _json(400, {
+              'error': {'code': 400, 'message': 'API key not valid. Please pass a valid API key.', 'status': 'INVALID_ARGUMENT'}
+            }));
+        final r = await KeyVerifier(dio: Dio()..httpClientAdapter = adapter).verify(ApiProvider.gemini, aq);
+        expect(r.status, KeyCheckStatus.invalid);
+        expect(r.message, isNot(contains(aq)));
+        expect(r.message, isNot(contains('AQ.')));
+      });
+    });
+
     test('enum: ids, labels, storage keys, jobs', () {
       expect(ApiProvider.values.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta']);
       expect(ApiProvider.gemini.secureStorageKey, 'gemini_api_key');
@@ -725,7 +1162,9 @@ void main() {
       expect(ChatService.providerOf(AppConstants.transcriptionModelGemini), ApiProvider.gemini);
       expect(ChatService.providerOf(AppConstants.openRouterLlama), ApiProvider.openrouter);
       expect(ChatService.providerOf('global.anthropic.claude-haiku-5-5'), ApiProvider.bedrock);
-      expect(ChatService.providerOf('anthropic.claude-old'), ApiProvider.bedrock);
+      // 1.1.2 QA: an id holo doesn't know is never routed, not even an
+      // `anthropic.` one (it went to Bedrock; unknown ids went to OpenAI).
+      expect(ChatService.providerOf('anthropic.claude-old'), isNull);
       expect(ChatService.providerOf('amazon.nova-pro-v1:0'), ApiProvider.bedrock);
       expect(ChatService.providerOf('qwen/qwen3-235b'), ApiProvider.openrouter);
       expect(ApiPricing.getProvider('qwen/qwen3-235b'), 'openrouter');
@@ -920,4 +1359,17 @@ Future<void> _withFakeDelays(Future<void> Function() body) async {
   await runZoned(body, zoneSpecification: ZoneSpecification(
     createTimer: (self, parent, zone, duration, f) => parent.createTimer(zone, Duration.zero, f),
   ));
+}
+
+/// [_withFakeDelays], returning every delay the code waited. Dio also arms
+/// its 5- and 20-minute receive/send timeouts as timers; those are left out.
+Future<List<Duration>> _recordDelays(Future<void> Function() body) async {
+  final delays = <Duration>[];
+  await runZoned(body, zoneSpecification: ZoneSpecification(
+    createTimer: (self, parent, zone, duration, f) {
+      if (duration > Duration.zero && duration < const Duration(minutes: 5)) delays.add(duration);
+      return parent.createTimer(zone, Duration.zero, f);
+    },
+  ));
+  return delays;
 }

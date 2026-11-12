@@ -9,6 +9,7 @@ import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
+import 'package:holo/core/services/notification_access.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 
@@ -90,8 +91,13 @@ class PermissionView {
 /// Long display names ("AWS Bedrock", "Google Gemini").
 String providerName(ApiProvider p) => p.longLabel;
 
-/// Speech-to-text choices, in the order shown (OpenAI · Google Gemini · Meta).
-List<ApiProvider> get voiceProviders => ApiProvider.speechProviders;
+/// Speech-to-text choices, in the order shown (Google Gemini · OpenAI ·
+/// Meta): Gemini first since 1.1.2, OpenAI's transcription ends Feb 2027.
+List<ApiProvider> get voiceProviders => [
+      ApiProvider.gemini,
+      for (final p in ApiProvider.speechProviders)
+        if (p != ApiProvider.gemini) p,
+    ];
 
 /// Summaries / chat / tags choices (OpenAI · Anthropic · Google Gemini ·
 /// OpenRouter · AWS Bedrock). OpenRouter never does speech to text.
@@ -143,16 +149,16 @@ class OnboardingState {
     this.replay = false,
     this.declined = false,
     this.consentOnFile,
-    this.voice = ApiProvider.openai,
-    this.text = ApiProvider.openai,
+    this.voice = ApiProvider.gemini,
+    this.text = ApiProvider.gemini,
     this.aiChosen = false,
     this.keyIndex = 0,
     this.keys = const {},
     this.bedrockRegion = ApiConfig.defaultBedrockRegion,
     this.mic = const PermissionView(),
     this.notif = const PermissionView(),
-    this.initialVoice = ApiProvider.openai,
-    this.initialText = ApiProvider.openai,
+    this.initialVoice = ApiProvider.gemini,
+    this.initialText = ApiProvider.gemini,
   });
 
   OnboardingState copyWith({
@@ -273,8 +279,8 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       s = null;
     }
     if (!mounted) return;
-    final voice = s != null && s.voiceProvider.speech ? s.voiceProvider : ApiProvider.openai;
-    final text = s != null && s.textProvider.text ? s.textProvider : ApiProvider.openai;
+    final voice = s != null && s.voiceProvider.speech ? s.voiceProvider : ApiProvider.gemini;
+    final text = s != null && s.textProvider.text ? s.textProvider : ApiProvider.gemini;
     state = state.copyWith(
       replay: replay,
       consentOnFile: replay && agreed ? (at ?? DateTime.now()) : null,
@@ -479,10 +485,15 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     try {
       final mic = await perms.status(Permission.microphone);
       final notif = await perms.status(Permission.notification);
+      // Before Android 13 there is no prompt: only settings can turn them on.
+      final notifPrompt = notif.isGranted || await NotificationAccess.canPrompt(notif);
       if (!mounted) return;
+      final notifView = PermissionView.fromStatus(notif, asked: state.notif.denied);
       state = state.copyWith(
         mic: PermissionView.fromStatus(mic, asked: state.mic.denied),
-        notif: PermissionView.fromStatus(notif, asked: state.notif.denied),
+        notif: notifPrompt
+            ? notifView
+            : PermissionView(granted: notifView.granted, denied: notifView.denied, permanentlyDenied: true),
       );
     } catch (_) {
       // No plugin (desktop / tests without the seam): leave as is.
@@ -493,16 +504,42 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   /// Returns true when granted.
   Future<bool> requestPermission({required bool mic}) async {
     final perms = _ref.read(onboardingPermissionsProvider);
-    final view = mic ? state.mic : state.notif;
+    if (!mic) return _requestNotifications(perms);
+    final view = state.mic;
     if (view.permanentlyDenied) {
       await perms.openSettings();
       return false;
     }
-    final status = await perms.request(mic ? Permission.microphone : Permission.notification);
+    final status = await perms.request(Permission.microphone);
     if (!mounted) return false;
     final v = PermissionView.fromStatus(status, asked: true);
-    state = mic ? state.copyWith(mic: v) : state.copyWith(notif: v);
+    state = state.copyWith(mic: v);
     return v.granted;
+  }
+
+  /// The shared Allow ([NotificationAccess.ask]): Android's prompt, or holo's
+  /// notification settings when there is none (before Android 13, or after
+  /// "Don't allow" twice). Settings opened: the step says to turn them on
+  /// there, and coming back re-reads the status.
+  Future<bool> _requestNotifications(OnboardingPermissions perms) async {
+    final outcome = await NotificationAccess.ask(
+      status: () => perms.status(Permission.notification),
+      request: () => perms.request(Permission.notification),
+    );
+    if (!mounted) return false;
+    switch (outcome) {
+      case NotificationAsk.granted:
+        state = state.copyWith(notif: const PermissionView(granted: true));
+        return true;
+      case NotificationAsk.openedSettings:
+        state = state.copyWith(notif: const PermissionView(denied: true, permanentlyDenied: true));
+        return false;
+      case NotificationAsk.denied:
+        final now = await perms.status(Permission.notification);
+        if (!mounted) return false;
+        state = state.copyWith(notif: PermissionView.fromStatus(now, asked: true));
+        return false;
+    }
   }
 
   /// Done: the AI choice becomes the default models (Default folder and the

@@ -46,16 +46,18 @@ class _FakeRecorder extends HeadlessRecordingController {
   }
 
   @override
-  Future<String?> stopRecording() async {
+  Future<String?> stopRecording({bool transcribing = false}) async {
     stops++;
-    state = const HeadlessRecordingState();
+    // Like the real controller: the idle state says it was saved, and where.
+    state = HeadlessRecordingState(
+        lastEnd: RecordingEnd(RecordingEndKind.saved, id: 'rec-1', folder: state.folder, transcribing: transcribing));
     return 'rec-1';
   }
 
   @override
   Future<void> cancelRecording() async {
     cancels++;
-    state = const HeadlessRecordingState();
+    state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.discarded));
   }
 }
 
@@ -208,7 +210,7 @@ void main() {
       expect(h.sheetOpen, isTrue);
       expect(h.recorder.starts, 0, reason: 'a running recording is attached, not restarted');
       expect(find.text('RECORDING'), findsOneWidget);
-      expect(find.text('Team sync'), findsOneWidget);
+      expect(find.text('Team sync'), findsWidgets); // the field, and its ellipsis copy out of focus
       expect(find.text('Work'), findsOneWidget);
       expect(find.text('Keeps recording with the screen off.'), findsOneWidget);
       expect(find.bySemanticsLabel('Elapsed 1 minute 5 seconds'), findsOneWidget);
@@ -379,11 +381,54 @@ void main() {
     testWidgets('a stop from the notification closes the open sheet', (tester) async {
       final h = await _pump(tester);
       await _open(tester);
-      h.recorder.seed(const HeadlessRecordingState()); // notification "Delete"
+      await h.recorder.cancelRecording(); // notification "Delete"
       await tester.pumpAndSettle();
       expect(find.byType(RecordingScreen), findsNothing);
       expect(h.sheetOpen, isFalse);
       expect(h.container.read(glassToastsProvider).toasts.first.message, 'Recording deleted');
+    });
+
+    // Regression QA 1.1.2: Stop in the notification after ~40 s said
+    // "Recording deleted" although the recording was saved. The screen
+    // looked the row up by a 30 s window on createdAt, which is the START
+    // time. Now the controller reports the outcome.
+    testWidgets('notification Stop on a 55 s recording says "Saved to …" with Open, not "deleted"', (tester) async {
+      final h = await _pump(
+        tester,
+        seed: const HeadlessRecordingState(
+          status: HeadlessRecordingStatus.recording,
+          elapsed: Duration(seconds: 55),
+          title: 'Recording Nov 13, 12:39 AM',
+          folder: 'Default',
+        ),
+      );
+      await _open(tester);
+      await h.recorder.stopRecording(); // what the notification's Stop calls
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsNothing);
+      final toast = h.container.read(glassToastsProvider).toasts.first;
+      expect(toast.message, 'Saved to Default');
+      expect(toast.kind, ToastKind.success);
+      expect(toast.action?.label, 'Open');
+    });
+
+    testWidgets('an outside stop that auto-transcribes says so, like the in-app Stop', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      await h.recorder.stopRecording(transcribing: true);
+      await tester.pumpAndSettle();
+      expect(h.container.read(glassToastsProvider).toasts.first.message, 'Saved to Work · transcribing');
+    });
+
+    testWidgets('a stop elsewhere that saved nothing says so, never "deleted" or "saved"', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      h.recorder.seed(const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed)));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecordingScreen), findsNothing);
+      final toast = h.container.read(glassToastsProvider).toasts.first;
+      expect(toast.message, 'Couldn’t save the recording');
+      expect(toast.kind, ToastKind.error);
     });
   });
 }

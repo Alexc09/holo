@@ -77,7 +77,7 @@ void main() {
         route: HoloRoutes.transcript('r1', tab: RecordingTab.chat),
       );
       final vm = h.container.read(chatViewModelProvider('r1').notifier);
-      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.defaultChatModel));
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
       final before = (await tester.runAsync(() => h.db.getChatMessages('r1')))!.length;
       unawaited(vm.sendMessage('Who sends the numbers?'));
       await h.settle(900);

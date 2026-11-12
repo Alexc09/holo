@@ -13,8 +13,10 @@ void recordingTaskCallback() {
 }
 
 class _RecordingTaskHandler extends TaskHandler {
+  // Brought back by Android after holo was killed: the recorder died with
+  // the old process, so its Pause/Stop would do nothing. Stop it.
   @override
-  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) => stopIfRestartedBySystem(starter);
 
   @override
   void onRepeatEvent(DateTime timestamp) {}
@@ -46,6 +48,12 @@ void initRecordingForegroundTask() {
     foregroundTaskOptions: ForegroundTaskOptions(
       eventAction: ForegroundTaskEventAction.nothing(),
       allowWifiLock: true,
+      // No restart alarm after the service ends without a stop (e.g. the
+      // dataSync time limit): a restarted service has no work to show. It
+      // stays START_STICKY (the plugin only drops that with stopWithTask,
+      // which would end a recording when holo is swiped from Recents); a
+      // sticky restart stops itself (stopIfRestartedBySystem).
+      allowAutoRestart: false,
     ),
   );
 }

@@ -108,6 +108,7 @@ void main() {
       'Deleting your data',
       'Children',
       'Changes to this policy',
+      'Reporting an AI reply',
       'Contact',
     ]) {
       expect(find.text(title.toUpperCase()), findsOneWidget, reason: title);
@@ -122,7 +123,10 @@ void main() {
       'https://www.anthropic.com/legal/privacy',
       'https://openrouter.ai/privacy',
       'https://aws.amazon.com/privacy/',
-      'hello@useholo.dev',
+      'hello@useholo.app',
+      'Everything holo sends travels over encrypted HTTPS connections.',
+      'holo is made by Alex.',
+      'A report is sent only if you choose to send that email',
     ]) {
       expect(find.textContaining(fact), findsWidgets, reason: fact);
     }
@@ -136,7 +140,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.fling(find.byType(Scrollable).first, const Offset(0, -40000), 4000);
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text('Questions about this policy or your data? Email hello@useholo.dev.'), findsOneWidget);
+      expect(find.text('Questions about this policy or your data? Email hello@useholo.app.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

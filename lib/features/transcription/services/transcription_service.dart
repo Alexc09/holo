@@ -457,6 +457,11 @@ class TranscriptionProgress {
   /// Parts sent but not answered yet (chunked jobs only).
   final int activeChunks;
 
+  /// A part is waiting out Gemini's rate limit (a 429 it will resend).
+  final bool rateLimited;
+
+  static const rateLimitLabel = 'Waiting for Gemini (rate limit)…';
+
   const TranscriptionProgress({
     required this.phase,
     required this.progress,
@@ -464,7 +469,21 @@ class TranscriptionProgress {
     this.totalChunks = 1,
     this.completedChunks = 0,
     this.activeChunks = 0,
+    this.rateLimited = false,
   });
+
+  /// This progress with [rateLimited] set to [value].
+  TranscriptionProgress withRateLimited(bool value) => value == rateLimited
+      ? this
+      : TranscriptionProgress(
+          phase: phase,
+          progress: progress,
+          currentChunk: currentChunk,
+          totalChunks: totalChunks,
+          completedChunks: completedChunks,
+          activeChunks: activeChunks,
+          rateLimited: value,
+        );
 
   /// 0..1 across the whole job (for "Transcribing 42%"). [progress] restarts
   /// per phase and, for one file, sits at 0 while the server works, so the
@@ -504,6 +523,7 @@ class TranscriptionProgress {
   }
 
   String get label {
+    if (rateLimited) return rateLimitLabel;
     switch (phase) {
       case TranscriptionPhase.splitting:
         return 'Splitting audio...';
@@ -533,16 +553,20 @@ class TranscriptionService {
 
   /// Calls the API, retrying transient failures (timeouts, dropped
   /// connections, 429, 5xx) with exponential backoff. Anything else rethrows.
+  /// [stop] is asked before every attempt (so a stopped job starts no new
+  /// part and never resends one) and cuts the backoff short.
   Future<TranscriptionResult> _transcribeWithRetry(
     TranscriptionClient client,
     String filePath, {
     required String label,
     void Function(double progress)? onUploadProgress,
     List<SpeakerReference>? knownSpeakers,
+    TranscriptionStop? stop,
   }) async {
     var attempt = 0;
     while (true) {
       attempt++;
+      await stop?.throwIfStopped();
       try {
         final c = client;
         if (knownSpeakers != null && knownSpeakers.isNotEmpty && c is SpeakerReferenceTranscriptionClient) {
@@ -557,7 +581,7 @@ class TranscriptionService {
         if (!e.isRetryable || attempt >= _maxAttempts) rethrow;
         final delay = e.retryAfter ?? Duration(seconds: 5 * (1 << (attempt - 1)));
         _log('[Transcription] $label attempt $attempt failed ($e), retrying in ${delay.inSeconds}s');
-        await Future.delayed(delay);
+        await sleepUnlessStopped(delay, stop);
       }
     }
   }
@@ -572,6 +596,7 @@ class TranscriptionService {
     void Function(TranscriptionProgress)? onProgress,
     PartialSegmentsCallback? onPartialSegments,
     SpeakerLinker? speakerLinker,
+    TranscriptionStop? stop,
   }) async {
     final durationSec = durationMs != null
         ? (durationMs / 1000).round()
@@ -584,7 +609,7 @@ class TranscriptionService {
         (fileSize <= client.maxUploadBytes || durationSec == 0)) {
       _log('[Transcription] Using single-file path');
       return _transcribeSingle(audioFilePath, client,
-          database: database, recordingId: recordingId, onProgress: onProgress);
+          database: database, recordingId: recordingId, onProgress: onProgress, stop: stop);
     }
 
     var chunkSec = client.maxChunkSeconds;
@@ -600,7 +625,8 @@ class TranscriptionService {
         maxConcurrent: maxConcurrent,
         onProgress: onProgress,
         onPartialSegments: onPartialSegments,
-        speakerLinker: speakerLinker);
+        speakerLinker: speakerLinker,
+        stop: stop);
   }
 
   Future<TranscriptionResult> _transcribeSingle(
@@ -609,6 +635,7 @@ class TranscriptionService {
     AppDatabase? database,
     String? recordingId,
     void Function(TranscriptionProgress)? onProgress,
+    TranscriptionStop? stop,
   }) async {
     bool uploadComplete = false;
     final stopwatch = Stopwatch()..start();
@@ -625,6 +652,7 @@ class TranscriptionService {
         client,
         prepared.path,
         label: 'single file',
+        stop: stop,
         onUploadProgress: (p) {
           if (p >= 1.0 && !uploadComplete) {
             uploadComplete = true;
@@ -648,6 +676,9 @@ class TranscriptionService {
     _log('[Transcription] Server response received in ${stopwatch.elapsedMilliseconds}ms total');
     final turns = TranscriptTurns.apply(result);
 
+    // Stopped while the answer was on its way (recording deleted, data use
+    // withdrawn): nothing is saved.
+    await stop?.throwIfStopped();
     if (database != null && recordingId != null) {
       await _saveToDatabase(database, recordingId, turns);
     }
@@ -671,6 +702,7 @@ class TranscriptionService {
     void Function(TranscriptionProgress)? onProgress,
     PartialSegmentsCallback? onPartialSegments,
     SpeakerLinker? speakerLinker,
+    TranscriptionStop? stop,
   }) async {
     // Phase 1: Split audio
     onProgress?.call(const TranscriptionProgress(
@@ -727,6 +759,7 @@ class TranscriptionService {
           prepared.path,
           label: 'chunk ${i + 1}/$totalChunks${refs == null ? '' : ' (${refs.length} voices)'}',
           knownSpeakers: refs,
+          stop: stop,
           onUploadProgress: (p) {
             if (p >= 1.0 && !chunkUploadComplete) {
               chunkUploadComplete = true;
@@ -824,6 +857,7 @@ class TranscriptionService {
       linkOutputTokens: output.linkOutputTokens,
     );
 
+    await stop?.throwIfStopped();
     if (database != null && recordingId != null) {
       await _saveToDatabase(database, recordingId, merged);
     }

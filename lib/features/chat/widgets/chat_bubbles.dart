@@ -5,6 +5,7 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
+import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import 'answer_markdown.dart';
 import 'citation_layout.dart';
@@ -59,6 +60,7 @@ class AiAnswer extends StatelessWidget {
     this.stopped = false,
     this.streaming = false,
     this.speakerColors = const {},
+    this.onReport,
   });
 
   final String text;
@@ -71,6 +73,10 @@ class AiAnswer extends StatelessWidget {
 
   /// Speaker id → colour in order of first appearance (design: Emma blue, Daniel red…).
   final Map<String, Color> speakerColors;
+
+  /// Report this answer ("Report this AI reply"). Shown under a finished,
+  /// non-empty answer when given.
+  final ValueChanged<BuildContext>? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -110,14 +116,51 @@ class AiAnswer extends StatelessWidget {
                 const SizedBox(height: HoloSpace.s3),
                 SourcesList(sources: sources, onCite: onCite, speakerColors: speakerColors),
               ],
-              if (!streaming && meta.isNotEmpty) ...[
+              if (!streaming && (meta.isNotEmpty || (onReport != null && !empty))) ...[
                 const SizedBox(height: HoloSpace.s1),
-                Text.rich(HoloType.tabularDigits(meta, t.caption)),
+                Row(
+                  children: [
+                    Expanded(child: Text.rich(HoloType.tabularDigits(meta, t.caption))),
+                    if (onReport != null && !empty) _ReportLink(onTap: onReport!),
+                  ],
+                ),
               ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Report" under an answer: caption-sized, in a 44 dp target.
+class _ReportLink extends StatelessWidget {
+  const _ReportLink({required this.onTap});
+  final ValueChanged<BuildContext> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    return Builder(
+      builder: (origin) => HoloPressable(
+        onTap: () => onTap(origin),
+        semanticLabel: 'Report this AI reply',
+        focusRadius: HoloRadius.control,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HoloIcon(HoloIcons.alert, size: 14, color: holo.textSubtle),
+                const SizedBox(width: 4),
+                Text('Report', style: holo.textStyles.caption.copyWith(color: holo.textSubtle)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

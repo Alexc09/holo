@@ -14,6 +14,7 @@ import 'core/services/document_picker.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
+import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
 import 'features/transcription/services/audio_share.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
@@ -92,6 +93,8 @@ void main() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       onboardingComplete = prefs.getBool(PrefKeys.onboardingComplete) ?? false;
+      // Before any screen can finish onboarding: was holo in use before 1.1.2?
+      await recordInstalledBefore112(prefs);
       // Custom models must be in memory before any cost lookup or model picker.
       await CustomModelStore.load();
       break;

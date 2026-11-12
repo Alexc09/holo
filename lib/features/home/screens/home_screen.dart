@@ -24,10 +24,13 @@ import '../../library/providers/library_filter_provider.dart';
 import '../../library/services/folder_service.dart';
 import '../../recording/providers/recorder_sheet_provider.dart';
 import '../../recording/screens/open_recorder.dart' show openRecorderSheet;
+import '../../recording/services/headless_recording_controller.dart';
+import '../../recording/services/recording_host.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../providers/recordings_provider.dart';
+import '../../../core/services/device_storage.dart';
 import '../providers/sort_order_provider.dart';
 import '../widgets/date_sections.dart';
 import '../widgets/folder_chip_rail.dart';
@@ -204,6 +207,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     // Nothing may stay half-deleted while the app is in the background (the
     // toast's timer pauses there).
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) _commitPendingDeletes();
+    // Free space may have changed while away (QA: a stale "Storage almost
+    // full" figure until refreshed).
+    if (state == AppLifecycleState.resumed) ref.invalidate(deviceStorageProvider);
   }
 
   void _commitPendingDeletes() {
@@ -626,6 +632,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     }
     container.invalidate(recordingsProvider);
     container.invalidate(storageStatsProvider);
+    container.invalidate(deviceStorageProvider); // the "Storage almost full" figure
   }
 
   // ---------------------------------------------------------------------------
@@ -872,8 +879,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     final size = MediaQuery.sizeOf(context);
     final short = size.height < 680;
 
+    // Recording: Back never ends holo (that ended the recording and left its
+    // audio out of the library); it goes to the background, like Home.
+    final recording = ref.watch(headlessRecordingProvider.select((s) => s.isActive));
     return PopScope(
-      canPop: !_selectionMode && !_searching && _swipes.openId == null && _menu.openId == null,
+      canPop: !recording && !_selectionMode && !_searching && _swipes.openId == null && _menu.openId == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_menu.openId != null) {
@@ -884,6 +894,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
           _exitSelection();
         } else if (_searching) {
           _closeSearch();
+        } else if (recording) {
+          RecordingHost.moveToBackground();
         }
       },
       child: HoloScreenBackground(

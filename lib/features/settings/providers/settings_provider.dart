@@ -7,6 +7,7 @@ import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/pricing.dart';
 
 const secureStorage = FlutterSecureStorage(
   aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -107,8 +108,8 @@ class SettingsState {
     this.openrouterApiKey = '',
     this.anthropicApiKey = '',
     this.bedrockRegion = ApiConfig.defaultBedrockRegion,
-    this.voiceProvider = ApiProvider.openai,
-    this.textProvider = ApiProvider.openai,
+    this.voiceProvider = ApiProvider.gemini,
+    this.textProvider = ApiProvider.gemini,
     this.defaultChatModel = AppConstants.defaultChatModel,
     this.defaultSummaryModel = AppConstants.defaultSummaryModel,
     this.defaultTranscriptionModel = AppConstants.defaultTranscriptionModel,
@@ -196,6 +197,15 @@ class SettingsState {
   }
 }
 
+/// Run once at startup, before onboarding can finish: records
+/// [PrefKeys.installedBefore112] on the first launch of 1.1.2 or later (true
+/// when onboarding was already done). Never overwritten afterwards, so a
+/// fresh install that finishes onboarding later stays "fresh".
+Future<void> recordInstalledBefore112(SharedPreferences prefs) async {
+  if (prefs.containsKey(PrefKeys.installedBefore112)) return;
+  await prefs.setBool(PrefKeys.installedBefore112, prefs.getBool(PrefKeys.onboardingComplete) ?? false);
+}
+
 class SettingsNotifier extends AsyncNotifier<SettingsState> {
   static const _keyOpenaiApiKey = 'openai_api_key';
   static const _keyBedrockApiKey = 'bedrock_api_key';
@@ -273,6 +283,31 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
             ? stored
             : AppConstants.defaultTranscriptionModel;
 
+    // 1.1.2 made Gemini the default for everything (OpenAI's transcription
+    // models end in Feb 2027; one Gemini key covers both jobs). Someone who
+    // never picked a model was on OpenAI's, and keeps it (saved, so adding a
+    // Gemini key later doesn't switch them either) when they have an OpenAI
+    // key and either holo was in use before 1.1.2 (even with a Gemini key
+    // too) or there is no Gemini key. Only fresh installs get Gemini.
+    // The job's provider is saved along with its model, if it was unset too.
+    final installedBefore = prefs.getBool(PrefKeys.installedBefore112) ?? false;
+    if (openaiKey.isNotEmpty && (geminiKey.isEmpty || installedBefore)) {
+      for (final (key, model, providerKey) in [
+        (_keyDefaultTranscriptionModel, AppConstants.transcriptionModelDiarize, PrefKeys.voiceProvider),
+        (_keyDefaultChatModel, AppConstants.openAiTextModel, PrefKeys.textProvider),
+        (_keyDefaultSummaryModel, AppConstants.openAiTextModel, null),
+        (_keyDefaultTagModel, AppConstants.openAiTextModel, null),
+      ]) {
+        if (prefs.getString(key) != null) continue;
+        await prefs.setString(key, model);
+        if (providerKey != null && prefs.getString(providerKey) == null) {
+          await prefs.setString(providerKey, ApiProvider.openai.id);
+        }
+      }
+    }
+    final transcriptionModel = validTranscriptionModel(prefs.getString(_keyDefaultTranscriptionModel));
+    final chatModel = await validModel(_keyDefaultChatModel, AppConstants.defaultChatModel);
+
     // Ensure prompts are persisted so they appear in exports
     if (!prefs.containsKey(_keyTagPrompt)) {
       await prefs.setString(_keyTagPrompt, SettingsState.defaultTagPrompt);
@@ -300,11 +335,16 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       openrouterApiKey: openrouterKey,
       anthropicApiKey: anthropicKey,
       bedrockRegion: prefs.getString(_keyBedrockRegion) ?? ApiConfig.defaultBedrockRegion,
-      voiceProvider: ApiProvider.fromId(prefs.getString(PrefKeys.voiceProvider)) ?? ApiProvider.openai,
-      textProvider: ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ?? ApiProvider.openai,
-      defaultChatModel: await validModel(_keyDefaultChatModel, AppConstants.defaultChatModel),
+      // Unset: the provider of the transcription model in use.
+      voiceProvider: ApiProvider.fromId(prefs.getString(PrefKeys.voiceProvider)) ??
+          AppConstants.transcriptionModels.firstWhere((m) => m.id == transcriptionModel).apiProvider,
+      // Unset: the provider of the chat model in use.
+      textProvider: ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ??
+          ApiProvider.fromId(ApiPricing.getProvider(chatModel)) ??
+          ApiProvider.gemini,
+      defaultChatModel: chatModel,
       defaultSummaryModel: await validModel(_keyDefaultSummaryModel, AppConstants.defaultSummaryModel),
-      defaultTranscriptionModel: validTranscriptionModel(prefs.getString(_keyDefaultTranscriptionModel)),
+      defaultTranscriptionModel: transcriptionModel,
       autoTranscribe: prefs.getBool(_keyAutoTranscribe) ?? false,
       storageFolder: prefs.getString(_keyStorageFolder) ?? '',
       autoTag: prefs.getBool(_keyAutoTag) ?? true,

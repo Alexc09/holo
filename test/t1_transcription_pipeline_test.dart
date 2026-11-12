@@ -154,7 +154,7 @@ void main() {
     await task!.future;
     final t = (await db.getTranscriptForRecording('r1'))!;
     expect(t.summaryJson, isNotNull);
-    expect(t.summaryModel, AppConstants.defaultSummaryModel);
+    expect(t.summaryModel, AppConstants.openAiTextModel, reason: 'an OpenAI-only phone stays on OpenAI');
   });
 
   test('auto-summary off (the default): no summary is started', () async {

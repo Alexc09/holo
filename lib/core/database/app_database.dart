@@ -340,6 +340,13 @@ class AppDatabase extends _$AppDatabase {
   Future<Recording?> getRecording(String id) =>
       (select(recordings)..where((t) => t.id.equals(id))).getSingleOrNull();
 
+  /// The recording whose audio is at [path] (first match), if any.
+  Future<Recording?> getRecordingByAudioPath(String path) =>
+      (select(recordings)
+            ..where((t) => t.audioFilePath.equals(path))
+            ..limit(1))
+          .getSingleOrNull();
+
   Future<int> insertRecording(RecordingsCompanion entry) =>
       into(recordings).insert(entry);
 

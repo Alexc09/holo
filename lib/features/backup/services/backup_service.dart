@@ -16,6 +16,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../home/services/recording_rename.dart';
 import 'transcript_json.dart';
+import '../../../core/services/recordings_folder.dart';
 
 /// Lets the UI stop a running export (N41). An import can only be cancelled
 /// before the database file is overwritten; after that it runs to the end so
@@ -74,10 +75,13 @@ class BackupService {
   static const manifestSchemaVersion = 4;
   static const _settingsEntry = 'settings.json';
 
+  /// [onUnreadableAudio]: how many recordings' audio couldn't be read and
+  /// was left out (the rest of the backup, transcripts included, is made).
   Future<String> exportBackup(
     AppDatabase db, {
     void Function(double, String)? onProgress,
     BackupCancelToken? cancelToken,
+    void Function(int count)? onUnreadableAudio,
   }) async {
     onProgress?.call(0.0, 'Preparing backup...');
 
@@ -102,7 +106,8 @@ class BackupService {
     final output = OutputFileStream(outputPath);
     final zip = ZipFileEncoder()..createWithStream(output);
     try {
-      await _addBackupEntries(zip, db, dbFile, allRecordings, onProgress, cancelToken);
+      final skipped = await _addBackupEntries(zip, db, dbFile, allRecordings, onProgress, cancelToken);
+      if (skipped > 0) onUnreadableAudio?.call(skipped);
       cancelToken?.throwIfCancelled();
       onProgress?.call(0.95, 'Finishing backup...');
       await _letUiPaint();
@@ -119,7 +124,8 @@ class BackupService {
     return outputPath;
   }
 
-  Future<void> _addBackupEntries(
+  /// Returns how many recordings' audio couldn't be read (left out).
+  Future<int> _addBackupEntries(
     ZipFileEncoder zip,
     AppDatabase db,
     File dbFile,
@@ -127,10 +133,20 @@ class BackupService {
     void Function(double, String)? onProgress,
     BackupCancelToken? cancelToken,
   ) async {
-    final withAudio = [
-      for (final r in allRecordings)
-        if (File(r.audioFilePath).existsSync()) r,
-    ];
+    // existsSync is true for a file holo may not read (Android 10 and older:
+    // audio in Download after Storage was turned off), so each file is opened
+    // first; one that can't be is left out and counted, never the whole backup.
+    var unreadable = 0;
+    final withAudio = <Recording>[];
+    for (final r in allRecordings) {
+      final f = File(r.audioFilePath);
+      if (!f.existsSync()) continue;
+      if (canReadFile(f)) {
+        withAudio.add(r);
+      } else {
+        unreadable++;
+      }
+    }
     final names = archiveNames(allRecordings);
 
     // Add manifest
@@ -175,7 +191,15 @@ class BackupService {
         final ext = p.extension(recording.audioFilePath);
         final exportName = names[recording.id]!;
 
-        _addFromDisk(zip, audioFile, 'audio/$exportName$ext', store: true);
+        try {
+          _addFromDisk(zip, audioFile, 'audio/$exportName$ext', store: true);
+        } on FileSystemException {
+          // Opened fine a moment ago; it fails when opened, before anything
+          // of it is written, so the zip stays whole.
+          unreadable++;
+          addedFiles++;
+          continue;
+        }
         doneBytes += audioBytes;
 
         // Export transcript as JSON with same base name
@@ -197,6 +221,19 @@ class BackupService {
 
         addedFiles++;
       }
+    }
+    return unreadable;
+  }
+
+  /// Whether holo may open [f] for reading (Android 10 and older answer
+  /// "exists" for audio in a shared folder holo has lost access to).
+  @visibleForTesting
+  static bool canReadFile(File f) {
+    try {
+      f.openSync().closeSync();
+      return true;
+    } on FileSystemException {
+      return false;
     }
   }
 
@@ -431,8 +468,8 @@ class BackupService {
         'sort_order': 'newest',
         'reduce_transparency': false,
         'auto_summary': false,
-        'voice_provider': 'openai',
-        'text_provider': 'openai',
+        'voice_provider': 'gemini',
+        'text_provider': 'gemini',
         'folder_last_used': '{}', // JSON map folder → last-used time, pairs with custom_folders
       };
 
@@ -678,7 +715,6 @@ class BackupService {
       await db.close();
     }
 
-    final docsDir = await getApplicationDocumentsDirectory();
     final dbPath = await AppDatabase.databasePath();
 
     // Remove WAL/SHM journal files to prevent stale journal corruption
@@ -700,27 +736,10 @@ class BackupService {
       }
     }
 
-    // Determine target storage folder (prefer custom, fallback to internal)
-    final prefs = await SharedPreferences.getInstance();
-    final customFolder = prefs.getString('storage_folder');
-    String storageDir;
-    final internalDir = Directory('${docsDir.path}/holo');
-    if (!await internalDir.exists()) await internalDir.create(recursive: true);
-
-    if (customFolder != null && customFolder.isNotEmpty) {
-      try {
-        final dir = Directory(customFolder);
-        if (!await dir.exists()) await dir.create(recursive: true);
-        final testFile = File(p.join(dir.path, '.write_test'));
-        await testFile.writeAsString('');
-        await testFile.delete();
-        storageDir = customFolder;
-      } catch (_) {
-        storageDir = internalDir.path;
-      }
-    } else {
-      storageDir = internalDir.path;
-    }
+    // Target folder: the picked one when holo can save there, else its own
+    // (the same test as the recorder and imports: recordings_folder.dart).
+    final internalDir = Directory(await internalRecordingsPath());
+    final storageDir = await recordingsFolderPath();
 
     // Archive name without extension ("Team sync_1") -> recording id: from
     // the manifest when the zip has it, else worked out the way export names

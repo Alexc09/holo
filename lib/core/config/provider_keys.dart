@@ -66,3 +66,16 @@ class MissingKeyException implements Exception {
   @override
   String toString() => 'MissingKeyException: $message';
 }
+
+/// Thrown instead of sending when a model id isn't a built-in or saved
+/// custom model (deleted, renamed, or from an older build): its provider is
+/// unknown, so the request never goes anywhere. `describeAiError` reads it
+/// as "Model not found".
+class ModelNotAvailableException implements Exception {
+  final String model;
+
+  ModelNotAvailableException(this.model);
+
+  @override
+  String toString() => 'ModelNotAvailableException: This model isn’t available any more ($model)';
+}

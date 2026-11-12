@@ -62,12 +62,17 @@ class AIModel {
   /// and are matched by name pattern through [ModelCreature.forModel].
   final ModelCreature? creature;
 
+  /// A short warning that leads the line under the name, like "Needs a key"
+  /// does: "Ends Feb 2027" for a model the provider is shutting down.
+  final String? notice;
+
   const AIModel({
     required this.id,
     required this.displayName,
     required this.provider,
     this.strength,
     this.creature,
+    this.notice,
   });
 
   /// Capability tier 0–4, from the creature.
@@ -258,30 +263,37 @@ class AppConstants {
     AIModel(id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', provider: 'anthropic'),
   ];
 
-  static const String defaultChatModel = 'gpt-6-luna';
-  static const String defaultSummaryModel = 'gpt-6-luna';
-  static const String defaultTagModel = 'gpt-6-luna';
+  /// OpenAI's cheapest text model: its default for summaries, chat and
+  /// tags, and the app-wide default until 1.1.2.
+  static const String openAiTextModel = 'gpt-6-luna';
+
+  // Defaults for new installs: Gemini for everything since 1.1.2, so one
+  // Google Gemini key covers both jobs. Installs that relied on the old
+  // OpenAI defaults are kept on them (SettingsNotifier.loadSettings).
+  static const String defaultChatModel = geminiFlashLite;
+  static const String defaultSummaryModel = geminiFlashLite;
+  static const String defaultTagModel = geminiFlashLite;
 
   /// Default text model (chat + summaries) when [p] is the provider picked
   /// for "Summaries, chat and tags": the cheapest tier everywhere (D-S11:
-  /// Luna / Haiku). Non-text providers fall back to OpenAI's.
+  /// Luna / Haiku). Non-text providers fall back to Gemini's.
   static String defaultTextModelFor(ApiProvider p) => switch (p) {
         ApiProvider.anthropic => anthropicHaiku,
-        ApiProvider.gemini => geminiFlashLite,
+        ApiProvider.openai => openAiTextModel,
         ApiProvider.openrouter => openRouterDeepSeek,
         ApiProvider.bedrock => 'global.anthropic.claude-haiku-5-5',
-        ApiProvider.openai || ApiProvider.meta => defaultChatModel,
+        ApiProvider.gemini || ApiProvider.meta => geminiFlashLite,
       };
 
   /// Default tag model for [p]; the same cheapest tier.
   static String defaultTagModelFor(ApiProvider p) => defaultTextModelFor(p);
 
   /// Default speech-to-text model when [p] is the provider picked for "Turn
-  /// speech into text". Non-speech providers fall back to OpenAI's.
+  /// speech into text". Non-speech providers fall back to Gemini's.
   static String defaultTranscriptionModelFor(ApiProvider p) => switch (p) {
-        ApiProvider.gemini => transcriptionModelGemini,
+        ApiProvider.openai => transcriptionModelDiarize,
         ApiProvider.meta => transcriptionModelMuse,
-        ApiProvider.openai ||
+        ApiProvider.gemini ||
         ApiProvider.anthropic ||
         ApiProvider.openrouter ||
         ApiProvider.bedrock =>
@@ -295,12 +307,16 @@ class AppConstants {
     if (id == 'gpt-5.6-terra') return 'gpt-6.1-terra';
     if (id.startsWith('global.anthropic.claude-opus-')) return 'global.anthropic.claude-opus-5-5';
     if (id.startsWith('global.anthropic.claude-sonnet-')) return 'global.anthropic.claude-sonnet-5-5';
-    // gpt-5.6-luna, gpt-5-nano, gpt-5.4*, gpt-4o* and anything unknown.
+    // gpt-5.6-luna, gpt-5-nano, gpt-5.4*, gpt-4o*: stay with OpenAI (their
+    // key), not the Gemini default.
+    if (id.startsWith('gpt-')) return openAiTextModel;
+    // Anything unknown.
     return fallback;
   }
 
-  // Transcription models (OpenAI). The diarized variant is what the app uses
-  // by default; the plain variant is the fallback when diarization is off.
+  // Transcription models (OpenAI). The diarized variant is the one offered
+  // (the default until 1.1.2); the plain variant is the fallback when
+  // diarization is off.
   // gpt-4o-transcribe-diarize is deprecated (shutdown 2027-02-26), but its
   // successor gpt-transcribe has no documented diarization, so it stays.
   static const String transcriptionModel = 'gpt-4o-transcribe';
@@ -311,22 +327,29 @@ class AppConstants {
   /// automatic language detection, speaker diarization, word timestamps.
   static const String transcriptionModelGemini = 'gemini-3.5-transcribe';
 
-  // Selectable transcription backends. `transcriptionModel` is not offered —
-  // it is only the internal fallback when diarization is off.
+  /// Shown on OpenAI's transcription model: OpenAI shuts down all of its
+  /// transcription models (whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe,
+  /// gpt-4o-transcribe-diarize) on 2027-02-26.
+  static const String openAiTranscriptionNotice = 'Ends Feb 2027';
+
+  // Selectable transcription backends, in menu order: Gemini first (the
+  // default since 1.1.2). `transcriptionModel` is not offered — it is only
+  // the internal fallback when diarization is off.
   static const List<AIModel> transcriptionModels = [
-    AIModel(
-      id: transcriptionModelDiarize,
-      displayName: 'GPT-4o Transcribe',
-      provider: 'openai',
-      strength: 'Most accurate · names who spoke',
-      creature: ModelCreature.parrot,
-    ),
     AIModel(
       id: transcriptionModelGemini,
       displayName: 'Gemini 3.5 Transcribe',
       provider: 'gemini',
       strength: 'Low cost · names who spoke',
       creature: ModelCreature.parrot,
+    ),
+    AIModel(
+      id: transcriptionModelDiarize,
+      displayName: 'GPT-4o Transcribe',
+      provider: 'openai',
+      strength: 'Most accurate · names who spoke',
+      creature: ModelCreature.parrot,
+      notice: openAiTranscriptionNotice,
     ),
     AIModel(
       id: transcriptionModelMuse,
@@ -337,5 +360,7 @@ class AppConstants {
     ),
   ];
 
-  static const String defaultTranscriptionModel = transcriptionModelDiarize;
+  /// For new installs. Existing installs that relied on the old OpenAI
+  /// default are kept on it (SettingsNotifier.loadSettings).
+  static const String defaultTranscriptionModel = transcriptionModelGemini;
 }

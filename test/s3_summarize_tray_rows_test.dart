@@ -115,6 +115,12 @@ void main() {
         expect(tester.takeException(), isNull);
         final screenH = kPhysical.height / kDpr;
         final models = h.container.read(allModelsProvider);
+        // The tray opens scrolled to the picked model; check from the top,
+        // where every name is unique (the Bedrock Claude rows repeat the
+        // Anthropic names further down).
+        final list = find.ancestor(of: find.text(models.first.displayName).first, matching: find.byType(Scrollable)).first;
+        tester.state<ScrollableState>(list).position.jumpTo(0);
+        await tester.pump();
         var checked = 0;
         for (final m in models) {
           final name = find.text(m.displayName);

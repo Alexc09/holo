@@ -499,6 +499,8 @@ String describeAiError(Object error) {
       retryable = e.isRetryable;
     case MissingKeyException _:
       return 'No API key';
+    case ModelNotAvailableException _:
+      return 'Model not found';
     case DioException e:
       status = e.response?.statusCode;
       message = e.message ?? e.toString();
@@ -556,6 +558,12 @@ String describeAiError(Object error) {
   if (cleaned.isNotEmpty && cleaned.length <= 60 && !cleaned.contains('{')) return cleaned;
   return 'Something went wrong';
 }
+
+/// [describeAiError]'s reason as the summary card says it. A retired or
+/// unknown model (a 404) reads plainly; Retry opens the tray where another
+/// model can be picked.
+String summaryFailureText(String reason) =>
+    reason == 'Model not found' ? 'This model isn’t available any more' : reason;
 
 class SummaryResult {
   final StructuredSummary summary;

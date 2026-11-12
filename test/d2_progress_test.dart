@@ -2,10 +2,14 @@
 // back from "Transcribing" to "Uploading" when the next part started.
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
+import 'package:holo/features/transcription/widgets/transcription_progress_indicator.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
 
 /// A 60 s-per-part provider that reports a half-way and a finished upload,
 /// then answers a moment later.
@@ -201,5 +205,47 @@ void main() {
         'Transcribing “Weekly sync” · 21% · 0/4 parts');
     const one = TranscriptionProgress(phase: TranscriptionPhase.processing, progress: 0);
     expect(transcriptionNotificationText('Weekly sync', one, percent: 63), 'Transcribing “Weekly sync” · 63%');
+  });
+
+  // Lead 2026-11-12: while a part waits out Gemini's 429, say so instead of
+  // looking stuck (the existing label, notification and progress card).
+  group('waiting for Gemini’s rate limit', () {
+    const parts = TranscriptionProgress(
+        phase: TranscriptionPhase.processing, progress: 0.25, totalChunks: 4, completedChunks: 1, activeChunks: 3);
+
+    test('label and notification say "Waiting for Gemini (rate limit)…"; the percentage is unchanged', () {
+      final waiting = parts.withRateLimited(true);
+      expect(waiting.label, 'Waiting for Gemini (rate limit)…');
+      expect(waiting.overallFraction, parts.overallFraction);
+      expect(transcriptionNotificationText('Weekly sync', waiting, percent: 31),
+          'Waiting for Gemini (rate limit)… “Weekly sync” · 31% · 1/4 parts');
+      const one = TranscriptionProgress(phase: TranscriptionPhase.processing, progress: 0);
+      expect(transcriptionNotificationText('Weekly sync', one.withRateLimited(true), percent: 63),
+          'Waiting for Gemini (rate limit)… “Weekly sync”');
+      // Cleared: back to the normal text.
+      expect(waiting.withRateLimited(false).label, 'Transcribing (1/4 done)...');
+      expect(transcriptionNotificationText('Weekly sync', waiting.withRateLimited(false), percent: 31),
+          'Transcribing “Weekly sync” · 31% · 1/4 parts');
+      expect(identical(parts.withRateLimited(false), parts), isTrue);
+    });
+
+    testWidgets('the recording page’s progress card shows it, on two lines at 320 dp', (tester) async {
+      tester.view.physicalSize = const Size(960, 2000);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.fromMode(HoloThemeId.light),
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: TranscriptionProgressIndicator(progress: parts.withRateLimited(true), percent: 31),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(find.text('Waiting for Gemini (rate limit)…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

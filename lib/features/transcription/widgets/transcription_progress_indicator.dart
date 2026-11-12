@@ -85,7 +85,9 @@ class _TranscriptionProgressIndicatorState
     final waiting = widget.waitTitle;
     final phase =
         waiting ??
-        (p == null && percent > 0 ? 'Transcribing' : phaseLabel(p?.phase));
+        (p?.rateLimited ?? false
+            ? TranscriptionProgress.rateLimitLabel
+            : (p == null && percent > 0 ? 'Transcribing' : phaseLabel(p?.phase)));
 
     return Container(
       padding: const EdgeInsets.all(HoloSpace.s5),
@@ -108,7 +110,8 @@ class _TranscriptionProgressIndicatorState
                 child: Text(
                   phase,
                   style: t.rowTitle,
-                  maxLines: 1,
+                  // Two lines: "Waiting for Gemini (rate limit)…" at 320 dp.
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

@@ -78,9 +78,9 @@ const List<HelpPage> helpPages = [
     tips: [
       HelpTip(HoloIcons.mic, 'Tap Record', 'The recorder slides up and starts right away. It keeps going in the background and with the screen off.', trick: HelpTrick.record),
       HelpTip(HoloIcons.expand, 'Make it bigger', 'Drag the handle up, or tap the expand button, for a full-screen recorder.'),
-      HelpTip(HoloIcons.collapse, 'Tuck it away', 'Drag the handle down past halfway, or press Back. It keeps recording, and a Recording bar on Home brings it back with Open.'),
+      HelpTip(HoloIcons.collapse, 'Tuck it away', 'Drag the handle down past halfway, or press Back. It keeps recording, and a Recording bar on Home brings it back with Open. Press Back again and holo goes to the background, still recording.'),
       HelpTip(HoloIcons.pause, 'Pause, stop or discard', 'Stop & save keeps it in the folder you picked. Discard always asks first.'),
-      HelpTip(HoloIcons.bell, 'From the notification', 'While you record, the notification shows the time and lets you pause or stop. Tap it to come back.'),
+      HelpTip(HoloIcons.bell, 'From the notification', 'While you record, the notification shows the time and lets you pause or stop. Tap it to come back. If Android closes holo mid-recording, that recording shows up in your library as “(recovered)” so you know, but its audio usually can’t be played.'),
     ],
   ),
   HelpPage(
@@ -109,7 +109,7 @@ const List<HelpPage> helpPages = [
     tips: [
       HelpTip(HoloIcons.captions, 'Summary, Transcript, Chat', 'Three tabs under the player. Tap one, or swipe sideways.', trick: HelpTrick.recordingTabs),
       HelpTip(HoloIcons.play, 'Tap a line', 'It plays from that moment, and the playing line stays lit as it goes.', trick: HelpTrick.tapLine),
-      HelpTip(HoloIcons.rewind10, 'Player', 'Skip 10 seconds either way, tap the speed for 0.5× to 2×, or drag along the waveform.'),
+      HelpTip(HoloIcons.rewind10, 'Player', 'Skip 10 seconds either way, tap the speed for 0.5× to 2×, or drag along the waveform. If the audio file is missing or can’t be read, holo says so.'),
       HelpTip(HoloIcons.edit, 'Edit and copy', 'Edit fixes text, splits or merges lines. Hold a line to pick lines and copy them with names.'),
       HelpTip(HoloIcons.more, 'More options', 'Tap ⋮ at the top to rename, move or tag the recording, rename speakers, regenerate the summary, transcribe again, see what it cost, clear the chat, or delete it.', trick: HelpTrick.moreMenu),
       HelpTip(HoloIcons.share, 'Share or export', 'Tap the share icon to copy the full transcript or the summary, export plain text, SubRip or WebVTT captions or a PDF with the summary, or send the audio file. Before a recording is transcribed, Share sends its audio.'),
@@ -131,6 +131,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.chat, 'Ask anything', 'Ask about this recording. Tap a number in the answer to jump to the moment it came from.', trick: HelpTrick.chatCitations),
       HelpTip(HoloIcons.plus, 'New chat', 'Clears the conversation so you can start fresh. Changed your mind? Tap Undo.', trick: HelpTrick.newChat),
       HelpTip(HoloIcons.refresh, 'Not answered', 'If a question can’t be answered (no key, no connection), it stays in the chat marked Not answered. Tap Retry once you’ve fixed the problem.'),
+      HelpTip(HoloIcons.alert, 'Report a reply', 'If an AI answer or summary is offensive or harmful, tap Report under it, pick a reason and add a note if you like. Your email app opens with a draft to hello@useholo.app; nothing is sent unless you send it.'),
     ],
   ),
   HelpPage(
@@ -149,7 +150,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.chart, 'What it cost', 'The “spent” link next to the player shows what this recording has cost so far, job by job.', trick: HelpTrick.costLink),
       HelpTip(null, 'Summaries', 'Choose a model and see the estimated cost before it runs.'),
       HelpTip(HoloIcons.plus, 'Hold a placeholder', 'Under a prompt, hold a button like + {speakers} to see what it becomes, such as “Hannah, Marcus”. Let go to close it, or tap it to add it. For tagging, {transcript} is the summary, or the whole transcript if there’s no summary.'),
-      HelpTip(HoloIcons.key, 'Your keys', 'Add OpenAI, Anthropic, Gemini, OpenRouter, Bedrock or Meta keys. They stay encrypted on this phone. A model whose provider has no key yet says Needs a key; it won’t run until you add one.'),
+      HelpTip(HoloIcons.key, 'Your keys', 'One Google Gemini key covers transcripts, summaries and chat. You can also add OpenAI, Anthropic, OpenRouter, Bedrock or Meta keys. They stay encrypted on this phone. A model whose provider has no key yet says Needs a key; it won’t run until you add one. OpenAI’s transcription says Ends Feb 2027: OpenAI stops it then. Removed a key by mistake? Tap Undo.'),
       HelpTip(HoloIcons.shield, 'Sending data', 'Turn Send data to AI providers on or off in Settings › About & privacy. While it’s off, recording still works and nothing leaves this phone; Transcribe or Summarize asks you first.'),
       HelpTip(HoloIcons.sliders, 'Custom models', 'Add a Bedrock or OpenRouter model in Settings › Custom models to use for summaries, chat and tags. Enter its prices so holo can track costs. Bedrock prices are at aws.amazon.com/bedrock/pricing; OpenRouter prices fill in for you.'),
     ],
@@ -159,9 +160,10 @@ const List<HelpPage> helpPages = [
     demo: _away,
     tips: [
       HelpTip(HoloIcons.bell, 'Leave it running', 'Transcripts and summaries keep going when you switch apps or lock the phone. The notification shows how far along they are.', trick: HelpTrick.backgroundWork),
-      HelpTip(HoloIcons.check, 'When it’s done', 'A Transcript ready notification comes in if notifications are on. Tap it to open the recording. If an automatic summary or tags were skipped because a key is missing, it says so.'),
+      HelpTip(HoloIcons.check, 'When it’s done', 'A Transcript ready notification comes in if notifications are on. Tap it to open the recording. If an automatic summary or tags were skipped because a key is missing, it says so. Notifications off? Tap Allow; on Android 12 and older it opens holo’s notification settings.'),
       HelpTip(HoloIcons.gear, 'Defaults', 'In Settings, pick default models and what happens on its own after you record.'),
-      HelpTip(HoloIcons.storage, 'Backup', 'Export everything to one file. API keys are never exported. Restore waits until recording and transcribing are done.'),
+      HelpTip(HoloIcons.storage, 'Backup', 'Export everything to one file. API keys are never exported. Restore waits until recording and transcribing are done. On older Android, long-press the backup file, then tap Open. If holo can’t read a recording’s audio, the backup leaves that audio out and says how many.'),
+      HelpTip(HoloIcons.folder, 'Recordings folder', 'In Settings › Storage & backup, pick a folder on your phone for new recordings, such as one in Download. On Android 10 and older, holo asks for storage access first. If Android won’t let holo save in it, holo tells you and keeps them in its own storage. If Storage permission is the reason, the note there lets you allow it.'),
     ],
   ),
 ];

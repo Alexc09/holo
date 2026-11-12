@@ -125,6 +125,68 @@ class _Banner extends StatelessWidget {
       _Tone.neutral => h.textMuted,
     };
     final fill = Color.alphaBlend(toneColor.withValues(alpha: .07), h.glass.fill);
+    final iconBadge = Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(color: toneColor.withValues(alpha: .13), shape: BoxShape.circle),
+      child: Center(child: HoloIcon(icon, size: 18, color: toneColor)),
+    );
+    final texts = Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: HoloSpace.s1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: type.secondary.copyWith(color: h.text, fontWeight: FontWeight.w600, height: 1.35),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              sub,
+              style: type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+    final button = action == null
+        ? null
+        : HoloPressable(
+            semanticLabel: action,
+            onTap: onAction,
+            scale: .96,
+            focusRadius: HoloRadius.pill,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              alignment: Alignment.center,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 36),
+                padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tone == _Tone.accent ? null : toneColor.withValues(alpha: .12),
+                  gradient: tone == _Tone.accent ? h.accentGradient : null,
+                  borderRadius: BorderRadius.circular(HoloRadius.pill),
+                ),
+                child: Text(
+                  action!,
+                  style: type.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: switch (tone) {
+                      _Tone.accent => h.onGradient,
+                      _Tone.danger => h.dangerInk,
+                      _ => toneColor,
+                    },
+                  ),
+                ),
+              ),
+            ),
+          );
+    // Large text (QA, font scale 2.0): beside the text, the button squeezed
+    // it into a narrow column. Stack the button under the text instead.
+    final stacked = button != null && MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return Semantics(
       container: true,
       liveRegion: alert,
@@ -138,71 +200,22 @@ class _Banner extends StatelessWidget {
         // its 44 dp hit area without growing the card. Here the button keeps a
         // real 44 dp box, so the card pads 8 and the text 4 more: same height.
         padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s2, HoloSpace.s3, HoloSpace.s2),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: toneColor.withValues(alpha: .13), shape: BoxShape.circle),
-              child: Center(child: HoloIcon(icon, size: 18, color: toneColor)),
-            ),
-            const SizedBox(width: HoloSpace.s3),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: HoloSpace.s1),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: type.secondary.copyWith(color: h.text, fontWeight: FontWeight.w600, height: 1.35),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      sub,
-                      style: type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.4),
-                    ),
-                  ],
-                ),
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [iconBadge, const SizedBox(width: HoloSpace.s3), texts]),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: button),
+                ],
+              )
+            : Row(
+                children: [
+                  iconBadge,
+                  const SizedBox(width: HoloSpace.s3),
+                  texts,
+                  if (button != null) ...[const SizedBox(width: HoloSpace.s2), button],
+                ],
               ),
-            ),
-            if (action != null) ...[
-              const SizedBox(width: HoloSpace.s2),
-              HoloPressable(
-                semanticLabel: action,
-                onTap: onAction,
-                scale: .96,
-                focusRadius: HoloRadius.pill,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  alignment: Alignment.center,
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: tone == _Tone.accent ? null : toneColor.withValues(alpha: .12),
-                      gradient: tone == _Tone.accent ? h.accentGradient : null,
-                      borderRadius: BorderRadius.circular(HoloRadius.pill),
-                    ),
-                    child: Text(
-                      action!,
-                      style: type.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: switch (tone) {
-                          _Tone.accent => h.onGradient,
-                          _Tone.danger => h.dangerInk,
-                          _ => toneColor,
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

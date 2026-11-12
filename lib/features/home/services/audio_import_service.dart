@@ -1,15 +1,13 @@
 import 'dart:io';
-import 'package:holo/core/config/pref_keys.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart' show PlatformFile;
 import 'package:just_audio/just_audio.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/database/app_database.dart';
 import '../../../core/services/document_picker.dart';
 import 'recording_rename.dart';
+import '../../../core/services/recordings_folder.dart';
 
 /// Imports audio files. The row is inserted FIRST with `jobStatus = importing`
 /// (N37), so Home shows "Importing · 30%" while the bytes are copied; the
@@ -130,24 +128,9 @@ class AudioImportService {
     }
   }
 
-  Future<Directory> _getStorageDir() async {
-    final prefs = await SharedPreferences.getInstance();
-    final customFolder = prefs.getString(PrefKeys.storageFolder);
-    if (customFolder != null && customFolder.isNotEmpty) {
-      try {
-        final dir = Directory(customFolder);
-        if (!await dir.exists()) await dir.create(recursive: true);
-        final testFile = File(p.join(dir.path, '.write_test'));
-        await testFile.writeAsString('');
-        await testFile.delete();
-        return dir;
-      } catch (_) {}
-    }
-    final docsDir = await getApplicationDocumentsDirectory();
-    final dir = Directory(p.join(docsDir.path, 'holo'));
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return dir;
-  }
+  /// The picked folder when holo can save there, else its own
+  /// (recordings_folder.dart, shared with the recorder and restore).
+  Future<Directory> _getStorageDir() async => Directory(await recordingsFolderPath());
 
   Future<int> _getDurationMs(String path) async {
     try {

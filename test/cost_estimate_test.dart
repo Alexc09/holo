@@ -133,7 +133,7 @@ void main() {
       expect({a, b}.length, 1);
       expect(AppConstants.replacementModelId('gpt-5.6-terra', 'f'), 'gpt-6.1-terra');
       expect(AppConstants.replacementModelId('global.anthropic.claude-opus-4-6-v1', 'f'), 'global.anthropic.claude-opus-5-5');
-      expect(AppConstants.replacementModelId('gpt-5-nano', 'f'), 'f');
+      expect(AppConstants.replacementModelId('gpt-5-nano', 'f'), 'gpt-6-luna', reason: 'stale OpenAI ids stay on OpenAI');
     });
   });
 }

@@ -25,4 +25,37 @@ void main() {
     await tester.pump();
     expect(scrollable.position.pixels, 0);
   });
+
+  // QA 1.1.2, font scale 2.0: the default title was hard-clipped
+  // ("Recording Nov 13, 1:39 A"). Out of focus it now ends in "…".
+  testWidgets('a title too long for the field ends in an ellipsis out of focus, in full while editing', (tester) async {
+    const title = 'Recording Nov 13, 1:39 AM';
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+      child: MaterialApp(
+        theme: AppTheme.fromMode(HoloThemeId.light),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(width: 240, child: RecorderTitleField(initialTitle: title, onChanged: (_) {})),
+          ),
+        ),
+      ),
+    ));
+    Text? shown() {
+      final texts = tester.widgetList<Text>(find.byWidgetPredicate((w) => w is Text && w.data == title));
+      return texts.isEmpty ? null : texts.single;
+    }
+
+    expect(shown()?.overflow, TextOverflow.ellipsis);
+    expect(shown()?.maxLines, 1);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    expect(shown(), isNull, reason: 'while editing, the field itself shows the whole title');
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(shown()?.overflow, TextOverflow.ellipsis);
+  });
 }

@@ -1254,23 +1254,7 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
       final it = widget.items[i];
       if (!_visible(i)) continue;
       if (it.group != null && it.group != group) {
-        rows.add(
-          Semantics(
-            header: true,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(12, rows.isEmpty ? 4 : 12, 12, 4),
-              child: Text(
-                it.group!.toUpperCase(),
-                // `.vi-rs-group`: 11 px / 650, 0.08 em tracking, all-small-caps.
-                // Inter here has no small caps, so (like the browser) draw
-                // scaled capitals: 7.5 px caps (measured:
-                // "OPENROUTER" 58 dp wide, 5 dp tall) with the 11 px
-                // tracking (0.88) and line box (16.5).
-                style: type.caption.copyWith(fontSize: 7.5, fontWeight: FontWeight.w600, letterSpacing: 0.88, height: 16.5 / 7.5),
-              ),
-            ),
-          ),
-        );
+        rows.add(RichSelectGroupHeading(it.group!, first: rows.isEmpty));
       }
       group = it.group;
       rows.add(
@@ -2095,16 +2079,50 @@ class _CheckPainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 // Model pickers.
 
+/// A model menu's provider heading ("OPENROUTER", "BEDROCK"): the RichSelect
+/// menu draws one above each group, and the Summarize tray reuses it so the
+/// same model under two providers (Claude via Anthropic and via Bedrock)
+/// reads as two choices. [first] = top of the list (less space above).
+class RichSelectGroupHeading extends StatelessWidget {
+  const RichSelectGroupHeading(this.label, {super.key, this.first = false});
+  final String label;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, first ? 4 : 12, 12, 4),
+          child: Text(
+            label.toUpperCase(),
+            // `.vi-rs-group`: 11 px / 650, 0.08 em tracking, all-small-caps.
+            // Inter here has no small caps, so (like the browser) draw
+            // scaled capitals: 7.5 px caps (measured:
+            // "OPENROUTER" 58 dp wide, 5 dp tall) with the 11 px
+            // tracking (0.88) and line box (16.5).
+            style: context.holo.textStyles.caption
+                .copyWith(fontSize: 7.5, fontWeight: FontWeight.w600, letterSpacing: 0.88, height: 16.5 / 7.5),
+          ),
+        ),
+      );
+}
+
 /// Group headings in menu order (short provider names, shown upper-case):
 /// text menus show OpenAI · Anthropic ·
 /// Gemini · OpenRouter · Bedrock · Custom models, speech menus OpenAI · Gemini · Meta
 /// (one order serves both).
 const List<String> kModelGroups = ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Custom models'];
 
+/// Group order of the speech-to-text menu: Gemini first (the default since
+/// 1.1.2; OpenAI's transcription models end in Feb 2027).
+const List<String> kSpeechModelGroups = ['Gemini', 'OpenAI', 'Meta', 'Custom models'];
+
 /// A model's line under its name in a menu: its strength ("Fastest · great
 /// for tags"), led by "Needs a key" when its provider has no saved key (the
-/// model stays pickable; the jobs that use it can't run until a key is added).
-String modelSubLine(AIModel m, {bool needsKey = false}) => needsKey ? 'Needs a key · ${m.strengthLabel}' : m.strengthLabel;
+/// model stays pickable; the jobs that use it can't run until a key is added)
+/// and by the model's notice ("Ends Feb 2027").
+String modelSubLine(AIModel m, {bool needsKey = false}) =>
+    [if (needsKey) 'Needs a key', ?m.notice, m.strengthLabel].join(' · ');
 
 /// The providers with no saved key, for [modelSelectItems]' `needsKey`
 /// (empty while settings load, so nothing flashes "Needs a key").
@@ -2113,7 +2131,7 @@ Set<ApiProvider> keylessProviders(WidgetRef ref) => {
     if (!ref.watch(hasKeyProvider(p))) p,
 };
 
-/// Menu items for [models]: grouped by provider (see [kModelGroups]; custom =
+/// Menu items for [models]: grouped by provider in [groups] order (default [kModelGroups]; custom =
 /// not a built-in id), each with its creature, strength line and
 /// cost per hour. Order inside a group is kept. Every model with a known rate
 /// gets a hold-for-price ([modelPrice]); [estimate] adds the caller's sentence
@@ -2124,12 +2142,13 @@ List<RichSelectItem<AIModel>> modelSelectItems(
   List<AIModel> models, {
   String? Function(AIModel model)? estimate,
   bool Function(AIModel model)? needsKey,
+  List<String> groups = kModelGroups,
 }) {
   final builtIn = {for (final m in AppConstants.availableModels) m.id, for (final m in AppConstants.transcriptionModels) m.id};
   String groupOf(AIModel m) => builtIn.contains(m.id) ? (ApiProvider.fromId(m.provider)?.label ?? m.providerLabel) : 'Custom models';
   int rank(String g) {
-    final i = kModelGroups.indexOf(g);
-    return i < 0 ? kModelGroups.length : i;
+    final i = groups.indexOf(g);
+    return i < 0 ? groups.length : i;
   }
 
   final indexed = [for (var i = 0; i < models.length; i++) (i, models[i])];
@@ -2215,6 +2234,7 @@ class ModelSelect extends ConsumerWidget {
     this.semanticLabel,
     this.placeholder = 'Choose a model',
     this.priceEstimate,
+    this.groups = kModelGroups,
   });
 
   final AIModel? value;
@@ -2228,12 +2248,16 @@ class ModelSelect extends ConsumerWidget {
   /// e.g. `(m) => aboutCostSentence(ApiPricing.estimateSummaryCost(...).costUsd, 'for this recording')`.
   final String? Function(AIModel model)? priceEstimate;
 
+  /// Group order of the menu ([kSpeechModelGroups] for speech to text).
+  final List<String> groups;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<AIModel> list = models ?? ref.watch(allModelsProvider);
     final keyless = keylessProviders(ref);
     return RichSelect<AIModel>(
-      items: modelSelectItems(list, estimate: priceEstimate, needsKey: (m) => keyless.contains(m.apiProvider)),
+      items: modelSelectItems(list,
+          estimate: priceEstimate, needsKey: (m) => keyless.contains(m.apiProvider), groups: groups),
       value: matchModel(list, value),
       onChanged: onChanged,
       title: title,

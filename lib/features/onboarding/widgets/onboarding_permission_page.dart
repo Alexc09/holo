@@ -1,7 +1,8 @@
 // Steps 4 and 5 · Microphone and Notifications: a primer
 // before Android's own dialog. v1 permission logic (permission_handler):
 // status on open and on every return to the app; once Android stops asking,
-// the button opens app settings. A grant draws the check and moves on after
+// the button opens app settings (notifications: holo's notification settings,
+// also before Android 13, which has no prompt). A grant draws the check and moves on after
 // 720 ms. Both steps can be skipped (D-S10).
 
 import 'dart:async';
@@ -99,8 +100,13 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
         ? (view.permanentlyDenied
             ? 'holo can’t record without the microphone, and Android won’t ask again. Turn it on in Settings › Apps › holo › Permissions.'
             : 'holo can’t record without the microphone. You can allow it here, or later in Android Settings → Apps → holo.')
-        : 'No problem. Recording still works, but you won’t get its controls in the notification shade or an alert when '
-            'a transcript is ready.';
+        : (view.permanentlyDenied
+            // No prompt to come (before Android 13, or after "Don't allow"
+            // twice): the button opens holo's notification settings.
+            ? 'Notifications are off for holo. Turn them on in Android settings, then come back here. '
+                'Recording still works without them.'
+            : 'No problem. Recording still works, but you won’t get its controls in the notification shade or an alert when '
+                'a transcript is ready.');
     final allow = mic ? 'Allow microphone' : 'Allow notifications';
 
     final Widget footer;

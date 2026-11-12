@@ -433,8 +433,8 @@ void main() {
       expect(groups, {'Anthropic'});
     });
 
-    test('defaults: unchanged globally; Haiku 5.5 when Anthropic is the text provider', () {
-      expect(AppConstants.defaultChatModel, 'gpt-6-luna');
+    test('defaults: Gemini globally (1.1.2); Haiku 5.5 when Anthropic is the text provider', () {
+      expect(AppConstants.defaultChatModel, 'gemini-3.5-flash-lite');
       expect(AppConstants.defaultTextModelFor(ApiProvider.bedrock), 'global.anthropic.claude-haiku-5-5');
       expect(AppConstants.defaultTextModelFor(ApiProvider.anthropic), 'claude-haiku-5-5');
       expect(AppConstants.defaultTagModelFor(ApiProvider.anthropic), 'claude-haiku-5-5');

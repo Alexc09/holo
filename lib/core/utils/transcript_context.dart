@@ -18,8 +18,8 @@ class TranscriptContext {
   }
 
   /// A diarization id rather than a name: "A", "BB", "2", "spk_30",
-  /// "Unknown", "@".
-  static final _idLike = RegExp(r'^([A-Za-z]{1,2}|\d{1,3}|spk_\d+|unknown|[^A-Za-z0-9]*)$', caseSensitive: false);
+  /// "spk:30" (Gemini), "Unknown", "@".
+  static final _idLike = RegExp(r'^([A-Za-z]{1,2}|\d{1,3}|spk[_:]\d+|unknown|[^A-Za-z0-9]*)$', caseSensitive: false);
 
   /// False while the speaker still carries the provider's id (nobody renamed
   /// them and no voice match named them).

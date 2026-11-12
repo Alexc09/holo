@@ -103,9 +103,7 @@ class KeyVerifier {
     // The wrong provider's key (an OpenAI key pasted into the Gemini row):
     // say so without a request. Length is left to the service, and so is
     // everything for providers whose key shape is only a hint (OpenRouter).
-    if (provider.keyFormatStrict &&
-        provider.keyPrefix.isNotEmpty &&
-        !trimmed.startsWith(provider.keyPrefix)) {
+    if (provider.keyFormatStrict && provider.hasWrongPrefix(trimmed)) {
       return KeyCheckResult(
         provider: provider,
         status: KeyCheckStatus.invalid,

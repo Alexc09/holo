@@ -12,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
+import '../../../core/services/notification_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/glass_toasts.dart';
@@ -59,16 +60,14 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     if (mounted) setState(() => _notifGranted = status.isGranted);
   }
 
+  /// Android's prompt, or holo's notification settings when there is none
+  /// (before Android 13, or after "Don't allow" twice); coming back re-checks.
   Future<void> _allowNotifications() async {
-    final current = await Permission.notification.status;
-    if (current.isPermanentlyDenied) {
-      await openAppSettings();
-      return;
-    }
-    final status = await Permission.notification.request();
-    if (!mounted) return;
-    setState(() => _notifGranted = status.isGranted);
-    if (status.isGranted) {
+    final outcome = await NotificationAccess.ask();
+    if (!mounted || outcome == NotificationAsk.openedSettings) return;
+    final granted = outcome == NotificationAsk.granted;
+    setState(() => _notifGranted = granted);
+    if (granted) {
       showHoloToast(
         context,
         'Notifications allowed',
@@ -108,7 +107,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     final n = ref.read(settingsProvider.notifier);
     AIModel byId(String id) => AIModel(id: id, displayName: '', provider: '');
 
-    Widget picker(String label, String id, ValueChanged<AIModel> onPick, {List<AIModel>? models}) {
+    Widget picker(String label, String id, ValueChanged<AIModel> onPick,
+        {List<AIModel>? models, List<String> groups = kModelGroups}) {
       final picked = matchModel(models ?? ref.watch(allModelsProvider), byId(id));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -118,6 +118,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           ModelSelect(
             value: byId(id),
             models: models,
+            groups: groups,
             title: '$label model',
             semanticLabel: '$label model',
             onChanged: (m) {
@@ -154,6 +155,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             s.defaultTranscriptionModel,
             (m) => n.setTranscriptionModel(m.id),
             models: AppConstants.transcriptionModels,
+            groups: kSpeechModelGroups,
           ),
         ),
         const GroupLabel('Summaries, chat & tags'),

@@ -45,6 +45,13 @@ void main() {
       expect(TranscriptContext.displayName(seg(3, '@', '@', 'x')), 'Unknown speaker');
     });
 
+    test('raw Gemini ids ("spk:0" as stored by 1.1.1, "spk_1") are ids, not names', () {
+      expect(TranscriptContext.isNamed(seg(5, 'spk:0', 'spk:0', 'x')), isFalse);
+      expect(TranscriptContext.displayName(seg(5, 'spk:0', 'spk:0', 'x')), 'Speaker spk:0');
+      expect(TranscriptContext.isNamed(seg(5, 'spk_1', 'spk_1', 'x')), isFalse);
+      expect(TranscriptContext.displayName(seg(5, 'spk:0', 'Priya', 'x')), 'Priya');
+    });
+
     test('a provider id that is already a name stays that name', () {
       expect(TranscriptContext.displayName(seg(4, 'Daniel', 'Daniel', 'x')), 'Daniel');
     });

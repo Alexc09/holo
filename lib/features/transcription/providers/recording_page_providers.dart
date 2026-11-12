@@ -24,7 +24,9 @@ final liveTranscriptProvider = StreamProvider.family<Transcript?, String>((ref, 
 
 /// "$0.39 spent" chip and the Details & cost sheet: cost by operation for
 /// this recording. Invalidate after a summary, chat answer or tagging run.
-final recordingCostProvider = FutureProvider.family<Map<String, double>, String>((ref, recordingId) {
+/// Dropped when the page closes, so a transcription that finished while the
+/// page was closed shows its cost on reopen (QA: it showed "$0.00 spent").
+final recordingCostProvider = FutureProvider.autoDispose.family<Map<String, double>, String>((ref, recordingId) {
   final db = ref.watch(databaseProvider);
   return db.getCostTotalsByOperation(recordingId: recordingId);
 });

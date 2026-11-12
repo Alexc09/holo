@@ -14,6 +14,10 @@ import '../widgets/key_tray.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
+/// The rows top to bottom: Google Gemini, the recommended key, first (QA:
+/// it was third under its "Recommended" badge), then the rest as declared.
+final keysPageOrder = [ApiProvider.gemini, ...ApiProvider.values.where((p) => p != ApiProvider.gemini)];
+
 class ApiKeysPage extends ConsumerWidget {
   const ApiKeysPage({super.key});
 
@@ -32,10 +36,10 @@ class ApiKeysPage extends ConsumerWidget {
           const SettingsBanner(
             icon: HoloIcons.key,
             title: 'Add a key to start',
-            body: 'Transcripts, summaries and chat need at least one provider. OpenAI covers all three.',
+            body: 'Transcripts, summaries and chat need at least one provider. Google Gemini covers all three.',
             bottom: HoloSpace.s4,
           ),
-        SettingsGroup(bottom: 0, children: [for (final p in ApiProvider.values) KeyRow(provider: p)]),
+        SettingsGroup(bottom: 0, children: [for (final p in keysPageOrder) KeyRow(provider: p)]),
       ],
     );
   }
@@ -158,7 +162,7 @@ class KeyRow extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(name, style: h.textStyles.rowTitle),
-                    if (provider == ApiProvider.openai)
+                    if (provider == ApiProvider.gemini)
                       // Sized to its text so it sits inline after the name:
                       // 22 tall at 1× (15.4 line + 2 × 3.3), growing with the
                       // text size instead of clipping (Q3 #7).

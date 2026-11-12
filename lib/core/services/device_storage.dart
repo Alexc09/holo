@@ -52,7 +52,7 @@ class DeviceStorage {
 }
 
 /// Free space right now. Re-query with `ref.invalidate(deviceStorageProvider)`
-/// on app resume and after a recording is saved.
+/// on app resume (Home) and after a recording is saved, imported or deleted.
 final deviceStorageProvider =
     FutureProvider<StorageSpace?>((ref) => DeviceStorage.query());
 

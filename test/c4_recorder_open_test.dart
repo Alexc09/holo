@@ -54,7 +54,7 @@ class _FakeRecorder extends HeadlessRecordingController {
   Future<void> cancelRecording() async => state = const HeadlessRecordingState();
 
   @override
-  Future<String?> stopRecording() async {
+  Future<String?> stopRecording({bool transcribing = false}) async {
     state = const HeadlessRecordingState();
     return null;
   }

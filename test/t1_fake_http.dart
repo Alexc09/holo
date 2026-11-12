@@ -8,10 +8,11 @@ import 'dart:io';
 /// One canned reply. Give [body] for a finished response, or [stream] to feed
 /// bytes over time (an SSE answer that a test can hold open).
 class FakeReply {
-  FakeReply(this.status, {String? body, this.stream, this.contentType = 'application/json'})
+  FakeReply(this.status, {String? body, this.stream, this.contentType = 'application/json', this.headers = const {}})
       : body = body == null ? null : utf8.encode(body);
 
-  factory FakeReply.json(int status, Object json) => FakeReply(status, body: jsonEncode(json));
+  factory FakeReply.json(int status, Object json, {Map<String, String> headers = const {}}) =>
+      FakeReply(status, body: jsonEncode(json), headers: headers);
 
   /// An OpenAI streaming answer: one `data:` event per piece, then usage and [DONE].
   factory FakeReply.sse(List<String> pieces, {int? promptTokens, int? completionTokens}) {
@@ -37,6 +38,9 @@ class FakeReply {
   final List<int>? body;
   final Stream<List<int>>? stream;
   final String contentType;
+
+  /// Extra response headers (Gemini's `x-goog-upload-url`).
+  final Map<String, String> headers;
 }
 
 class FakeRequestLog {
@@ -125,7 +129,8 @@ class _Request implements HttpClientRequest {
 class _Response extends Stream<List<int>> implements HttpClientResponse {
   _Response(this._reply)
       : headers = _Headers({
-          'content-type': [_reply.contentType]
+          'content-type': [_reply.contentType],
+          for (final h in _reply.headers.entries) h.key.toLowerCase(): [h.value],
         });
   final FakeReply _reply;
 

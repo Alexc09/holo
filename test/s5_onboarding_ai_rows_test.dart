@@ -59,13 +59,18 @@ void main() {
       // Speech rows: each provider's default model and its hour price.
       for (final p in voiceProviders) {
         final id = voiceModelFor(p);
-        expect(_in(find.text(_modelName(id))), findsWidgets, reason: '${p.id} model');
+        final notice = AppConstants.transcriptionModels.firstWhere((m) => m.id == id).notice;
+        final sub = notice == null ? _modelName(id) : '$notice · ${_modelName(id)}';
+        expect(_in(find.text(sub)), findsWidgets, reason: '${p.id} model');
         final meta = ApiPricing.formatCostPerHour(id);
         expect(meta, isNotEmpty);
         expect(_in(find.text(meta)), findsWidgets, reason: '${p.id} $meta');
       }
-      // GPT-4o Transcribe at $0.006/min.
+      // GPT-4o Transcribe at $0.006/min, marked as ending; listed after Gemini.
       expect(_in(find.text('\$0.36/hr')), findsWidgets);
+      expect(_in(find.text('Ends Feb 2027 · GPT-4o Transcribe')), findsOneWidget);
+      expect(tester.getRect(_in(find.text('Gemini 3.5 Transcribe'))).top,
+          lessThan(tester.getRect(_in(find.text('Ends Feb 2027 · GPT-4o Transcribe'))).top));
       // Text rows: the summary/chat model and its hour price.
       for (final p in textProviders) {
         final id = textModelsFor(p).chat;
@@ -82,7 +87,8 @@ void main() {
 
       // The CTA and the muted key line under it, centred.
       final cta = tester.getRect(_in(find.text('Continue')));
-      final line = find.textContaining('One OpenAI key covers both.', findRichText: true);
+      // 1.1.2 defaults: Gemini for everything, one key.
+      final line = find.textContaining('One Google Gemini key covers both.', findRichText: true);
       expect(line, findsOneWidget);
       final lineRect = tester.getRect(line);
       expect(lineRect.top, greaterThanOrEqualTo(cta.bottom), reason: 'line $lineRect under the button $cta');

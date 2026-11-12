@@ -36,7 +36,30 @@ class BackupProgressDialog extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onSave;
 
-  static String _cleanError(String e) => e.replaceFirst(RegExp(r'^(Exception|FileSystemException|StateError):\s*'), '');
+  /// The error in plain words: a file-system failure (PathAccessException
+  /// "Cannot open file, path = '/storage/…' (OS Error: Permission denied,
+  /// errno = 13)" and the like) never shows raw.
+  static String cleanError(String e) {
+    final fs = RegExp(r'^(\w*)(FileSystemException|PathAccessException|PathNotFoundException|PathExistsException)\b').firstMatch(e);
+    if (fs != null) {
+      if (fs.group(2) == 'PathAccessException' || RegExp(r'errno = (1|13)\b').hasMatch(e)) {
+        return 'holo isn’t allowed to read or write one of the files. Check Storage for holo in Android settings, then try again.';
+      }
+      if (fs.group(2) == 'PathNotFoundException' || RegExp(r'errno = 2\b').hasMatch(e)) {
+        return 'A file holo needed isn’t there any more. Try again.';
+      }
+      if (RegExp(r'errno = (28|122)\b').hasMatch(e)) {
+        return 'There isn’t enough free space on this phone. Free up space, then try again.';
+      }
+      return 'holo couldn’t read or write a file. Try again.';
+    }
+    return e.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '');
+  }
+
+  /// "2 recordings’ audio couldn’t be read and wasn’t included."
+  static String unreadableAudioNote(int n) => n == 1
+      ? '1 recording’s audio couldn’t be read and wasn’t included. Everything else about it is in the backup.'
+      : '$n recordings’ audio couldn’t be read and wasn’t included. Everything else about them is in the backup.';
 
   /// Back and the scrim (in a dismissible route) can't close the dialog while
   /// a backup is being made, restored or saved, or while a cancel is
@@ -115,8 +138,8 @@ class BackupProgressDialog extends StatelessWidget {
         icon: HoloIcons.alert,
         iconColor: h.danger,
         message: restoring
-            ? 'Nothing was changed. ${_cleanError(state.error!)}'
-            : 'Nothing was saved. ${_cleanError(state.error!)}',
+            ? 'Nothing was changed. ${cleanError(state.error!)}'
+            : 'Nothing was saved. ${cleanError(state.error!)}',
         actions: [HoloButton(label: 'OK', autofocus: true, onTap: onDismiss)],
       );
     }
@@ -141,10 +164,20 @@ class BackupProgressDialog extends StatelessWidget {
       title: state.settingsOnly ? 'Settings file ready' : 'Backup ready',
       icon: HoloIcons.checkCircle,
       message: 'Keep ${file ?? 'your backup'}${size == null ? '' : ' ($size)'} by saving or sharing it.',
-      // Why the last "Save to phone" failed, in plain words.
-      body: state.saveError == null
+      // Audio left out (couldn't be read), then why the last "Save to
+      // phone" failed, in plain words.
+      body: state.saveError == null && state.unreadableAudio == 0
           ? null
-          : Text(state.saveError!, style: h.textStyles.caption.copyWith(color: h.danger)),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (state.unreadableAudio > 0)
+                  Text(unreadableAudioNote(state.unreadableAudio), style: h.textStyles.caption.copyWith(color: h.text)),
+                if (state.unreadableAudio > 0 && state.saveError != null) const SizedBox(height: HoloSpace.s2),
+                if (state.saveError != null)
+                  Text(state.saveError!, style: h.textStyles.caption.copyWith(color: h.danger)),
+              ],
+            ),
       actions: [
         HoloButton(label: 'Share', icon: HoloIcons.share, kind: HoloButtonKind.tonal, onTap: onShare),
         HoloButton(label: 'Save to phone', icon: HoloIcons.download, autofocus: true, onTap: onSave),

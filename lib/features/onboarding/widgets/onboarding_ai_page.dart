@@ -1,8 +1,9 @@
 // Step 2 · Choose your AI: two jobs,
-// one radio group each. Speech to text: OpenAI · Google Gemini · Meta;
-// summaries, chat and tags: OpenAI · Anthropic · Google Gemini · OpenRouter ·
-// AWS Bedrock (P1's ApiProvider lists and default models). OpenAI for both by
-// default. Each row reads provider · model · "$/hr" (the model-menu anatomy,
+// one radio group each. Speech to text: Google Gemini · OpenAI · Meta
+// (Gemini first and picked by default since 1.1.2; OpenAI's row says "Ends
+// Feb 2027"); summaries, chat and tags: OpenAI · Anthropic · Google Gemini ·
+// OpenRouter · AWS Bedrock, Gemini by default since 1.1.2, so one Google
+// Gemini key covers both (P1's ApiProvider lists and default models). Each row reads provider · model · "$/hr" (the model-menu anatomy,
 // S3); the button is just "Continue" and the muted line
 // under it says how many keys come next. Continue saves the defaults shown.
 
@@ -26,12 +27,17 @@ AIModel? _model(String id) {
   return null;
 }
 
-/// One choice row's text: the provider, the model it will use and that
-/// model's hour price ("$0.36/hr", "<1¢/hr"; "" when the rate is unknown).
+/// One choice row's text: the provider, the model it will use (led by its
+/// notice: "Ends Feb 2027 · GPT-4o Transcribe") and that model's hour price
+/// ("$0.36/hr", "<1¢/hr"; "" when the rate is unknown).
 typedef _Row = ({ApiProvider p, String model, String meta});
 
-_Row _row(ApiProvider p, String modelId) =>
-    (p: p, model: _model(modelId)?.displayName ?? '', meta: ApiPricing.formatCostPerHour(modelId));
+_Row _row(ApiProvider p, String modelId) {
+  final m = _model(modelId);
+  final name = m?.displayName ?? '';
+  final notice = m?.notice;
+  return (p: p, model: notice == null ? name : '$notice · $name', meta: ApiPricing.formatCostPerHour(modelId));
+}
 
 /// `.oc-t` (16/600) and `.oc-meta` (12, text-2, tabular).
 TextStyle _titleStyle(HoloTheme h) => h.textStyles.body.copyWith(fontWeight: FontWeight.w600, color: h.text);

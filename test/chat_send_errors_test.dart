@@ -80,8 +80,41 @@ void main() {
       await vm.sendMessage('q');
       expect(state().messages.map((m) => m.role), ['user'], reason: 'no empty answer row');
       expect(state().unansweredIds, hasLength(1));
-      expect(state().errorTitle, 'Couldn’t get an answer');
+      expect(state().errorTitle, 'The model returned no answer');
+      expect(state().errorDetail, 'Try again or pick another model.');
       expect(state().errorSeq, greaterThan(0));
+      expect(state().errorFix, ChatErrorFix.retry);
+    });
+
+    // TODOS (1.1.2, d): a refusal or an empty reply never shows an empty bubble.
+    for (final (name, pieces) in [
+      ('only spaces and line breaks', const ['  ', '\n\n', ' ']),
+      ('only citation markers', const ['[#1]', ' [#2]']),
+    ]) {
+      test('an answer with $name is "no answer", with Retry, and no empty bubble', () async {
+        http.handler = (_) => FakeReply.sse(pieces, promptTokens: 12, completionTokens: 3);
+        final vm = await open();
+        await vm.sendMessage('q');
+        expect(state().messages.map((m) => m.role), ['user'], reason: 'no empty answer row');
+        expect(state().unansweredIds, hasLength(1));
+        expect(state().errorTitle, 'The model returned no answer');
+        expect(state().errorDetail, 'Try again or pick another model.');
+        expect(state().errorFix, ChatErrorFix.retry);
+      });
+    }
+
+    test('an OpenAI refusal (refusal text, no content) is "no answer", not an empty bubble', () async {
+      http.handler = (_) => FakeReply(200,
+          body: 'data: ${jsonEncode({
+                'choices': [
+                  {'delta': {'refusal': 'I can’t help with that.'}}
+                ]
+              })}\n\ndata: [DONE]\n\n',
+          contentType: 'text/event-stream');
+      final vm = await open();
+      await vm.sendMessage('q');
+      expect(state().messages.map((m) => m.role), ['user']);
+      expect(state().errorTitle, 'The model returned no answer');
       expect(state().errorFix, ChatErrorFix.retry);
     });
 
@@ -146,7 +179,7 @@ void main() {
       expect(state().unansweredIds, hasLength(2));
 
       // The key is fixed by switching to a model whose key is saved.
-      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.defaultChatModel));
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
       http.handler = (_) => FakeReply.sse(['Answer one.'], promptTokens: 10, completionTokens: 3);
       final q1 = state().messages.firstWhere((m) => m.content == 'q1');
       await vm.retry(q1);
@@ -161,7 +194,7 @@ void main() {
       final vm = await open();
       vm.selectModel(openRouterModel());
       await vm.sendMessage('lost question');
-      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.defaultChatModel));
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
       http.handler = (_) => FakeReply.sse(['Fine.'], promptTokens: 10, completionTokens: 1);
       await vm.sendMessage('new question');
       final sent = (http.requests.last.json['messages'] as List).cast<Map>();

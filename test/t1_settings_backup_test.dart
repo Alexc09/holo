@@ -169,7 +169,7 @@ void main() {
         'custom_models': ['{bad json'],
       });
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('default_chat_model'), AppConstants.defaultChatModel);
+      expect(prefs.getString('default_chat_model'), AppConstants.openAiTextModel, reason: 'a retired OpenAI id stays on OpenAI');
       expect(prefs.getString('default_tag_model'), AppConstants.defaultTagModel);
     });
 
@@ -198,9 +198,12 @@ void main() {
           'global.anthropic.claude-opus-5-5');
       expect(AppConstants.replacementModelId('global.anthropic.claude-sonnet-4-6', 'fb'),
           'global.anthropic.claude-sonnet-5-5');
-      for (final old in ['gpt-5.6-luna', 'gpt-5-nano', 'gpt-5.4', 'gpt-4o-mini', 'anything']) {
-        expect(AppConstants.replacementModelId(old, 'fb'), 'fb', reason: old);
+      // 1.1.2: a retired OpenAI model stays with OpenAI (the user's key), not
+      // the Gemini default.
+      for (final old in ['gpt-5.6-luna', 'gpt-5-nano', 'gpt-5.4', 'gpt-4o-mini']) {
+        expect(AppConstants.replacementModelId(old, 'fb'), AppConstants.openAiTextModel, reason: old);
       }
+      expect(AppConstants.replacementModelId('anything', 'fb'), 'fb');
     });
 
     test('every replacement it can return is a real built-in model', () {
@@ -243,7 +246,7 @@ void main() {
       });
       final s = await load();
       expect(s.defaultChatModel, 'gpt-6.1-terra');
-      expect(s.defaultSummaryModel, AppConstants.defaultSummaryModel);
+      expect(s.defaultSummaryModel, AppConstants.openAiTextModel, reason: 'a retired OpenAI id stays on OpenAI');
       expect(s.defaultTagModel, 'meta.llama-9');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(PrefKeys.defaultChatModel), 'gpt-6.1-terra');

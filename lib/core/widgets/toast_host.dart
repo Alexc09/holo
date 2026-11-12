@@ -1228,10 +1228,12 @@ class _ToastBody extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.message, style: msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  // Up to 4 lines each: next to a wide button ("Open settings")
+                  // at 360 dp, 2 cut the storage toast mid-word.
+                  Text(t.message, style: msg, maxLines: 4, overflow: TextOverflow.ellipsis),
                   if (t.sub != null) ...[
                     const SizedBox(height: 1),
-                    Text(t.sub!, style: sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(t.sub!, style: sub, maxLines: 4, overflow: TextOverflow.ellipsis),
                   ],
                 ],
               ),

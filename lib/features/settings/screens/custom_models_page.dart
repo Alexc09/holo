@@ -33,16 +33,21 @@ Set<DefaultSlot> slotsUsing(SettingsState s, String id) => {
       if (s.defaultTagModel == id) DefaultSlot.tag,
     };
 
-/// Points [slots] at [id], or at the built-in default when [id] is null.
-Future<void> setSlots(SettingsNotifier n, Set<DefaultSlot> slots, String? id) async {
+/// Points [slots] at [id]. When [id] is null (its custom model was deleted),
+/// at [provider]'s own default model, so the default stays on the provider
+/// the user has a key for (Bedrock: Claude Haiku 5.5, OpenRouter: DeepSeek
+/// V4.1 Flash); the global default only without a [provider].
+Future<void> setSlots(SettingsNotifier n, Set<DefaultSlot> slots, String? id, {ApiProvider? provider}) async {
+  final text = provider == null ? null : AppConstants.defaultTextModelFor(provider);
+  final tag = provider == null ? null : AppConstants.defaultTagModelFor(provider);
   for (final slot in slots) {
     switch (slot) {
       case DefaultSlot.chat:
-        await n.saveModel(PrefKeys.defaultChatModel, id ?? AppConstants.defaultChatModel);
+        await n.saveModel(PrefKeys.defaultChatModel, id ?? text ?? AppConstants.defaultChatModel);
       case DefaultSlot.summary:
-        await n.saveModel(PrefKeys.defaultSummaryModel, id ?? AppConstants.defaultSummaryModel);
+        await n.saveModel(PrefKeys.defaultSummaryModel, id ?? text ?? AppConstants.defaultSummaryModel);
       case DefaultSlot.tag:
-        await n.saveTagModel(id ?? AppConstants.defaultTagModel);
+        await n.saveTagModel(id ?? tag ?? AppConstants.defaultTagModel);
     }
   }
 }
@@ -97,8 +102,8 @@ class CustomModelsPage extends ConsumerWidget {
     final settings = ref.read(settingsProvider.notifier);
     final s = await ref.read(settingsProvider.future);
     final moved = slotsUsing(s, m.id);
-    // Repoint first, then remove.
-    await setSlots(settings, moved, null);
+    // Repoint first (to the same provider's default model), then remove.
+    await setSlots(settings, moved, null, provider: ApiProvider.fromId(m.provider));
     await models.remove(m.id);
     if (!context.mounted) return;
     showHoloToast(

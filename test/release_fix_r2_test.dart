@@ -23,6 +23,7 @@ import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/job_notifications.dart';
 import 'package:holo/core/services/key_health.dart';
+import 'package:holo/core/services/notification_access.dart';
 import 'package:holo/core/services/notification_hint.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
@@ -396,7 +397,8 @@ void main() {
         calls.add('request');
         return status;
       };
-      NotificationHint.openSettings = () async => calls.add('settings');
+      NotificationAccess.openSettings = () async => calls.add('settings');
+      NotificationAccess.sdkInt = () async => 34;
     });
 
     test('notifications off: one toast with Allow, then never again', () async {
@@ -429,6 +431,18 @@ void main() {
       expect(calls, ['request']);
       calls.clear();
       status = PermissionStatus.permanentlyDenied;
+      await NotificationHint.allow();
+      expect(calls, ['settings']);
+    });
+
+    // Old-Android QA: before Android 13 there is no prompt, and the status is
+    // a plain "denied", so asking again did nothing.
+    test('Android 12 and older: Allow opens holo’s notification settings, never a request', () async {
+      NotificationAccess.sdkInt = () async => 29;
+      await NotificationHint.allow();
+      expect(calls, ['settings']);
+      calls.clear();
+      NotificationAccess.sdkInt = () async => 24;
       await NotificationHint.allow();
       expect(calls, ['settings']);
     });

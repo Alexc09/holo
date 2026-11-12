@@ -27,7 +27,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 11 November 2026';
+const privacyPolicyUpdated = 'Last updated: 12 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -36,7 +36,8 @@ const privacyPolicySections = <PolicySection>[
   PolicySection('The short version', [
     PolicyLine.bullet(
       ' holo has no server and no account to sign up for. The people who make holo never receive your '
-      'recordings, transcripts, keys or anything else.',
+      'recordings, transcripts, keys or anything else, unless you email them yourself (for example to report an '
+      'AI reply).',
       lead: 'No server.',
     ),
     PolicyLine.bullet(' No analytics, no crash reporting, no tracking and no ads.', lead: 'Nothing tracks you.'),
@@ -80,6 +81,7 @@ const privacyPolicySections = <PolicySection>[
   PolicySection('What goes to AI providers', [
     PolicyLine('holo sends something only when you use a feature, and only to providers you’ve added a key for. '
         'It goes straight from your phone to the provider. There is no holo server in between.'),
+    PolicyLine('Everything holo sends travels over encrypted HTTPS connections.'),
     PolicyLine.bullet(
       ': goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on '
       'Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, '
@@ -164,8 +166,15 @@ const privacyPolicySections = <PolicySection>[
   PolicySection('Changes to this policy', [
     PolicyLine('If this policy changes, the new version comes with an app update and the date at the top changes.'),
   ]),
+  PolicySection('Reporting an AI reply', [
+    PolicyLine('If an AI reply or summary is offensive or harmful, you can report it. holo opens your own email '
+        'app with a draft to hello@useholo.app holding the reason you picked, your note, the model, the reported '
+        'text and your holo and Android versions. A report is sent only if you choose to send that email; holo '
+        'sends nothing itself.'),
+  ]),
   PolicySection('Contact', [
-    PolicyLine('Questions about this policy or your data? Email hello@useholo.dev.'),
+    PolicyLine('holo is made by Alex.'),
+    PolicyLine('Questions about this policy or your data? Email hello@useholo.app.'),
   ]),
 ];
 

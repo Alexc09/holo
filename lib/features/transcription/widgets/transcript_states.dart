@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/unfinished_audio.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
@@ -231,7 +232,9 @@ class TranscriptionFailedCard extends StatelessWidget {
       danger: true,
       icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
       title: 'Transcription didn’t finish',
-      body: '$reason${at != null ? ' · ${formatDay(at!)}' : ''}. Your recording is safe.',
+      // Not for audio holo never finished: that recording isn't safe.
+      body: '$reason${at != null ? ' · ${formatDay(at!)}' : ''}.'
+          '${reason == unfinishedAudioMessage ? '' : ' Your recording is safe.'}',
       action: Wrap(
         spacing: HoloSpace.s2,
         runSpacing: HoloSpace.s2,

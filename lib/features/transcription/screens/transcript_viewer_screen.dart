@@ -37,6 +37,7 @@ import '../../chat/view_models/chat_view_model.dart';
 import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/citation_layout.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../../core/services/device_storage.dart';
 import '../../home/services/recording_rename.dart';
 import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../../settings/providers/custom_models_provider.dart';
@@ -720,6 +721,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         } catch (_) {}
         await db.deleteRecording(r.id);
         ref.invalidate(recordingsProvider);
+        ref.invalidate(storageStatsProvider);
+        ref.invalidate(deviceStorageProvider);
         if (mounted && context.mounted) context.pop();
         toasts.show('Deleted “${r.title}”', kind: ToastKind.delete);
       },

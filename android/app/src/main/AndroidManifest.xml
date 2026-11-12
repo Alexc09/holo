@@ -8,11 +8,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- requestLegacyExternalStorage: Android 10 only (11+ ignores it at targetSdk 30+). Lets the
+         recordings folder and backup "Save to phone" write to a picked shared folder once storage
+         access is granted (StorageAccess asks for it on Android 10 and older). -->
     <application
         android:label="holo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -43,7 +47,8 @@
             android:foregroundServiceType="microphone|dataSync"
             android:stopWithTask="false"
             android:exported="false" />
-        <receiver android:name=".RecordWidgetProvider" android:exported="true">
+        <receiver android:name=".RecordWidgetProvider" android:exported="true"
+            android:label="@string/widget_record_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="com.holo.assistant.WIDGET_REFRESH"/>
@@ -52,7 +57,8 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/record_widget_info"/>
         </receiver>
-        <receiver android:name=".RecentRecordingsWidgetProvider" android:exported="true">
+        <receiver android:name=".RecentRecordingsWidgetProvider" android:exported="true"
+            android:label="@string/widget_recent_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="com.holo.assistant.WIDGET_REFRESH"/>
