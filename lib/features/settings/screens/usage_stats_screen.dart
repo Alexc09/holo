@@ -267,11 +267,13 @@ class _UsagePanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final d = dashboard;
     // Transcription models too, so a Muse row reads "Muse Voice Transcribe",
-    // and Claude fallback models, so a rescued request reads "Claude Opus 4.8".
+    // Claude fallback models, so a rescued request reads "Claude Opus 4.8",
+    // and retired built-ins, so an older row reads "Claude Fable 5.1".
     final models = [
       ...ref.watch(allModelsProvider),
       ...AppConstants.transcriptionModels,
       ...AppConstants.anthropicFallbackModels,
+      ...AppConstants.retiredModels,
     ];
     final rows = breakdown == _Breakdown.provider
         ? [for (final p in ApiProvider.values) (label: p.longLabel, value: d.byProvider[p.id] ?? 0)]
@@ -480,7 +482,10 @@ class ActivityRow extends StatelessWidget {
                       ),
                     )
                   else if (activity.recordingDeleted)
-                    Text('Deleted recording', style: small),
+                    Text('Deleted recording', style: small)
+                  // "Ask across recordings": no one recording.
+                  else if (recId == null && log.operationType == 'chat')
+                    Text('Across recordings', style: small),
                   Text('${holoWhen(log.createdAt)} · ${providerLabel(log.provider)}', style: small),
                   if (stacked) amount,
                 ],

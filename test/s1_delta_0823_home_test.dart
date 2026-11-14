@@ -156,6 +156,7 @@ void main() {
           onOpenRecording: (_) {},
           onOpenLine: (_, _, _) {},
           onAsk: (_, _) {},
+          onAskAcross: (_, _) {},
         ),
         theme: theme,
         overrides: [databaseProvider.overrideWithValue(db)],

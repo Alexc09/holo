@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/summary_language.dart';
 import '../../chat/services/chat_service.dart';
 import '../../chat/view_models/chat_view_model.dart';
 import '../../home/providers/recordings_provider.dart';
@@ -79,11 +80,11 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
     final db = _ref.read(databaseProvider);
     final recordings = await db.select(db.recordings).get();
-    final withTranscripts = <({String id, String text, String? summary})>[];
+    final withTranscripts = <({String id, String transcriptId, String text, String? summary})>[];
     for (final r in recordings) {
       final transcript = await db.getTranscriptForRecording(r.id);
       if (transcript != null && transcript.fullText.isNotEmpty) {
-        withTranscripts.add((id: r.id, text: transcript.fullText, summary: transcript.summary));
+        withTranscripts.add((id: r.id, transcriptId: transcript.id, text: transcript.fullText, summary: transcript.summary));
       }
     }
 
@@ -139,8 +140,12 @@ class RetagNotifier extends StateNotifier<RetagState> {
             customPrompt: settings.effectiveTagPrompt,
             allowAiSuggestedTags: allowAiSuggested,
             summary: rec.summary,
+            withGist: true,
+            gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
           );
           await TagService.applyAutoTags(db, rec.id, result.tags);
+          // Same call, so the gist "Ask across recordings" indexes is free.
+          if (result.gist != null) await db.saveGist(rec.transcriptId, result.gist);
           final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
           await db.insertUsageLog(UsageLogsCompanion(
             operationType: const Value('tagging'),

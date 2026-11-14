@@ -15,6 +15,7 @@ import '../../../core/services/key_health.dart';
 import '../../../core/services/notification_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/summary_language.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/number_slider.dart';
@@ -166,6 +167,20 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             children: [
               picker('Summaries', s.defaultSummaryModel, (m) => n.saveModel(PrefKeys.defaultSummaryModel, m.id)),
               const SizedBox(height: HoloSpace.s5),
+              const FieldLabel('Summary language'),
+              RichSelect<String>(
+                key: const ValueKey('summary-language'),
+                title: 'Summary language',
+                semanticLabel: 'Summary language',
+                value: summaryLanguageForPrompt(s.summaryLanguage) == null ? '' : s.summaryLanguage,
+                items: summaryLanguageItems(),
+                onChanged: (l) {
+                  if (l == s.summaryLanguage) return;
+                  n.setSummaryLanguage(l);
+                  showHoloToast(context, 'Summary language saved', kind: ToastKind.success, sub: summaryLanguageLabel(l));
+                },
+              ),
+              const SizedBox(height: HoloSpace.s5),
               picker('Chat', s.defaultChatModel, (m) => n.saveModel(PrefKeys.defaultChatModel, m.id)),
               const SizedBox(height: HoloSpace.s5),
               picker('Tagging', s.defaultTagModel, (m) => n.saveTagModel(m.id)),
@@ -213,6 +228,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                   value: s.maxConcurrentChunks.clamp(1, 15),
                   min: 1,
                   max: 15,
+                  powerUp: true, // easter egg at 15 (not in Help)
                   onChanged: (v) => n.setMaxConcurrentChunks(v),
                 ),
               ],
@@ -227,6 +243,38 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
 /// Under a model picker whose pick has no key: "No Anthropic key yet" and
 /// [Add key], which opens that provider's key tray. Nothing once a key is
 /// saved (or while settings load).
+/// The Summary language menu: "Same as the recording", then each language,
+/// with its flag in the 36 dp leading slot the model creatures use.
+List<RichSelectItem<String>> summaryLanguageItems() => [
+  RichSelectItem(
+    value: '',
+    label: kSameAsRecording,
+    sub: 'Summaries and gists follow each recording',
+    leading: (_, _) => const _LanguageFlag(''),
+  ),
+  for (final l in kSummaryLanguages) RichSelectItem(value: l, label: l, leading: (_, _) => _LanguageFlag(l)),
+];
+
+/// A flag emoji, not scaled with the text size (like the creatures), and
+/// silent for screen readers: the row reads the language name.
+class _LanguageFlag extends StatelessWidget {
+  const _LanguageFlag(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      kSummaryLanguageFlags[value] ?? '',
+      textScaler: TextScaler.noScaling,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+      style: const TextStyle(fontSize: 26, height: 1),
+    ),
+  );
+}
+
 class ModelKeyNote extends ConsumerWidget {
   const ModelKeyNote({super.key, required this.provider});
   final ApiProvider provider;

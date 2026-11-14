@@ -8,6 +8,7 @@
 // Every sentence must stay true to the code. Re-check it when providers,
 // storage, permissions or backups change, and keep it in step with
 // onboarding's data_use_copy.dart.
+import '../../core/services/ai_report.dart' show aiReportEmail;
 
 /// A paragraph or a bullet, with an optional bold [lead] run before [text]
 /// (the text carries its own leading space or colon).
@@ -27,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 12 November 2026';
+const privacyPolicyUpdated = 'Last updated: 13 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -94,6 +95,14 @@ const privacyPolicySections = <PolicySection>[
       'Bedrock. Custom models you add run on AWS Bedrock or OpenRouter. Your question, your prompt and your list '
       'of allowed tags go with it.',
       lead: 'Transcript text, for summaries, chat, tags and speaker matching',
+    ),
+    PolicyLine.bullet(
+      ': the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the '
+      'scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks '
+      '(up to 5; all of them when the scope is small). The one-line gists are written during the tagging or '
+      'summarizing requests that already read each transcript, so nothing extra is sent for them; only if you '
+      'tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.',
+      lead: 'Asking across recordings',
     ),
     PolicyLine.bullet(
       ': auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the '
@@ -168,7 +177,7 @@ const privacyPolicySections = <PolicySection>[
   ]),
   PolicySection('Reporting an AI reply', [
     PolicyLine('If an AI reply or summary is offensive or harmful, you can report it. holo opens your own email '
-        'app with a draft to hello@useholo.app holding the reason you picked, your note, the model, the reported '
+        'app with a draft to $aiReportEmail holding the reason you picked, your note, the model, the reported '
         'text and your holo and Android versions. A report is sent only if you choose to send that email; holo '
         'sends nothing itself.'),
   ]),

@@ -26,11 +26,11 @@ enum ModelCreature {
   // First match wins, matched case-insensitively against "<id> <display name>".
   static final List<(RegExp, ModelCreature)> _rules = [
     (RegExp(r'transcri|whisper|\basr\b|speech|voice|audio'), ModelCreature.parrot),
-    (RegExp(r'deepseek|\br1\b'), ModelCreature.owl),
+    (RegExp(r'deepseek|\br1\b|\bcarbon\b'), ModelCreature.owl),
     (RegExp(r'flash-lite|flash lite'), ModelCreature.hummingbird),
     (RegExp(r'fable|astra'), ModelCreature.dragon),
     (RegExp(r'opus|\bsol\b|\bpro\b|\blarge\b|argon'), ModelCreature.wolf),
-    (RegExp(r'sonnet|terra|\bflash\b|maverick'), ModelCreature.fox),
+    (RegExp(r'sonnet|terra|\bflash\b|maverick|hydrogen|\bember\b'), ModelCreature.fox),
     (RegExp(r'haiku|luna|\bmini\b|\bsmall\b|\bnano\b|\blite\b'), ModelCreature.hummingbird),
   ];
 
@@ -132,7 +132,7 @@ class AppConstants {
     ),
     AIModel(
       id: anthropicFable,
-      displayName: 'Claude Fable 5.1',
+      displayName: 'Claude Fable 5.2',
       provider: 'anthropic',
       strength: 'Deepest reasoning · most careful',
       creature: ModelCreature.dragon,
@@ -159,17 +159,31 @@ class AppConstants {
       creature: ModelCreature.hummingbird,
     ),
     AIModel(
+      id: geminiCarbon,
+      displayName: 'Gemini 4 Carbon',
+      provider: 'gemini',
+      strength: 'Strongest Gemini · deep reasoning',
+      creature: ModelCreature.owl,
+    ),
+    AIModel(
       id: geminiPro,
       displayName: 'Gemini 4 Argon',
       provider: 'gemini',
-      strength: 'Strongest Gemini · long meetings',
+      strength: 'Best for long meetings',
       creature: ModelCreature.wolf,
+    ),
+    AIModel(
+      id: geminiHydrogen,
+      displayName: 'Gemini 4 Hydrogen',
+      provider: 'gemini',
+      strength: 'Balanced · everyday summaries',
+      creature: ModelCreature.fox,
     ),
     AIModel(
       id: geminiFlash,
       displayName: 'Gemini 3.8 Flash',
       provider: 'gemini',
-      strength: 'Fast and low cost · everyday',
+      strength: 'Fast and low cost',
       creature: ModelCreature.fox,
     ),
     AIModel(
@@ -194,15 +208,15 @@ class AppConstants {
       creature: ModelCreature.owl,
     ),
     AIModel(
-      id: openRouterLlama,
-      displayName: 'Llama 4 Maverick',
+      id: openRouterMuseEmber,
+      displayName: 'Meta Muse Ember',
       provider: 'openrouter',
       strength: 'Balanced · everyday summaries',
       creature: ModelCreature.fox,
     ),
     AIModel(
-      id: 'global.anthropic.claude-fable-5-1',
-      displayName: 'Claude Fable 5.1',
+      id: bedrockFable,
+      displayName: 'Claude Fable 5.2',
       provider: 'bedrock',
       strength: 'Deepest reasoning · most careful',
       creature: ModelCreature.dragon,
@@ -230,29 +244,36 @@ class AppConstants {
     ),
   ];
 
-  // Google Gemini API model ids (REST `models/<id>`), the current stable
-  // generation. Verified 2026-11-07 on aistudio.google.com/docs/models and
-  // /docs/pricing: Gemini 4 Argon is the flagship (the design's "3.1 Pro"
-  // is a preview superseded by it), 3.8 Flash the current Flash, 3.5
-  // Flash-Lite the current Flash-Lite.
+  // Google Gemini API model ids (REST `models/<id>`). Verified 2026-11-07 on
+  // aistudio.google.com/docs/models and /docs/pricing (Gemini 4 Argon, 3.8
+  // Flash, 3.5 Flash-Lite); Gemini 4 Carbon (Google: "our strongest reasoning
+  // model") and 4 Hydrogen (the everyday tier) added 2026-11-13. Argon, 3.8
+  // Flash and Flash-Lite are kept.
+  static const String geminiCarbon = 'gemini-4-carbon';
   static const String geminiPro = 'gemini-4-argon';
+  static const String geminiHydrogen = 'gemini-4-hydrogen';
   static const String geminiFlash = 'gemini-3.8-flash';
   static const String geminiFlashLite = 'gemini-3.5-flash-lite';
 
   // OpenRouter ids are `maker/model`; prices are OpenRouter's. Verified
   // 2026-11-07 against GET openrouter.ai/api/v1/models (the design's
   // "Mistral Large 3" / "DeepSeek V4" / "Llama 5 Maverick" → the latest
-  // listed: Large 4, V4.1 Flash, Llama 4 Maverick).
+  // listed: Large 4, V4.1 Flash, Llama 4 Maverick). 2026-11-13: DeepSeek is
+  // the dated V4.1 Flash snapshot (the undated id now bills $0.30/$1.20) and
+  // Meta Muse Ember replaces Llama 4 Maverick.
   static const String openRouterMistralLarge = 'mistralai/mistral-large-4-0';
-  static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash';
-  static const String openRouterLlama = 'meta-llama/llama-4-maverick';
+  static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash-1017';
+  static const String openRouterMuseEmber = 'meta/muse-ember';
 
   // Anthropic (Claude API direct) ids: bare, no `global.` prefix and no
-  // date suffix. Verified 2026-11-07 against Anthropic's model list.
-  static const String anthropicFable = 'claude-fable-5-1';
+  // date suffix. Verified 2026-11-07 against Anthropic's model list; Fable
+  // 5.2 replaced 5.1 on 2026-11-13.
+  static const String anthropicFable = 'claude-fable-5-2';
   static const String anthropicOpus = 'claude-opus-5-5';
   static const String anthropicSonnet = 'claude-sonnet-5-5';
   static const String anthropicHaiku = 'claude-haiku-5-5';
+
+  static const String bedrockFable = 'global.anthropic.claude-fable-5-2';
 
   /// Models a Claude server-side fallback can answer with. Named (and priced
   /// in `ApiPricing.anthropicPricing`) only so a rescued request's usage row
@@ -261,6 +282,17 @@ class AppConstants {
     AIModel(id: 'claude-opus-5', displayName: 'Claude Opus 5', provider: 'anthropic'),
     AIModel(id: 'claude-opus-4-8', displayName: 'Claude Opus 4.8', provider: 'anthropic'),
     AIModel(id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', provider: 'anthropic'),
+  ];
+
+  /// Built-ins replaced by a newer model ([replacementModelId] moves saved
+  /// defaults off them). Named (and still priced in `ApiPricing`) only so
+  /// older chats, summaries and usage rows read properly; never offered in a
+  /// picker, so not in [availableModels].
+  static const List<AIModel> retiredModels = [
+    AIModel(id: 'claude-fable-5-1', displayName: 'Claude Fable 5.1', provider: 'anthropic'),
+    AIModel(id: 'global.anthropic.claude-fable-5-1', displayName: 'Claude Fable 5.1', provider: 'bedrock'),
+    AIModel(id: 'deepseek/deepseek-v4.1-flash', displayName: 'DeepSeek V4.1 Flash', provider: 'openrouter'),
+    AIModel(id: 'meta-llama/llama-4-maverick', displayName: 'Llama 4 Maverick', provider: 'openrouter'),
   ];
 
   /// OpenAI's cheapest text model: its default for summaries, chat and
@@ -305,6 +337,14 @@ class AppConstants {
   /// [id] is neither built-in nor a custom model — this assumes it is stale.
   static String replacementModelId(String id, String fallback) {
     if (id == 'gpt-5.6-terra') return 'gpt-6.1-terra';
+    // Speech: gpt-transcribe (offered only in 1.1.3 test builds) gave one
+    // block of text with no speakers.
+    if (id == 'gpt-transcribe') return transcriptionModelDiarize;
+    // 2026-11-13 model-list update.
+    if (id == 'claude-fable-5-1') return anthropicFable;
+    if (id.startsWith('global.anthropic.claude-fable-')) return bedrockFable;
+    if (id == 'deepseek/deepseek-v4.1-flash') return openRouterDeepSeek;
+    if (id == 'meta-llama/llama-4-maverick') return openRouterMuseEmber;
     if (id.startsWith('global.anthropic.claude-opus-')) return 'global.anthropic.claude-opus-5-5';
     if (id.startsWith('global.anthropic.claude-sonnet-')) return 'global.anthropic.claude-sonnet-5-5';
     // gpt-5.6-luna, gpt-5-nano, gpt-5.4*, gpt-4o*: stay with OpenAI (their
@@ -318,7 +358,8 @@ class AppConstants {
   // (the default until 1.1.2); the plain variant is the fallback when
   // diarization is off.
   // gpt-4o-transcribe-diarize is deprecated (shutdown 2027-02-26), but its
-  // successor gpt-transcribe has no documented diarization, so it stays.
+  // successor gpt-transcribe returns no speakers, so it stays and
+  // gpt-transcribe isn't offered.
   static const String transcriptionModel = 'gpt-4o-transcribe';
   static const String transcriptionModelDiarize = 'gpt-4o-transcribe-diarize';
   static const String transcriptionModelMuse = 'muse-voice-transcribe-1.0';
@@ -340,14 +381,14 @@ class AppConstants {
       id: transcriptionModelGemini,
       displayName: 'Gemini 3.5 Transcribe',
       provider: 'gemini',
-      strength: 'Low cost · names who spoke',
+      strength: 'Low cost',
       creature: ModelCreature.parrot,
     ),
     AIModel(
       id: transcriptionModelDiarize,
       displayName: 'GPT-4o Transcribe',
       provider: 'openai',
-      strength: 'Most accurate · names who spoke',
+      strength: 'Most accurate',
       creature: ModelCreature.parrot,
       notice: openAiTranscriptionNotice,
     ),

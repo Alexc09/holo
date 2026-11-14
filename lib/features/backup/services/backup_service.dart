@@ -445,6 +445,8 @@ class BackupService {
     // in secure storage like the others and are never exported.
     'voice_provider',
     'text_provider',
+    // Settings › Summary language (1.1.3); '' = same as the recording.
+    'summary_language',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -471,6 +473,7 @@ class BackupService {
         'voice_provider': 'gemini',
         'text_provider': 'gemini',
         'folder_last_used': '{}', // JSON map folder → last-used time, pairs with custom_folders
+        'summary_language': '',
       };
 
   static const _settingsFileVersion = 1;
@@ -968,6 +971,7 @@ class BackupService {
       summaryPreset: Value(data[TranscriptJson.summaryPreset] as String?),
       summaryPrompt: Value(data[TranscriptJson.summaryPrompt] as String?),
       speakerLinks: Value(data[TranscriptJson.speakerLinks] as String?),
+      gist: Value(data[TranscriptJson.gist] as String?),
     ));
 
     // Restore segments

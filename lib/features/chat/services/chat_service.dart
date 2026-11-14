@@ -7,6 +7,7 @@ import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/core/utils/script_hint.dart';
 
 /// One non-streamed answer. [billedModel] is the model to price and log it
 /// under: the requested one, or (Anthropic) the fallback model that answered.
@@ -27,7 +28,9 @@ class CitationParser {
     r'|\(\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\)',
   );
   static final _number = RegExp(r'#?(\d+)');
-  static final _spaceBeforePunct = RegExp(r' +([.,;:!?])');
+  /// A space (or ideographic space) left before punctuation once a marker is
+  /// gone: "3万美元 [#4]。" → "3万美元。", "tight [#1]." → "tight.".
+  static final _spaceBeforePunct = RegExp(r'[ \u3000]+([.,;:!?。，、！？；：）」』])');
   static final _doubleSpace = RegExp(r' {2,}');
 
   /// Handles in order of first mention, de-duplicated, capped at [max].
@@ -82,10 +85,14 @@ class ChatService {
   /// [citations] adds the citing instructions (only when the context carries
   /// handles). An empty context yields a neutral prompt, which is what the
   /// summary and tag services want: they put everything in the message.
+  /// The answer-language rule ([answerLanguageRule] for [question]) is the
+  /// LAST line, after the summary and transcript, so a summary in another
+  /// language (Settings › Summary language) can't pull the answer into it.
   static String systemPrompt(
     String transcriptContext, {
     String? summary,
     bool citations = false,
+    String question = '',
   }) {
     if (transcriptContext.isEmpty) {
       return 'You are a helpful assistant. Follow the user\'s instructions exactly.';
@@ -96,6 +103,7 @@ class ChatService {
       b.write('\n\nSummary:\n${summary.trim()}');
     }
     b.write('\n\nTranscript:\n$transcriptContext');
+    b.write('\n\n${answerLanguageRule(question)}');
     return b.toString();
   }
 
@@ -143,7 +151,7 @@ class ChatService {
     String? summary,
     bool citations = false,
   }) async {
-    final prompt = systemPrompt(transcriptContext, summary: summary, citations: citations);
+    final prompt = systemPrompt(transcriptContext, summary: summary, citations: citations, question: message);
 
     final messages = [
       ...history,
@@ -212,7 +220,9 @@ class ChatService {
 
   /// Streams one answer. [onUsage] gets the token counts once at the end;
   /// [onBilledModel] the model to price them under, when it differs from
-  /// [model] (Anthropic, after a server-side fallback answered).
+  /// [model] (Anthropic, after a server-side fallback answered). [system]
+  /// replaces the whole system prompt (Ask across recordings builds its own);
+  /// [transcriptContext], [summary] and [citations] are then unused.
   Stream<String> sendMessageStream(
     String message,
     String transcriptContext,
@@ -224,10 +234,11 @@ class ChatService {
     String? bedrockRegion,
     String? summary,
     bool citations = false,
+    String? system,
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(String model)? onBilledModel,
   }) {
-    final prompt = systemPrompt(transcriptContext, summary: summary, citations: citations);
+    final prompt = system ?? systemPrompt(transcriptContext, summary: summary, citations: citations, question: message);
 
     final messages = [
       ...history,

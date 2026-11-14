@@ -6,7 +6,7 @@ import 'constants.dart';
 /// ("us.anthropic.claude-sonnet-5-5-v1:0"), or a retired model. Unknown ids
 /// come back without their routing prefix rather than as a raw id.
 String modelDisplayName(List<AIModel> models, String id) {
-  final all = [...models, ...AppConstants.anthropicFallbackModels];
+  final all = [...models, ...AppConstants.anthropicFallbackModels, ...AppConstants.retiredModels];
   for (final m in all) {
     if (m.id == id) return m.displayName;
   }

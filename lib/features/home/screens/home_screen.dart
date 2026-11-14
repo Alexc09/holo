@@ -1265,6 +1265,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
             onOpenRecording: (id) => context.push(HoloRoutes.transcript(id)),
             onOpenLine: (id, seg, q) => context.push(HoloRoutes.transcript(id, segment: seg, query: q)),
             onAsk: (id, q) => context.push(HoloRoutes.chat(id, ask: q)),
+            // The Ask row sends the question at once (with the Ask page's model).
+            onAskAcross: (q, scope) => context.push(HoloRoutes.askAcross(ask: q, scope: scope.encode(), send: true)),
+            onOpenAskHistory: () => context.push(HoloRoutes.askAcross(past: true)),
+            onAskNew: (scope) => context.push(HoloRoutes.askAcross(scope: scope.encode())),
           ),
         ),
       ],

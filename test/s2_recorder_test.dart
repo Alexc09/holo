@@ -349,7 +349,7 @@ void main() {
         seed: const HeadlessRecordingState(
           status: HeadlessRecordingStatus.paused,
           elapsed: Duration(hours: 12, minutes: 34, seconds: 56),
-          title: 'Quarterly planning with Aleksandra Wiśniewska-Kowalczyk and the Northwind Industries leadership team',
+          title: 'Quarterly planning with Alexandra Wiśniewska-Kowalczyk and the Northwind Industries leadership team',
           folder: 'Northwind Industries Holdings — leadership offsite 2026 (Kraków)',
         ),
       );

@@ -42,6 +42,10 @@ class SettingsState {
   final String tagPrompt;
   final bool autoSummary;
 
+  /// Settings › Summary language: a `kSummaryLanguages` label for summaries
+  /// and gists, or '' for "Same as the recording" (see summary_language.dart).
+  final String summaryLanguage;
+
   /// Structured default (D-R1): the Summary tab renders overview / key points /
   /// decisions / action items. The app appends its JSON output contract after
   /// this text at run time (`SummaryPromptBuilder.outputContract`), so the
@@ -123,6 +127,7 @@ class SettingsState {
     this.summaryPrompt = defaultSummaryPrompt,
     this.tagPrompt = defaultTagPrompt,
     this.autoSummary = false,
+    this.summaryLanguage = '',
   });
 
   /// The saved key for [p], '' when none.
@@ -169,6 +174,7 @@ class SettingsState {
     String? summaryPrompt,
     String? tagPrompt,
     bool? autoSummary,
+    String? summaryLanguage,
   }) {
     return SettingsState(
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -193,6 +199,7 @@ class SettingsState {
       summaryPrompt: summaryPrompt ?? this.summaryPrompt,
       tagPrompt: tagPrompt ?? this.tagPrompt,
       autoSummary: autoSummary ?? this.autoSummary,
+      summaryLanguage: summaryLanguage ?? this.summaryLanguage,
     );
   }
 }
@@ -278,10 +285,16 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
 
     final validTranscriptionModelIds =
         AppConstants.transcriptionModels.map((m) => m.id).toSet();
-    String validTranscriptionModel(String? stored) =>
-        stored != null && validTranscriptionModelIds.contains(stored)
-            ? stored
-            : AppConstants.defaultTranscriptionModel;
+    // A removed speech model (gpt-transcribe) moves to its replacement, saved;
+    // any other unknown id reads as the default.
+    Future<String> validTranscriptionModel(String? stored) async {
+      if (stored == null) return AppConstants.defaultTranscriptionModel;
+      if (validTranscriptionModelIds.contains(stored)) return stored;
+      final replacement = AppConstants.replacementModelId(stored, AppConstants.defaultTranscriptionModel);
+      if (!validTranscriptionModelIds.contains(replacement)) return AppConstants.defaultTranscriptionModel;
+      await prefs.setString(_keyDefaultTranscriptionModel, replacement);
+      return replacement;
+    }
 
     // 1.1.2 made Gemini the default for everything (OpenAI's transcription
     // models end in Feb 2027; one Gemini key covers both jobs). Someone who
@@ -305,7 +318,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
         }
       }
     }
-    final transcriptionModel = validTranscriptionModel(prefs.getString(_keyDefaultTranscriptionModel));
+    final transcriptionModel = await validTranscriptionModel(prefs.getString(_keyDefaultTranscriptionModel));
     final chatModel = await validModel(_keyDefaultChatModel, AppConstants.defaultChatModel);
 
     // Ensure prompts are persisted so they appear in exports
@@ -357,6 +370,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       summaryPrompt: prefs.getString(_keySummaryPrompt) ?? SettingsState.defaultSummaryPrompt,
       tagPrompt: prefs.getString(_keyTagPrompt) ?? SettingsState.defaultTagPrompt,
       autoSummary: prefs.getBool(_keyAutoSummary) ?? false,
+      summaryLanguage: prefs.getString(PrefKeys.summaryLanguage) ?? '',
     );
   }
 
@@ -521,6 +535,14 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setBool(_keyAutoSummary, value);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(autoSummary: value));
+  }
+
+  /// '' = "Same as the recording".
+  Future<void> setSummaryLanguage(String language) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(PrefKeys.summaryLanguage, language);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(summaryLanguage: language));
   }
 
   Future<void> toggleAutoSummary() async {

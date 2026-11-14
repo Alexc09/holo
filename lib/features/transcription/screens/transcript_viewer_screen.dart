@@ -997,6 +997,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                         cost: cost,
                         editMode: _modes.edit,
                         tagsKey: _tagsKey,
+                        gist: data?.transcript.gist,
                         onRename: recording == null ? null : (ctx) => _rename(recording, origin: ctx),
                         onCost: (ctx) => showCostTray(context, byOperation: cost, origin: ctx),
                       ),
@@ -1193,11 +1194,16 @@ class _Header extends StatelessWidget {
     required this.cost,
     required this.editMode,
     required this.tagsKey,
+    this.gist,
     required this.onRename,
     required this.onCost,
   });
 
   final Recording? recording;
+
+  /// The one-line gist ("Ask across recordings" reads it first), shown
+  /// read-only under the tags; nothing when there is none.
+  final String? gist;
   final RecordingPlayer? player;
 
   /// The card has scrolled under the top bar and the mini-player stands in
@@ -1292,6 +1298,21 @@ class _Header extends StatelessWidget {
                   // No lines, nothing to tag from: no Suggest tags / Retag.
                   hasTranscript: hasTranscript && segments.isNotEmpty,
                 ),
+                if (gist?.trim().isNotEmpty ?? false) ...[
+                  const SizedBox(height: HoloSpace.s2),
+                  // User content: may be right-to-left; wraps, at most 3 lines.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      gist!.trim(),
+                      key: const ValueKey('recording-gist'),
+                      textDirection: contentDirection(gist!.trim()),
+                      style: t.secondary,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
                 ],
               ),
             ),

@@ -69,16 +69,16 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
 
   static const _duration = Duration(minutes: 47, seconds: 12);
   static const _said = [
-    ('maya', 'Maya', 'Okay, let’s get started.'),
+    ('megan', 'Megan', 'Okay, let’s get started.'),
     ('ben', 'Ben', 'First up, the launch checklist. Most of it is green now.'),
     ('sam', 'Sam', 'Design is done and the copy is nearly there.'),
-    ('maya', 'Maya', 'What’s still open?'),
+    ('megan', 'Megan', 'What’s still open?'),
     ('ben', 'Ben', 'The final screenshots. I can send those by Thursday.'),
     ('sam', 'Sam', 'The press kit draft is in the shared folder, with last year’s for comparison.'),
-    ('maya', 'Maya', 'Great. I’ll review it tonight.'),
+    ('megan', 'Megan', 'Great. I’ll review it tonight.'),
     ('ben', 'Ben', 'QA asked for a full week this time, not three days.'),
     ('sam', 'Sam', 'Then the launch moves to May 12.'),
-    ('maya', 'Maya', 'Agreed. Let’s tell the team today.'),
+    ('megan', 'Megan', 'Agreed. Let’s tell the team today.'),
   ];
   static final _lines = [
     for (var i = 0; i < 40; i++)

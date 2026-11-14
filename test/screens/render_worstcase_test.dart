@@ -48,15 +48,15 @@ const longFolder = 'Product team weekly syncs, roadmap planning and quarterly re
 const fileTitle = 'WhatsApp Audio 2026-11-07 at 09.41.27_7f3a9c1e-0b2d-4e8f-9a1c-3d5e7f9b1a2c.opus';
 
 const wSpeakers = [
-  DemoSpeaker('s1', 'Aleksandra Wiśniewska-Kowalczyk'),
+  DemoSpeaker('s1', 'Alexandra Wiśniewska-Kowalczyk'),
   DemoSpeaker('s2', 'Bartholomew Fitzgerald III'),
   DemoSpeaker('s3', 'Jo'),
   DemoSpeaker('s4', '王小明'),
   DemoSpeaker('s5', 'محمد عبد الرحمن'),
-  DemoSpeaker('s6', 'Hannah Ramaswamy-Venkataraman'),
+  DemoSpeaker('s6', 'Hannah Fitzpatrick-Montgomery'),
   DemoSpeaker('s7', 'Head of Customer Success, APAC (Singapore office)'),
   DemoSpeaker('s8', '😀'),
-  DemoSpeaker('s9', 'Dr. Maximilian von Hohenzollern-Sigmaringen'),
+  DemoSpeaker('s9', 'Dr. Christopher von Hohenzollern-Sigmaringen'),
 ];
 
 const manyTags = [
@@ -124,7 +124,7 @@ DemoRec _w1() => DemoRec(
       chats: [
         DemoChat(
           'Summarize every decision, owner and deadline from this meeting as a numbered list with the exact quotes and timestamps, and flag anything that conflicts with the budget.',
-          '## Decisions\n\n1. **Slip the APAC launch three weeks.** Aleksandra Wiśniewska-Kowalczyk proposed it at 00:00 and nobody objected.\n2. **Freeze hiring** until the board meeting (Dr. Maximilian von Hohenzollern-Sigmaringen, 04:22).\n   - The two open roles stay open.\n   - No offers go out.\n3. Pricing tiers go from three to five.\n\n## Owners\n\n- 王小明: final price list before Monday (01:17).\n- محمد عبد الرحمن: legal sign-off in Dubai, about two weeks (02:00).\n- Hannah Ramaswamy-Venkataraman: a small pilot in India first (02:40).\n- Bartholomew Fitzgerald III: send the deck to $emailTitle; link $urlTitle.\n\n## Budget conflicts\n\nAt the current run rate the 1,234,567.89 SGD budget runs out in the third week of February, before the board meeting. `$germanTitle` was the file name support mentioned.\n\n---\n\n${List.filled(6, 'This paragraph is here to make the answer very long, the way a detailed model answer really is, so the bubble has to scroll well past one screen.').join(' ')}',
+          '## Decisions\n\n1. **Slip the APAC launch three weeks.** Alexandra Wiśniewska-Kowalczyk proposed it at 00:00 and nobody objected.\n2. **Freeze hiring** until the board meeting (Dr. Christopher von Hohenzollern-Sigmaringen, 04:22).\n   - The two open roles stay open.\n   - No offers go out.\n3. Pricing tiers go from three to five.\n\n## Owners\n\n- 王小明: final price list before Monday (01:17).\n- محمد عبد الرحمن: legal sign-off in Dubai, about two weeks (02:00).\n- Hannah Fitzpatrick-Montgomery: a small pilot in India first (02:40).\n- Bartholomew Fitzgerald III: send the deck to $emailTitle; link $urlTitle.\n\n## Budget conflicts\n\nAt the current run rate the 1,234,567.89 SGD budget runs out in the third week of February, before the board meeting. `$germanTitle` was the file name support mentioned.\n\n---\n\n${List.filled(6, 'This paragraph is here to make the answer very long, the way a detailed model answer really is, so the bubble has to scroll well past one screen.').join(' ')}',
           [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
           'Claude Sonnet 5.5',
           1.87,

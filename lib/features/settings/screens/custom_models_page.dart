@@ -125,11 +125,11 @@ class CustomModelsPage extends ConsumerWidget {
     return SettingsSubPageScaffold(
       page: SettingsPage.custom,
       children: [
-        // The panel sits right under the text.
+        // 16 dp above the panel, as on API keys.
         const SheetSub(
           'Add any Bedrock or OpenRouter model by its ID. holo uses the prices to estimate and track costs.\n'
           'Custom models can be used for summaries, chat and tags, not for transcription.',
-          bottom: 0,
+          bottom: HoloSpace.s4,
         ),
         SettingsPanel(
           bottom: HoloSpace.s4,

@@ -316,8 +316,12 @@ class _StatusLine extends StatelessWidget {
     return hasKey ? 'Not transcribed' : 'Add a key to transcribe';
   }
 
+  /// The row's text: the gist when there is one (1.1.3, the line "Ask
+  /// across recordings" reads first), else the summary's first line.
   static String? _overview(Transcript? t) {
     if (t == null) return null;
+    final gist = t.gist?.trim() ?? '';
+    if (gist.isNotEmpty) return gist;
     final s = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
     if (s == null || s.isEmpty) return null;
     final line = s.firstLine.trim();

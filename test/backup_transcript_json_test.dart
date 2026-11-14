@@ -87,6 +87,7 @@ void main() {
       summaryPreset: const Value('brief'),
       summaryPrompt: const Value('Summarize {{transcript}}'),
       speakerLinks: const Value('{"links":[["s0","s2"]]}'),
+      gist: const Value('Team sync about the Q4 budget.'),
     ));
     await db.insertSegments([
       TranscriptSegmentsCompanion.insert(transcriptId: 't', speakerId: 's0', speakerLabel: 'Emma', startMs: 0, endMs: 1000, segmentText: 'Hello', orderIndex: 0),
@@ -129,6 +130,7 @@ void main() {
     expect(map['summaryPreset'], 'brief');
     expect(map['summaryPrompt'], 'Summarize {{transcript}}');
     expect(map['speakerLinks'], '{"links":[["s0","s2"]]}');
+    expect(map['gist'], 'Team sync about the Q4 budget.');
     expect(map['tagDetails'], [
       {'tag': 'meeting', 'auto': true},
       {'tag': 'mine', 'auto': false},
@@ -157,6 +159,7 @@ void main() {
       expect(t2.summaryPreset, 'brief');
       expect(t2.summaryPrompt, 'Summarize {{transcript}}');
       expect(t2.speakerLinks, '{"links":[["s0","s2"]]}');
+      expect(t2.gist, 'Team sync about the Q4 budget.');
       expect((await db2.getSegments(t2.id)).map((s) => s.segmentText), ['Hello', 'world']);
 
       final tags2 = await db2.getTagsForRecording('b');

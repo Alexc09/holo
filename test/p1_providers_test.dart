@@ -1160,7 +1160,7 @@ void main() {
       expect(ChatService.providerOf('gpt-6-luna'), ApiProvider.openai);
       expect(ChatService.providerOf(AppConstants.geminiPro), ApiProvider.gemini);
       expect(ChatService.providerOf(AppConstants.transcriptionModelGemini), ApiProvider.gemini);
-      expect(ChatService.providerOf(AppConstants.openRouterLlama), ApiProvider.openrouter);
+      expect(ChatService.providerOf(AppConstants.openRouterMuseEmber), ApiProvider.openrouter);
       expect(ChatService.providerOf('global.anthropic.claude-haiku-5-5'), ApiProvider.bedrock);
       // 1.1.2 QA: an id holo doesn't know is never routed, not even an
       // `anthropic.` one (it went to Bedrock; unknown ids went to OpenAI).
@@ -1288,7 +1288,7 @@ void main() {
       final lines = richSelectPriceLines(gemini.displayName, modelPrice(gemini))!;
       expect(lines.head, 'Gemini 3.8 Flash · Gemini');
       expect(lines.note, '');
-      final or = AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterLlama);
+      final or = AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMuseEmber);
       final orLines = richSelectPriceLines(or.displayName, modelPrice(or))!;
       expect(orLines.head, endsWith(' · OpenRouter'));
       expect(orLines.note, 'Price set by OpenRouter');
@@ -1312,6 +1312,10 @@ void main() {
       expect(ModelCreature.forName('mistralai/mistral-large-4-0 Mistral Large 4'), ModelCreature.wolf);
       expect(ModelCreature.forName('deepseek/deepseek-v4.1-flash DeepSeek V4.1 Flash'), ModelCreature.owl);
       expect(ModelCreature.forName('meta-llama/llama-4-maverick Llama 4 Maverick'), ModelCreature.fox);
+      expect(ModelCreature.forName('gemini-4-carbon Gemini 4 Carbon'), ModelCreature.owl);
+      expect(ModelCreature.forName('gemini-4-hydrogen Gemini 4 Hydrogen'), ModelCreature.fox);
+      expect(ModelCreature.forName('meta/muse-ember Meta Muse Ember'), ModelCreature.fox);
+      expect(ModelCreature.forName('december-model December'), ModelCreature.blob);
       expect(ModelCreature.forName('qwen/qwen3-235b Qwen'), ModelCreature.blob);
       for (final m in AppConstants.availableModels) {
         expect(ModelCreature.forModel(m), ModelCreature.forName('${m.id} ${m.displayName}'),

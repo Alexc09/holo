@@ -48,6 +48,7 @@ void main() {
           onOpenRecording: (_) {},
           onOpenLine: (_, _, _) {},
           onAsk: (_, _) {},
+          onAskAcross: (_, _) {},
         ),
         overrides: [databaseProvider.overrideWithValue(db)],
       );

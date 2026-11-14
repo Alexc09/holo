@@ -61,6 +61,7 @@ class AiAnswer extends StatelessWidget {
     this.streaming = false,
     this.speakerColors = const {},
     this.onReport,
+    this.note,
   });
 
   final String text;
@@ -77,6 +78,10 @@ class AiAnswer extends StatelessWidget {
   /// Report this answer ("Report this AI reply"). Shown under a finished,
   /// non-empty answer when given.
   final ValueChanged<BuildContext>? onReport;
+
+  /// A caption under a finished answer, above its sources (Ask across
+  /// recordings: "Looked in 3 of 48 recordings").
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +117,10 @@ class AiAnswer extends StatelessWidget {
                 Text('Stopped', style: t.secondary.copyWith(color: holo.textSubtle, fontStyle: FontStyle.italic, height: 1.6))
               else
                 _CitedText(text: text, sources: sources, onCite: onCite),
+              if (!streaming && !empty && note != null) ...[
+                const SizedBox(height: HoloSpace.s2),
+                Text.rich(HoloType.tabularDigits(note!, t.caption)),
+              ],
               if (!streaming && sources.isNotEmpty) ...[
                 const SizedBox(height: HoloSpace.s3),
                 SourcesList(sources: sources, onCite: onCite, speakerColors: speakerColors),
@@ -263,8 +272,10 @@ class CitationMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     return HoloPressable(
-      onTap: onTap,
-      semanticLabel: 'Source ${source.number}: ${source.time}, ${source.speaker}. Open in the transcript',
+      onTap: source.deleted ? null : onTap,
+      semanticLabel: source.deleted
+          ? 'Source ${source.number}: recording deleted'
+          : 'Source ${source.number}: ${source.time}, ${source.speaker}. Open in the transcript',
       focusRadius: 12,
       child: SizedBox(
         height: 24,
@@ -328,7 +339,9 @@ class SourcesList extends StatelessWidget {
               source: s,
               onTap: () => onCite(s),
               // Next colour in the order rule for a speaker the map doesn't know (F1).
-              color: speakerColors[s.speakerId] ?? context.holo.speakerColorAt(speakerColors.length),
+              color: s.deleted
+                  ? context.holo.line
+                  : speakerColors[s.colorKey] ?? context.holo.speakerColorAt(speakerColors.length),
             ),
           ),
       ],
@@ -347,9 +360,16 @@ class _SourceCard extends StatelessWidget {
     final holo = context.holo;
     final t = holo.textStyles;
     final color = this.color;
+    final title = source.recordingTitle == null ? null : (source.recordingTitle!.trim().isEmpty ? 'Untitled' : source.recordingTitle!);
+    // Across recordings: "Weekly sync · 3:59 · Ben"; a deleted one says so.
+    final head = source.deleted
+        ? 'Recording deleted'
+        : [?title, source.time, source.speaker].join(' · ');
     return HoloPressable(
-      onTap: onTap,
-      semanticLabel: 'Source ${source.number}: ${source.time}, ${source.speaker}: ${source.text}. Open in the transcript',
+      onTap: source.deleted ? null : onTap,
+      semanticLabel: source.deleted
+          ? 'Source ${source.number}: recording deleted'
+          : 'Source ${source.number}: ${title == null ? '' : '$title, '}${source.time}, ${source.speaker}: ${source.text}. Open in the transcript',
       scale: HoloMotionFixes.rowPressScale,
       focusRadius: HoloRadius.control,
       child: ClipRRect(
@@ -383,11 +403,14 @@ class _SourceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text.rich(
-                      HoloType.tabularDigits('${source.time} · ${source.speaker}', t.caption.copyWith(color: holo.textMuted, fontWeight: FontWeight.w600)),
-                      maxLines: 1,
+                      HoloType.tabularDigits(head, t.caption.copyWith(color: holo.textMuted, fontWeight: FontWeight.w600)),
+                      // 2 lines: at large text the time and speaker wrap
+                      // under a long title instead of being cut off.
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    Text('“${source.text.trim()}”', style: t.secondary.copyWith(color: holo.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    if (!source.deleted)
+                      Text('“${source.text.trim()}”', style: t.secondary.copyWith(color: holo.text), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),

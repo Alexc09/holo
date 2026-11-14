@@ -96,7 +96,7 @@ void main() {
       expect(byId('gpt-6.1-sol').tier, 3);
       expect(byId('gpt-6.1-terra').tier, 2);
       expect(byId('gpt-6-luna').tier, 1);
-      expect(byId('global.anthropic.claude-fable-5-1').creature, ModelCreature.dragon);
+      expect(byId('global.anthropic.claude-fable-5-2').creature, ModelCreature.dragon);
       expect(byId('global.anthropic.claude-opus-5-5').creature, ModelCreature.wolf);
       expect(byId('global.anthropic.claude-sonnet-5-5').creature, ModelCreature.fox);
       expect(byId('global.anthropic.claude-haiku-5-5').creature, ModelCreature.hummingbird);

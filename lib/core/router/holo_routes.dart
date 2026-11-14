@@ -129,6 +129,22 @@ abstract final class HoloRoutes {
   static String chat(String recordingId, {String? ask}) =>
       transcript(recordingId, tab: RecordingTab.chat, ask: ask);
 
+  /// "Ask across recordings": `/ask?q=&scope=&send=1&view=past`. [ask] goes
+  /// into the composer as a new question, or with [send] is sent at once
+  /// (search's "Ask holo: …" row); [scope] is a `LibraryScope.encode()`;
+  /// [past] opens on Past questions.
+  static String askAcross({String? ask, String? scope, bool send = false, bool past = false}) {
+    final qp = <String, String>{
+      if (ask != null && ask.isNotEmpty) 'q': ask,
+      if (scope != null && scope.isNotEmpty) 'scope': scope,
+      if (send && ask != null && ask.isNotEmpty) 'send': '1',
+      if (past) 'view': 'past',
+    };
+    return Uri(path: askAcrossPath, queryParameters: qp.isEmpty ? null : qp).toString();
+  }
+
+  static const askAcrossPath = '/ask';
+
   static String settingsPage(SettingsPage page) => '/settings/${page.name}';
 
   /// Onboarding started again from Settings › Show onboarding again.

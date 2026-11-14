@@ -121,7 +121,7 @@ void main() {
 
     test('built-in and custom models route to their provider; an unknown id routes nowhere', () {
       expect(ChatService.providerOf(AppConstants.defaultChatModel), ApiProvider.gemini);
-      expect(ChatService.providerOf(AppConstants.openRouterLlama), ApiProvider.openrouter);
+      expect(ChatService.providerOf(AppConstants.openRouterMuseEmber), ApiProvider.openrouter);
       expect(ChatService.providerOf(_nova.id), ApiProvider.bedrock);
       expect(ChatService.providerOf('qa/does-not-exist-123'), isNull);
       expect(ApiPricing.knownProvider('qa/does-not-exist-123'), isNull);
@@ -180,12 +180,12 @@ void main() {
       await open();
       expect(state().selectedModel.id, AppConstants.defaultChatModel);
       final settings = container.read(settingsProvider.notifier);
-      await settings.saveModel(PrefKeys.defaultChatModel, AppConstants.openRouterLlama);
+      await settings.saveModel(PrefKeys.defaultChatModel, AppConstants.openRouterMuseEmber);
       await settle();
-      expect(state().selectedModel.id, AppConstants.openRouterLlama, reason: 'no force-stop needed');
+      expect(state().selectedModel.id, AppConstants.openRouterMuseEmber, reason: 'no force-stop needed');
 
       final vm = container.read(chatViewModelProvider(_rid).notifier);
-      final picked = AppConstants.availableModels.firstWhere((m) => m.id != AppConstants.openRouterLlama && m.id != AppConstants.defaultChatModel);
+      final picked = AppConstants.availableModels.firstWhere((m) => m.id != AppConstants.openRouterMuseEmber && m.id != AppConstants.defaultChatModel);
       vm.selectModel(picked);
       await settings.saveModel(PrefKeys.defaultChatModel, AppConstants.defaultChatModel);
       await settle();
@@ -195,7 +195,7 @@ void main() {
     test('a known model still sends to its own provider', () async {
       await setUpWith();
       final vm = await open();
-      vm.selectModel(model(AppConstants.openRouterLlama));
+      vm.selectModel(model(AppConstants.openRouterMuseEmber));
       http.handler = (_) => FakeReply.sse(const ['Forty.'], promptTokens: 10, completionTokens: 2);
       await vm.sendMessage('q');
       expect(http.requests.single.uri.host, 'openrouter.ai');

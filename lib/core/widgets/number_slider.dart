@@ -1,11 +1,14 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import '../theme/holo_tokens.dart' show HoloPalette;
 
 /// Number slider, style A "track" (D-S1: A only, no ruler, no
 /// style toggle).
@@ -35,6 +38,7 @@ class NumberSlider extends StatefulWidget {
     this.unit,
     this.showRange = true,
     this.focusNode,
+    this.powerUp = false,
   }) : assert(max > min && step > 0);
 
   final int value;
@@ -54,6 +58,15 @@ class NumberSlider extends StatefulWidget {
   /// The "1–15" range hint on the right of the label row.
   final bool showRange;
   final FocusNode? focusNode;
+
+  /// Easter egg (Parallel chunks only; deliberately not in Help): when the
+  /// user moves it from below [max] up to [max] (drag, tap, key), the track
+  /// flashes, sparks burst from the thumb, a light haptic fires, and the fill
+  /// stays a blue → violet → purple gradient with a few twinkling sparkles
+  /// while it is at [max]. Opening at [max] (or an outside change to it) shows
+  /// the normal bar; below [max] it fades back; nothing is stored, so leaving
+  /// the screen resets it. Off by default, so other sliders are unchanged.
+  final bool powerUp;
 
   @override
   State<NumberSlider> createState() => _NumberSliderState();
@@ -79,6 +92,10 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
   bool _focused = false;
   int _rollDir = 1;
   Duration _lastHaptic = Duration.zero;
+  int _burst = 0; // bumped each time the user takes a powerUp slider to max
+  // powerUp look on: only after the user took it to max during this visit
+  // (opening at max shows the normal bar); off again below max. Not stored.
+  bool _lit = false;
 
   @override
   void initState() {
@@ -107,6 +124,7 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
     if (!_dragging && (v != _value || old.min != widget.min || old.max != widget.max)) {
       _value = v;
       _committed = v;
+      if (v != widget.max) _lit = false;
       _pos.to(_frac(v), jump: context.reduceMotion);
     }
   }
@@ -121,13 +139,22 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
 
   void _show(int v) {
     if (v == _value) return;
+    final poweredUp = widget.powerUp && v == widget.max;
     setState(() {
       _rollDir = v > _value ? 1 : -1;
       _value = v;
+      if (v != widget.max) _lit = false;
+      if (poweredUp) {
+        _lit = true;
+        _burst++;
+      }
     });
-    // One selection tick per step, throttled (32 ms).
+    // One selection tick per step, throttled (32 ms); a light impact on power-up.
     final now = Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
-    if (now - _lastHaptic > const Duration(milliseconds: 32)) {
+    if (poweredUp) {
+      _lastHaptic = now;
+      HoloHaptics.light();
+    } else if (now - _lastHaptic > const Duration(milliseconds: 32)) {
       _lastHaptic = now;
       HoloHaptics.selection();
     }
@@ -264,6 +291,21 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
 
     final track = LayoutBuilder(builder: (context, c) {
       _width = c.maxWidth;
+      Widget paint(_PowerFx? fx) => AnimatedBuilder(
+            animation: Listenable.merge([_pos.animation, _drag]),
+            builder: (context, _) => _TrackPaint(
+              frac: _pos.value,
+              span: _span,
+              steps: _range ~/ widget.step,
+              dragT: _dragCurve.value,
+              fx: fx,
+              bubble: _Bubble(
+                value: _value,
+                unit: widget.unit,
+                direction: _rollDir,
+              ),
+            ),
+          );
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
@@ -276,20 +318,9 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
         child: SizedBox(
           // 42 dp of room for the bubble above the 28 dp track.
           height: 42 + 28,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_pos.animation, _drag]),
-            builder: (context, _) => _TrackPaint(
-              frac: _pos.value,
-              span: _span,
-              steps: _range ~/ widget.step,
-              dragT: _dragCurve.value,
-              bubble: _Bubble(
-                value: _value,
-                unit: widget.unit,
-                direction: _rollDir,
-              ),
-            ),
-          ),
+          child: widget.powerUp
+              ? _PowerUp(lit: _lit, burst: _burst, builder: paint)
+              : paint(null),
         ),
       );
     });
@@ -349,6 +380,7 @@ class _TrackPaint extends StatelessWidget {
     required this.steps,
     required this.dragT,
     required this.bubble,
+    this.fx,
   });
 
   final double frac;
@@ -357,11 +389,15 @@ class _TrackPaint extends StatelessWidget {
   final double dragT;
   final Widget bubble;
 
+  /// The power-up layers (NumberSlider.powerUp), or null.
+  final _PowerFx? fx;
+
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
     final px = frac.clamp(-0.04, 1.04) * span;
     final dots = steps <= 24 ? steps : 0;
+    final power = fx == null ? null : _powerColors(h.palette);
     const black = Color(0xFF000000);
     return Stack(
       clipBehavior: Clip.none,
@@ -409,11 +445,25 @@ class _TrackPaint extends StatelessWidget {
               minWidth: span + 28,
               child: DecoratedBox(
                 decoration: BoxDecoration(gradient: h.accentGradient),
-                child: _Dots(count: dots, color: h.onGradient.withValues(alpha: 0.6)),
+                child: fx == null
+                    ? _Dots(count: dots, color: h.onGradient.withValues(alpha: 0.6))
+                    : CustomPaint(
+                        foregroundPainter: _PowerFillPainter(fx!, colors: power!),
+                        child: _Dots(count: dots, color: h.onGradient.withValues(alpha: 0.6)),
+                      ),
               ),
             ),
           ),
         ),
+        // Power-up burst: halo and sparks around the thumb (unclipped).
+        if (fx != null)
+          Positioned(
+            left: 14 + px - 48,
+            bottom: 14 - 48,
+            width: 96,
+            height: 96,
+            child: IgnorePointer(child: CustomPaint(painter: _PowerBurstPainter(fx!, colors: power!))),
+          ),
         // Thumb.
         Positioned(
           left: 2 + px,
@@ -557,4 +607,258 @@ class _Bubble extends StatelessWidget {
       child: content,
     );
   }
+}
+
+/// The power-up animations, shared by the fill and burst painters.
+class _PowerFx {
+  _PowerFx({required this.on, required this.burst, required this.time})
+      : repaint = Listenable.merge([on, burst, time]);
+
+  /// 0 = normal track, 1 = gradient and sparkles (fades in 240 ms, out 180 ms).
+  final Animation<double> on;
+
+  /// 0 → 1 once per power-up (560 ms); 0 or 1 means no burst on screen.
+  final Animation<double> burst;
+
+  /// 0 → 1 over [_PowerUpState._period], repeating while lit.
+  final Animation<double> time;
+  final Listenable repaint;
+}
+
+/// Owns the power-up controllers (NumberSlider.powerUp). One repeating
+/// controller drives the sparkles, only while [lit] with motion allowed; it
+/// pauses with TickerMode (covered routes) and goes away with the slider when a
+/// lazy list (the settings ListView) scrolls it out of its cache extent. No
+/// VisibilityDetector: Parallel chunks defaults to 15, so it would sit on every
+/// Models & defaults page and leave its 500 ms timer pending in widget tests.
+/// Painters repaint off the controllers, so nothing rebuilds per frame.
+class _PowerUp extends StatefulWidget {
+  const _PowerUp({required this.lit, required this.burst, required this.builder});
+
+  /// At max after the user took it there this visit: gradient and sparkles.
+  final bool lit;
+
+  /// Changes each time the user takes the slider to max: play the burst.
+  final int burst;
+  final Widget Function(_PowerFx fx) builder;
+
+  @override
+  State<_PowerUp> createState() => _PowerUpState();
+}
+
+class _PowerUpState extends State<_PowerUp> with TickerProviderStateMixin {
+  static const _period = Duration(seconds: 14);
+
+  late final AnimationController _on = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    reverseDuration: const Duration(milliseconds: 180),
+    value: widget.lit ? 1 : 0,
+  );
+  late final AnimationController _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
+  late final AnimationController _time = AnimationController(vsync: this, duration: _period);
+  late final _PowerFx _fx = _PowerFx(on: _on, burst: _burst, time: _time);
+  bool _reduce = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduce = context.reduceMotion;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_PowerUp old) {
+    super.didUpdateWidget(old);
+    if (widget.lit && widget.burst != old.burst && !_reduce) _burst.forward(from: 0);
+    if (widget.lit != old.lit) {
+      if (_reduce) {
+        _on.value = widget.lit ? 1 : 0;
+      } else if (widget.lit) {
+        _on.forward();
+      } else {
+        _on.reverse();
+      }
+    }
+    _sync();
+  }
+
+  void _sync() {
+    if (_reduce) {
+      // Static gradient and still sparkles: nothing runs.
+      _on.value = widget.lit ? 1 : 0;
+      _burst.value = 0;
+    }
+    final run = widget.lit && !_reduce;
+    if (run && !_time.isAnimating) {
+      _time.repeat();
+    } else if (!run && _time.isAnimating) {
+      _time.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _on.dispose();
+    _burst.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_fx);
+}
+
+/// The power-up gradient from the theme's own colours: a deep shade of
+/// [HoloPalette.accent] → a richer accent → a lighter accent turned toward the
+/// theme's second gradient colour (or 30° toward violet when that hue is
+/// close to the accent, as in the blue themes). Lightness stays in a mid band
+/// and saturation has a floor, so the white thumb and stars read on every
+/// theme, pastels included. The middle stop also tints the burst.
+List<Color> _powerColors(HoloPalette p) {
+  final a = HSLColor.fromColor(p.accent);
+  final second = HSLColor.fromColor(p.gradientAccent.length > 1 ? p.gradientAccent[1] : p.accent);
+  final turn = ((second.hue - a.hue + 540) % 360) - 180; // signed, -180..180
+  final endHue = (turn.abs() >= 20 ? second.hue : a.hue + 30) % 360;
+  final lift = p.isDark ? .04 : 0.0;
+  Color tone(double hue, double minSat, double light) => HSLColor.fromAHSL(
+        1,
+        hue,
+        math.max(a.saturation, minSat).clamp(0.0, .9),
+        light + lift,
+      ).toColor();
+  return [tone(a.hue, .7, .34), tone(a.hue, .65, .46), tone(endHue, .6, .56)];
+}
+
+/// A four-point star of arm length [r] at [c].
+void _star(Canvas canvas, Offset c, double r, Paint paint) {
+  final i = r * 0.28;
+  final path = Path()
+    ..moveTo(c.dx, c.dy - r)
+    ..lineTo(c.dx + i, c.dy - i)
+    ..lineTo(c.dx + r, c.dy)
+    ..lineTo(c.dx + i, c.dy + i)
+    ..lineTo(c.dx, c.dy + r)
+    ..lineTo(c.dx - i, c.dy + i)
+    ..lineTo(c.dx - r, c.dy)
+    ..lineTo(c.dx - i, c.dy - i)
+    ..close();
+  canvas.drawPath(path, paint);
+}
+
+/// Sparkle seeds: x and y (0–1 of the track), size, drift laps and twinkles
+/// per period (whole numbers, so the loop wraps seamlessly), phase.
+const _sparkles = <(double, double, double, int, int, double)>[
+  (0.05, 0.36, 2.6, 1, 6, 0.10),
+  (0.16, 0.68, 1.8, 2, 8, 0.55),
+  (0.28, 0.30, 3.2, 1, 5, 0.80),
+  (0.40, 0.64, 2.0, 1, 9, 0.30),
+  (0.52, 0.42, 2.8, 2, 7, 0.65),
+  (0.63, 0.72, 1.7, 1, 8, 0.05),
+  (0.75, 0.32, 2.4, 1, 6, 0.45),
+  (0.87, 0.60, 3.0, 2, 5, 0.90),
+];
+
+/// The power-up fill: gradient, sheen, sparkles and the burst flash sweep.
+/// Drawn over the accent fill, full track width (the fill clip cuts it).
+class _PowerFillPainter extends CustomPainter {
+  _PowerFillPainter(this.fx, {required this.colors}) : super(repaint: fx.repaint);
+
+  final _PowerFx fx;
+  /// From [_powerColors]: deep, mid, light.
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final on = fx.on.value;
+    if (on <= 0) return;
+    final rect = Offset.zero & size;
+    final faded = [for (final c in colors) c.withValues(alpha: on)];
+    canvas.drawRect(
+      rect,
+      Paint()..shader = LinearGradient(colors: faded, stops: const [0, .55, 1]).createShader(rect),
+    );
+    // Soft sheen along the top edge.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.center,
+          colors: [const Color(0xFFFFFFFF).withValues(alpha: .18 * on), const Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+
+    final t = fx.time.value;
+    final paint = Paint();
+    for (final (x0, y0, r, laps, twinkles, phase) in _sparkles) {
+      final x = -6 + (size.width + 12) * ((x0 + t * laps) % 1);
+      final y = size.height * (y0 + 0.06 * math.sin(2 * math.pi * (t * laps * 2 + phase)));
+      final tw = 0.5 + 0.5 * math.sin(2 * math.pi * (t * twinkles + phase));
+      paint.color = const Color(0xFFFFFFFF).withValues(alpha: on * (0.3 + 0.7 * tw));
+      _star(canvas, Offset(x, y), r * (0.75 + 0.25 * tw), paint);
+    }
+
+    // Burst: a white flash sweeps left to right while the whole track lifts.
+    final b = fx.burst.value;
+    if (b > 0 && b < 1) {
+      final fade = 1 - b;
+      canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: .16 * fade * on));
+      final cx = -60 + (size.width + 120) * Curves.easeOutCubic.transform(b);
+      final band = Rect.fromLTWH(cx - 45, 0, 90, size.height);
+      canvas.drawRect(
+        band,
+        Paint()
+          ..shader = LinearGradient(colors: [
+            const Color(0x00FFFFFF),
+            const Color(0xFFFFFFFF).withValues(alpha: .6 * fade * on),
+            const Color(0x00FFFFFF),
+          ]).createShader(band),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PowerFillPainter old) => old.fx != fx || !listEquals(old.colors, colors);
+}
+
+/// The power-up burst around the thumb: a violet halo and ten sparks flying
+/// out, 560 ms. Nothing outside a burst.
+class _PowerBurstPainter extends CustomPainter {
+  _PowerBurstPainter(this.fx, {required this.colors}) : super(repaint: fx.burst);
+
+  final _PowerFx fx;
+  /// From [_powerColors]: deep, mid, light.
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = fx.burst.value;
+    if (b <= 0 || b >= 1) return;
+    final c = size.center(Offset.zero);
+    final e = Curves.easeOutCubic.transform(b);
+    final fade = 1 - b;
+    final violet = colors[1];
+    final haloR = 12 + 24 * e;
+    canvas.drawCircle(
+      c,
+      haloR,
+      Paint()
+        ..shader = RadialGradient(colors: [violet.withValues(alpha: .5 * fade), violet.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: c, radius: haloR)),
+    );
+    final paint = Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: fade);
+    final glow = Paint()..color = violet.withValues(alpha: .7 * fade);
+    for (var i = 0; i < 10; i++) {
+      final a = 2 * math.pi * i / 10 + 0.3;
+      final reach = i.isEven ? 1.0 : 0.72;
+      final p = c + Offset(math.cos(a), math.sin(a)) * (14 + 30 * e * reach);
+      final r = (i.isEven ? 3.4 : 2.4) * (1 - 0.5 * b);
+      _star(canvas, p, r + 1.2, glow);
+      _star(canvas, p, r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PowerBurstPainter old) => old.fx != fx || !listEquals(old.colors, colors);
 }

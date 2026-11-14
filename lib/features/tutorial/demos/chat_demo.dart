@@ -60,7 +60,7 @@ class ChatDemo extends StatelessWidget {
   final bool active;
 
   static const semantics =
-      'Animation: a finger taps the number 1 in a chat answer and the Transcript tab opens at Maya’s line. '
+      'Animation: a finger taps the number 1 in a chat answer and the Transcript tab opens at Megan’s line. '
       'It taps Chat to go back, then New chat and Clear chat, and Undo brings the chat back.';
 
   @override
@@ -88,20 +88,20 @@ abstract final class _T {
 
 const _title = 'Weekly sync';
 const _question0 = 'Who is doing what next?';
-const _answer0 = 'Ben will tell the design team today, and Maya will update the plan and send it round.';
-const _question = 'What did Maya decide?';
-const _answer = 'Maya moved the launch to May 12 so QA gets a full week.';
+const _answer0 = 'Ben will tell the design team today, and Megan will update the plan and send it round.';
+const _question = 'What did Megan decide?';
+const _answer = 'Megan moved the launch to May 12 so QA gets a full week.';
 const _cost = 0.01;
 
 final _model = AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.anthropicSonnet);
 
 final _lines = [
   demoSegment(0, 'ben', 'Ben', 31, 41, 'Where are we on the launch date?'),
-  demoSegment(1, 'maya', 'Maya', 42, 51, 'Let’s move the launch to May 12 so QA gets a full week.'),
+  demoSegment(1, 'megan', 'Megan', 42, 51, 'Let’s move the launch to May 12 so QA gets a full week.'),
   demoSegment(2, 'ben', 'Ben', 52, 58, 'Works for me. I’ll tell the design team today.'),
-  demoSegment(3, 'maya', 'Maya', 59, 68, 'Great. I’ll update the plan and send it round.'),
+  demoSegment(3, 'megan', 'Megan', 59, 68, 'Great. I’ll update the plan and send it round.'),
   demoSegment(4, 'ben', 'Ben', 69, 75, 'And the press kit can wait a week.'),
-  demoSegment(5, 'maya', 'Maya', 76, 84, 'Fine by me. Let’s check in again on Thursday.'),
+  demoSegment(5, 'megan', 'Megan', 76, 84, 'Fine by me. Let’s check in again on Thursday.'),
 ];
 
 CitedLine _cite(int n, TranscriptSegment s) => CitedLine(
@@ -411,7 +411,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
 }
 
 /// chat_screen's list items: the header line, then each message (each with
-/// 16 dp below); the newest answer cites Maya's line. Lay it out ending at
+/// 16 dp below); the newest answer cites Megan's line. Lay it out ending at
 /// the list's bottom padding: the earlier ones run up under the pinned chrome.
 class DemoChatMessages extends StatelessWidget {
   const DemoChatMessages({super.key, this.answerKey});

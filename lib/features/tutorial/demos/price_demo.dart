@@ -414,7 +414,9 @@ class _ChatModelMenuState extends State<_ChatModelMenu> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _selectedKey.currentContext;
       if (!mounted || ctx == null || !_scroll.hasClients || _scroll.position.maxScrollExtent <= 0) return;
-      Scrollable.ensureVisible(ctx, alignment: 0.5);
+      // Only this list: Scrollable.ensureVisible also scrolls every ancestor,
+      // which snapped the Help page back to the top on each demo loop.
+      _scroll.position.ensureVisible(ctx.findRenderObject()!, alignment: 0.5);
       final snapped = _snapToRow(_scroll.offset);
       if (snapped != _scroll.offset) _scroll.jumpTo(snapped);
     });

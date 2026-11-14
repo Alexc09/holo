@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 12 November 2026_
+_Last updated: 13 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -40,6 +40,7 @@ Everything holo sends travels over encrypted HTTPS connections.
 
 - **Audio, for transcripts**: goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
 - **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS Bedrock. Custom models you add run on AWS Bedrock or OpenRouter. Your question, your prompt and your list of allowed tags go with it.
+- **Asking across recordings**: the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks (up to 5; all of them when the scope is small). The one-line gists are written during the tagging or summarizing requests that already read each transcript, so nothing extra is sent for them; only if you tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.
 - **Sent on its own after a transcript**: auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the parts of a long recording.
 
 Meta only ever gets audio. Anthropic, OpenRouter and AWS Bedrock only ever get text. OpenRouter passes your request on to the company that runs the model you picked.
@@ -100,7 +101,7 @@ If this policy changes, the new version comes with an app update and the date at
 
 ## Reporting an AI reply
 
-If an AI reply or summary is offensive or harmful, you can report it. holo opens your own email app with a draft to hello@useholo.app holding the reason you picked, your note, the model, the reported text and your holo and Android versions. A report is sent only if you choose to send that email; holo sends nothing itself.
+If an AI reply or summary is offensive or harmful, you can report it. holo opens your own email app with a draft to report@useholo.app holding the reason you picked, your note, the model, the reported text and your holo and Android versions. A report is sent only if you choose to send that email; holo sends nothing itself.
 
 ## Contact
 

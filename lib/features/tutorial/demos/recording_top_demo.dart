@@ -40,9 +40,9 @@ abstract final class DemoWeeklySync {
   static const duration = Duration(minutes: 32, seconds: 5);
 
   static final lines = [
-    demoSegment(1, 'maya', 'Maya', 842, 856, 'Where are we on the launch?'),
+    demoSegment(1, 'megan', 'Megan', 842, 856, 'Where are we on the launch?'),
     demoSegment(2, 'ben', 'Ben', 856, 871, 'QA needs a full week first.'),
-    demoSegment(3, 'maya', 'Maya', 871, 885, 'Then we move it to May 12. I’ll tell the team today.'),
+    demoSegment(3, 'megan', 'Megan', 871, 885, 'Then we move it to May 12. I’ll tell the team today.'),
   ];
 
   static final summary = Transcript(
@@ -53,8 +53,8 @@ abstract final class DemoWeeklySync {
     summaryStatus: SummaryStatus.idle,
     summaryModel: 'claude-sonnet-5',
     summaryAt: DateTime.now(),
-    summaryJson: '{"overview": "Maya and Ben moved the launch to May 12 so QA gets a full week first. '
-        'Maya tells the team today.", '
+    summaryJson: '{"overview": "Megan and Ben moved the launch to May 12 so QA gets a full week first. '
+        'Megan tells the team today.", '
         '"points": ["QA needs a full week before launch.", "The new date is May 12."], '
         '"decisions": ["Launch on May 12."]}',
   );

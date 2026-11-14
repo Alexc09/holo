@@ -5,7 +5,7 @@
 //   pick, and auto-summary / auto-tag skipped for a missing key say so on the
 //   "Transcript ready" notification (out of the app) or a toast (in it).
 // - B1: Share the audio file, named after the recording's title.
-// - B2: Ask holo names the recording it asks.
+// - B2: Ask holo names the recording it asks (1.1.3: where it looks, across recordings).
 // - B5: a one-time "Turn on notifications" hint when a transcription starts.
 import 'dart:io';
 
@@ -338,12 +338,24 @@ void main() {
   });
 
   // ------------------------------------------------------------------ B2
-  group('B2 Ask holo names the recording it asks', () {
+  // 1.1.3: the row asks across recordings; it says where it looks, scope
+  // chips change that, and "Just “<title>”" keeps the one-recording ask.
+  group('B2 Ask holo says where it looks', () {
     final sync = _rec('s', 'Weekly sync', transcribed: true, day: 9);
     final bulk = _rec('b', 'bulk 12', day: 10);
+    late List<String> asked;
 
-    Future<void> pump(WidgetTester tester, List<Recording> recs, AppDatabase db) async {
+    Future<void> pump(WidgetTester tester, List<Recording> recs, AppDatabase db, {DateTime? today}) async {
       SharedPreferences.setMockInitialValues({});
+      asked = [];
+      final now = today ?? DateTime(2026, 11, 13, 9);
+      // Ask needs words in the transcript (QA-113 r2 #4), not just the flag.
+      await tester.runAsync(() async {
+        for (final r in recs.where((r) => r.isTranscribed)) {
+          await db.insertRecording(RecordingsCompanion.insert(id: r.id, title: r.title, audioFilePath: r.audioFilePath));
+          await db.insertTranscript(TranscriptsCompanion.insert(id: 't-${r.id}', recordingId: r.id, fullText: 'Notes.'));
+        }
+      });
       await tester.pumpWidget(c3App(
         HomeSearchBody(
           query: 'When is the dentist',
@@ -351,29 +363,114 @@ void main() {
           onPickRecent: (_) {},
           onOpenRecording: (_) {},
           onOpenLine: (_, _, _) {},
-          onAsk: (_, _) {},
+          onAsk: (id, q) => asked.add('just $id: $q'),
+          onAskAcross: (q, scope) => asked.add('across ${scope.label}: $q'),
         ),
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => now)],
       ));
       await settle(tester);
     }
 
-    testWidgets('the row says which recording it asks', (tester) async {
+    testWidgets('the row asks across all recordings; chips change where; Just asks one recording', (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       await pump(tester, [bulk, sync], db);
-      expect(find.textContaining('Answers from your recordings'), findsNothing);
-      expect(find.text('Asks “Weekly sync'), findsOneWidget);
-      expect(find.text('”, with sources'), findsOneWidget);
-      expect(find.bySemanticsLabel('Ask holo: When is the dentist. Asks “Weekly sync”, with sources'), findsOneWidget);
+      // One text run (QA-113 B3): large text can't leave "Across all… , with sources".
+      expect(find.text('Across all recordings, with sources'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ask holo: When is the dentist. Across all recordings, with sources'), findsOneWidget);
+      for (final chip in ['All', 'Last 7 days', 'Last 30 days']) {
+        expect(find.text(chip), findsOneWidget, reason: chip);
+      }
+      expect(find.text('Just “Weekly sync'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ask holo: When is the dentist')));
+      await tester.tap(find.text('Last 7 days'));
+      await tester.pump();
+      expect(find.text('Across the last 7 days, with sources'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ask holo: When is the dentist')));
+      await tester.tap(find.text('Just “Weekly sync'));
+      expect(asked, [
+        'across All recordings: When is the dentist',
+        'across Last 7 days: When is the dentist',
+        'just s: When is the dentist',
+      ]);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       await tester.runAsync(db.close);
     });
 
-    testWidgets('nothing transcribed: the row says so', (tester) async {
+    testWidgets('QA-113 (b): Just stays inside the days chip, and hides when nothing there is transcribed', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final old = _rec('o', 'Old memo', transcribed: true, day: 1);
+      // Nov 9 is 11 days before the 20th: in the last 30 days, not the last 7.
+      await pump(tester, [bulk, sync, old], db, today: DateTime(2026, 11, 20, 9));
+      expect(find.text('Just “Weekly sync'), findsOneWidget, reason: 'All: the newest transcribed');
+      await tester.tap(find.text('Last 7 days'));
+      await tester.pump();
+      expect(find.textContaining('Just “'), findsNothing, reason: 'nothing transcribed in the last 7 days');
+      expect(find.text('Across the last 7 days, with sources'), findsOneWidget, reason: 'the Ask row stays');
+      await tester.tap(find.text('Last 30 days'));
+      await tester.pump();
+      expect(find.text('Just “Weekly sync'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('QA-113 (c): before typing, "Your questions across recordings" reopens past questions', (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      Future<void> body() async {
+        await tester.pumpWidget(c3App(
+          HomeSearchBody(
+            query: '',
+            recordings: [sync],
+            onPickRecent: (_) {},
+            onOpenRecording: (_) {},
+            onOpenLine: (_, _, _) {},
+            onAsk: (_, _) {},
+            onAskAcross: (_, _) {},
+            onOpenAskHistory: () => asked.add('history'),
+          ),
+          overrides: [databaseProvider.overrideWithValue(db)],
+        ));
+        await settle(tester);
+      }
+
+      SharedPreferences.setMockInitialValues({});
+      asked = [];
+      await body();
+      expect(find.text('Your questions across recordings'), findsNothing, reason: 'nothing asked yet');
+
+      // One write per runAsync, frames between: the live count re-queries in
+      // the test's fake zone, and a second real-zone write would wait on it.
+      Future<void> add(String id, String role) async {
+        await tester.runAsync(() => db.insertLibraryMessage(
+            LibraryMessagesCompanion.insert(id: id, threadId: 'th', role: role, content: 'x', model: 'gpt-6-luna')));
+        await settle(tester);
+      }
+
+      await tester.runAsync(() => db.insertLibraryThread(LibraryThreadsCompanion.insert(id: 'th', scope: '{"kind":"all"}')));
+      await settle(tester);
+      for (final (id, role) in [('q1', 'user'), ('a1', 'assistant'), ('q2', 'user')]) {
+        await add(id, role);
+      }
+      // Live while search stays open (QA-113 r2: it stayed at 9 after 2 more).
+      expect(find.text('Your questions across recordings'), findsOneWidget);
+      expect(find.text('2 questions', findRichText: true), findsOneWidget);
+      await add('q3', 'user');
+      expect(find.text('3 questions', findRichText: true), findsOneWidget);
+      await tester.tap(find.text('Your questions across recordings'));
+      expect(asked, ['history']);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('nothing transcribed: the row says so, no chips, no Just', (tester) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       await pump(tester, [bulk], db);
       expect(find.text('Transcribe a recording first to ask about it'), findsOneWidget);
+      expect(find.text('Last 7 days'), findsNothing);
+      expect(find.textContaining('Just “'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       await tester.runAsync(db.close);

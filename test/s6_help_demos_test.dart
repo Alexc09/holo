@@ -103,7 +103,9 @@ void main() {
         HelpTrick.matchSpeakers: 'Match speakers in long recordings',
         HelpTrick.chatCitations: 'Chat answers; tap a citation to jump there',
         HelpTrick.newChat: 'New chat clears, with Undo (D22)',
+        HelpTrick.askAcross: 'Ask across recordings from search; pick a folder or tag; reopen from search to follow up',
         HelpTrick.holdModelPrice: 'Hold a model in a picker for its price',
+        HelpTrick.holdPlaceholder: 'Hold a placeholder chip under a prompt for what it becomes; tap inserts it',
         HelpTrick.jumpButton: 'Jump to top/bottom on long transcripts and chats (D16/D21)',
         HelpTrick.costLink: r'The "$X spent ›" link in the player row (D9)',
         HelpTrick.backgroundWork: 'Background transcription + done notification',
@@ -115,8 +117,8 @@ void main() {
       }
     });
 
-    test('pages: 6 to 9, each with a title and tips', () {
-      expect(helpPages.length, inInclusiveRange(6, 9));
+    test('pages: 6 to 11, each with a title and tips', () {
+      expect(helpPages.length, inInclusiveRange(6, 11));
       for (final p in helpPages) {
         expect(p.title.trim(), isNotEmpty);
         expect(p.tips, isNotEmpty, reason: p.title);

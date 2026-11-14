@@ -331,7 +331,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                     final m = chat.messages[i];
                     item = m.role == 'user'
                         ? (unanswered.contains(m.id)
-                            ? _NotAnswered(bubble: UserBubble(text: m.content), onRetry: chat.isSending ? null : () => _retry(m))
+                            ? NotAnswered(bubble: UserBubble(text: m.content), onRetry: chat.isSending ? null : () => _retry(m))
                             : UserBubble(text: m.content))
                         : AiAnswer(
                           speakerColors: speakerColors,
@@ -411,8 +411,8 @@ Future<void> confirmClearChat(BuildContext context, WidgetRef ref, String record
 
 /// A question whose send failed: the bubble, then "Not answered · Retry"
 /// under its end. The toast said why; this stays so it can be asked again.
-class _NotAnswered extends StatelessWidget {
-  const _NotAnswered({required this.bubble, required this.onRetry});
+class NotAnswered extends StatelessWidget {
+  const NotAnswered({super.key, required this.bubble, required this.onRetry});
 
   final Widget bubble;
   final VoidCallback? onRetry;

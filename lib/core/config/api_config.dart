@@ -70,7 +70,7 @@ class ApiConfig {
   static const anthropicModelsPath = '/v1/models';
   static const anthropicVersion = '2026-10-21';
   static const anthropicConnectTimeout = Duration(seconds: 30);
-  // Opus 5.5 and Fable 5.1 always think, so a non-streamed summary of a long
+  // Opus 5.5 and Fable 5.2 always think, so a non-streamed summary of a long
   // transcript can take several minutes before the first byte.
   static const anthropicReceiveTimeout = Duration(minutes: 10);
 

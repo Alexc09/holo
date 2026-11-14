@@ -136,7 +136,7 @@ void main() {
   setUpAll(() => VisibilityDetectorController.instance.updateInterval = Duration.zero);
 
   group('#3 segment header never hides the speaker', () {
-    const name = 'Dr. Aleksandra Wiśniewska-Kowalczyk';
+    const name = 'Dr. Alexandra Wiśniewska-Kowalczyk';
     for (final (width, scale) in [(320.0, 2.0), (320.0, 1.3), (360.0, 1.0)]) {
       testWidgets('long name, 10:00:00 time, "Paused" at ${width.round()} dp ${scale}x', (tester) async {
         await _pump(tester, _tile(_seg(name, 'Okay, let us start.', startMs: 36000000, endMs: 36021000), nowPlaying: true),
@@ -363,11 +363,11 @@ void main() {
   group('#18 tabular figures on numbers only', () {
     test('tabularDigits splits numbers from words', () {
       const base = TextStyle(fontSize: 12);
-      final span = HoloType.tabularDigits('Llama 4 Maverick · \$1,234.56 · 12:04 · Ramaswamy-Ven', base);
+      final span = HoloType.tabularDigits('Llama 4 Maverick · \$1,234.56 · 12:04 · Fitzpatrick-Mon', base);
       final parts = [for (final c in span.children!.cast<TextSpan>()) (c.text, c.style?.fontFeatures?.isNotEmpty ?? false)];
       expect(parts.where((p) => p.$2).map((p) => p.$1), ['4', '1,234.56', '12:04']);
-      expect(span.toPlainText(), 'Llama 4 Maverick · \$1,234.56 · 12:04 · Ramaswamy-Ven');
-      expect(parts.firstWhere((p) => p.$1!.contains('Ramaswamy')).$2, isFalse, reason: 'the hyphen keeps its width');
+      expect(span.toPlainText(), 'Llama 4 Maverick · \$1,234.56 · 12:04 · Fitzpatrick-Mon');
+      expect(parts.firstWhere((p) => p.$1!.contains('Fitzpatrick')).$2, isFalse, reason: 'the hyphen keeps its width');
     });
 
     testWidgets('the chat answer meta line uses it', (tester) async {

@@ -897,6 +897,15 @@ class $TranscriptsTable extends Transcripts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _gistMeta = const VerificationMeta('gist');
+  @override
+  late final GeneratedColumn<String> gist = GeneratedColumn<String>(
+    'gist',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -914,6 +923,7 @@ class $TranscriptsTable extends Transcripts
     summaryErrorAt,
     summaryErrorModel,
     speakerLinks,
+    gist,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1041,6 +1051,12 @@ class $TranscriptsTable extends Transcripts
         ),
       );
     }
+    if (data.containsKey('gist')) {
+      context.handle(
+        _gistMeta,
+        gist.isAcceptableOrUnknown(data['gist']!, _gistMeta),
+      );
+    }
     return context;
   }
 
@@ -1112,6 +1128,10 @@ class $TranscriptsTable extends Transcripts
         DriftSqlType.string,
         data['${effectivePrefix}speaker_links'],
       ),
+      gist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gist'],
+      ),
     );
   }
 
@@ -1145,6 +1165,11 @@ class Transcript extends DataClass implements Insertable<Transcript> {
   /// `SpeakerLinks` JSON (shape owned by D3's speaker_linker.dart); stored and
   /// returned as an opaque string.
   final String? speakerLinks;
+
+  /// One line on what the recording is about, written by the auto-tag call
+  /// (or "Prepare older recordings"). Ask across recordings reads it when the
+  /// recording has no summary.
+  final String? gist;
   const Transcript({
     required this.id,
     required this.recordingId,
@@ -1161,6 +1186,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     this.summaryErrorAt,
     this.summaryErrorModel,
     this.speakerLinks,
+    this.gist,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1204,6 +1230,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     if (!nullToAbsent || speakerLinks != null) {
       map['speaker_links'] = Variable<String>(speakerLinks);
     }
+    if (!nullToAbsent || gist != null) {
+      map['gist'] = Variable<String>(gist);
+    }
     return map;
   }
 
@@ -1244,6 +1273,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       speakerLinks: speakerLinks == null && nullToAbsent
           ? const Value.absent()
           : Value(speakerLinks),
+      gist: gist == null && nullToAbsent ? const Value.absent() : Value(gist),
     );
   }
 
@@ -1272,6 +1302,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
         json['summaryErrorModel'],
       ),
       speakerLinks: serializer.fromJson<String?>(json['speakerLinks']),
+      gist: serializer.fromJson<String?>(json['gist']),
     );
   }
   @override
@@ -1295,6 +1326,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       'summaryErrorAt': serializer.toJson<DateTime?>(summaryErrorAt),
       'summaryErrorModel': serializer.toJson<String?>(summaryErrorModel),
       'speakerLinks': serializer.toJson<String?>(speakerLinks),
+      'gist': serializer.toJson<String?>(gist),
     };
   }
 
@@ -1314,6 +1346,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     Value<DateTime?> summaryErrorAt = const Value.absent(),
     Value<String?> summaryErrorModel = const Value.absent(),
     Value<String?> speakerLinks = const Value.absent(),
+    Value<String?> gist = const Value.absent(),
   }) => Transcript(
     id: id ?? this.id,
     recordingId: recordingId ?? this.recordingId,
@@ -1338,6 +1371,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
         ? summaryErrorModel.value
         : this.summaryErrorModel,
     speakerLinks: speakerLinks.present ? speakerLinks.value : this.speakerLinks,
+    gist: gist.present ? gist.value : this.gist,
   );
   Transcript copyWithCompanion(TranscriptsCompanion data) {
     return Transcript(
@@ -1376,6 +1410,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       speakerLinks: data.speakerLinks.present
           ? data.speakerLinks.value
           : this.speakerLinks,
+      gist: data.gist.present ? data.gist.value : this.gist,
     );
   }
 
@@ -1396,7 +1431,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           ..write('summaryError: $summaryError, ')
           ..write('summaryErrorAt: $summaryErrorAt, ')
           ..write('summaryErrorModel: $summaryErrorModel, ')
-          ..write('speakerLinks: $speakerLinks')
+          ..write('speakerLinks: $speakerLinks, ')
+          ..write('gist: $gist')
           ..write(')'))
         .toString();
   }
@@ -1418,6 +1454,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     summaryErrorAt,
     summaryErrorModel,
     speakerLinks,
+    gist,
   );
   @override
   bool operator ==(Object other) =>
@@ -1437,7 +1474,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           other.summaryError == this.summaryError &&
           other.summaryErrorAt == this.summaryErrorAt &&
           other.summaryErrorModel == this.summaryErrorModel &&
-          other.speakerLinks == this.speakerLinks);
+          other.speakerLinks == this.speakerLinks &&
+          other.gist == this.gist);
 }
 
 class TranscriptsCompanion extends UpdateCompanion<Transcript> {
@@ -1456,6 +1494,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
   final Value<DateTime?> summaryErrorAt;
   final Value<String?> summaryErrorModel;
   final Value<String?> speakerLinks;
+  final Value<String?> gist;
   final Value<int> rowid;
   const TranscriptsCompanion({
     this.id = const Value.absent(),
@@ -1473,6 +1512,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.summaryErrorAt = const Value.absent(),
     this.summaryErrorModel = const Value.absent(),
     this.speakerLinks = const Value.absent(),
+    this.gist = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TranscriptsCompanion.insert({
@@ -1491,6 +1531,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.summaryErrorAt = const Value.absent(),
     this.summaryErrorModel = const Value.absent(),
     this.speakerLinks = const Value.absent(),
+    this.gist = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        recordingId = Value(recordingId),
@@ -1511,6 +1552,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Expression<DateTime>? summaryErrorAt,
     Expression<String>? summaryErrorModel,
     Expression<String>? speakerLinks,
+    Expression<String>? gist,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1529,6 +1571,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       if (summaryErrorAt != null) 'summary_error_at': summaryErrorAt,
       if (summaryErrorModel != null) 'summary_error_model': summaryErrorModel,
       if (speakerLinks != null) 'speaker_links': speakerLinks,
+      if (gist != null) 'gist': gist,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1549,6 +1592,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Value<DateTime?>? summaryErrorAt,
     Value<String?>? summaryErrorModel,
     Value<String?>? speakerLinks,
+    Value<String?>? gist,
     Value<int>? rowid,
   }) {
     return TranscriptsCompanion(
@@ -1567,6 +1611,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       summaryErrorAt: summaryErrorAt ?? this.summaryErrorAt,
       summaryErrorModel: summaryErrorModel ?? this.summaryErrorModel,
       speakerLinks: speakerLinks ?? this.speakerLinks,
+      gist: gist ?? this.gist,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1621,6 +1666,9 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     if (speakerLinks.present) {
       map['speaker_links'] = Variable<String>(speakerLinks.value);
     }
+    if (gist.present) {
+      map['gist'] = Variable<String>(gist.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1645,6 +1693,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
           ..write('summaryErrorAt: $summaryErrorAt, ')
           ..write('summaryErrorModel: $summaryErrorModel, ')
           ..write('speakerLinks: $speakerLinks, ')
+          ..write('gist: $gist, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3709,6 +3758,1039 @@ class RecordingTagsCompanion extends UpdateCompanion<RecordingTag> {
   }
 }
 
+class $LibraryThreadsTable extends LibraryThreads
+    with TableInfo<$LibraryThreadsTable, LibraryThread> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LibraryThreadsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recordingIdsMeta = const VerificationMeta(
+    'recordingIds',
+  );
+  @override
+  late final GeneratedColumn<String> recordingIds = GeneratedColumn<String>(
+    'recording_ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scopeCountMeta = const VerificationMeta(
+    'scopeCount',
+  );
+  @override
+  late final GeneratedColumn<int> scopeCount = GeneratedColumn<int>(
+    'scope_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pickedMeta = const VerificationMeta('picked');
+  @override
+  late final GeneratedColumn<bool> picked = GeneratedColumn<bool>(
+    'picked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("picked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    scope,
+    recordingIds,
+    scopeCount,
+    picked,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'library_threads';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LibraryThread> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('recording_ids')) {
+      context.handle(
+        _recordingIdsMeta,
+        recordingIds.isAcceptableOrUnknown(
+          data['recording_ids']!,
+          _recordingIdsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scope_count')) {
+      context.handle(
+        _scopeCountMeta,
+        scopeCount.isAcceptableOrUnknown(data['scope_count']!, _scopeCountMeta),
+      );
+    }
+    if (data.containsKey('picked')) {
+      context.handle(
+        _pickedMeta,
+        picked.isAcceptableOrUnknown(data['picked']!, _pickedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LibraryThread map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LibraryThread(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      )!,
+      recordingIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recording_ids'],
+      ),
+      scopeCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}scope_count'],
+      )!,
+      picked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}picked'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LibraryThreadsTable createAlias(String alias) {
+    return $LibraryThreadsTable(attachedDatabase, alias);
+  }
+}
+
+class LibraryThread extends DataClass implements Insertable<LibraryThread> {
+  final String id;
+
+  /// `LibraryScope` JSON: where the user asked holo to look.
+  final String scope;
+
+  /// JSON array of the recording ids read for this thread; null until the
+  /// first question was answered (a failed first try picks again on Retry).
+  final String? recordingIds;
+
+  /// How many transcribed recordings the scope held when holo picked.
+  final int scopeCount;
+
+  /// True when holo chose a few recordings from the scope (it was too big to
+  /// read whole), false when it read all of them.
+  final bool picked;
+  final DateTime createdAt;
+  const LibraryThread({
+    required this.id,
+    required this.scope,
+    this.recordingIds,
+    required this.scopeCount,
+    required this.picked,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['scope'] = Variable<String>(scope);
+    if (!nullToAbsent || recordingIds != null) {
+      map['recording_ids'] = Variable<String>(recordingIds);
+    }
+    map['scope_count'] = Variable<int>(scopeCount);
+    map['picked'] = Variable<bool>(picked);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  LibraryThreadsCompanion toCompanion(bool nullToAbsent) {
+    return LibraryThreadsCompanion(
+      id: Value(id),
+      scope: Value(scope),
+      recordingIds: recordingIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordingIds),
+      scopeCount: Value(scopeCount),
+      picked: Value(picked),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory LibraryThread.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LibraryThread(
+      id: serializer.fromJson<String>(json['id']),
+      scope: serializer.fromJson<String>(json['scope']),
+      recordingIds: serializer.fromJson<String?>(json['recordingIds']),
+      scopeCount: serializer.fromJson<int>(json['scopeCount']),
+      picked: serializer.fromJson<bool>(json['picked']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'scope': serializer.toJson<String>(scope),
+      'recordingIds': serializer.toJson<String?>(recordingIds),
+      'scopeCount': serializer.toJson<int>(scopeCount),
+      'picked': serializer.toJson<bool>(picked),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  LibraryThread copyWith({
+    String? id,
+    String? scope,
+    Value<String?> recordingIds = const Value.absent(),
+    int? scopeCount,
+    bool? picked,
+    DateTime? createdAt,
+  }) => LibraryThread(
+    id: id ?? this.id,
+    scope: scope ?? this.scope,
+    recordingIds: recordingIds.present ? recordingIds.value : this.recordingIds,
+    scopeCount: scopeCount ?? this.scopeCount,
+    picked: picked ?? this.picked,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  LibraryThread copyWithCompanion(LibraryThreadsCompanion data) {
+    return LibraryThread(
+      id: data.id.present ? data.id.value : this.id,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      recordingIds: data.recordingIds.present
+          ? data.recordingIds.value
+          : this.recordingIds,
+      scopeCount: data.scopeCount.present
+          ? data.scopeCount.value
+          : this.scopeCount,
+      picked: data.picked.present ? data.picked.value : this.picked,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryThread(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('recordingIds: $recordingIds, ')
+          ..write('scopeCount: $scopeCount, ')
+          ..write('picked: $picked, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, scope, recordingIds, scopeCount, picked, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryThread &&
+          other.id == this.id &&
+          other.scope == this.scope &&
+          other.recordingIds == this.recordingIds &&
+          other.scopeCount == this.scopeCount &&
+          other.picked == this.picked &&
+          other.createdAt == this.createdAt);
+}
+
+class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
+  final Value<String> id;
+  final Value<String> scope;
+  final Value<String?> recordingIds;
+  final Value<int> scopeCount;
+  final Value<bool> picked;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const LibraryThreadsCompanion({
+    this.id = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.recordingIds = const Value.absent(),
+    this.scopeCount = const Value.absent(),
+    this.picked = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LibraryThreadsCompanion.insert({
+    required String id,
+    required String scope,
+    this.recordingIds = const Value.absent(),
+    this.scopeCount = const Value.absent(),
+    this.picked = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       scope = Value(scope);
+  static Insertable<LibraryThread> custom({
+    Expression<String>? id,
+    Expression<String>? scope,
+    Expression<String>? recordingIds,
+    Expression<int>? scopeCount,
+    Expression<bool>? picked,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scope != null) 'scope': scope,
+      if (recordingIds != null) 'recording_ids': recordingIds,
+      if (scopeCount != null) 'scope_count': scopeCount,
+      if (picked != null) 'picked': picked,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LibraryThreadsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? scope,
+    Value<String?>? recordingIds,
+    Value<int>? scopeCount,
+    Value<bool>? picked,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return LibraryThreadsCompanion(
+      id: id ?? this.id,
+      scope: scope ?? this.scope,
+      recordingIds: recordingIds ?? this.recordingIds,
+      scopeCount: scopeCount ?? this.scopeCount,
+      picked: picked ?? this.picked,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (recordingIds.present) {
+      map['recording_ids'] = Variable<String>(recordingIds.value);
+    }
+    if (scopeCount.present) {
+      map['scope_count'] = Variable<int>(scopeCount.value);
+    }
+    if (picked.present) {
+      map['picked'] = Variable<bool>(picked.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryThreadsCompanion(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('recordingIds: $recordingIds, ')
+          ..write('scopeCount: $scopeCount, ')
+          ..write('picked: $picked, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LibraryMessagesTable extends LibraryMessages
+    with TableInfo<$LibraryMessagesTable, LibraryMessage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LibraryMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _threadIdMeta = const VerificationMeta(
+    'threadId',
+  );
+  @override
+  late final GeneratedColumn<String> threadId = GeneratedColumn<String>(
+    'thread_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _costUsdMeta = const VerificationMeta(
+    'costUsd',
+  );
+  @override
+  late final GeneratedColumn<double> costUsd = GeneratedColumn<double>(
+    'cost_usd',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourcesMeta = const VerificationMeta(
+    'sources',
+  );
+  @override
+  late final GeneratedColumn<String> sources = GeneratedColumn<String>(
+    'sources',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stoppedMeta = const VerificationMeta(
+    'stopped',
+  );
+  @override
+  late final GeneratedColumn<bool> stopped = GeneratedColumn<bool>(
+    'stopped',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("stopped" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _lookedInMeta = const VerificationMeta(
+    'lookedIn',
+  );
+  @override
+  late final GeneratedColumn<int> lookedIn = GeneratedColumn<int>(
+    'looked_in',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    threadId,
+    role,
+    content,
+    model,
+    createdAt,
+    costUsd,
+    sources,
+    stopped,
+    lookedIn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'library_messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LibraryMessage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('thread_id')) {
+      context.handle(
+        _threadIdMeta,
+        threadId.isAcceptableOrUnknown(data['thread_id']!, _threadIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_threadIdMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('cost_usd')) {
+      context.handle(
+        _costUsdMeta,
+        costUsd.isAcceptableOrUnknown(data['cost_usd']!, _costUsdMeta),
+      );
+    }
+    if (data.containsKey('sources')) {
+      context.handle(
+        _sourcesMeta,
+        sources.isAcceptableOrUnknown(data['sources']!, _sourcesMeta),
+      );
+    }
+    if (data.containsKey('stopped')) {
+      context.handle(
+        _stoppedMeta,
+        stopped.isAcceptableOrUnknown(data['stopped']!, _stoppedMeta),
+      );
+    }
+    if (data.containsKey('looked_in')) {
+      context.handle(
+        _lookedInMeta,
+        lookedIn.isAcceptableOrUnknown(data['looked_in']!, _lookedInMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LibraryMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LibraryMessage(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      threadId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thread_id'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      costUsd: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}cost_usd'],
+      ),
+      sources: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sources'],
+      ),
+      stopped: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}stopped'],
+      )!,
+      lookedIn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}looked_in'],
+      ),
+    );
+  }
+
+  @override
+  $LibraryMessagesTable createAlias(String alias) {
+    return $LibraryMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class LibraryMessage extends DataClass implements Insertable<LibraryMessage> {
+  final String id;
+  final String threadId;
+  final String role;
+  final String content;
+  final String model;
+  final DateTime createdAt;
+  final double? costUsd;
+
+  /// JSON array of `{"r": recordingId, "s": segmentId}` the answer cites.
+  final String? sources;
+  final bool stopped;
+
+  /// v8: how many recordings this answer read ("Looked in 3 of 48"), kept so
+  /// the note doesn't change when a recording is deleted later. Null on
+  /// questions, and on answers saved by v7 test builds.
+  final int? lookedIn;
+  const LibraryMessage({
+    required this.id,
+    required this.threadId,
+    required this.role,
+    required this.content,
+    required this.model,
+    required this.createdAt,
+    this.costUsd,
+    this.sources,
+    required this.stopped,
+    this.lookedIn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['thread_id'] = Variable<String>(threadId);
+    map['role'] = Variable<String>(role);
+    map['content'] = Variable<String>(content);
+    map['model'] = Variable<String>(model);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || costUsd != null) {
+      map['cost_usd'] = Variable<double>(costUsd);
+    }
+    if (!nullToAbsent || sources != null) {
+      map['sources'] = Variable<String>(sources);
+    }
+    map['stopped'] = Variable<bool>(stopped);
+    if (!nullToAbsent || lookedIn != null) {
+      map['looked_in'] = Variable<int>(lookedIn);
+    }
+    return map;
+  }
+
+  LibraryMessagesCompanion toCompanion(bool nullToAbsent) {
+    return LibraryMessagesCompanion(
+      id: Value(id),
+      threadId: Value(threadId),
+      role: Value(role),
+      content: Value(content),
+      model: Value(model),
+      createdAt: Value(createdAt),
+      costUsd: costUsd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(costUsd),
+      sources: sources == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sources),
+      stopped: Value(stopped),
+      lookedIn: lookedIn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lookedIn),
+    );
+  }
+
+  factory LibraryMessage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LibraryMessage(
+      id: serializer.fromJson<String>(json['id']),
+      threadId: serializer.fromJson<String>(json['threadId']),
+      role: serializer.fromJson<String>(json['role']),
+      content: serializer.fromJson<String>(json['content']),
+      model: serializer.fromJson<String>(json['model']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      costUsd: serializer.fromJson<double?>(json['costUsd']),
+      sources: serializer.fromJson<String?>(json['sources']),
+      stopped: serializer.fromJson<bool>(json['stopped']),
+      lookedIn: serializer.fromJson<int?>(json['lookedIn']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'threadId': serializer.toJson<String>(threadId),
+      'role': serializer.toJson<String>(role),
+      'content': serializer.toJson<String>(content),
+      'model': serializer.toJson<String>(model),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'costUsd': serializer.toJson<double?>(costUsd),
+      'sources': serializer.toJson<String?>(sources),
+      'stopped': serializer.toJson<bool>(stopped),
+      'lookedIn': serializer.toJson<int?>(lookedIn),
+    };
+  }
+
+  LibraryMessage copyWith({
+    String? id,
+    String? threadId,
+    String? role,
+    String? content,
+    String? model,
+    DateTime? createdAt,
+    Value<double?> costUsd = const Value.absent(),
+    Value<String?> sources = const Value.absent(),
+    bool? stopped,
+    Value<int?> lookedIn = const Value.absent(),
+  }) => LibraryMessage(
+    id: id ?? this.id,
+    threadId: threadId ?? this.threadId,
+    role: role ?? this.role,
+    content: content ?? this.content,
+    model: model ?? this.model,
+    createdAt: createdAt ?? this.createdAt,
+    costUsd: costUsd.present ? costUsd.value : this.costUsd,
+    sources: sources.present ? sources.value : this.sources,
+    stopped: stopped ?? this.stopped,
+    lookedIn: lookedIn.present ? lookedIn.value : this.lookedIn,
+  );
+  LibraryMessage copyWithCompanion(LibraryMessagesCompanion data) {
+    return LibraryMessage(
+      id: data.id.present ? data.id.value : this.id,
+      threadId: data.threadId.present ? data.threadId.value : this.threadId,
+      role: data.role.present ? data.role.value : this.role,
+      content: data.content.present ? data.content.value : this.content,
+      model: data.model.present ? data.model.value : this.model,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      costUsd: data.costUsd.present ? data.costUsd.value : this.costUsd,
+      sources: data.sources.present ? data.sources.value : this.sources,
+      stopped: data.stopped.present ? data.stopped.value : this.stopped,
+      lookedIn: data.lookedIn.present ? data.lookedIn.value : this.lookedIn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryMessage(')
+          ..write('id: $id, ')
+          ..write('threadId: $threadId, ')
+          ..write('role: $role, ')
+          ..write('content: $content, ')
+          ..write('model: $model, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('costUsd: $costUsd, ')
+          ..write('sources: $sources, ')
+          ..write('stopped: $stopped, ')
+          ..write('lookedIn: $lookedIn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    threadId,
+    role,
+    content,
+    model,
+    createdAt,
+    costUsd,
+    sources,
+    stopped,
+    lookedIn,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryMessage &&
+          other.id == this.id &&
+          other.threadId == this.threadId &&
+          other.role == this.role &&
+          other.content == this.content &&
+          other.model == this.model &&
+          other.createdAt == this.createdAt &&
+          other.costUsd == this.costUsd &&
+          other.sources == this.sources &&
+          other.stopped == this.stopped &&
+          other.lookedIn == this.lookedIn);
+}
+
+class LibraryMessagesCompanion extends UpdateCompanion<LibraryMessage> {
+  final Value<String> id;
+  final Value<String> threadId;
+  final Value<String> role;
+  final Value<String> content;
+  final Value<String> model;
+  final Value<DateTime> createdAt;
+  final Value<double?> costUsd;
+  final Value<String?> sources;
+  final Value<bool> stopped;
+  final Value<int?> lookedIn;
+  final Value<int> rowid;
+  const LibraryMessagesCompanion({
+    this.id = const Value.absent(),
+    this.threadId = const Value.absent(),
+    this.role = const Value.absent(),
+    this.content = const Value.absent(),
+    this.model = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.costUsd = const Value.absent(),
+    this.sources = const Value.absent(),
+    this.stopped = const Value.absent(),
+    this.lookedIn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LibraryMessagesCompanion.insert({
+    required String id,
+    required String threadId,
+    required String role,
+    required String content,
+    required String model,
+    this.createdAt = const Value.absent(),
+    this.costUsd = const Value.absent(),
+    this.sources = const Value.absent(),
+    this.stopped = const Value.absent(),
+    this.lookedIn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       threadId = Value(threadId),
+       role = Value(role),
+       content = Value(content),
+       model = Value(model);
+  static Insertable<LibraryMessage> custom({
+    Expression<String>? id,
+    Expression<String>? threadId,
+    Expression<String>? role,
+    Expression<String>? content,
+    Expression<String>? model,
+    Expression<DateTime>? createdAt,
+    Expression<double>? costUsd,
+    Expression<String>? sources,
+    Expression<bool>? stopped,
+    Expression<int>? lookedIn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (threadId != null) 'thread_id': threadId,
+      if (role != null) 'role': role,
+      if (content != null) 'content': content,
+      if (model != null) 'model': model,
+      if (createdAt != null) 'created_at': createdAt,
+      if (costUsd != null) 'cost_usd': costUsd,
+      if (sources != null) 'sources': sources,
+      if (stopped != null) 'stopped': stopped,
+      if (lookedIn != null) 'looked_in': lookedIn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LibraryMessagesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? threadId,
+    Value<String>? role,
+    Value<String>? content,
+    Value<String>? model,
+    Value<DateTime>? createdAt,
+    Value<double?>? costUsd,
+    Value<String?>? sources,
+    Value<bool>? stopped,
+    Value<int?>? lookedIn,
+    Value<int>? rowid,
+  }) {
+    return LibraryMessagesCompanion(
+      id: id ?? this.id,
+      threadId: threadId ?? this.threadId,
+      role: role ?? this.role,
+      content: content ?? this.content,
+      model: model ?? this.model,
+      createdAt: createdAt ?? this.createdAt,
+      costUsd: costUsd ?? this.costUsd,
+      sources: sources ?? this.sources,
+      stopped: stopped ?? this.stopped,
+      lookedIn: lookedIn ?? this.lookedIn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (threadId.present) {
+      map['thread_id'] = Variable<String>(threadId.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (costUsd.present) {
+      map['cost_usd'] = Variable<double>(costUsd.value);
+    }
+    if (sources.present) {
+      map['sources'] = Variable<String>(sources.value);
+    }
+    if (stopped.present) {
+      map['stopped'] = Variable<bool>(stopped.value);
+    }
+    if (lookedIn.present) {
+      map['looked_in'] = Variable<int>(lookedIn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LibraryMessagesCompanion(')
+          ..write('id: $id, ')
+          ..write('threadId: $threadId, ')
+          ..write('role: $role, ')
+          ..write('content: $content, ')
+          ..write('model: $model, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('costUsd: $costUsd, ')
+          ..write('sources: $sources, ')
+          ..write('stopped: $stopped, ')
+          ..write('lookedIn: $lookedIn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3719,6 +4801,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChatMessagesTable chatMessages = $ChatMessagesTable(this);
   late final $UsageLogsTable usageLogs = $UsageLogsTable(this);
   late final $RecordingTagsTable recordingTags = $RecordingTagsTable(this);
+  late final $LibraryThreadsTable libraryThreads = $LibraryThreadsTable(this);
+  late final $LibraryMessagesTable libraryMessages = $LibraryMessagesTable(
+    this,
+  );
   late final Index idxTranscriptsRecordingId = Index(
     'idx_transcripts_recording_id',
     'CREATE INDEX idx_transcripts_recording_id ON transcripts (recording_id)',
@@ -3743,6 +4829,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_recording_tags_recording_id',
     'CREATE INDEX idx_recording_tags_recording_id ON recording_tags (recording_id)',
   );
+  late final Index idxLibraryMessagesThreadId = Index(
+    'idx_library_messages_thread_id',
+    'CREATE INDEX idx_library_messages_thread_id ON library_messages (thread_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3754,12 +4844,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     chatMessages,
     usageLogs,
     recordingTags,
+    libraryThreads,
+    libraryMessages,
     idxTranscriptsRecordingId,
     idxSegmentsTranscriptId,
     idxChatMessagesRecordingId,
     idxUsageLogsRecordingId,
     idxUsageLogsCreatedAt,
     idxRecordingTagsRecordingId,
+    idxLibraryMessagesThreadId,
   ];
 }
 
@@ -4121,6 +5214,7 @@ typedef $$TranscriptsTableCreateCompanionBuilder =
       Value<DateTime?> summaryErrorAt,
       Value<String?> summaryErrorModel,
       Value<String?> speakerLinks,
+      Value<String?> gist,
       Value<int> rowid,
     });
 typedef $$TranscriptsTableUpdateCompanionBuilder =
@@ -4140,6 +5234,7 @@ typedef $$TranscriptsTableUpdateCompanionBuilder =
       Value<DateTime?> summaryErrorAt,
       Value<String?> summaryErrorModel,
       Value<String?> speakerLinks,
+      Value<String?> gist,
       Value<int> rowid,
     });
 
@@ -4227,6 +5322,11 @@ class $$TranscriptsTableFilterComposer
     column: $table.speakerLinks,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get gist => $composableBuilder(
+    column: $table.gist,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TranscriptsTableOrderingComposer
@@ -4312,6 +5412,11 @@ class $$TranscriptsTableOrderingComposer
     column: $table.speakerLinks,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get gist => $composableBuilder(
+    column: $table.gist,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TranscriptsTableAnnotationComposer
@@ -4388,6 +5493,9 @@ class $$TranscriptsTableAnnotationComposer
     column: $table.speakerLinks,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get gist =>
+      $composableBuilder(column: $table.gist, builder: (column) => column);
 }
 
 class $$TranscriptsTableTableManager
@@ -4436,6 +5544,7 @@ class $$TranscriptsTableTableManager
                 Value<DateTime?> summaryErrorAt = const Value.absent(),
                 Value<String?> summaryErrorModel = const Value.absent(),
                 Value<String?> speakerLinks = const Value.absent(),
+                Value<String?> gist = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion(
                 id: id,
@@ -4453,6 +5562,7 @@ class $$TranscriptsTableTableManager
                 summaryErrorAt: summaryErrorAt,
                 summaryErrorModel: summaryErrorModel,
                 speakerLinks: speakerLinks,
+                gist: gist,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4472,6 +5582,7 @@ class $$TranscriptsTableTableManager
                 Value<DateTime?> summaryErrorAt = const Value.absent(),
                 Value<String?> summaryErrorModel = const Value.absent(),
                 Value<String?> speakerLinks = const Value.absent(),
+                Value<String?> gist = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion.insert(
                 id: id,
@@ -4489,6 +5600,7 @@ class $$TranscriptsTableTableManager
                 summaryErrorAt: summaryErrorAt,
                 summaryErrorModel: summaryErrorModel,
                 speakerLinks: speakerLinks,
+                gist: gist,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5557,6 +6669,532 @@ typedef $$RecordingTagsTableProcessedTableManager =
       RecordingTag,
       PrefetchHooks Function()
     >;
+typedef $$LibraryThreadsTableCreateCompanionBuilder =
+    LibraryThreadsCompanion Function({
+      required String id,
+      required String scope,
+      Value<String?> recordingIds,
+      Value<int> scopeCount,
+      Value<bool> picked,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$LibraryThreadsTableUpdateCompanionBuilder =
+    LibraryThreadsCompanion Function({
+      Value<String> id,
+      Value<String> scope,
+      Value<String?> recordingIds,
+      Value<int> scopeCount,
+      Value<bool> picked,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$LibraryThreadsTableFilterComposer
+    extends Composer<_$AppDatabase, $LibraryThreadsTable> {
+  $$LibraryThreadsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recordingIds => $composableBuilder(
+    column: $table.recordingIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get scopeCount => $composableBuilder(
+    column: $table.scopeCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get picked => $composableBuilder(
+    column: $table.picked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LibraryThreadsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LibraryThreadsTable> {
+  $$LibraryThreadsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordingIds => $composableBuilder(
+    column: $table.recordingIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get scopeCount => $composableBuilder(
+    column: $table.scopeCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get picked => $composableBuilder(
+    column: $table.picked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LibraryThreadsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LibraryThreadsTable> {
+  $$LibraryThreadsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get recordingIds => $composableBuilder(
+    column: $table.recordingIds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get scopeCount => $composableBuilder(
+    column: $table.scopeCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get picked =>
+      $composableBuilder(column: $table.picked, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$LibraryThreadsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LibraryThreadsTable,
+          LibraryThread,
+          $$LibraryThreadsTableFilterComposer,
+          $$LibraryThreadsTableOrderingComposer,
+          $$LibraryThreadsTableAnnotationComposer,
+          $$LibraryThreadsTableCreateCompanionBuilder,
+          $$LibraryThreadsTableUpdateCompanionBuilder,
+          (
+            LibraryThread,
+            BaseReferences<_$AppDatabase, $LibraryThreadsTable, LibraryThread>,
+          ),
+          LibraryThread,
+          PrefetchHooks Function()
+        > {
+  $$LibraryThreadsTableTableManager(
+    _$AppDatabase db,
+    $LibraryThreadsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LibraryThreadsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LibraryThreadsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LibraryThreadsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> scope = const Value.absent(),
+                Value<String?> recordingIds = const Value.absent(),
+                Value<int> scopeCount = const Value.absent(),
+                Value<bool> picked = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryThreadsCompanion(
+                id: id,
+                scope: scope,
+                recordingIds: recordingIds,
+                scopeCount: scopeCount,
+                picked: picked,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String scope,
+                Value<String?> recordingIds = const Value.absent(),
+                Value<int> scopeCount = const Value.absent(),
+                Value<bool> picked = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryThreadsCompanion.insert(
+                id: id,
+                scope: scope,
+                recordingIds: recordingIds,
+                scopeCount: scopeCount,
+                picked: picked,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LibraryThreadsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LibraryThreadsTable,
+      LibraryThread,
+      $$LibraryThreadsTableFilterComposer,
+      $$LibraryThreadsTableOrderingComposer,
+      $$LibraryThreadsTableAnnotationComposer,
+      $$LibraryThreadsTableCreateCompanionBuilder,
+      $$LibraryThreadsTableUpdateCompanionBuilder,
+      (
+        LibraryThread,
+        BaseReferences<_$AppDatabase, $LibraryThreadsTable, LibraryThread>,
+      ),
+      LibraryThread,
+      PrefetchHooks Function()
+    >;
+typedef $$LibraryMessagesTableCreateCompanionBuilder =
+    LibraryMessagesCompanion Function({
+      required String id,
+      required String threadId,
+      required String role,
+      required String content,
+      required String model,
+      Value<DateTime> createdAt,
+      Value<double?> costUsd,
+      Value<String?> sources,
+      Value<bool> stopped,
+      Value<int?> lookedIn,
+      Value<int> rowid,
+    });
+typedef $$LibraryMessagesTableUpdateCompanionBuilder =
+    LibraryMessagesCompanion Function({
+      Value<String> id,
+      Value<String> threadId,
+      Value<String> role,
+      Value<String> content,
+      Value<String> model,
+      Value<DateTime> createdAt,
+      Value<double?> costUsd,
+      Value<String?> sources,
+      Value<bool> stopped,
+      Value<int?> lookedIn,
+      Value<int> rowid,
+    });
+
+class $$LibraryMessagesTableFilterComposer
+    extends Composer<_$AppDatabase, $LibraryMessagesTable> {
+  $$LibraryMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get threadId => $composableBuilder(
+    column: $table.threadId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get costUsd => $composableBuilder(
+    column: $table.costUsd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sources => $composableBuilder(
+    column: $table.sources,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get stopped => $composableBuilder(
+    column: $table.stopped,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lookedIn => $composableBuilder(
+    column: $table.lookedIn,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LibraryMessagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LibraryMessagesTable> {
+  $$LibraryMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get threadId => $composableBuilder(
+    column: $table.threadId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get costUsd => $composableBuilder(
+    column: $table.costUsd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sources => $composableBuilder(
+    column: $table.sources,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get stopped => $composableBuilder(
+    column: $table.stopped,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lookedIn => $composableBuilder(
+    column: $table.lookedIn,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LibraryMessagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LibraryMessagesTable> {
+  $$LibraryMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get threadId =>
+      $composableBuilder(column: $table.threadId, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<double> get costUsd =>
+      $composableBuilder(column: $table.costUsd, builder: (column) => column);
+
+  GeneratedColumn<String> get sources =>
+      $composableBuilder(column: $table.sources, builder: (column) => column);
+
+  GeneratedColumn<bool> get stopped =>
+      $composableBuilder(column: $table.stopped, builder: (column) => column);
+
+  GeneratedColumn<int> get lookedIn =>
+      $composableBuilder(column: $table.lookedIn, builder: (column) => column);
+}
+
+class $$LibraryMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LibraryMessagesTable,
+          LibraryMessage,
+          $$LibraryMessagesTableFilterComposer,
+          $$LibraryMessagesTableOrderingComposer,
+          $$LibraryMessagesTableAnnotationComposer,
+          $$LibraryMessagesTableCreateCompanionBuilder,
+          $$LibraryMessagesTableUpdateCompanionBuilder,
+          (
+            LibraryMessage,
+            BaseReferences<
+              _$AppDatabase,
+              $LibraryMessagesTable,
+              LibraryMessage
+            >,
+          ),
+          LibraryMessage,
+          PrefetchHooks Function()
+        > {
+  $$LibraryMessagesTableTableManager(
+    _$AppDatabase db,
+    $LibraryMessagesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LibraryMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LibraryMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LibraryMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> threadId = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<double?> costUsd = const Value.absent(),
+                Value<String?> sources = const Value.absent(),
+                Value<bool> stopped = const Value.absent(),
+                Value<int?> lookedIn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryMessagesCompanion(
+                id: id,
+                threadId: threadId,
+                role: role,
+                content: content,
+                model: model,
+                createdAt: createdAt,
+                costUsd: costUsd,
+                sources: sources,
+                stopped: stopped,
+                lookedIn: lookedIn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String threadId,
+                required String role,
+                required String content,
+                required String model,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<double?> costUsd = const Value.absent(),
+                Value<String?> sources = const Value.absent(),
+                Value<bool> stopped = const Value.absent(),
+                Value<int?> lookedIn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LibraryMessagesCompanion.insert(
+                id: id,
+                threadId: threadId,
+                role: role,
+                content: content,
+                model: model,
+                createdAt: createdAt,
+                costUsd: costUsd,
+                sources: sources,
+                stopped: stopped,
+                lookedIn: lookedIn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LibraryMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LibraryMessagesTable,
+      LibraryMessage,
+      $$LibraryMessagesTableFilterComposer,
+      $$LibraryMessagesTableOrderingComposer,
+      $$LibraryMessagesTableAnnotationComposer,
+      $$LibraryMessagesTableCreateCompanionBuilder,
+      $$LibraryMessagesTableUpdateCompanionBuilder,
+      (
+        LibraryMessage,
+        BaseReferences<_$AppDatabase, $LibraryMessagesTable, LibraryMessage>,
+      ),
+      LibraryMessage,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5573,4 +7211,8 @@ class $AppDatabaseManager {
       $$UsageLogsTableTableManager(_db, _db.usageLogs);
   $$RecordingTagsTableTableManager get recordingTags =>
       $$RecordingTagsTableTableManager(_db, _db.recordingTags);
+  $$LibraryThreadsTableTableManager get libraryThreads =>
+      $$LibraryThreadsTableTableManager(_db, _db.libraryThreads);
+  $$LibraryMessagesTableTableManager get libraryMessages =>
+      $$LibraryMessagesTableTableManager(_db, _db.libraryMessages);
 }

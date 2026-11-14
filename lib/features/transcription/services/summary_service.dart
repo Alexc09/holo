@@ -8,7 +8,9 @@ import 'package:holo/core/api/bedrock_client.dart';
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/utils/gist_style.dart';
 import 'package:holo/core/utils/markdown_text.dart';
+import 'package:holo/core/utils/script_hint.dart';
 import 'package:holo/core/utils/transcript_context.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 
@@ -186,12 +188,18 @@ class StructuredSummary {
   final List<SummaryAction> actions;
   final bool isStructured;
 
+  /// The model's one-line gist from a fresh reply (1.1.3), saved to
+  /// `transcripts.gist`, never shown in the summary. Not part of [toJson],
+  /// [toPlainText] or equality; null when the reply had none.
+  final String? gist;
+
   const StructuredSummary({
     required this.overview,
     this.points = const [],
     this.decisions = const [],
     this.actions = const [],
     this.isStructured = true,
+    this.gist,
   });
 
   /// A plain paragraph shown as the overview only.
@@ -200,7 +208,8 @@ class StructuredSummary {
         points = const [],
         decisions = const [],
         actions = const [],
-        isStructured = false;
+        isStructured = false,
+        gist = null;
 
   bool get isEmpty =>
       overview.trim().isEmpty && points.isEmpty && decisions.isEmpty && actions.isEmpty;
@@ -328,6 +337,7 @@ class SummaryParser {
       points: points,
       decisions: decisions,
       actions: actions,
+      gist: _str(decoded['gist']),
     );
   }
 
@@ -413,12 +423,33 @@ class SummaryPromptBuilder {
   /// Appended after the user's instructions. Says it overrides earlier
   /// formatting instructions because v1's default prompt asked for "no
   /// headings, no markdown".
-  static const outputContract =
+  static const outputContract = '$_contractBase\n$_sameLanguageRule';
+
+  /// The contract for a run: [outputContract], or, with a Summary language
+  /// picked (`summaryLanguageForPrompt`), the same shape ending in "Write
+  /// every value … in [language]." instead of the same-language rule.
+  static String contractFor(String? language) =>
+      language == null ? outputContract : '$_contractBase\n${pickedLanguageRule(language)}';
+
+  /// The last line of the contract when a Summary language is picked.
+  static String pickedLanguageRule(String language) =>
+      'Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, '
+      'the points, the decisions, the action items\' text and the gist) in $language.';
+
+  static const _contractBase =
       'Output format (this overrides any earlier formatting instruction): reply with one JSON object '
       'and nothing else — no markdown, no code fence, no text before or after it. Shape:\n'
       '{"overview": "<1–3 sentences>", "points": ["<key point>", ...], '
-      '"decisions": ["<decision>", ...], "actions": [{"owner": "<speaker name or null>", "text": "<what to do>"}, ...]}\n'
-      'Use the speakers\' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.';
+      '"decisions": ["<decision>", ...], "actions": [{"owner": "<speaker name or null>", "text": "<what to do>"}, ...], '
+      '"gist": "<one sentence>"}\n'
+      'Use the speakers\' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\n'
+      'The "gist" is $kGistStyle.';
+
+  static const _sameLanguageRule =
+      'Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, '
+      'the points, the decisions, the action items\' text and the gist) in the same language as the transcript; '
+      'if the transcript mixes languages, use the one most of the talking is in. '
+      'Use ONE language for every value, including the action items and the gist.';
 
   /// The template to run with:
   /// - no tray edit: the preset's text, or (Standard) the whole saved
@@ -453,6 +484,7 @@ class SummaryPromptBuilder {
     required String transcript,
     required List<String> speakers,
     List<String> unnamedSpeakers = const [],
+    String? language,
   }) {
     final speakerLine = SummaryPromptBuilder.speakerLine(speakers);
     var body = template.replaceAll(speakersPlaceholder, speakerLine);
@@ -469,8 +501,147 @@ class SummaryPromptBuilder {
     }
     final note = TranscriptContext.unnamedSpeakerNote(unnamedSpeakers);
     if (note.isNotEmpty) b.write('\n\n$note');
-    b.write('\n\n$outputContract');
+    b.write('\n\n${contractFor(language)}');
+    // Last, so it is the final word on language: the transcript's script,
+    // named when a non-Latin one dominates (Flash-Lite answered Chinese in
+    // English without it). A picked Summary language replaces it.
+    final hint = language == null ? transcriptLanguageHint(transcript) : null;
+    if (hint != null) b.write('\n$hint');
     return b.toString();
+  }
+}
+
+/// QA-113 r3/r4: on a recording about half English and half Chinese, Gemini
+/// 3.5 Flash-Lite wrote the overview, points and decisions in one language
+/// and the action items and gist in the other, whatever the contract said.
+/// So a parsed summary is checked on the phone with the script_hint
+/// detectors, and when an action item or the gist is clearly in another
+/// language, ONE more call rewrites just those ([SummaryService.summarize]).
+class SummaryLanguageRepair {
+  SummaryLanguageRepair._();
+
+  /// A value with fewer word-like units (a name, a number, "OK") is never
+  /// called mismatched.
+  static const minUnits = 4;
+
+  /// Function words a Latin-script value needs before its language counts.
+  static const minHits = 3;
+
+  /// What to rewrite in [s], or null when nothing clearly differs: the
+  /// target [language] (the picked Summary language, else the language of the
+  /// overview, points and decisions; null there means no repair), the
+  /// indexes of the mismatched action items, and whether the gist is.
+  /// [names] (the speakers) and the action owners are ignored when placing a
+  /// value, so "Speaker A與Speaker B協調展會事宜" reads as Chinese.
+  static ({String language, List<int> actions, bool gist})? plan(
+    StructuredSummary s, {
+    String? language,
+    List<String> names = const [],
+  }) {
+    if (!s.isStructured) return null;
+    final ignore = {
+      ...names,
+      for (final a in s.actions)
+        if (a.owner != null) a.owner!,
+    }.where((n) => n.trim().isNotEmpty);
+    String strip(String text) => ignore.fold(text, (t, n) => t.replaceAll(n, ' '));
+
+    final target = language ?? mainLanguage(strip([s.overview, ...s.points, ...s.decisions].join('\n')));
+    if (target == null) return null;
+    final want = _detectorName(target);
+    bool differs(String text) {
+      final t = strip(text);
+      if (wordUnits(t) < minUnits) return false;
+      final lang = mainLanguage(t, minHits: minHits);
+      return lang != null && !_same(lang, want);
+    }
+
+    final actions = [
+      for (var i = 0; i < s.actions.length; i++)
+        if (differs(s.actions[i].text)) i,
+    ];
+    final gist = s.gist != null && differs(s.gist!);
+    return actions.isEmpty && !gist ? null : (language: target, actions: actions, gist: gist);
+  }
+
+  /// The picked Summary language as the detectors name it.
+  static String _detectorName(String language) => switch (language) {
+    'Simplified Chinese' => 'Chinese',
+    'Russian' => 'Russian or another Cyrillic-script language',
+    'Hindi' => 'Hindi or another Devanagari-script language',
+    _ => language,
+  };
+
+  /// Kanji-only Japanese reads as Chinese, so those two never count as a
+  /// clear mismatch.
+  static bool _same(String a, String b) => a == b || {a, b}.containsAll(const {'Chinese', 'Japanese'});
+
+  /// The rewrite request: only the mismatched values, as JSON, and the reply
+  /// shape. "Same as the recording" also quotes the overview, since a
+  /// detector name like "Russian or another Cyrillic-script language" is
+  /// not exact.
+  static String prompt(StructuredSummary s, ({String language, List<int> actions, bool gist}) plan) {
+    final items = {
+      if (plan.actions.isNotEmpty) 'actions': [for (final i in plan.actions) s.actions[i].text],
+      if (plan.gist) 'gist': s.gist,
+    };
+    final b = StringBuffer()
+      ..writeln(
+        'Rewrite these lines from a meeting summary in ${plan.language}. Translate the meaning only; keep '
+        'names, numbers and dates as they are.',
+      );
+    if (plan.language.contains(' or another ')) {
+      b.writeln('Use the same language as this overview: ${s.overview}');
+    }
+    if (plan.gist) b.writeln('The "gist" is $kGistStyle.');
+    b
+      ..writeln(
+        'Reply with one JSON object and nothing else — no markdown, no code fence — with the same keys and '
+        'the same number of items in the same order.',
+      )
+      ..write(jsonEncode(items));
+    return b.toString();
+  }
+
+  /// [s] with the rewritten values from [reply], or null when the reply
+  /// isn't the JSON asked for (wrong keys, a missing or empty item, a
+  /// different number of items).
+  static StructuredSummary? apply(
+    StructuredSummary s,
+    ({String language, List<int> actions, bool gist}) plan,
+    String reply,
+  ) {
+    final start = reply.indexOf('{');
+    final end = reply.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(reply.substring(start, end + 1));
+    } catch (_) {
+      return null;
+    }
+    if (decoded is! Map) return null;
+
+    final actions = [...s.actions];
+    if (plan.actions.isNotEmpty) {
+      final texts = decoded['actions'];
+      if (texts is! List || texts.length != plan.actions.length) return null;
+      for (var k = 0; k < texts.length; k++) {
+        final text = _str(texts[k]);
+        if (text == null) return null;
+        final i = plan.actions[k];
+        actions[i] = SummaryAction(owner: actions[i].owner, text: text);
+      }
+    }
+    final gist = plan.gist ? _str(decoded['gist']) : s.gist;
+    if (gist == null && plan.gist) return null;
+    return StructuredSummary(
+      overview: s.overview,
+      points: s.points,
+      decisions: s.decisions,
+      actions: actions,
+      gist: gist,
+    );
   }
 }
 
@@ -602,12 +773,14 @@ class SummaryService {
     String? openaiKey,
     String? bedrockApiKey,
     String? bedrockRegion,
+    String? language,
   }) async {
     final message = SummaryPromptBuilder.build(
       template: template,
       transcript: transcriptText,
       speakers: speakers,
       unnamedSpeakers: unnamedSpeakers,
+      language: language,
     );
     final result = await _chatService.sendMessage(
       message,
@@ -623,11 +796,38 @@ class SummaryService {
     if (parsed == null) {
       throw StateError('The model returned an empty summary');
     }
+
+    // Action items or gist in another language than the rest: one rewrite
+    // call (QA-113 r4). Its tokens go on this summary's usage line; any
+    // failure keeps the summary as it came.
+    var summary = parsed;
+    var inputTokens = result.inputTokens;
+    var outputTokens = result.outputTokens;
+    final plan = SummaryLanguageRepair.plan(parsed, language: language, names: speakers);
+    if (plan != null) {
+      try {
+        final fix = await _chatService.sendMessage(
+          SummaryLanguageRepair.prompt(parsed, plan),
+          '',
+          [],
+          model: model,
+          keys: keys,
+          openaiKey: openaiKey,
+          bedrockApiKey: bedrockApiKey,
+          bedrockRegion: bedrockRegion,
+        );
+        if (inputTokens > 0) inputTokens += fix.inputTokens;
+        if (outputTokens > 0) outputTokens += fix.outputTokens;
+        summary = SummaryLanguageRepair.apply(parsed, plan, fix.text) ?? parsed;
+      } catch (_) {
+        // Best effort: never fail a summary over its language repair.
+      }
+    }
     return SummaryResult(
-      summary: parsed,
+      summary: summary,
       raw: result.text,
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
+      inputTokens: inputTokens,
+      outputTokens: outputTokens,
       billedModel: result.billedModel,
     );
   }

@@ -49,7 +49,7 @@ void main() {
       expect(TranscriptContext.isNamed(seg(5, 'spk:0', 'spk:0', 'x')), isFalse);
       expect(TranscriptContext.displayName(seg(5, 'spk:0', 'spk:0', 'x')), 'Speaker spk:0');
       expect(TranscriptContext.isNamed(seg(5, 'spk_1', 'spk_1', 'x')), isFalse);
-      expect(TranscriptContext.displayName(seg(5, 'spk:0', 'Priya', 'x')), 'Priya');
+      expect(TranscriptContext.displayName(seg(5, 'spk:0', 'Megan', 'x')), 'Megan');
     });
 
     test('a provider id that is already a name stays that name', () {

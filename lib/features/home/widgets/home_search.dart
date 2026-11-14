@@ -15,6 +15,8 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../chat/services/library_ask.dart';
+import '../../chat/widgets/library_scope_chips.dart';
 import '../../library/services/folder_service.dart';
 import '../../transcription/services/summary_service.dart';
 import '../../transcription/providers/tag_provider.dart';
@@ -97,7 +99,8 @@ class SearchFilters {
 /// The search body: before typing, recent searches and the
 /// Folder / Speaker / Tag chips; while typing, titles at once and transcript
 /// + summary hits after 250 ms, grouped per recording with the match marked,
-/// and an "Ask holo: …" row.
+/// and an "Ask holo: …" row that asks across recordings (scope chips under
+/// it) or, with "Just “…”", the one recording as before.
 class HomeSearchBody extends ConsumerStatefulWidget {
   const HomeSearchBody({
     super.key,
@@ -107,6 +110,9 @@ class HomeSearchBody extends ConsumerStatefulWidget {
     required this.onOpenRecording,
     required this.onOpenLine,
     required this.onAsk,
+    required this.onAskAcross,
+    this.onOpenAskHistory,
+    this.onAskNew,
   });
 
   final String query;
@@ -114,7 +120,19 @@ class HomeSearchBody extends ConsumerStatefulWidget {
   final ValueChanged<String> onPickRecent;
   final ValueChanged<String> onOpenRecording;
   final void Function(String recordingId, int segmentIndex, String query) onOpenLine;
+  /// "Just “<title>”": that one recording's Chat, question filled in.
   final void Function(String recordingId, String question) onAsk;
+
+  /// The Ask row: the library chat, question filled in, looking in [scope].
+  final void Function(String question, LibraryScope scope) onAskAcross;
+
+  /// Before typing, once anything was asked across recordings: the library
+  /// chat with no question, to read past answers or follow one up.
+  final VoidCallback? onOpenAskHistory;
+
+  /// With no question typed: the "Ask holo" card, a clean Ask page (no
+  /// question) looking in the search filters' scope (all without filters).
+  final ValueChanged<LibraryScope>? onAskNew;
 
   @override
   ConsumerState<HomeSearchBody> createState() => _HomeSearchBodyState();
@@ -122,6 +140,10 @@ class HomeSearchBody extends ConsumerStatefulWidget {
 
 class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
   SearchFilters _filters = const SearchFilters();
+
+  /// The Ask row's scope chip the user tapped; null follows the filters
+  /// (their chip when any is set, else All). Changing a filter resets it.
+  LibraryScopeKind? _askPick;
   List<String> _recent = const [];
   Timer? _debounce;
   String _loadedFor = '';
@@ -262,6 +284,13 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
     return true;
   }).toList();
 
+  /// New filters; the Ask row follows them again (a scope chip tapped
+  /// before is let go).
+  void _setFilters(SearchFilters f) => setState(() {
+        _filters = f;
+        _askPick = null;
+      });
+
   Future<void> _pickFolder() async {
     final folders = ref.read(folderProvider).folders;
     await showHoloContextSheet(
@@ -272,14 +301,14 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
           icon: HoloIcons.library,
           label: 'Any folder',
           selected: _filters.folder == null,
-          onTap: () => setState(() => _filters = _filters.copyWith(folder: null)),
+          onTap: () => _setFilters(_filters.copyWith(folder: null)),
         ),
         for (final f in folders)
           ContextSheetItem(
             icon: HoloIcons.folder,
             label: f,
             selected: _filters.folder == f,
-            onTap: () => setState(() => _filters = _filters.copyWith(folder: f)),
+            onTap: () => _setFilters(_filters.copyWith(folder: f)),
           ),
       ],
     );
@@ -297,7 +326,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
           label: 'Anyone',
           selected: _filters.speaker == null,
           onTap: () {
-            setState(() => _filters = _filters.copyWith(speaker: null));
+            _setFilters(_filters.copyWith(speaker: null));
             _schedule();
           },
         ),
@@ -307,7 +336,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
             label: TranscriptContext.nameFor(s, s),
             selected: _filters.speaker == s,
             onTap: () {
-              setState(() => _filters = _filters.copyWith(speaker: s));
+              _setFilters(_filters.copyWith(speaker: s));
               _schedule();
             },
           ),
@@ -325,7 +354,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
           icon: HoloIcons.tag,
           label: 'Any tag',
           selected: _filters.tag == null,
-          onTap: () => setState(() => _filters = _filters.copyWith(tag: null)),
+          onTap: () => _setFilters(_filters.copyWith(tag: null)),
         ),
         for (final e in tags.entries)
           ContextSheetItem(
@@ -333,7 +362,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
             label: e.key,
             sub: plural(e.value, 'recording'),
             selected: _filters.tag == e.key,
-            onTap: () => setState(() => _filters = _filters.copyWith(tag: e.key)),
+            onTap: () => _setFilters(_filters.copyWith(tag: e.key)),
           ),
       ],
     );
@@ -369,7 +398,30 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
                 tagsByRecording: tagsFor,
               );
     final waiting = q.isNotEmpty ? (_loading || _loadedFor != q) : (_filters.speaker != null && speakerIn == null);
-    final askTarget = askHoloTarget(hits, widget.recordings);
+    // Whether anything is transcribed at all (the Ask row and its chips).
+    final readable = ref.watch(_readableRecordingsProvider).valueOrNull;
+    final askTarget = askHoloTarget(hits, widget.recordings, readable: readable);
+    final filterScope = _filters.active
+        ? LibraryScope.filters(folder: _filters.folder, tag: _filters.tag, speaker: _filters.speaker)
+        : null;
+    final askScope = switch (_askPick ?? (filterScope != null ? LibraryScopeKind.filters : LibraryScopeKind.all)) {
+      LibraryScopeKind.filters => filterScope ?? const LibraryScope.all(),
+      LibraryScopeKind.days7 => const LibraryScope.days(7),
+      LibraryScopeKind.days30 => const LibraryScope.days(30),
+      LibraryScopeKind.all => const LibraryScope.all(),
+    };
+    // "Just “…”" stays inside what the search is narrowed to: the filters and
+    // a Last 7 / 30 days chip. With a speaker filter only hits count (who
+    // speaks where is known only for them). Hidden when nothing there is
+    // transcribed.
+    final since = askScope.since(ref.read(clockProvider)());
+    bool inWindow(Recording r) => since == null || !r.createdAt.isBefore(since);
+    final justTarget = askHoloTarget(
+      [for (final h in hits) if (inWindow(h.recording)) h],
+      _filters.speaker != null ? const [] : [for (final r in _filtered) if (inWindow(r)) r],
+      readable: readable,
+    );
+    final askedAcross = ref.watch(_libraryQuestionCountProvider).valueOrNull ?? 0;
     return HomeSearchResults(
       query: q,
       filters: _filters,
@@ -379,14 +431,18 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       speakerOrder: _speakerOrder,
       waiting: waiting,
       askTitle: askTarget?.title,
+      justTitle: justTarget?.title,
+      askScope: askScope,
+      askScopes: libraryScopeOptions(filters: filterScope),
+      onAskScope: (s) => setState(() => _askPick = s.kind),
       onPickFolder: _pickFolder,
       onPickSpeaker: _pickSpeaker,
       onPickTag: _pickTag,
       onClearFilters: () {
-        setState(() => _filters = const SearchFilters());
+        _setFilters(const SearchFilters());
         _schedule();
       },
-      onClearFiltersFromEmpty: () => setState(() => _filters = const SearchFilters()),
+      onClearFiltersFromEmpty: () => _setFilters(const SearchFilters()),
       onClearRecent: () async {
         await RecentSearches.clear();
       },
@@ -398,8 +454,17 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
           return;
         }
         _used(q);
-        widget.onAsk(askTarget.id, q);
+        widget.onAskAcross(q, askScope);
       },
+      onAskJust: justTarget == null
+          ? null
+          : () {
+              _used(q);
+              widget.onAsk(justTarget.id, q);
+            },
+      askedAcross: widget.onOpenAskHistory == null ? 0 : askedAcross,
+      onOpenAskHistory: widget.onOpenAskHistory,
+      onAskNew: widget.onAskNew,
       onOpen: (hit) {
         _used(q);
         widget.onOpenRecording(hit.recording.id);
@@ -412,17 +477,31 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
   }
 }
 
-/// Which recording "Ask holo" opens (its Chat, question filled in; design
-/// D-H9 chose one recording over asking across all of them): the best hit
+/// How many questions were asked across recordings (search's "Your
+/// questions across recordings" row), live while search is open.
+final _libraryQuestionCountProvider =
+    StreamProvider.autoDispose<int>((ref) => ref.watch(databaseProvider).watchLibraryQuestionCount());
+
+/// Recordings with words in their transcript, live: the ones Ask can read.
+final _readableRecordingsProvider =
+    StreamProvider.autoDispose<Set<String>>((ref) => ref.watch(databaseProvider).watchRecordingIdsWithText());
+
+/// Which recording "Just “…”" under the Ask row opens (its Chat, question
+/// filled in; the Ask row itself asks across recordings since 1.1.3): the best hit
 /// that has a transcript, else the newest transcribed recording. Never one
 /// without a transcript, whose Chat can't answer; null when none has one.
-Recording? askHoloTarget(List<SearchHit> hits, List<Recording> recordings) {
+///
+/// [readable]: the recordings whose transcript has words (a silent one's is
+/// empty, "No speech found"); null while it loads, then `isTranscribed`
+/// alone decides.
+Recording? askHoloTarget(List<SearchHit> hits, List<Recording> recordings, {Set<String>? readable}) {
+  bool ok(Recording r) => r.isTranscribed && (readable == null || readable.contains(r.id));
   for (final h in hits) {
-    if (h.recording.isTranscribed) return h.recording;
+    if (ok(h.recording)) return h.recording;
   }
   Recording? newest;
   for (final r in recordings) {
-    if (r.isTranscribed && (newest == null || r.createdAt.isAfter(newest.createdAt))) newest = r;
+    if (ok(r) && (newest == null || r.createdAt.isAfter(newest.createdAt))) newest = r;
   }
   return newest;
 }
@@ -452,6 +531,14 @@ class HomeSearchResults extends StatelessWidget {
     required this.onOpen,
     required this.onLine,
     this.askTitle,
+    this.askScope = const LibraryScope.all(),
+    this.askScopes = const [],
+    this.onAskScope,
+    this.onAskJust,
+    this.justTitle,
+    this.askedAcross = 0,
+    this.onOpenAskHistory,
+    this.onAskNew,
   });
 
   /// Trimmed.
@@ -479,9 +566,32 @@ class HomeSearchResults extends StatelessWidget {
   final ValueChanged<SearchHit> onOpen;
   final void Function(SearchHit hit, TranscriptSegment line) onLine;
 
-  /// The title of the recording "Ask holo" asks ([askHoloTarget]); null
+  /// The title of the recording "Just “…”" asks ([askHoloTarget]); null
   /// when nothing is transcribed yet.
   final String? askTitle;
+
+  /// Where the Ask row looks, and the chips to change it (none when empty).
+  final LibraryScope askScope;
+  final List<LibraryScope> askScopes;
+  final ValueChanged<LibraryScope>? onAskScope;
+
+  /// "Just “[justTitle]”": the one recording's Chat; null hides it.
+  final VoidCallback? onAskJust;
+
+  /// The recording "Just “…”" asks: the best transcribed hit inside the
+  /// filters and the days chip, else the newest there; null hides the row.
+  final String? justTitle;
+
+  /// Questions asked across recordings so far; with [onOpenAskHistory], a
+  /// row before typing reopens them (0 hides it).
+  final int askedAcross;
+  final VoidCallback? onOpenAskHistory;
+
+  /// Before typing, an "Ask holo" card (where the typed question's Ask row
+  /// goes, so nothing moves) opens a clean Ask page looking in the filters
+  /// (all recordings without any); null hides it. With filters it shows
+  /// while some recording matches them.
+  final ValueChanged<LibraryScope>? onAskNew;
 
   @override
   Widget build(BuildContext context) {
@@ -491,6 +601,12 @@ class HomeSearchResults extends StatelessWidget {
     final children = <Widget>[_chips(context)];
 
     if (q.isEmpty && !filters.active) {
+      if (onAskNew != null) {
+        children.add(_AskRow(query: null, target: askTitle, scope: const LibraryScope.all(), onTap: () => onAskNew!(const LibraryScope.all())));
+      }
+      if (askedAcross > 0 && onOpenAskHistory != null) {
+        children.add(_AskHistoryRow(count: askedAcross, onTap: onOpenAskHistory!));
+      }
       if (recent.isEmpty) {
         children.add(
           const SmallEmptyState(
@@ -553,7 +669,22 @@ class HomeSearchResults extends StatelessWidget {
     final nLines = hits.fold<int>(0, (n, x) => n + x.lines.length);
 
     if (q.isNotEmpty) {
-      children.add(_AskRow(query: q, target: askTitle, onTap: onAsk));
+      children.add(_AskRow(query: q, target: askTitle, scope: askScope, onTap: onAsk));
+      if (askTitle != null) {
+        if (onAskScope != null && askScopes.isNotEmpty) {
+          children.add(LibraryScopeChips(
+            options: askScopes,
+            selected: askScope,
+            onSelect: onAskScope!,
+            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
+          ));
+        }
+        if (onAskJust != null && justTitle != null) children.add(_AskJustRow(title: justTitle!, onTap: onAskJust!));
+      }
+    } else if (onAskNew != null && (hits.isNotEmpty || waiting)) {
+      // Filters, nothing typed: the card asks in them.
+      final scope = LibraryScope.filters(folder: filters.folder, tag: filters.tag, speaker: filters.speaker);
+      children.add(_AskRow(query: null, target: askTitle, scope: scope, onTap: () => onAskNew!(scope)));
     }
 
     if (hits.isEmpty && !waiting) {
@@ -705,12 +836,14 @@ class HomeSearchResults extends StatelessWidget {
 
 /// "Ask holo: “q”": accent-tinted panel with a 1 px
 /// accent@24 % inset ring, 60 dp, always live while there is a query. The
-/// line under it names the recording it asks (QA B2): "Asks “Weekly sync”,
-/// with sources"; with nothing transcribed it says so.
+/// line under it says where it looks: "Across all recordings, with
+/// sources"; with nothing transcribed it says so. Before typing ([query]
+/// null) it reads just "Ask holo".
 class _AskRow extends StatelessWidget {
-  const _AskRow({required this.query, required this.target, required this.onTap});
-  final String query;
+  const _AskRow({required this.query, required this.target, required this.scope, required this.onTap});
+  final String? query;
   final String? target;
+  final LibraryScope scope;
   final VoidCallback? onTap;
 
   @override
@@ -718,13 +851,14 @@ class _AskRow extends StatelessWidget {
     final h = context.holo;
     final type = h.textStyles;
     final t = target;
-    final name = t == null || t.trim().isEmpty ? 'Untitled' : t;
+    final query = this.query;
+    final ask = query == null ? 'Ask holo' : 'Ask holo: $query';
     return Padding(
       padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s3, HoloSpace.s4, HoloSpace.s1),
       child: HoloPressable(
         semanticLabel: t == null
-            ? 'Ask holo: $query. Transcribe a recording first to ask about it'
-            : 'Ask holo: $query. Asks “$name”, with sources',
+            ? '$ask. Transcribe a recording first to ask about it'
+            : '$ask. ${scope.across}, with sources',
         onTap: onTap,
         scale: .98,
         focusRadius: HoloRadius.panel,
@@ -747,53 +881,133 @@ class _AskRow extends StatelessWidget {
                     // Only the query ellipsizes; "Ask holo:" and the closing
                     // quote always show. When large text leaves the query under
                     // ~5 characters of room, it moves to its own line.
-                    LayoutBuilder(
-                      builder: (context, c) {
-                        final style = type.rowTitle.copyWith(height: 1.3);
-                        final prefix = Text('Ask holo: ', maxLines: 1, softWrap: false, style: style);
-                        final rest = Row(
-                          children: [
-                            Flexible(
-                              child: Text('“$query', maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-                            ),
-                            Text('”', maxLines: 1, softWrap: false, style: style),
-                          ],
-                        );
-                        final tp = TextPainter(
-                          text: TextSpan(text: 'Ask holo: “abcd…”', style: style),
-                          textDirection: Directionality.of(context),
-                          textScaler: MediaQuery.textScalerOf(context),
-                          maxLines: 1,
-                        )..layout();
-                        final fits = tp.width <= c.maxWidth;
-                        tp.dispose();
-                        if (fits) {
-                          return Row(
+                    if (query == null)
+                      Text('Ask holo', style: type.rowTitle.copyWith(height: 1.3))
+                    else
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final style = type.rowTitle.copyWith(height: 1.3);
+                          final prefix = Text('Ask holo: ', maxLines: 1, softWrap: false, style: style);
+                          final rest = Row(
                             children: [
-                              prefix,
-                              Expanded(child: rest),
+                              Flexible(
+                                child: Text('“$query', maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                              ),
+                              Text('”', maxLines: 1, softWrap: false, style: style),
                             ],
                           );
-                        }
-                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [prefix, rest]);
-                      },
-                    ),
+                          final tp = TextPainter(
+                            text: TextSpan(text: 'Ask holo: “abcd…”', style: style),
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                            maxLines: 1,
+                          )..layout();
+                          final fits = tp.width <= c.maxWidth;
+                          tp.dispose();
+                          if (fits) {
+                            return Row(
+                              children: [
+                                prefix,
+                                Expanded(child: rest),
+                              ],
+                            );
+                          }
+                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [prefix, rest]);
+                        },
+                      ),
                     () {
                       final style = type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted);
                       if (t == null) return Text('Transcribe a recording first to ask about it', style: style);
-                      // Only the title ellipsizes; ", with sources" always shows.
-                      return Row(
-                        children: [
-                          Flexible(child: Text('Asks “$name', maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
-                          Text('”, with sources', maxLines: 1, softWrap: false, style: style),
-                        ],
-                      );
+                      // One text run that wraps, so large text can't cut it
+                      // into "Across all… , with sources".
+                      return Text('${scope.across}, with sources', maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
                     }(),
                   ],
                 ),
               ),
               HoloIcon(HoloIcons.chevRight, size: 20, color: h.accentText),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Just “Weekly sync”" under the scope chips: asks only the best-matching
+/// recording, in its own Chat (the Ask row's job before 1.1.3).
+/// Before typing: "Your questions across recordings · 3 questions", which
+/// opens the library chat with no question, to read the answers again or
+/// follow one up.
+class _AskHistoryRow extends StatelessWidget {
+  const _AskHistoryRow({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final type = h.textStyles;
+    final sub = plural(count, 'question');
+    return HoloPressable(
+      semanticLabel: 'Your questions across recordings, $sub',
+      onTap: onTap,
+      scale: HoloMotionFixes.rowPressScale,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.homeSide, vertical: HoloSpace.s2),
+        child: Row(
+          children: [
+            HoloIcon(HoloIcons.chat, size: 20, color: h.accentText),
+            const SizedBox(width: HoloSpace.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Your questions across recordings', style: type.body.copyWith(fontWeight: FontWeight.w600)),
+                  Text.rich(HoloType.tabularDigits(sub, type.caption.copyWith(fontWeight: FontWeight.w400))),
+                ],
+              ),
+            ),
+            HoloIcon(HoloIcons.chevRight, size: 20, color: h.accentText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AskJustRow extends StatelessWidget {
+  const _AskJustRow({required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final name = title.trim().isEmpty ? 'Untitled' : title;
+    final style = h.textStyles.secondary.copyWith(color: h.accentText, fontWeight: FontWeight.w600);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2),
+        child: HoloPressable(
+          semanticLabel: 'Ask just “$name”, in its own chat',
+          onTap: onTap,
+          scale: .96,
+          focusRadius: HoloRadius.pill,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text('Just “$name', maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+                Text('”', maxLines: 1, softWrap: false, style: style),
+                const SizedBox(width: 2),
+                HoloIcon(HoloIcons.chevRight, size: 16, color: h.accentText),
+              ],
+            ),
           ),
         ),
       ),

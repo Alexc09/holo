@@ -104,6 +104,7 @@ void main() {
             onOpenRecording: (_) {},
             onOpenLine: (_, _, _) {},
             onAsk: (_, _) {},
+            onAskAcross: (_, _) {},
           );
         }),
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -202,6 +203,7 @@ void main() {
           onOpenRecording: (_) {},
           onOpenLine: (_, _, _) {},
           onAsk: (id, q) => asked.add(id),
+          onAskAcross: (q, _) => asked.add(q),
         ),
         overrides: [databaseProvider.overrideWithValue(db)],
       ));

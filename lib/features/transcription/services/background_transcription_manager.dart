@@ -24,6 +24,7 @@ import '../../../core/services/network_status.dart';
 import '../../../core/services/notification_hint.dart';
 import '../../../core/services/unfinished_audio.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/summary_language.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
@@ -826,11 +827,16 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: allowAiSuggested,
         summary: transcript.summary,
+        withGist: true,
+        gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
       );
 
       // Replaces the AI tags of an earlier transcript (even with none: they
       // came from the old text); manual tags stay.
       await TagService.applyAutoTags(db, recordingId, result.tags, clearWhenNone: true);
+      // The one-line gist "Ask across recordings" indexes; same call, so no
+      // extra cost. A reply without one clears the old text's gist too.
+      await db.saveGist(transcript.id, result.gist);
 
       final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
       await db.insertUsageLog(UsageLogsCompanion(

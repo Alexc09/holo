@@ -16,6 +16,7 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/toast_host.dart';
 import 'package:holo/features/chat/widgets/chat_bubbles.dart';
 import 'package:holo/features/chat/widgets/report_ai_tray.dart';
+import 'package:holo/features/settings/privacy_policy_copy.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/widgets/summary_tab.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -53,10 +54,10 @@ void main() {
       expect(AiReportReason.values.map((r) => r.label), ['Offensive or hateful', 'Harmful or dangerous', 'Something else']);
     });
 
-    test('mailto: goes to hello@useholo.app, spaces as %20 (never +), and decodes back exactly', () {
+    test('mailto: goes to report@useholo.app, spaces as %20 (never +), and decodes back exactly', () {
       final r = _report(text: 'Line one & two?\nLine = three + more 100%');
       final uri = r.mailto.toString();
-      expect(uri, startsWith('mailto:hello@useholo.app?subject=holo%20AI%20report%3A%20Offensive%20or%20hateful&body='));
+      expect(uri, startsWith('mailto:report@useholo.app?subject=holo%20AI%20report%3A%20Offensive%20or%20hateful&body='));
       expect(uri, isNot(contains('+')));
       expect(uri, isNot(contains(' ')));
       expect(uri, contains('%0A'));
@@ -66,9 +67,20 @@ void main() {
       expect(q.keys, ['subject', 'body'], reason: 'no stray parameters from & or = in the text');
     });
 
+    test('reports go to report@useholo.app; the policy contact stays hello@useholo.app', () {
+      expect(aiReportEmail, 'report@useholo.app');
+      expect(_report().mailto.path, 'report@useholo.app');
+      String section(String title) =>
+          privacyPolicySections.singleWhere((s) => s.title == title).lines.map((l) => l.text).join(' ');
+      expect(section('Reporting an AI reply'), contains('a draft to report@useholo.app'));
+      expect(section('Reporting an AI reply'), isNot(contains('hello@')));
+      expect(section('Contact'), contains('Email hello@useholo.app.'));
+      expect(section('Contact'), isNot(contains('report@')));
+    });
+
     test('the clipboard copy names the address and subject', () {
       final r = _report();
-      expect(r.clipboardText, startsWith('To: hello@useholo.app\nSubject: holo AI report: Offensive or hateful\n\nReason:'));
+      expect(r.clipboardText, startsWith('To: report@useholo.app\nSubject: holo AI report: Offensive or hateful\n\nReason:'));
     });
   });
 
@@ -202,7 +214,7 @@ void main() {
       }
       expect(clipboard, sent.single.clipboardText);
       expect(clipboard, contains('Reported text:\nYou are useless.'));
-      expect(find.text('No email app found. Email hello@useholo.app'), findsOneWidget);
+      expect(find.text('No email app found. Email report@useholo.app'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
     });

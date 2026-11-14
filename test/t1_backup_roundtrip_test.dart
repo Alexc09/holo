@@ -319,6 +319,55 @@ void main() {
     expect(prefs.getBool('data_use_consent'), isFalse, reason: 'consent is never imported');
   });
 
+  test('a backup saved on replaced models (Fable 5.1, Llama 4 Maverick, DeepSeek) restores onto their successors', () async {
+    SharedPreferences.setMockInitialValues({
+      'default_chat_model': 'global.anthropic.claude-fable-5-1',
+      'default_summary_model': 'deepseek/deepseek-v4.1-flash',
+      'default_tag_model': 'meta-llama/llama-4-maverick',
+    });
+    await seed();
+    final zip = await service.exportBackup(db);
+    final settings = jsonDecode(text(unzip(zip), 'settings.json')) as Map<String, dynamic>;
+    expect(settings['default_chat_model'], 'global.anthropic.claude-fable-5-1', reason: 'exported as saved');
+
+    SharedPreferences.setMockInitialValues({});
+    expect(await service.importBackup(zip, db: db), isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('default_chat_model'), 'global.anthropic.claude-fable-5-2');
+    expect(prefs.getString('default_summary_model'), 'deepseek/deepseek-v4.1-flash-1017');
+    expect(prefs.getString('default_tag_model'), 'meta/muse-ember');
+  });
+
+  test('Ask across recordings (1.1.3): library chats and gists come back with a restore', () async {
+    await seed();
+    await db.saveGist('ta', 'Ann says hello.');
+    await db.insertLibraryThread(LibraryThreadsCompanion.insert(
+        id: 'th', scope: '{"kind":"days7"}', recordingIds: const Value('["a"]'), scopeCount: const Value(2)));
+    await db.insertLibraryMessage(LibraryMessagesCompanion.insert(
+        id: 'q', threadId: 'th', role: 'user', content: 'Who said hello?', model: 'gpt-6-luna'));
+    await db.insertLibraryMessage(LibraryMessagesCompanion.insert(
+        id: 'r', threadId: 'th', role: 'assistant', content: 'Ann did.', model: 'gpt-6-luna',
+        costUsd: const Value(0.002), sources: const Value('[{"r":"a","s":1}]')));
+    final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
+
+    await db.close();
+    await File(await AppDatabase.databasePath()).delete();
+    await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    await db.getAllRecordings();
+    expect(await service.importBackup(zip.path, db: db), isTrue);
+
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    expect((await db.getTranscriptForRecording('a'))!.gist, 'Ann says hello.');
+    final thread = (await db.getLibraryThreads()).single;
+    expect((thread.scope, thread.recordingIds, thread.scopeCount), ('{"kind":"days7"}', '["a"]', 2));
+    final msgs = await db.getLibraryMessages();
+    expect(msgs.map((m) => m.content), ['Who said hello?', 'Ann did.']);
+    expect(msgs.last.sources, '[{"r":"a","s":1}]');
+    expect(msgs.last.costUsd, 0.002);
+  });
+
   test('restore never overwrites a file already in the folder: it picks "(1)", "(2)"', () async {
     await seed();
     final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));

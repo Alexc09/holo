@@ -178,7 +178,7 @@ void main() {
         final m = AIModel(id: id, displayName: id, provider: CustomModelStore.providerOf(id)!);
         expect(richSelectPriceLines(m.displayName, modelPrice(m))!.note, 'Price you entered');
       }
-      final builtIn = AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterLlama);
+      final builtIn = AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMuseEmber);
       expect(richSelectPriceLines(builtIn.displayName, modelPrice(builtIn))!.note, 'Price set by OpenRouter');
     });
 

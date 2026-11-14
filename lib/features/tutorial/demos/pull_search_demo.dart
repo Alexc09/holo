@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../chat/widgets/library_scope_chips.dart';
 import '../../home/widgets/home_formatting.dart';
 import '../../home/widgets/home_search.dart';
 import '../../home/widgets/home_top_bar.dart' show HomeSearchBar;
@@ -66,7 +67,7 @@ class _StageState extends State<_Stage> {
   // What the transcripts say (the search scans these as the database would).
   static final _lines = <String, List<TranscriptSegment>>{
     'p1': [
-      demoSegment(1, 'A', 'Maya', 42, 51, 'Let’s move the launch to May 12 so QA gets a full week.'),
+      demoSegment(1, 'A', 'Megan', 42, 51, 'Let’s move the launch to May 12 so QA gets a full week.'),
       demoSegment(2, 'B', 'Ben', 65, 72, 'Then the launch email goes out that Monday morning.'),
     ],
     'p2': [
@@ -163,6 +164,7 @@ class _StageState extends State<_Stage> {
               speakerOrder: _speakers,
               waiting: q.isNotEmpty && !loaded,
               askTitle: askHoloTarget(hits, _rows.map((r) => r.$1).toList())?.title,
+              justTitle: askHoloTarget(hits, _rows.map((r) => r.$1).toList())?.title,
               onPickFolder: () {},
               onPickSpeaker: () {},
               onPickTag: () {},
@@ -171,6 +173,9 @@ class _StageState extends State<_Stage> {
               onClearRecent: () {},
               onPickRecent: (_) {},
               onAsk: () {},
+              askScopes: libraryScopeOptions(),
+              onAskScope: (_) {},
+              onAskJust: () {},
               onOpen: (_) {},
               onLine: (_, _) {},
             ),

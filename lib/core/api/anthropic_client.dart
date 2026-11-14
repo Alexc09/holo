@@ -32,7 +32,7 @@ class AnthropicException implements Exception {
 /// official Anthropic SDK for Dart.
 ///
 /// No `thinking` field is sent: every built-in Claude model then runs
-/// adaptive thinking (always on for Opus 5.5 and Fable 5.1, which reject a
+/// adaptive thinking (always on for Opus 5.5 and Fable 5.2, which reject a
 /// disabled setting), and thinking blocks come back with empty text, so only
 /// `text` blocks are read. No `temperature`: API version 2026-10-21 rejects
 /// sampling parameters.
@@ -49,8 +49,9 @@ class AnthropicClient {
   /// Models that take server-side refusal fallbacks (`fallbacks: "default"`,
   /// which re-runs a declined request on Anthropic's recommended model for
   /// that refusal category). Claude Haiku 5.5 has no fallback and must not
-  /// be sent the field.
-  static const fallbackModels = {'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'};
+  /// be sent the field. Fable 5.1 (retired from the list 2026-11-13) stays
+  /// for a request still on it.
+  static const fallbackModels = {'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'};
   static const fallbackBeta = 'server-side-fallback-2026-07-01';
 
   /// Output cap per request. Thinking counts toward it, so it is generous;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'holo_page_transitions.dart';
 import 'holo_routes.dart';
+import '../../features/chat/screens/library_chat_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/library/screens/library_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
@@ -113,6 +114,18 @@ GoRouter createAppRouter({bool showOnboarding = false}) => GoRouter(
       redirect: (context, state) => settingsPageRedirect(state.pathParameters['page']),
       pageBuilder: (context, state) =>
           _page(state, SettingsSubPage(page: SettingsPage.fromId(state.pathParameters['page'])!)),
+    ),
+    GoRoute(
+      path: HoloRoutes.askAcrossPath,
+      pageBuilder: (context, state) => _page(
+        state,
+        LibraryChatScreen(
+          ask: state.uri.queryParameters['q'],
+          scope: state.uri.queryParameters['scope'],
+          send: state.uri.queryParameters['send'] == '1',
+          past: state.uri.queryParameters['view'] == 'past',
+        ),
+      ),
     ),
     GoRoute(
       path: HoloRoutes.usage,

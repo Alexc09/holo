@@ -620,14 +620,14 @@ class _Face<T> extends StatelessWidget {
             children: [
               Text(
                 it?.label ?? placeholder,
-                maxLines: 1,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: type.rowTitle.copyWith(height: 1.3, color: it == null ? h.textSubtle : h.text),
               ),
               if (it?.sub != null)
                 Text(
                   it!.sub!,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: type.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3),
                 ),
@@ -1028,7 +1028,8 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
       // Only a menu that still overflows scrolls: centre the selected row,
       // then snap so no row or group label is cut under the title.
       if (ctx == null || !_scroll.hasClients || _scroll.position.maxScrollExtent <= 0) return;
-      Scrollable.ensureVisible(ctx, alignment: 0.5);
+      // Only the menu's own list, never a page it sits in.
+      _scroll.position.ensureVisible(ctx.findRenderObject()!, alignment: 0.5);
       final snapped = _snapToRow(_scroll.offset);
       if (snapped != _scroll.offset) _scroll.jumpTo(snapped);
     });
@@ -1957,16 +1958,21 @@ class RichMenuRow<T> extends StatelessWidget {
                       // The name has priority: when the menu's names + prices
                       // don't fit side by side (large text, narrow phone), the
                       // price moves under the name and the name may wrap.
+                      // Otherwise the name and its line wrap to 2 lines
+                      // beside the price instead of being cut off.
                       final stack = meta != null && stackAbove != null && stackAbove! > c.maxWidth;
+                      // No price column (e.g. the Summary language flags):
+                      // the whole width is the text's, so let it wrap to 3.
+                      final lines = stack || meta == null ? 3 : 2;
                       final text = Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item.label, maxLines: stack ? 3 : 1, overflow: TextOverflow.ellipsis, style: titleStyle),
+                          Text(item.label, maxLines: lines, overflow: TextOverflow.ellipsis, style: titleStyle),
                           if (item.sub != null)
                             Text(
                               item.sub!,
-                              maxLines: 1,
+                              maxLines: lines,
                               overflow: TextOverflow.ellipsis,
                               style: type.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3),
                             ),

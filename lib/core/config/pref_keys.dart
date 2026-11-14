@@ -29,6 +29,10 @@ class PrefKeys {
   // Models
   static const defaultChatModel = 'default_chat_model';
   static const defaultSummaryModel = 'default_summary_model';
+
+  /// Settings › Models & defaults › Summary language: a `kSummaryLanguages`
+  /// label, or '' / unset for "Same as the recording". Exported.
+  static const summaryLanguage = 'summary_language';
   static const defaultTagModel = 'default_tag_model';
   static const defaultTranscriptionModel = 'default_transcription_model';
   static const customModels = 'custom_models';

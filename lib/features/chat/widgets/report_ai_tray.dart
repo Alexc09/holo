@@ -1,6 +1,6 @@
 // "Report this AI reply": a chat answer's or a summary's Report opens this
 // tray (reason, optional note, Cancel / Send). Send opens the user's email
-// app with a draft to hello@useholo.app (lib/core/services/ai_report.dart);
+// app with a draft to [aiReportEmail] (lib/core/services/ai_report.dart);
 // with no email app, the report is copied and a toast gives the address.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

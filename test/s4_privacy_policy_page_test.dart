@@ -124,6 +124,7 @@ void main() {
       'https://openrouter.ai/privacy',
       'https://aws.amazon.com/privacy/',
       'hello@useholo.app',
+      'a draft to report@useholo.app',
       'Everything holo sends travels over encrypted HTTPS connections.',
       'holo is made by Alex.',
       'A report is sent only if you choose to send that email',

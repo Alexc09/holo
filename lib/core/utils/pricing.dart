@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -46,23 +47,43 @@ class ApiPricing {
   static const double geminiTranscriptionPerMinute = (25 * 60 * 2.00 + 175 * 12.00) / 1000000;
 
   // Google Gemini pricing (per 1M tokens, text in / out incl. thinking, paid
-  // tier). Verified 2026-11-07 on aistudio.google.com/docs/pricing.
-  // Announced rises not modelled: Argon $4/$20 from 2026-12-01, 3.8 Flash
-  // $1.50/$7.50 from 2027-01-01. Argon bills $4/$18 above 200k prompt tokens.
+  // tier). Verified 2026-11-07 on aistudio.google.com/docs/pricing; Carbon
+  // and Hydrogen 2026-11-13. Announced rises are in [priceChanges].
   static const Map<String, (double input, double output)> geminiPricing = {
+    AppConstants.geminiCarbon: (2.00, 10.00),
     AppConstants.geminiPro: (2.00, 10.00),
+    AppConstants.geminiHydrogen: (1.50, 7.50),
     AppConstants.geminiFlash: (0.75, 3.75),
     AppConstants.geminiFlashLite: (0.30, 2.50),
   };
 
+  /// Announced price changes: from the start of [from] (UTC) on, a request to
+  /// [id] bills these rates instead of its table rate. Usage rows keep the
+  /// cost worked out when they were logged, so past rows keep the old price.
+  /// List a model's changes oldest first; the latest one that has started
+  /// applies.
+  static final List<({String id, DateTime from, double input, double output})> priceChanges = [
+    (id: AppConstants.geminiCarbon, from: DateTime.utc(2026, 12, 1), input: 4.00, output: 20.00),
+    (id: AppConstants.geminiPro, from: DateTime.utc(2026, 12, 1), input: 4.00, output: 20.00),
+    (id: AppConstants.geminiFlash, from: DateTime.utc(2027, 1, 1), input: 1.50, output: 7.50),
+  ];
+
+  /// The clock prices are read against (tests set a date).
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
   // OpenRouter built-ins (per 1M tokens). OpenRouter sets these and they
   // move. Custom OpenRouter models get theirs filled in the custom-model
   // tray from GET /api/v1/models (OpenRouterClient.fetchModelPricing).
-  // Verified 2026-11-07 against GET openrouter.ai/api/v1/models.
+  // Verified 2026-11-07 against GET openrouter.ai/api/v1/models; DeepSeek
+  // snapshot and Muse Ember 2026-11-13. The last two are retired built-ins
+  // (AppConstants.retiredModels), kept for a request still on them.
   static const Map<String, (double input, double output)> openrouterPricing = {
     AppConstants.openRouterMistralLarge: (0.70, 2.10),
-    AppConstants.openRouterDeepSeek: (0.051, 0.567),
-    AppConstants.openRouterLlama: (0.35, 1.00),
+    AppConstants.openRouterDeepSeek: (0.038, 0.50),
+    AppConstants.openRouterMuseEmber: (0.10, 0.50),
+    'deepseek/deepseek-v4.1-flash': (0.30, 1.20),
+    'meta-llama/llama-4-maverick': (0.35, 1.00),
   };
 
   // OpenAI chat pricing (per 1M tokens)
@@ -79,11 +100,14 @@ class ApiPricing {
   // Anthropic (Claude API direct) pricing (per 1M tokens). Verified
   // 2026-11-07 against Anthropic's model list (first-party rates). Not
   // modelled: Haiku 5.5 bills $0.50/$2.50 above 100K
-  // prompt tokens. The last three are server-side fallback targets: never
+  // prompt tokens. Fable 5.2 verified 2026-11-13. Fable 5.1 is retired
+  // (AppConstants.retiredModels), kept for a request still on it. The last
+  // three are server-side fallback targets: never
   // offered in a picker, only priced so a rescued request bills at the rate
   // of the model that answered (see [billingModel]).
   static const Map<String, (double input, double output)> anthropicPricing = {
-    AppConstants.anthropicFable: (10.00, 50.00),
+    AppConstants.anthropicFable: (8.00, 40.00),
+    'claude-fable-5-1': (10.00, 50.00),
     AppConstants.anthropicOpus: (4.00, 20.00),
     AppConstants.anthropicSonnet: (2.00, 10.00),
     AppConstants.anthropicHaiku: (0.10, 0.50),
@@ -96,6 +120,9 @@ class ApiPricing {
   // Regional (non-global) endpoints carry a ~10% premium over these.
   // Verified 2026-11-06 against AWS pricing data.
   static const Map<String, (double input, double output)> bedrockPricing = {
+    // [unverified] Fable 5.2 on Bedrock, assumed the same as Anthropic's own
+    // rate. 5.1 is retired, kept for a request still on it.
+    AppConstants.bedrockFable: (8.00, 40.00),
     'global.anthropic.claude-fable-5-1': (10.00, 50.00),
     'global.anthropic.claude-opus-5-5': (4.00, 20.00),
     'global.anthropic.claude-sonnet-5-5': (2.00, 10.00),
@@ -113,15 +140,21 @@ class ApiPricing {
   static Map<String, (double input, double output)> get customPricing =>
       CustomModelStore.pricing;
 
-  /// (input, output) rate per 1M tokens for a text model, or null when the
-  /// id is unknown (cost then reports as 0).
-  static (double input, double output)? chatRates(String modelId) =>
-      openaiPricing[modelId] ??
-      anthropicPricing[modelId] ??
-      geminiPricing[modelId] ??
-      openrouterPricing[modelId] ??
-      bedrockPricing[modelId] ??
-      customPricing[modelId];
+  /// (input, output) rate per 1M tokens for a text model on [at] (default
+  /// now, see [priceChanges]), or null when the id is unknown (cost then
+  /// reports as 0).
+  static (double input, double output)? chatRates(String modelId, {DateTime? at}) {
+    final when = at ?? now();
+    for (final c in priceChanges.reversed) {
+      if (c.id == modelId && !when.isBefore(c.from)) return (c.input, c.output);
+    }
+    return openaiPricing[modelId] ??
+        anthropicPricing[modelId] ??
+        geminiPricing[modelId] ??
+        openrouterPricing[modelId] ??
+        bedrockPricing[modelId] ??
+        customPricing[modelId];
+  }
 
   /// The model to price and log an answer under: [served] (the model the
   /// response says answered, e.g. after a server-side fallback) when it is
@@ -129,8 +162,8 @@ class ApiPricing {
   static String billingModel(String requested, String? served) =>
       served != null && served.isNotEmpty && chatRates(served) != null ? served : requested;
 
-  static double calculateChatCost(String modelId, int inputTokens, int outputTokens) {
-    final pricing = chatRates(modelId);
+  static double calculateChatCost(String modelId, int inputTokens, int outputTokens, {DateTime? at}) {
+    final pricing = chatRates(modelId, at: at);
     if (pricing == null) return 0;
     final (inputRate, outputRate) = pricing;
     return (inputTokens * inputRate / 1000000) + (outputTokens * outputRate / 1000000);

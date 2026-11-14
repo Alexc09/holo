@@ -134,6 +134,47 @@ void seedV5(dynamic raw) {
   raw.execute('PRAGMA user_version = 5');
 }
 
+/// A v6 database as holo 1.1.2 shipped it: v5 plus `speaker_links`, at
+/// `user_version = 6`.
+void seedV6(dynamic raw) {
+  seedV5(raw);
+  raw.execute('ALTER TABLE transcripts ADD COLUMN speaker_links TEXT NULL');
+  raw.execute('PRAGMA user_version = 6');
+}
+
+/// A v7 database as the 1.1.3 QA builds made it: v6 plus the gist and the
+/// library chat (no `looked_in` yet), at `user_version = 7`.
+void seedV7(dynamic raw) {
+  seedV6(raw);
+  for (final sql in [
+    'ALTER TABLE transcripts ADD COLUMN gist TEXT NULL',
+    'CREATE TABLE library_threads (id TEXT NOT NULL, scope TEXT NOT NULL, recording_ids TEXT NULL, '
+        'scope_count INTEGER NOT NULL DEFAULT 0, picked INTEGER NOT NULL DEFAULT 0 CHECK (picked IN (0, 1)), '
+        "created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (id))",
+    'CREATE TABLE library_messages (id TEXT NOT NULL, thread_id TEXT NOT NULL, role TEXT NOT NULL, '
+        "content TEXT NOT NULL, model TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), "
+        'cost_usd REAL NULL, sources TEXT NULL, stopped INTEGER NOT NULL DEFAULT 0 CHECK (stopped IN (0, 1)), PRIMARY KEY (id))',
+    'CREATE INDEX idx_library_messages_thread_id ON library_messages (thread_id)',
+    "INSERT INTO library_threads (id, scope, recording_ids, scope_count, picked) VALUES ('th-1', '{\"kind\":\"all\"}', '[\"rec-1\"]', 4, 1)",
+    "INSERT INTO library_messages (id, thread_id, role, content, model) VALUES "
+        "('lm-1', 'th-1', 'user', 'Budget?', 'gpt-6-luna'), ('lm-2', 'th-1', 'assistant', 'It is fine.', 'gpt-6-luna')",
+  ]) {
+    raw.execute(sql);
+  }
+  raw.execute('PRAGMA user_version = 7');
+}
+
+const _tables = [
+  'recordings',
+  'transcripts',
+  'transcript_segments',
+  'chat_messages',
+  'usage_logs',
+  'recording_tags',
+  'library_threads',
+  'library_messages',
+];
+
 Future<List<String>> columnsOf(AppDatabase db, String table) async {
   final rows = await db.customSelect('PRAGMA table_info($table)').get();
   return rows.map((r) => r.read<String>('name')).toList()..sort();
@@ -163,11 +204,11 @@ void main() {
     await fresh.close();
   });
 
-  test('v4 → v6 bumps user_version and ends with the same schema as a fresh install', () async {
+  test('v4 → v8 bumps user_version and ends with the same schema as a fresh install', () async {
     final version = await migrated.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 6);
+    expect(version.read<int>('user_version'), 8);
 
-    for (final table in ['recordings', 'transcripts', 'transcript_segments', 'chat_messages', 'usage_logs', 'recording_tags']) {
+    for (final table in _tables) {
       expect(await columnsOf(migrated, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(migrated, table), await indexesOf(fresh, table), reason: 'indexes of $table');
     }
@@ -204,6 +245,7 @@ void main() {
     expect(tr.summaryErrorAt, isNull);
     expect(tr.summaryErrorModel, isNull);
     expect(tr.speakerLinks, isNull);
+    expect(tr.gist, isNull);
 
     final segs = await migrated.getSegments('tr-1');
     expect(segs.map((s) => s.speakerLabel), ['Emma', 'Ben']);
@@ -263,12 +305,12 @@ void main() {
     expect(msg3.stopped, isTrue);
   });
 
-  test('v5 → v6 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
+  test('v5 → v8 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
     final db5 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV5));
     addTearDown(db5.close);
     final version = await db5.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 6);
-    for (final table in ['recordings', 'transcripts', 'transcript_segments', 'chat_messages', 'usage_logs', 'recording_tags']) {
+    expect(version.read<int>('user_version'), 8);
+    for (final table in _tables) {
       expect(await columnsOf(db5, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db5, table), await indexesOf(fresh, table), reason: 'indexes of $table');
     }
@@ -281,5 +323,48 @@ void main() {
     expect(tr.speakerLinks, isNull);
     await db5.saveSpeakerLinks('tr-1', '{"v":1}');
     expect((await db5.getTranscriptForRecording('rec-1'))!.speakerLinks, '{"v":1}');
+  });
+
+  test('v6 → v8 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
+    final db6 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV6));
+    addTearDown(db6.close);
+    final version = await db6.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 8);
+    for (final table in _tables) {
+      expect(await columnsOf(db6, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db6, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    expect(await indexesOf(db6, 'library_messages'), ['idx_library_messages_thread_id']);
+    final tr = (await db6.getTranscriptForRecording('rec-1'))!;
+    expect(tr.summaryJson, '{"overview":"o"}');
+    expect(tr.gist, isNull);
+    expect((await db6.getChatMessages('rec-1')).map((m) => m.id), ['msg-1', 'msg-2']);
+    expect(await db6.getLibraryThreads(), isEmpty);
+
+    await db6.saveGist('tr-1', 'Team sync about the budget.');
+    expect((await db6.getTranscriptForRecording('rec-1'))!.gist, 'Team sync about the budget.');
+    await db6.insertLibraryThread(LibraryThreadsCompanion.insert(id: 'th', scope: '{"kind":"all"}'));
+    await db6.insertLibraryMessage(LibraryMessagesCompanion.insert(
+        id: 'm1', threadId: 'th', role: 'user', content: 'Budget?', model: 'gpt-6-luna'));
+    expect((await db6.getLibraryMessages()).single.content, 'Budget?');
+    expect((await db6.getLibraryMessages()).single.lookedIn, isNull);
+  });
+
+  test('v7 → v8 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
+    final db7 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV7));
+    addTearDown(db7.close);
+    final version = await db7.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 8);
+    for (final table in _tables) {
+      expect(await columnsOf(db7, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db7, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    final msgs = await db7.getLibraryMessages();
+    expect(msgs.map((m) => m.content), ['Budget?', 'It is fine.']);
+    expect(msgs.every((m) => m.lookedIn == null), isTrue);
+    expect((await db7.getLibraryThread('th-1'))!.scopeCount, 4);
+    await db7.insertLibraryMessage(LibraryMessagesCompanion.insert(
+        id: 'lm-3', threadId: 'th-1', role: 'assistant', content: 'Again.', model: 'gpt-6-luna', lookedIn: const Value(3)));
+    expect((await db7.getLibraryMessages()).last.lookedIn, 3);
   });
 }

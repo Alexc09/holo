@@ -10,7 +10,22 @@ class CitedLine {
     required this.speakerId,
     required this.speaker,
     required this.text,
+    this.recordingId,
+    this.recordingTitle,
+    this.deleted = false,
   });
+
+  /// A line of a recording deleted since the answer (Ask across
+  /// recordings): its card says "Recording deleted" and opens nothing.
+  const CitedLine.deleted({required this.number, required String this.recordingId})
+      : segmentId = -1,
+        orderIndex = 0,
+        startMs = 0,
+        speakerId = '',
+        speaker = '',
+        text = '',
+        recordingTitle = null,
+        deleted = true;
 
   /// 1-based source number as shown in the marker and the Sources card.
   final int number;
@@ -21,7 +36,15 @@ class CitedLine {
   final String speaker;
   final String text;
 
+  /// Set for answers across recordings: the card leads with the title.
+  final String? recordingId;
+  final String? recordingTitle;
+  final bool deleted;
+
   String get time => TranscriptContext.timestamp(startMs);
+
+  /// The speaker-colour key: speaker ids repeat between recordings.
+  String get colorKey => recordingId == null ? speakerId : '$recordingId/$speakerId';
 }
 
 /// Where each numbered marker goes in a finished answer:

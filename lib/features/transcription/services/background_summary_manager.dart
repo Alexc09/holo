@@ -6,6 +6,8 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/summary_language.dart';
+import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/settings_provider.dart';
@@ -124,6 +126,7 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
         speakers: speakers,
         unnamedSpeakers: TranscriptContext.unnamedSpeakers(segments),
         keys: keys,
+        language: summaryLanguageForPrompt(settings.summaryLanguage),
       );
 
       await db.saveSummary(
@@ -134,6 +137,10 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
         preset: task.preset.id,
         prompt: template,
       );
+      // The gist (1.1.3): written by a summary as well as by auto-tag,
+      // whichever ran last. A reply without one leaves the old gist.
+      final gist = result.summary.gist == null ? null : LibraryAsk.cleanGist(result.summary.gist!);
+      if (gist != null) await db.saveGist(transcript.id, gist);
 
       final inputTokens = result.inputTokens > 0
           ? result.inputTokens

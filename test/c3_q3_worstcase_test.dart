@@ -149,6 +149,7 @@ void main() {
         onOpenRecording: (_) {},
         onOpenLine: (_, _, _) {},
         onAsk: (_, _) {},
+        onAskAcross: (_, _) {},
       ),
       width: 412,
       scale: 1.3, // the square test glyphs make "Ask holo: " alone too wide at 320/2.0; the Inter render covers that

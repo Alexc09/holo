@@ -29,6 +29,9 @@ class ChatComposer extends StatefulWidget {
     this.initialText,
     this.focusNode,
     this.disabledHint = 'Chat opens when the transcript is ready',
+    this.hint = 'Ask about this recording',
+    this.estimateWhat = 'per question on this recording',
+    this.canSend = true,
   });
 
   final bool isSending;
@@ -43,6 +46,17 @@ class ChatComposer extends StatefulWidget {
 
   /// The field's hint while [enabled] is false.
   final String disabledHint;
+
+  /// The field's hint while enabled.
+  final String hint;
+
+  /// What the model menu's estimate is for ("about $0.01 per question on
+  /// this recording").
+  final String estimateWhat;
+
+  /// False keeps the field editable but turns Send off (Ask across
+  /// recordings while its scope has no recordings).
+  final bool canSend;
 
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -88,7 +102,7 @@ class _ChatComposerState extends State<ChatComposer> {
   /// after a send), so a follow-up can be typed straight away.
   void _send() {
     final text = _controller.text.trim();
-    if (text.isEmpty || widget.isSending || !widget.enabled) return;
+    if (text.isEmpty || widget.isSending || !widget.enabled || !widget.canSend) return;
     _controller.clear();
     widget.onSend(text);
   }
@@ -126,7 +140,7 @@ class _ChatComposerState extends State<ChatComposer> {
               textInputAction: TextInputAction.send,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: widget.enabled ? 'Ask about this recording' : widget.disabledHint,
+                hintText: widget.enabled ? widget.hint : widget.disabledHint,
                 hintStyle: t.body.copyWith(color: holo.textSubtle),
                 filled: false,
                 isCollapsed: true,
@@ -150,6 +164,7 @@ class _ChatComposerState extends State<ChatComposer> {
                     model: widget.model,
                     onChanged: widget.onModelChanged,
                     transcriptChars: widget.transcriptChars,
+                    estimateWhat: widget.estimateWhat,
                   ),
                 ),
                 const Spacer(),
@@ -157,7 +172,7 @@ class _ChatComposerState extends State<ChatComposer> {
                   valueListenable: _controller,
                   builder: (context, v, _) => _SendButton(
                     sending: widget.isSending,
-                    enabled: widget.enabled && v.text.trim().isNotEmpty,
+                    enabled: widget.enabled && widget.canSend && v.text.trim().isNotEmpty,
                     onSend: _send,
                     onStop: widget.onStop,
                   ),
@@ -243,10 +258,17 @@ class _SendButton extends StatelessWidget {
 /// composer, full width; picking switches
 /// at once, no sheet, no toast; the creature hops once.
 class ChatModelChip extends ConsumerStatefulWidget {
-  const ChatModelChip({super.key, required this.model, required this.onChanged, required this.transcriptChars});
+  const ChatModelChip({
+    super.key,
+    required this.model,
+    required this.onChanged,
+    required this.transcriptChars,
+    this.estimateWhat = 'per question on this recording',
+  });
   final AIModel? model;
   final ValueChanged<AIModel> onChanged;
   final int transcriptChars;
+  final String estimateWhat;
 
   @override
   ConsumerState<ChatModelChip> createState() => _ChatModelChipState();
@@ -260,7 +282,7 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
     final input = widget.transcriptChars ~/ 4 + 400;
     final cost = ApiPricing.calculateChatCost(m.id, input, 300);
     if (cost <= 0) return null;
-    return aboutCostSentence(cost, 'per question on this recording');
+    return aboutCostSentence(cost, widget.estimateWhat);
   }
 
   Future<void> _openMenu(List<AIModel> models, AIModel? current, Set<ApiProvider> keyless) async {

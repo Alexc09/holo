@@ -91,7 +91,7 @@ void main() {
     await h.settle(600);
     await h.tap(find.bySemanticsLabel(RegExp(r'^Summaries model')), settleMs: 1000);
     await h.shot('settings-model-menu-text-$s');
-    final llama = find.textContaining('Maverick');
+    final llama = find.textContaining('Muse Ember');
     if (llama.evaluate().isNotEmpty) {
       await tester.ensureVisible(llama.first);
       await h.settle(300);

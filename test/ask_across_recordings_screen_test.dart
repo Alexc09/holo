@@ -1,0 +1,251 @@
+// Ask across recordings (1.1.3), the library chat screen: it opens on a
+// clean New question page; Past questions opens a conversation, whose
+// answers carry source cards from several recordings ("Weekly sync · 0:15 ·
+// Ann"), a deleted one says "Recording deleted", a line pinned on top says
+// what it read and that follow-ups use those, "New question" goes back to
+// the clean page, a card opens its recording at that line, and a question
+// from search lands in the composer with the scope picked there.
+import 'dart:ui' show Tristate;
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/theme/app_theme.dart';
+import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/chat/screens/library_chat_screen.dart';
+import 'package:holo/features/chat/services/library_ask.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'screens/harness.dart' show loadAppFonts;
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
+  late GoRouter router;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'data_use_consent': true, 'default_chat_model': 'gpt-6-luna'});
+    FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-openai'});
+  });
+
+  Future<AppDatabase> seed(WidgetTester tester, {int? lookedIn, bool big = false}) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      for (final (id, title, lines) in [
+        ('a', 'Weekly sync', [('A', 'Hello all.'), ('Ann', 'The budget is tight.')]),
+        ('b', 'Dentist', [('A', 'Tuesday at nine.')])
+      ]) {
+        await db
+            .insertRecording(RecordingsCompanion.insert(id: id, title: title, audioFilePath: '/$id.m4a', isTranscribed: const Value(true)));
+        await db.insertTranscript(TranscriptsCompanion.insert(id: 't$id', recordingId: id, fullText: lines.map((l) => l.$2).join(' ')));
+        await db.insertSegments([
+          for (var i = 0; i < lines.length; i++)
+            TranscriptSegmentsCompanion.insert(
+                transcriptId: 't$id',
+                speakerId: lines[i].$1,
+                speakerLabel: lines[i].$1,
+                startMs: i * 15000,
+                endMs: i * 15000 + 9000,
+                segmentText: lines[i].$2,
+                orderIndex: i)
+        ]);
+      }
+      if (big) {
+        // Over the read-everything limit with no summary or gist: the
+        // Prepare older recordings card shows.
+        await db.insertRecording(
+            RecordingsCompanion.insert(id: 'big', title: 'Archive', audioFilePath: '/big.m4a', isTranscribed: const Value(true)));
+        await db.insertTranscript(TranscriptsCompanion.insert(id: 'tbig', recordingId: 'big', fullText: 'word ' * 70000));
+      }
+      final ann = (await db.getSegments('ta')).last;
+      final dentist = (await db.getSegments('tb')).single;
+      await db.insertLibraryThread(LibraryThreadsCompanion.insert(
+          id: 'th',
+          scope: const LibraryScope.all().encode(),
+          recordingIds: const Value('["a","b"]'),
+          scopeCount: const Value(5),
+          picked: const Value(true)));
+      await db.insertLibraryMessage(LibraryMessagesCompanion.insert(
+          id: 'q',
+          threadId: 'th',
+          role: 'user',
+          content: 'What happened?',
+          model: 'gpt-6-luna',
+          createdAt: Value(DateTime(2026, 11, 13, 9))));
+      await db.insertLibraryMessage(LibraryMessagesCompanion.insert(
+          id: 'r',
+          threadId: 'th',
+          role: 'assistant',
+          content: 'The budget is tight, and the dentist is Tuesday.',
+          model: 'gpt-6-luna',
+          costUsd: const Value(0.002),
+          createdAt: Value(DateTime(2026, 11, 13, 9, 0, 5)),
+          lookedIn: Value(lookedIn),
+          sources: Value(
+              LibrarySource.encodeList([LibrarySource('a', ann.id), LibrarySource('b', dentist.id), const LibrarySource('gone', 999)]))));
+    });
+    return db;
+  }
+
+  Future<void> pump(WidgetTester tester, AppDatabase db, {String? ask, String? scope}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    router = GoRouter(initialLocation: '/ask', routes: [
+      GoRoute(
+          path: '/ask', builder: (_, _) => GlassToastsScope(controller: GlassToasts(), child: LibraryChatScreen(ask: ask, scope: scope))),
+      GoRoute(path: '/transcript/:id', builder: (_, s) => Text('transcript ${s.pathParameters['id']} ${s.uri.query}'))
+    ]);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: MaterialApp.router(theme: AppTheme.fromMode(HoloThemeId.pastel), routerConfig: router)));
+    await _settle(tester);
+  }
+
+  /// Past questions (1) › its one row: the conversation.
+  Future<void> openThread(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Past questions, 1'));
+    await _settle(tester);
+    await tester.tap(find.text('What happened?'));
+    await _settle(tester);
+  }
+
+  /// The pinned bar's two lines as one: "Read … · Follow-ups use …"
+  /// (without the chevron and the no-break spaces).
+  String readLine(WidgetTester tester) {
+    String plain(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).textSpan!.toPlainText().replaceAll('\uFFFC', '').replaceAll('\u00A0', ' ').trim();
+    return '${plain('ask-read-line')} · ${plain('ask-read-follow')}';
+  }
+
+  Future<void> done(WidgetTester tester, AppDatabase db) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(db.close);
+  }
+
+  testWidgets('cards from several recordings, a deleted one, the pinned "Read 2 of 5" line; New question is clean; a card opens its line',
+      (tester) async {
+    final db = await seed(tester);
+    await pump(tester, db);
+
+    expect(find.text('Ask across recordings'), findsOneWidget);
+    expect(find.text('What happened?'), findsNothing, reason: 'opens on a clean page');
+    expect(find.text('Last 7 days'), findsOneWidget, reason: 'the scope chips');
+    await openThread(tester);
+    expect(find.text('Weekly sync · 0:15 · Ann', findRichText: true), findsOneWidget);
+    expect(find.text('Dentist · 0:00 · Speaker A', findRichText: true), findsOneWidget);
+    expect(find.text('Recording deleted', findRichText: true), findsOneWidget);
+    expect(readLine(tester), 'Read 2 of 5 recordings · Follow-ups use these 2');
+    expect(find.text('Looked in 2 of 5 recordings', findRichText: true), findsNothing, reason: 'the pinned line says it once');
+    expect(find.text('Ask a follow-up'), findsOneWidget, reason: 'the composer hint');
+
+    await tester.tap(find.text('New question'));
+    await _settle(tester);
+    expect(find.text('What happened?'), findsNothing, reason: 'no old messages above a new question');
+    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(find.text('Ask across all recordings'), findsOneWidget);
+    expect(find.text('Past questions (1)', findRichText: true), findsOneWidget);
+
+    await openThread(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Source 1: Weekly sync')));
+    await _settle(tester);
+    expect(find.text('transcript a segment=1'), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('the pinned line lists what it read; a title opens its recording', (tester) async {
+    final db = await seed(tester);
+    await pump(tester, db);
+    await openThread(tester);
+    await tester.tap(find.bySemanticsLabel('Read 2 of 5 recordings · Follow-ups use these 2. Show the recordings it read'));
+    await _settle(tester);
+    expect(find.text('RECORDINGS IT READ'), findsOneWidget);
+    expect(find.text('Weekly sync'), findsOneWidget);
+    expect(find.text('Dentist'), findsOneWidget);
+    await tester.tap(find.text('Dentist'));
+    await _settle(tester);
+    expect(find.text('transcript b '), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('QA-113 B1 + (c): chips fit their text; an earlier question can be followed up again', (tester) async {
+    final db = await seed(tester);
+    await pump(tester, db);
+    final all = find.bySemanticsLabel('Look in: All recordings');
+    expect(tester.getSize(all).width, lessThan(120));
+    expect(tester.getSize(find.bySemanticsLabel('Look in: Last 30 days')).width, greaterThan(tester.getSize(all).width),
+        reason: 'each chip as wide as its label, not all 200 dp');
+
+    await openThread(tester);
+    expect(readLine(tester), 'Read 2 of 5 recordings · Follow-ups use these 2');
+    expect(find.text('Ask a follow-up'), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('QA-113 B3: at font 2.0 the title, source cards and chips wrap instead of cutting off', (tester) async {
+    await loadAppFonts();
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await seed(tester);
+    await pump(tester, db);
+    RenderParagraph para(Finder f) => tester.renderObject<RenderParagraph>(f);
+    expect(para(find.text('Ask across recordings')).didExceedMaxLines, isFalse);
+    await openThread(tester);
+    final card = find.text('Weekly sync · 0:15 · Ann', findRichText: true);
+    await tester.ensureVisible(card);
+    await tester.pump();
+    expect(para(card).didExceedMaxLines, isFalse, reason: 'time and speaker wrap under the title');
+    // QA-113 r2: the pinned bar stacks New question under the line.
+    final pinned = find.byKey(const ValueKey('ask-read-line'));
+    expect(para(pinned).didExceedMaxLines, isFalse);
+    expect(tester.getTopLeft(find.text('New question')).dy, greaterThan(tester.getBottomLeft(pinned).dy - 1));
+    await tester.tap(find.text('New question'));
+    await _settle(tester);
+    expect(para(find.text('All')).didExceedMaxLines, isFalse);
+    expect(tester.getSize(find.bySemanticsLabel('Look in: All recordings')).height, greaterThan(44), reason: 'no fixed 44 dp row');
+    expect(tester.takeException(), isNull);
+    await done(tester, db);
+  });
+
+  testWidgets('QA-113 (d): Prepare… sits at the card’s end, sized to its label', (tester) async {
+    final db = await seed(tester, big: true);
+    await pump(tester, db);
+    final button = find.text('Prepare…');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    expect(button, findsOneWidget);
+    final card = find.ancestor(of: find.text('Prepare older recordings'), matching: find.byType(Container)).first;
+    final pressable = find.bySemanticsLabel('Prepare…');
+    expect(tester.getSize(pressable).width, lessThan(160));
+    expect(tester.getTopRight(pressable).dx, closeTo(tester.getTopRight(card).dx - 8, 1));
+    await done(tester, db);
+  });
+
+  testWidgets('from search: the question waits in the composer, in the scope picked there', (tester) async {
+    final db = await seed(tester);
+    await pump(tester, db, ask: 'When is the dentist?', scope: const LibraryScope.days(7).encode());
+
+    expect(find.widgetWithText(TextField, 'When is the dentist?'), findsOneWidget);
+    expect(find.text('Following up · All recordings'), findsNothing, reason: 'a new thread, not a follow-up');
+    expect(tester.getSemantics(find.bySemanticsLabel('Look in: Last 7 days')).flagsCollection.isSelected, Tristate.isTrue);
+    expect(find.text('Ask about the last 7 days'), findsOneWidget, reason: 'the hint of a new question there');
+    await done(tester, db);
+  });
+}

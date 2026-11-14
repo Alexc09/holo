@@ -163,8 +163,8 @@ void main() {
       }
     });
 
-    test('refusal fallbacks: on Fable 5.1 / Opus 5.5 / Sonnet 5.5, never on Haiku 5.5', () {
-      for (final m in [AppConstants.anthropicFable, AppConstants.anthropicOpus, AppConstants.anthropicSonnet]) {
+    test('refusal fallbacks: on Fable 5.2 (and the retired 5.1) / Opus 5.5 / Sonnet 5.5, never on Haiku 5.5', () {
+      for (final m in [AppConstants.anthropicFable, 'claude-fable-5-1', AppConstants.anthropicOpus, AppConstants.anthropicSonnet]) {
         expect(AnthropicClient.buildBody(_msgs, model: m)['fallbacks'], 'default', reason: m);
         expect(AnthropicClient.headersFor(m), {'anthropic-beta': 'server-side-fallback-2026-07-01'});
       }
@@ -426,9 +426,9 @@ void main() {
 
     test('four built-in Claude models; names carry no provider suffix', () {
       final claude = AppConstants.availableModels.where((m) => m.provider == 'anthropic').toList();
-      expect(claude.map((m) => m.id), ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+      expect(claude.map((m) => m.id), ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
       expect(claude.map((m) => m.displayName),
-          ['Claude Fable 5.1', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5']);
+          ['Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5']);
       final groups = modelSelectItems(claude).map((i) => i.group).toSet();
       expect(groups, {'Anthropic'});
     });
@@ -470,7 +470,8 @@ void main() {
   });
 
   group('pricing', () {
-    test('per-1M rates for the four Claude models', () {
+    test('per-1M rates for the four Claude models (and the retired Fable 5.1)', () {
+      expect(ApiPricing.chatRates('claude-fable-5-2'), (8.00, 40.00));
       expect(ApiPricing.chatRates('claude-fable-5-1'), (10.00, 50.00));
       expect(ApiPricing.chatRates('claude-opus-5-5'), (4.00, 20.00));
       expect(ApiPricing.chatRates('claude-sonnet-5-5'), (2.00, 10.00));
@@ -483,9 +484,9 @@ void main() {
     });
 
     test('a fallback that rescued a request is billed at the answering model\'s rate', () async {
-      // Fable 5.1 declined; the server re-ran it on Opus 4.8 ($5/$25).
+      // Fable 5.2 declined; the server re-ran it on Opus 4.8 ($5/$25).
       final rescued = _message(content: [
-        {'type': 'fallback', 'from': {'model': 'claude-fable-5-1'}, 'to': {'model': 'claude-opus-4-8'}},
+        {'type': 'fallback', 'from': {'model': 'claude-fable-5-2'}, 'to': {'model': 'claude-opus-4-8'}},
         {'type': 'text', 'text': 'Three things were decided.'},
       ])
         ..['model'] = 'claude-opus-4-8';

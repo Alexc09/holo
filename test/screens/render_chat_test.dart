@@ -109,10 +109,10 @@ void main() {
       print('chat-hold-release-$s: menu still open=${find.text('GPT-6.1 Terra').evaluate().isNotEmpty} trigger="$label"');
     }
     // Releasing a hold picks that row and closes the menu: open it again.
-    if (find.textContaining('Maverick').evaluate().isEmpty) {
+    if (find.textContaining('Muse Ember').evaluate().isEmpty) {
       await h.tap(find.bySemanticsLabel(RegExp(r'^Chat model: ')), settleMs: 1000);
     }
-    final llama = find.textContaining('Maverick');
+    final llama = find.textContaining('Muse Ember');
     if (llama.evaluate().isNotEmpty) {
       await tester.ensureVisible(llama.first);
       await h.settle(300);
