@@ -48,10 +48,13 @@ HoloIcons _iconFor(SettingsPage p) => switch (p) {
       SettingsPage.about => HoloIcons.shield,
     };
 
-/// All-time API spend for the "API usage & costs" row (fresh on each visit).
-final _spentSoFarProvider = FutureProvider.autoDispose<double>(
-  (ref) => ref.watch(databaseProvider).getTotalCost(),
-);
+/// All-time API spend for the "API usage & costs" row (fresh on each visit),
+/// and whether some of it couldn't be priced (an OpenAI-compatible model
+/// saved without prices).
+final _spentSoFarProvider = FutureProvider.autoDispose<({double usd, bool unknown})>((ref) async {
+  final db = ref.watch(databaseProvider);
+  return (usd: await db.getTotalCost(), unknown: (await db.getUnknownCostOperations()).isNotEmpty);
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -64,12 +67,12 @@ class SettingsScreen extends ConsumerWidget {
     final models = ref.watch(allModelsProvider);
     final spent = ref.watch(_spentSoFarProvider).valueOrNull;
 
-    final connected = ApiProvider.values.where((p) => savedKey(s, p).trim().isNotEmpty).length;
+    final connected = ApiProvider.keyed.where((p) => savedKey(s, p).trim().isNotEmpty).length;
     final chat = resolveModel(models, s.defaultChatModel, AppConstants.defaultChatModel);
 
     String help(SettingsPage p) => switch (p) {
           SettingsPage.appearance => '${theme.label} theme',
-          SettingsPage.keys => '$connected of ${ApiProvider.values.length} providers connected',
+          SettingsPage.keys => '$connected of ${ApiProvider.keyed.length} providers connected',
           SettingsPage.models => 'Chat: ${chat.displayName} · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
           SettingsPage.tags =>
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',
@@ -112,7 +115,11 @@ class SettingsScreen extends ConsumerWidget {
             SettingsRow(
               icon: HoloIcons.chart,
               label: 'API usage & costs',
-              help: spent == null ? 'What each request cost' : '${holoMoney(spent)} spent so far',
+              help: spent == null
+                  ? 'What each request cost'
+                  : spent.unknown && spent.usd <= 0
+                      ? 'Cost unknown so far'
+                      : '${holoCost(spent.usd, unknown: spent.unknown)} spent so far',
               onTap: () => context.push(HoloRoutes.usage),
             ),
             row(SettingsPage.about),

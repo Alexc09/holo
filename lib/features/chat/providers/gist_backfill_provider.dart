@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/utils/pricing.dart';
@@ -97,8 +98,8 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
       state = const GistBackfillState(error: 'This model isn’t available any more. Pick another tag model first');
       return;
     }
-    if (settings.apiKeyFor(provider).isEmpty) {
-      state = GistBackfillState(error: 'Add your ${provider.longLabel} key first');
+    if (settings.apiKeyForModel(model, provider).isEmpty) {
+      state = GistBackfillState(error: missingKeyLine(model, provider));
       return;
     }
 

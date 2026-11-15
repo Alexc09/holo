@@ -1117,6 +1117,34 @@ class AppDatabase extends _$AppDatabase {
     return row.read(sum) ?? 0;
   }
 
+  /// The tasks ('summary', 'chat', …) of usage rows in the window whose cost
+  /// holo couldn't work out: logged at $0 for an OpenAI-compatible model
+  /// saved without prices (`ApiPricing.rowCostUnknown`). Empty when none.
+  /// With [recordingId], only that recording's rows.
+  Future<Set<String>> getUnknownCostOperations({DateTime? from, DateTime? to, String? recordingId}) async {
+    var where = _inRange(usageLogs.createdAt, from, to) &
+        usageLogs.provider.equals('openai_compatible') &
+        usageLogs.costUsd.isSmallerOrEqualValue(0);
+    if (recordingId != null) where = where & usageLogs.recordingId.equals(recordingId);
+    final query = selectOnly(usageLogs, distinct: true)
+      ..addColumns([usageLogs.operationType])
+      ..where(where);
+    final rows = await query.get();
+    return {for (final r in rows) r.read(usageLogs.operationType)!};
+  }
+
+  /// [getUnknownCostOperations] for one recording, live: emits again
+  /// whenever a usage row is written (the recording page's cost line and
+  /// Details & cost follow a background job's row without a reopen).
+  Stream<Set<String>> watchUnknownCostOperations(String recordingId) {
+    final query = selectOnly(usageLogs, distinct: true)
+      ..addColumns([usageLogs.operationType])
+      ..where(usageLogs.recordingId.equals(recordingId) &
+          usageLogs.provider.equals('openai_compatible') &
+          usageLogs.costUsd.isSmallerOrEqualValue(0));
+    return query.watch().map((rows) => {for (final r in rows) r.read(usageLogs.operationType)!});
+  }
+
   Future<double> getCostByProvider(String provider) async {
     final logs = await (select(usageLogs)..where((t) => t.provider.equals(provider))).get();
     return logs.fold<double>(0, (sum, log) => sum + log.costUsd);
@@ -1138,6 +1166,17 @@ class AppDatabase extends _$AppDatabase {
       ..groupBy([usageLogs.operationType]);
     final rows = await query.get();
     return {for (final r in rows) r.read(usageLogs.operationType)!: r.read(sum) ?? 0};
+  }
+
+  /// [getCostTotalsByOperation] for one recording, live: emits again
+  /// whenever a usage row is written.
+  Stream<Map<String, double>> watchCostTotalsByOperation(String recordingId) {
+    final sum = usageLogs.costUsd.sum();
+    final query = selectOnly(usageLogs)
+      ..addColumns([usageLogs.operationType, sum])
+      ..where(usageLogs.recordingId.equals(recordingId))
+      ..groupBy([usageLogs.operationType]);
+    return query.watch().map((rows) => {for (final r in rows) r.read(usageLogs.operationType)!: r.read(sum) ?? 0});
   }
 
   /// provider → Σ cost (`openai`, `bedrock`, `meta`), optionally within a range.

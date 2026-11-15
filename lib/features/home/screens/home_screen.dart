@@ -68,7 +68,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   final _scroll = ScrollController();
   final _greeting = HomeGreetingController();
-  final _beckon = BeckonController();
   final _tagsButtonKey = GlobalKey();
   bool _tagsOpen = false;
   /// The docked chrome's height (Record pill or selection bar, with the
@@ -118,7 +117,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   bool _dragging = false;
   bool _routeVisible = true;
   bool _durationRepairDone = false;
-  bool _beckoned = false;
   Animation<double>? _secondary;
   List<RecordingWithTranscript> _rows = const [];
 
@@ -232,7 +230,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _dockHeight.dispose();
     _drag.dispose();
     _greeting.dispose();
-    _beckon.dispose();
     super.dispose();
   }
 
@@ -869,12 +866,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       allTotal: week.allTotal,
     );
 
-    if (libraryEmpty && !_beckoned) {
-      _beckoned = true;
-      Future.delayed(const Duration(milliseconds: 900), () => mounted ? _beckon.pulse() : null);
-    }
-    if (!libraryEmpty) _beckoned = false;
-
     final headerHeight = ScrollBlurHeader.heightOf(context);
     final size = MediaQuery.sizeOf(context);
     final short = size.height < 680;
@@ -939,7 +930,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                                 else if (libraryEmpty)
                                   // Right under the greeting, not centred.
                                   SliverToBoxAdapter(
-                                    child: HomeEmptyState(onImport: _importAudio, onMicShown: _beckon.pulse, short: short),
+                                    child: HomeEmptyState(onImport: _importAudio, short: short),
                                   )
                                 else ...[
                                   SliverToBoxAdapter(
@@ -1065,7 +1056,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                           onRecord: _record,
                           hidden: recorderOpen,
                           bar: recorderBar ? RecordingBar(onOpen: _record) : null,
-                          beckon: _beckon,
                           selection: _selectionMode
                               ? SelectionBarActions(
                                   count: _selectedIds.length,

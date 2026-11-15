@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,11 +244,21 @@ String describeTranscriptionError(Object error, {required String providerLabel})
 /// [detail] + Add key).
 @immutable
 class SkippedAutoJobs {
-  const SkippedAutoJobs._(this.summary, this.tags);
+  const SkippedAutoJobs._(this.summary, this.tags, this.summaryModel, this.tagsModel);
 
-  /// Null when neither was skipped.
-  static SkippedAutoJobs? of({ApiProvider? summary, ApiProvider? tags}) =>
-      summary == null && tags == null ? null : SkippedAutoJobs._(summary, tags);
+  /// Null when neither was skipped. [summaryModel] / [tagsModel] name an
+  /// OpenAI-compatible custom model, whose key is its own.
+  static SkippedAutoJobs? of({ApiProvider? summary, ApiProvider? tags, String? summaryModel, String? tagsModel}) =>
+      summary == null && tags == null ? null : SkippedAutoJobs._(summary, tags, summaryModel, tagsModel);
+
+  /// The OpenAI-compatible models' names, when their keys are missing.
+  final String? summaryModel;
+  final String? tagsModel;
+
+  /// Where the missing key is added: Settings › Custom models when only an
+  /// OpenAI-compatible model's key is missing, else Settings › API keys.
+  bool get onlyCustomKeys =>
+      (summary == null || summaryModel != null) && (tags == null || tagsModel != null);
 
   /// The provider whose key the summary model needs, when the summary was skipped.
   final ApiProvider? summary;
@@ -262,17 +273,31 @@ class SkippedAutoJobs {
           ? 'Summary skipped'
           : 'Tags skipped';
 
-  /// "No Anthropic key yet" / "No Anthropic or OpenAI key yet".
-  String get detail => 'No ${{?summary, ?tags}.map((p) => p.longLabel).join(' or ')} key yet';
+  /// "No Anthropic key yet" / "No Anthropic or OpenAI key yet" / "No key
+  /// for Groq Llama yet".
+  String get detail {
+    final providerKeys = {if (summaryModel == null) ?summary, if (tagsModel == null) ?tags}.map((p) => p.longLabel);
+    final modelKeys = {?summaryModel, ?tagsModel};
+    final parts = [
+      if (providerKeys.isNotEmpty) 'No ${providerKeys.join(' or ')} key',
+      if (modelKeys.isNotEmpty) '${providerKeys.isEmpty ? 'No key' : 'no key'} for ${modelKeys.join(' or ')}',
+    ];
+    return '${parts.join(' and ')} yet';
+  }
 
   /// "Summary skipped: no Anthropic key yet".
   String get line => '$headline: n${detail.substring(1)}';
 
   @override
-  bool operator ==(Object other) => other is SkippedAutoJobs && other.summary == summary && other.tags == tags;
+  bool operator ==(Object other) =>
+      other is SkippedAutoJobs &&
+      other.summary == summary &&
+      other.tags == tags &&
+      other.summaryModel == summaryModel &&
+      other.tagsModel == tagsModel;
 
   @override
-  int get hashCode => Object.hash(summary, tags);
+  int get hashCode => Object.hash(summary, tags, summaryModel, tagsModel);
 }
 
 class _QueuedJob {
@@ -562,7 +587,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // model; null when that model's key is missing.
       final linkModel = settings.defaultTagModel;
       final linkProvider = ChatService.providerOf(linkModel);
-      final linker = linkProvider != null && keys.has(linkProvider)
+      final linker = linkProvider != null && keys.hasForModel(linkModel, linkProvider)
           ? SpeakerLinker(
               model: linkModel,
               send: (prompt) async {
@@ -738,14 +763,20 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // job is skipped without a key note (nothing is ever sent for it).
       ApiProvider? keyless(String model) {
         final p = ChatService.providerOf(model);
-        return p == null || keys.has(p) ? null : p;
+        return p == null || keys.hasForModel(model, p) ? null : p;
       }
 
       final summaryOn = prefs.getBool(PrefKeys.autoSummary) ?? false;
       final tagsOn = settings.autoTag && (settings.configuredTags.isNotEmpty || settings.allowAiSuggestedTags);
+      final summary = summaryOn ? keyless(settings.defaultSummaryModel) : null;
+      final tags = tagsOn ? keyless(settings.defaultTagModel) : null;
+      String? nameOf(ApiProvider? p, String model) =>
+          p != null && p.perModelKey ? (CustomModelStore.byId(model)?.displayName ?? model) : null;
       return SkippedAutoJobs.of(
-        summary: summaryOn ? keyless(settings.defaultSummaryModel) : null,
-        tags: tagsOn ? keyless(settings.defaultTagModel) : null,
+        summary: summary,
+        tags: tags,
+        summaryModel: nameOf(summary, settings.defaultSummaryModel),
+        tagsModel: nameOf(tags, settings.defaultTagModel),
       );
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] missing-key check failed: $e');
@@ -766,7 +797,12 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             skipped.headline,
             kind: ToastKind.info,
             sub: skipped.detail,
-            action: ToastAction('Add key', () => appRouter.push(HoloRoutes.settingsPage(SettingsPage.keys))),
+            action: ToastAction(
+              'Add key',
+              () => appRouter.push(
+                HoloRoutes.settingsPage(skipped.onlyCustomKeys ? SettingsPage.custom : SettingsPage.keys),
+              ),
+            ),
           );
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] skipped toast: $e');
@@ -785,8 +821,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final settings = await _ref.read(settingsProvider.future);
       final model = settings.defaultSummaryModel;
       final keys = await loadProviderKeys();
-      final provider = ChatService.providerOf(model);
-      if (provider == null || !keys.has(provider)) return;
+      if (!ChatService.hasKeyFor(model, keys)) return;
 
       await _ref.read(backgroundSummaryProvider.notifier).startSummary(recordingId, modelId: model);
     } catch (e) {
@@ -815,8 +850,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
       final keys = await loadProviderKeys();
       final model = settings.defaultTagModel;
-      final provider = ChatService.providerOf(model);
-      if (provider == null || !keys.has(provider)) return;
+      if (!ChatService.hasKeyFor(model, keys)) return;
 
       final tagService = TagService(chatService: chat);
       final result = await tagService.generateTags(

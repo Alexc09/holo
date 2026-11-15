@@ -34,13 +34,16 @@ Future<void> togglePlayback(BuildContext context, Future<void> Function() toggle
 /// the recording's "$0.23 spent ›" link at
 /// the right of the controls row, so it no longer reads like a tag.
 class PlayerCard extends StatelessWidget {
-  const PlayerCard({super.key, required this.player, required this.bars, this.cost, this.onCost});
+  const PlayerCard({super.key, required this.player, required this.bars, this.cost, this.costUnknown = false, this.onCost});
 
   final RecordingPlayer player;
   final List<double> bars;
 
   /// Total AI spend on this recording; null hides the link.
   final double? cost;
+
+  /// Some of it couldn't be priced ([CostLink.unknown]).
+  final bool costUnknown;
 
   /// Opens the cost breakdown; gets the link's context as the origin.
   final void Function(BuildContext origin)? onCost;
@@ -59,6 +62,7 @@ class PlayerCard extends StatelessWidget {
           onSkip: player.skip,
           onSpeed: player.cycleSpeed,
           cost: cost,
+          costUnknown: costUnknown,
           onCost: onCost,
         ),
       );
@@ -79,6 +83,7 @@ class PlayerCardView extends StatelessWidget {
     required this.onSkip,
     required this.onSpeed,
     this.cost,
+    this.costUnknown = false,
     this.onCost,
   });
 
@@ -94,6 +99,7 @@ class PlayerCardView extends StatelessWidget {
   final ValueChanged<int> onSkip;
   final VoidCallback onSpeed;
   final double? cost;
+  final bool costUnknown;
   final void Function(BuildContext origin)? onCost;
 
   @override
@@ -143,7 +149,7 @@ class PlayerCardView extends StatelessWidget {
               var gap = roomy ? HoloSpace.s4 : HoloSpace.s1;
               final showCost = cost != null && onCost != null;
               if (showCost) {
-                final need = CostLink.widthOf(context, cost!);
+                final need = CostLink.widthOf(context, cost!, unknown: costUnknown);
                 gap = 0;
                 for (final g in const [HoloSpace.s4, HoloSpace.s2, HoloSpace.s1]) {
                   if (side(g) >= need) {
@@ -178,7 +184,7 @@ class PlayerCardView extends StatelessWidget {
                   ),
                   Expanded(
                     child: showCost
-                        ? Align(alignment: Alignment.centerRight, child: CostLink(total: cost!, onTap: onCost!))
+                        ? Align(alignment: Alignment.centerRight, child: CostLink(total: cost!, unknown: costUnknown, onTap: onCost!))
                         : const SizedBox.shrink(),
                   ),
                 ],
@@ -257,9 +263,20 @@ class _SkipButton extends StatelessWidget {
 /// caption type, the line scales down to fit ([FittedBox], D32) rather than
 /// wrap. Tapping opens the cost breakdown with this link as the origin.
 class CostLink extends StatelessWidget {
-  const CostLink({super.key, required this.total, required this.onTap});
+  const CostLink({super.key, required this.total, this.unknown = false, required this.onTap});
   final double total;
+
+  /// Some job on this recording ran on a model without a price (an
+  /// OpenAI-compatible model saved without one): "Cost unknown" or "$0.12 +
+  /// unknown spent", never "$0.00 spent".
+  final bool unknown;
   final void Function(BuildContext origin) onTap;
+
+  /// The link's words: "$0.23 spent", "$0.23 + unknown spent", "Cost unknown".
+  static String label(double total, {bool unknown = false}) {
+    if (!unknown) return '${ApiPricing.formatCost(total)} spent';
+    return total > 0 ? '${ApiPricing.formatCost(total)} + unknown spent' : ApiPricing.costUnknownLabel;
+  }
 
   static const double _chevron = 14;
   static const double _gap = 2;
@@ -268,9 +285,9 @@ class CostLink extends StatelessWidget {
       HoloType.tabular(context.holo.textStyles.caption.copyWith(color: context.holo.textSubtle));
 
   /// The link's unscaled width at the current text scale.
-  static double widthOf(BuildContext context, double total) {
+  static double widthOf(BuildContext context, double total, {bool unknown = false}) {
     final p = TextPainter(
-      text: TextSpan(text: '${ApiPricing.formatCost(total)} spent', style: _style(context)),
+      text: TextSpan(text: label(total, unknown: unknown), style: _style(context)),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
@@ -282,11 +299,11 @@ class CostLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
-    final amount = ApiPricing.formatCost(total);
+    final words = label(total, unknown: unknown);
     return Builder(
       builder: (ctx) => HoloPressable(
         onTap: () => onTap(ctx),
-        semanticLabel: '$amount spent. Details and cost',
+        semanticLabel: '$words. Details and cost',
         focusRadius: HoloRadius.control,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: HoloSpace.touchTargetMin),
@@ -297,7 +314,7 @@ class CostLink extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('$amount spent', style: _style(context), maxLines: 1, softWrap: false),
+                  Text(words, style: _style(context), maxLines: 1, softWrap: false),
                   const SizedBox(width: _gap),
                   HoloIcon(HoloIcons.chevRight, size: _chevron, color: holo.textSubtle),
                 ],

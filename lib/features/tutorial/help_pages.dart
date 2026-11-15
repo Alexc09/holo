@@ -178,6 +178,8 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.file, 'Summaries in one language', 'Settings › Models & defaults › Summary language sets the language of new summaries and gists. To redo an older summary, tap Regenerate on its Summary tab.'),
       HelpTip(HoloIcons.shield, 'Sending data', 'Turn Send data to AI providers on or off in Settings › About & privacy. While it’s off, nothing leaves this phone, and Transcribe or Summarize asks first.'),
       HelpTip(HoloIcons.sliders, 'Custom models', 'Add a Bedrock or OpenRouter model in Settings › Custom models for summaries, chat and tags. Enter its prices so holo can track costs. OpenRouter fills them in.'),
+      HelpTip(HoloIcons.globe, 'Other AI services', 'To use Groq, Together, Fireworks, Mistral, DeepSeek or your own server, add a custom model and pick OpenAI-compatible. Enter its Base URL (https:// only), API key and Model ID, then tap Test connection.'),
+      HelpTip(HoloIcons.chart, 'Cost unknown', 'Leave an OpenAI-compatible model’s prices blank and its costs show as Cost unknown, not \$0.'),
     ],
   ),
   HelpPage(

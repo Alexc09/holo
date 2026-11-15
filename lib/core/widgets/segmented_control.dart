@@ -45,6 +45,7 @@ class SegmentedControl<T> extends StatelessWidget {
     this.semanticLabel,
     this.expand = false,
     this.style = SegmentedStyle.standard,
+    this.wrapLabels = false,
   }) : assert(segments.length >= 2);
 
   final List<Segment<T>> segments;
@@ -57,6 +58,11 @@ class SegmentedControl<T> extends StatelessWidget {
   /// Full available width, equal options (`flex: 1 1 0`).
   final bool expand;
   final SegmentedStyle style;
+
+  /// Labels may take two lines ("OpenAI-" / "compatible") with tighter side
+  /// padding, for three long options in a narrow tray; at large text the
+  /// options stack, one per row, so no label is cut off.
+  final bool wrapLabels;
 
   int get _index => segments.indexWhere((s) => s.value == value);
 
@@ -76,6 +82,7 @@ class SegmentedControl<T> extends StatelessWidget {
     final reduce = context.reduceMotion;
     final ring = style == SegmentedStyle.accentRing;
     final dur = reduce ? Duration.zero : HoloMotion.s;
+    final stack = wrapLabels && MediaQuery.textScalerOf(context).scale(14) > 20;
 
     Widget option(int k) {
       final on = k == i;
@@ -94,8 +101,11 @@ class SegmentedControl<T> extends StatelessWidget {
               duration: dur,
               curve: HoloMotion.out,
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
-              alignment: expand ? Alignment.center : null,
+              padding: EdgeInsets.symmetric(
+                horizontal: wrapLabels ? HoloSpace.s2 : HoloSpace.s4,
+                vertical: wrapLabels ? HoloSpace.s1 : 0,
+              ),
+              alignment: expand || stack ? Alignment.center : null,
               decoration: BoxDecoration(
                 color: on ? h.background : h.background.withValues(alpha: 0),
                 borderRadius: BorderRadius.circular(HoloRadius.pill),
@@ -118,7 +128,13 @@ class SegmentedControl<T> extends StatelessWidget {
                     color: on ? (ring ? h.accentText : h.text) : h.textMuted,
                     fontWeight: on && ring ? FontWeight.w600 : FontWeight.w500,
                   ),
-                  child: Text(segments[k].label, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
+                  child: Text(
+                    segments[k].label,
+                    maxLines: wrapLabels && !stack ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: wrapLabels,
+                    textAlign: wrapLabels ? TextAlign.center : null,
+                  ),
                 ),
               ),
             ),
@@ -127,15 +143,28 @@ class SegmentedControl<T> extends StatelessWidget {
       );
     }
 
-    final options = Row(
-      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        for (var k = 0; k < n; k++) ...[
-          if (k > 0) const SizedBox(width: 2),
-          expand ? Expanded(child: option(k)) : Flexible(child: option(k)),
-        ],
-      ],
-    );
+    final Widget options = stack
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var k = 0; k < n; k++) ...[
+                if (k > 0) const SizedBox(height: 2),
+                option(k),
+              ],
+            ],
+          )
+        : Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            // Two-line and one-line labels: every option as tall as the
+            // tallest (IntrinsicHeight below).
+            crossAxisAlignment: wrapLabels ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+            children: [
+              for (var k = 0; k < n; k++) ...[
+                if (k > 0) const SizedBox(width: 2),
+                expand ? Expanded(child: option(k)) : Flexible(child: option(k)),
+              ],
+            ],
+          );
 
     return Semantics(
       container: true,
@@ -165,7 +194,10 @@ class SegmentedControl<T> extends StatelessWidget {
                   borderRadius: BorderRadius.circular(HoloRadius.pill),
                   boxShadow: focused ? [BoxShadow(color: h.background, spreadRadius: 2), BoxShadow(color: h.focus, spreadRadius: 4)] : null,
                 ),
-                child: Padding(padding: const EdgeInsets.all(4), child: options),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: wrapLabels && !stack ? IntrinsicHeight(child: options) : options,
+                ),
               ),
             );
           },

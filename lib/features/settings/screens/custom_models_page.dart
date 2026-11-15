@@ -1,6 +1,8 @@
-// Settings › Custom models: the Bedrock and OpenRouter models the user added, with edit and
-// delete, and "Add custom model" (2-step tray). Defaults are always repointed
-// BEFORE a model goes away, so no picker ever points at a missing model.
+// Settings › Custom models: the Bedrock, OpenRouter and OpenAI-compatible models the user
+// added, with edit and delete, and "Add custom model" (2-step tray). Defaults are always
+// repointed BEFORE a model goes away, so no picker ever points at a missing model.
+// An OpenAI-compatible model's key is saved per base URL (CustomModelKeys); deleting the
+// last model at an address deletes its key, and Undo puts it back.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +71,8 @@ class CustomModelsPage extends ConsumerWidget {
         await loadProviderKeys(),
       ),
       lookupPrices: OpenRouterClient(apiKey: '').fetchModelPricing,
+      testConnection: ChatService().testCompatible,
+      saveKey: ref.read(customModelsProvider.notifier).saveKey,
     );
     if (result == null) return;
     final models = ref.read(customModelsProvider.notifier);
@@ -89,10 +93,16 @@ class CustomModelsPage extends ConsumerWidget {
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, CustomModel m) async {
+    final custom = ref.read(customModelsProvider);
+    // The last model at its address takes the key with it.
+    final lastAtAddress = m.isOpenAiCompatible &&
+        !custom.any((o) => o.id != m.id && o.isOpenAiCompatible && o.baseUrl == m.baseUrl);
+    final key = lastAtAddress ? CustomModelKeys.keyFor(m.baseUrl) : null;
     final ok = await showConfirmDialog(
       context,
       title: 'Delete “${m.displayName}”?',
-      message: 'It will disappear from every model picker. Past costs stay in API usage.',
+      message: 'It will disappear from every model picker. Past costs stay in API usage.'
+          '${key != null ? ' Its key is deleted from this phone.' : ''}',
       confirmLabel: 'Delete',
       destructive: true,
       icon: HoloIcons.trash,
@@ -112,6 +122,7 @@ class CustomModelsPage extends ConsumerWidget {
       kind: ToastKind.delete,
       sub: 'Custom model',
       undo: () async {
+        if (key != null) await models.saveKey(m.baseUrl!, key);
         await models.upsert(m);
         await setSlots(settings, moved, m.id);
       },
@@ -127,7 +138,8 @@ class CustomModelsPage extends ConsumerWidget {
       children: [
         // 16 dp above the panel, as on API keys.
         const SheetSub(
-          'Add any Bedrock or OpenRouter model by its ID. holo uses the prices to estimate and track costs.\n'
+          'Add any Bedrock or OpenRouter model by its ID, or a model at any OpenAI-compatible address. '
+          'holo uses the prices to estimate and track costs.\n'
           'Custom models can be used for summaries, chat and tags, not for transcription.',
           bottom: HoloSpace.s4,
         ),
@@ -179,10 +191,20 @@ class _CustomModelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final small = h.textStyles.caption.copyWith(fontWeight: FontWeight.w400);
-    // Money format: "$5.40", not "$5.4".
-    final price = '${customProviderLabel(model.provider)} · '
-        '${ApiPricing.formatCost(model.inputPricePerMillion)} in · '
-        '${ApiPricing.formatCost(model.outputPricePerMillion)} out per 1M tokens';
+    // Money format: "$5.40", not "$5.4"; "$0.075" stays exact. An
+    // OpenAI-compatible model names its address, and says "cost unknown"
+    // when it has no prices.
+    final price = [
+      customProviderLabel(model.provider),
+      ?model.host,
+      if (model.priced)
+        '${ApiPricing.formatRate(model.inputPricePerMillion)} in · '
+            '${ApiPricing.formatRate(model.outputPricePerMillion)} out per 1M tokens'
+      else
+        'cost unknown',
+    ].join(' · ');
+    // Restored from a backup (keys never are), or the key was removed.
+    final needsKey = model.isOpenAiCompatible && CustomModelKeys.keyFor(model.baseUrl) == null;
     final text = MergeSemantics(
       // `.od-field`: lines 2 apart.
       child: Column(
@@ -203,6 +225,11 @@ class _CustomModelRow extends StatelessWidget {
               ),
             ),
           Text(price, style: small.copyWith(fontFeatures: HoloFonts.tabular)),
+          if (needsKey)
+            Text(
+              'Needs a key · tap Edit to add it',
+              style: small.copyWith(color: h.danger, fontWeight: FontWeight.w500),
+            ),
         ],
       ),
     );

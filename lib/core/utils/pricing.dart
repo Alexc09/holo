@@ -10,15 +10,22 @@ class CostEstimate {
   final int outputTokens;
   final double costUsd;
 
+  /// The model has no price (an OpenAI-compatible model saved without
+  /// one): [costUsd] is 0 but means nothing, and [label] says so.
+  final bool unknown;
+
   const CostEstimate({
     required this.inputTokens,
     required this.outputTokens,
     required this.costUsd,
+    this.unknown = false,
   });
 
   /// "≈ $0.02"; "<$0.01" already says it's an estimate, so no "≈" there
-  /// ("≈ <$0.01" read badly and wrapped the Summarize button).
+  /// ("≈ <$0.01" read badly and wrapped the Summarize button). "Cost
+  /// unknown" for a model without a price, never "$0.00".
   String get label {
+    if (unknown) return ApiPricing.costUnknownLabel;
     final cost = ApiPricing.formatCost(costUsd);
     return cost.startsWith('<') ? cost : '≈ $cost';
   }
@@ -144,6 +151,9 @@ class ApiPricing {
   /// now, see [priceChanges]), or null when the id is unknown (cost then
   /// reports as 0).
   static (double input, double output)? chatRates(String modelId, {DateTime? at}) {
+    // An OpenAI-compatible model's own prices (or none) win over any table:
+    // it is billed by the address the user entered.
+    if (CustomModelStore.providerOf(modelId) == CustomModel.providerOpenAiCompatible) return customPricing[modelId];
     final when = at ?? now();
     for (final c in priceChanges.reversed) {
       if (c.id == modelId && !when.isBefore(c.from)) return (c.input, c.output);
@@ -162,6 +172,40 @@ class ApiPricing {
   static String billingModel(String requested, String? served) =>
       served != null && served.isNotEmpty && chatRates(served) != null ? served : requested;
 
+  /// "Cost unknown": what every cost line says for [costUnknown] models
+  /// (and their usage rows) instead of "$0.00".
+  static const costUnknownLabel = 'Cost unknown';
+
+  /// True for an OpenAI-compatible custom model saved without prices: holo
+  /// can't price its requests, so costs show as unknown, never $0.
+  static bool costUnknown(String modelId) {
+    final m = CustomModelStore.byId(modelId);
+    return m != null && m.isOpenAiCompatible && !m.priced;
+  }
+
+  /// True for a usage row whose cost holo couldn't work out: logged at $0
+  /// for an OpenAI-compatible model (one saved without prices, even if it
+  /// has since been deleted or priced).
+  static bool rowCostUnknown(String provider, double costUsd) =>
+      provider == CustomModel.providerOpenAiCompatible && costUsd <= 0;
+
+  /// True for a saved answer (chat, Ask) or job whose cost is unknown: like
+  /// [rowCostUnknown], it was logged at $0 for an OpenAI-compatible model.
+  /// Decided from what was saved, not the model's prices now: a reply made
+  /// before prices were added keeps "cost unknown", a priced one its cost.
+  static bool answerCostUnknown(String? modelId, double? costUsd) =>
+      modelId != null &&
+      (costUsd ?? 0) <= 0 &&
+      (CustomModelStore.byId(modelId)?.isOpenAiCompatible ?? false);
+
+  /// The chat header's cost part: " · $0.03 so far", " · $0.03 + unknown so
+  /// far" or " · cost unknown" when some answers couldn't be priced
+  /// ([unknown]); '' when nothing was spent.
+  static String costSoFarSuffix(double total, {bool unknown = false}) {
+    if (unknown) return total > 0 ? ' · ${formatCost(total)} + unknown so far' : ' · cost unknown';
+    return total > 0 ? ' · ${formatCost(total)} so far' : '';
+  }
+
   static double calculateChatCost(String modelId, int inputTokens, int outputTokens, {DateTime? at}) {
     final pricing = chatRates(modelId, at: at);
     if (pricing == null) return 0;
@@ -169,12 +213,17 @@ class ApiPricing {
     return (inputTokens * inputRate / 1000000) + (outputTokens * outputRate / 1000000);
   }
 
-  /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta')
+  /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta' /
+  /// 'openai_compatible')
   /// of a model holo knows: built-ins by their price table or model list,
   /// custom models by the provider they were saved with. Null for anything
   /// else (a deleted custom model, an id from an older build): such an id is
   /// never routed anywhere (ChatService.providerOf).
   static String? knownProvider(String modelId) {
+    // First: an OpenAI-compatible model the user saved under an id that a
+    // later model list also uses still goes to the address they entered.
+    final compatible = CustomModelStore.providerOf(modelId);
+    if (compatible == CustomModel.providerOpenAiCompatible) return compatible;
     if (openaiPricing.containsKey(modelId)) return 'openai';
     if (anthropicPricing.containsKey(modelId)) return 'anthropic';
     if (geminiPricing.containsKey(modelId)) return 'gemini';
@@ -206,6 +255,13 @@ class ApiPricing {
 
   static final _money = NumberFormat('#,##0.00', 'en_US');
 
+  /// A price per 1M tokens: [formatCost]'s money style, with a third
+  /// decimal only when the price has one ("\$5.40", "\$0.075"; never
+  /// "\$0.08" for 0.075). Under a tenth of a cent: "<\$0.001", not "\$0.00".
+  static String formatRate(double usd) => usd > 0 && usd < 0.0005 ? '<\$0.001' : '\$${_rate.format(usd)}';
+
+  static final _rate = NumberFormat('#,##0.00#', 'en_US');
+
   // ---------------------------------------------------------------------------
   // Estimates (shown before a job runs)
 
@@ -236,6 +292,7 @@ class ApiPricing {
       inputTokens: inputTokens,
       outputTokens: outputTokens,
       costUsd: calculateChatCost(modelId, inputTokens, outputTokens),
+      unknown: costUnknown(modelId),
     );
   }
 
@@ -250,6 +307,7 @@ class ApiPricing {
         inputTokens: tagInputTokens,
         outputTokens: tagOutputTokens,
         costUsd: calculateChatCost(modelId, tagInputTokens, tagOutputTokens),
+        unknown: costUnknown(modelId),
       );
 
   /// Cost of re-tagging [recordingCount] transcribed recordings. When past
@@ -268,6 +326,7 @@ class ApiPricing {
       inputTokens: perRecording.inputTokens * recordingCount,
       outputTokens: perRecording.outputTokens * recordingCount,
       costUsd: unit * recordingCount,
+      unknown: perRecording.unknown,
     );
   }
 

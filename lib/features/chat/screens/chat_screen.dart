@@ -295,7 +295,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
         final unanswered = chat.unansweredIds;
         final speakerColors = orderedSpeakerColors(context, widget.segments);
         final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
-            '${chat.totalCost > 0 ? ' · ${ApiPricing.formatCost(chat.totalCost)} so far' : ''}'
+            '${ApiPricing.costSoFarSuffix(chat.totalCost, unknown: chat.messages.any((m) => m.role == 'assistant' && ApiPricing.answerCostUnknown(m.model, m.costUsd)))}'
             ' · ${chat.selectedModel.displayName}';
 
         final pad = widget.padding + _panelSides;
@@ -340,6 +340,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                             onCite: widget.onCite,
                             model: _modelLabel(m.model),
                             costUsd: m.costUsd,
+                            costUnknown: ApiPricing.answerCostUnknown(m.model, m.costUsd),
                             stopped: m.stopped,
                             onReport: (origin) => showReportAiTray(
                               context,

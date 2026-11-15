@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/motion/motion.dart';
@@ -227,7 +228,7 @@ class _ModelStepState extends State<_ModelStep> {
             model: it.value,
             selected: flow.model?.id == it.value.id,
             hop: _hopping?.id == it.value.id,
-            needsKey: !widget.keys.has(it.value.apiProvider),
+            needsKey: !widget.keys.hasForModel(it.value.id, it.value.apiProvider),
             trail: trail(it.value),
             stackAbove: stackAbove,
             price: modelPrice(
@@ -574,16 +575,20 @@ class _CostStep extends ConsumerWidget {
   static Future<void> start(BuildContext context, WidgetRef ref, _SummarizeFlow flow) async {
     final model = flow.model!;
     final settings = await ref.read(settingsProvider.future);
-    final key = settings.apiKeyFor(model.apiProvider);
+    final key = settings.apiKeyForModel(model.id, model.apiProvider);
     if (!context.mounted) return;
     if (key.isEmpty) {
       MorphingTray.of(context).close();
+      final custom = model.apiProvider.perModelKey;
       showHoloToast(
         context,
-        'No ${model.providerLabel} key yet',
+        custom ? 'No key for ${model.displayName} yet' : 'No ${model.providerLabel} key yet',
         kind: ToastKind.error,
-        sub: 'Add one in Settings › API keys',
-        action: ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys))),
+        sub: custom ? 'Add it in Settings › Custom models' : 'Add one in Settings › API keys',
+        action: ToastAction(
+          'Add key',
+          () => context.push(HoloRoutes.settingsPage(custom ? SettingsPage.custom : SettingsPage.keys)),
+        ),
       );
       return;
     }
@@ -642,7 +647,7 @@ class _CostStep extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: HoloSpace.s3),
           child: Text(
-            'Charged by ${model.providerLabel} to your own key. The exact amount shows on this recording when it’s done.',
+            'Charged by ${CustomModelStore.serviceLabel(model)} to your own key. The exact amount shows on this recording when it’s done.',
             style: _legal(context),
           ),
         ),

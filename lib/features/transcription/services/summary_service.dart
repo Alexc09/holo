@@ -652,6 +652,13 @@ String describeAiError(Object error) {
   String message;
   bool retryable = false;
   switch (error) {
+    case OpenAIException(notCompatible: true):
+      return 'Not OpenAI-compatible';
+    case OpenAIException(tlsFailure: true):
+      return 'Certificate not valid';
+    // A 400 about the key (Gemini's OpenAI-compatible endpoint) as well.
+    case OpenAIException(keyRefused: true):
+      return 'Key rejected';
     case OpenAIException e:
       status = e.statusCode;
       message = e.message;
@@ -733,8 +740,12 @@ String describeAiError(Object error) {
 /// [describeAiError]'s reason as the summary card says it. A retired or
 /// unknown model (a 404) reads plainly; Retry opens the tray where another
 /// model can be picked.
-String summaryFailureText(String reason) =>
-    reason == 'Model not found' ? 'This model isn’t available any more' : reason;
+String summaryFailureText(String reason) => switch (reason) {
+      'Model not found' => 'This model isn’t available any more',
+      'Not OpenAI-compatible' => 'The address didn’t answer like an OpenAI-compatible API',
+      'Certificate not valid' => 'The address’s security certificate isn’t valid',
+      _ => reason,
+    };
 
 class SummaryResult {
   final StructuredSummary summary;

@@ -143,7 +143,7 @@ class KeyHealth {
     try {
       final prefs = await SharedPreferences.getInstance();
       final loaded = <ApiProvider, KeyIssue>{};
-      for (final p in ApiProvider.values) {
+      for (final p in ApiProvider.keyed) {
         final raw = prefs.getString(_prefKey(p));
         if (raw == null) continue;
         try {
@@ -187,6 +187,9 @@ class KeyHealth {
     String? apiKey,
     String? region,
   }) async {
+    // An OpenAI-compatible model's key belongs to its address, not to a
+    // provider row; its errors are told where they happen (toast, tray).
+    if (provider.perModelKey) return;
     final kind = classify(provider, statusCode, serverMessage);
     if (kind == null) return;
     await load();
@@ -215,6 +218,7 @@ class KeyHealth {
   /// Called by a client after any successful request with this provider's
   /// key. Cheap when nothing is recorded (an in-memory lookup).
   static Future<void> reportSuccess(ApiProvider provider) async {
+    if (provider.perModelKey) return;
     await load();
     if (!issues.value.containsKey(provider)) return;
     await clear(provider);
@@ -302,5 +306,5 @@ final hasKeyProvider = Provider.family<bool, ApiProvider>((ref, provider) {
 final hasAnyKeyProvider = Provider<bool>((ref) {
   final settings = ref.watch(settingsProvider).valueOrNull;
   if (settings == null) return true;
-  return ApiProvider.values.any((p) => _storedKey(settings, p).trim().isNotEmpty);
+  return ApiProvider.keyed.any((p) => _storedKey(settings, p).trim().isNotEmpty);
 });

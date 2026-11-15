@@ -109,11 +109,14 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       return;
     }
     final model = resolveModel(ref.read(allModelsProvider), s.defaultTagModel, AppConstants.defaultTagModel);
-    final cost = ApiPricing.estimateRetagCost(modelId: model.id, recordingCount: count).costUsd;
+    final estimate = ApiPricing.estimateRetagCost(modelId: model.id, recordingCount: count);
+    final costLine = estimate.unknown
+        ? 'Uses ${model.displayName}. Its cost is unknown: no prices were entered for it. '
+        : 'Uses ${model.displayName} and costs about ${holoMoney(estimate.costUsd)}. ';
     final ok = await showConfirmDialog(
       context,
       title: 'Re-tag ${plural(count, 'recording')}?',
-      message: 'Uses ${model.displayName} and costs about ${holoMoney(cost)}. '
+      message: '$costLine'
           'Tags the AI added are replaced; tags you added stay. '
           'It runs in the background, so you can leave this page.',
       confirmLabel: 'Re-tag all',
@@ -383,7 +386,12 @@ class RetagPanel extends ConsumerWidget {
                             if (r.failureDetail != null) r.failureDetail!,
                           ].join(' ')
                         : [
-                            ['Cost ${holoMoney(r.totalCost)}', if (model != null) model.displayName].join(' · '),
+                            [
+                              model != null && ApiPricing.answerCostUnknown(model.id, r.totalCost)
+                                  ? ApiPricing.costUnknownLabel
+                                  : 'Cost ${holoMoney(r.totalCost)}',
+                              if (model != null) model.displayName,
+                            ].join(' · '),
                             if (partial)
                               'The ${r.failed == 1 ? 'failed one kept its' : 'failed ones kept their'} tags'
                                   '${r.failureDetail == null ? '.' : ': ${r.failureDetail}'}',

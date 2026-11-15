@@ -2,9 +2,11 @@ import 'package:holo/core/api/anthropic_client.dart';
 import 'package:holo/core/api/bedrock_client.dart';
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/openrouter_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/utils/script_hint.dart';
@@ -114,8 +116,32 @@ class ChatService {
   static ApiProvider? providerOf(String model) {
     final known = ApiProvider.fromId(ApiPricing.knownProvider(model));
     if (known == null) return null;
+    // An OpenAI-compatible model goes to its own address, whatever its id.
+    if (known == ApiProvider.openaiCompatible) return known;
     return model.contains('anthropic.') ? ApiProvider.bedrock : known;
   }
+
+  /// Whether [keys] hold the key a request to [model] needs (its provider's,
+  /// or an OpenAI-compatible model's own). False for an unknown model.
+  static bool hasKeyFor(String model, ProviderKeys keys) {
+    final p = providerOf(model);
+    return p != null && keys.hasForModel(model, p);
+  }
+
+  /// The client for the OpenAI-compatible custom model [model], at the base
+  /// URL it was saved with.
+  static OpenAICompatibleClient _compatible(String model, String key) {
+    final baseUrl = CustomModelStore.byId(model)?.baseUrl;
+    if (baseUrl == null) throw ModelNotAvailableException(model);
+    return OpenAICompatibleClient(baseUrl: baseUrl, apiKey: key);
+  }
+
+  /// "Test connection" in the custom-model tray: one tiny request to [model]
+  /// at [baseUrl] with [apiKey] (the model isn't saved yet). Throws the
+  /// client's exception; `OpenAICompatibleClient.describeTestFailure` words
+  /// it. Not logged in usage.
+  Future<void> testCompatible(String baseUrl, String apiKey, String model) =>
+      OpenAICompatibleClient(baseUrl: baseUrl, apiKey: apiKey).testConnection(model);
 
   /// [keys] with the legacy per-key parameters folded in, and the key the
   /// model needs — or [MissingKeyException] when it isn't saved, or
@@ -131,8 +157,8 @@ class ChatService {
         .merge(openai: openaiKey, bedrock: bedrockApiKey, bedrockRegion: bedrockRegion);
     final provider = providerOf(model);
     if (provider == null) throw ModelNotAvailableException(model);
-    final key = merged[provider];
-    if (key == null) throw MissingKeyException(provider);
+    final key = merged.forModel(model, provider);
+    if (key == null) throw MissingKeyException.forModel(model, provider);
     return (provider, key, merged);
   }
 
@@ -170,6 +196,8 @@ class ChatService {
         return _billedAs(model, GeminiClient(apiKey: key).generateContent(messages, model: model, systemPrompt: prompt));
       case ApiProvider.openrouter:
         return _billedAs(model, OpenRouterClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
+      case ApiProvider.openaiCompatible:
+        return _billedAs(model, _compatible(model, key).chatCompletion(messages, model: model, systemPrompt: prompt));
       case ApiProvider.openai:
       case ApiProvider.meta:
         return _billedAs(model, OpenAIClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
@@ -202,11 +230,13 @@ class ChatService {
       case ApiProvider.openrouter:
         await OpenRouterClient(apiKey: key)
             .chatCompletion(messages, model: model, systemPrompt: prompt, maxTokens: checkMaxTokens);
+      case ApiProvider.openaiCompatible:
+        throw ArgumentError('OpenAI-compatible models are checked with testCompatible');
       case ApiProvider.openai:
       case ApiProvider.anthropic:
       case ApiProvider.gemini:
       case ApiProvider.meta:
-        throw ArgumentError('Custom models are Bedrock or OpenRouter only, not ${provider.id}');
+        throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}');
     }
   }
 
@@ -274,6 +304,13 @@ class ChatService {
         );
       case ApiProvider.openrouter:
         return OpenRouterClient(apiKey: key).chatCompletionStream(
+          messages,
+          model: model,
+          systemPrompt: prompt,
+          onUsage: onUsage,
+        );
+      case ApiProvider.openaiCompatible:
+        return _compatible(model, key).chatCompletionStream(
           messages,
           model: model,
           systemPrompt: prompt,

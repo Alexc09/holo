@@ -17,7 +17,6 @@ import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/retag_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
-import '../providers/recording_page_providers.dart';
 import '../providers/tag_provider.dart';
 import '../services/tag_service.dart';
 import 'transcript_states.dart';
@@ -108,7 +107,6 @@ class TagChipsState extends ConsumerState<TagChips> {
         createdAt: Value(DateTime.now()),
       ));
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
-      ref.invalidate(recordingCostProvider(widget.recordingId));
       if (mounted) {
         final (message, sub) = tagRunToast(change, hasTags: hasTags);
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);

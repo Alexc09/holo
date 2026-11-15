@@ -23,6 +23,7 @@ class RecordingMenuState {
     required this.hasSpeakers,
     required this.totalCost,
     required this.chatMessages,
+    this.costUnknown = false,
   });
 
   final bool hasTranscript;
@@ -36,6 +37,9 @@ class RecordingMenuState {
   final bool isTagging;
   final bool hasSpeakers;
   final double totalCost;
+
+  /// Some job ran on a model without a price: the trail says so.
+  final bool costUnknown;
 
   /// Messages in this recording's chat (questions and answers).
   final int chatMessages;
@@ -164,7 +168,10 @@ abstract final class RecordingMoreMenu {
           ),
         if (s.hasTranscript && !s.isTagging)
           _Item(_Group.ai, HoloIcons.tag, 'Suggest tags', a.suggestTags, handOver: false),
-        _Item(_Group.ai, HoloIcons.chart, 'Details and cost', a.detailsAndCost, trail: ApiPricing.formatCost(s.totalCost)),
+        _Item(_Group.ai, HoloIcons.chart, 'Details and cost', a.detailsAndCost,
+            trail: s.costUnknown
+                ? (s.totalCost > 0 ? '${ApiPricing.formatCost(s.totalCost)} + unknown' : ApiPricing.costUnknownLabel)
+                : ApiPricing.formatCost(s.totalCost)),
         if (s.chatMessages > 0 && !s.busy)
           _Item(
             _Group.ai,

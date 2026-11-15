@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/config/api_provider.dart';
+import '../../../core/config/custom_models.dart';
 import '../../../core/services/ai_report.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -57,8 +59,14 @@ Future<void> showReportAiTray(
 
 /// The provider line of a report: the model's real provider, or "Unknown
 /// provider" for a model holo no longer knows (a deleted custom model).
-/// Never a guess.
-String reportProviderLabel(String modelId) => ChatService.providerOf(modelId)?.longLabel ?? 'Unknown provider';
+/// Never a guess. An OpenAI-compatible model adds its address's host:
+/// "OpenAI-compatible (api.groq.com)".
+String reportProviderLabel(String modelId) {
+  final provider = ChatService.providerOf(modelId);
+  if (provider == null) return 'Unknown provider';
+  final host = provider == ApiProvider.openaiCompatible ? CustomModelStore.byId(modelId)?.host : null;
+  return host == null ? provider.longLabel : '${provider.longLabel} ($host)';
+}
 
 /// The tray's body: the three reasons, the note, Cancel / Send.
 class ReportAiForm extends StatefulWidget {

@@ -19,7 +19,44 @@ class OpenAIException implements Exception {
   /// connections, rate limits (429) and server errors (5xx).
   final bool isRetryable;
 
-  OpenAIException(this.message, {this.statusCode, this.isRetryable = false});
+  /// The address answered, but not in the chat-completions JSON shape (an
+  /// HTML page, a different API): see [notCompatibleMessage].
+  final bool notCompatible;
+
+  /// The TLS handshake failed (an invalid or self-signed certificate):
+  /// nothing, the key included, was sent.
+  final bool tlsFailure;
+
+  /// The error body's own code words, if any (`status`, `code` and `type`
+  /// joined: "INVALID_ARGUMENT", "invalid_api_key").
+  final String? errorCode;
+
+  OpenAIException(
+    this.message, {
+    this.statusCode,
+    this.isRetryable = false,
+    this.notCompatible = false,
+    this.tlsFailure = false,
+    this.errorCode,
+  });
+
+  static const notCompatibleMessage = 'That address didn’t answer like an OpenAI-compatible API.';
+
+  static final _keyWords = RegExp(
+    r'api[ _-]?key|authenticat|unauthori[sz]ed|permission_denied',
+    caseSensitive: false,
+  );
+
+  /// The service refused the key: a 401, or a 400/403 (or a stream error
+  /// without a status) whose message or code is about the key. Gemini's
+  /// OpenAI-compatible endpoint answers a bad key with 400 "API key not
+  /// valid" (status INVALID_ARGUMENT).
+  bool get keyRefused {
+    final s = statusCode;
+    if (s == 401) return true;
+    if (s != null && s != 400 && s != 403) return false;
+    return _keyWords.hasMatch(message) || (errorCode != null && _keyWords.hasMatch(errorCode!));
+  }
 
   @override
   String toString() => 'OpenAIException($statusCode): $message';
@@ -192,6 +229,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     required String model,
     String? systemPrompt,
     int? maxTokens,
+    int maxAttempts = ApiConfig.chatMaxAttempts,
   }) async {
     final body = <String, dynamic>{
       'model': model,
@@ -211,39 +249,65 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
           options: Options(headers: {'Content-Type': 'application/json'}),
         );
 
-        final data = response.data as Map<String, dynamic>;
+        final data = _jsonObject(response.data);
+        if (data == null) throw OpenAIException(OpenAIException.notCompatibleMessage, notCompatible: true);
         // OpenRouter can answer 200 with an error object instead of choices.
         final bodyError = _errorIn(data);
         if (bodyError != null) throw bodyError;
-        final choices = data['choices'] as List? ?? const [];
-        if (choices.isEmpty) {
+        final choices = data['choices'];
+        if (choices is! List || choices.isEmpty) {
+          // A user-entered address with no choices at all isn't the
+          // OpenAI shape.
+          if (choices is! List && (choices != null || provider == ApiProvider.openaiCompatible)) {
+            throw OpenAIException(OpenAIException.notCompatibleMessage, notCompatible: true);
+          }
           throw OpenAIException('No choices returned in response');
         }
-        final usage = data['usage'] as Map<String, dynamic>?;
+        final first = choices[0];
+        final message = first is Map ? first['message'] : null;
+        if (message is! Map) throw OpenAIException(OpenAIException.notCompatibleMessage, notCompatible: true);
+        final usage = data['usage'];
         unawaited(KeyHealth.reportSuccess(provider));
         return (
-          text: (choices[0]['message']['content'] as String?) ?? '',
-          inputTokens: (usage?['prompt_tokens'] as num?)?.toInt() ?? 0,
-          outputTokens: (usage?['completion_tokens'] as num?)?.toInt() ?? 0,
+          text: message['content'] is String ? message['content'] as String : '',
+          inputTokens: usage is Map ? (usage['prompt_tokens'] as num?)?.toInt() ?? 0 : 0,
+          outputTokens: usage is Map ? (usage['completion_tokens'] as num?)?.toInt() ?? 0 : 0,
         );
       } on DioException catch (e) {
         final error = _handleDioError(e);
-        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
+        if (!error.isRetryable || attempt >= maxAttempts) throw error;
         await Future.delayed(ApiConfig.chatRetryDelay(attempt));
       }
     }
   }
 
+  /// A JSON object body: Dio's decoded map, or a JSON string a server sent
+  /// with another content type. Null for anything else (an HTML page).
+  static Map<String, dynamic>? _jsonObject(Object? data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is String) {
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// [streamUsage] asks for the token counts in the last chunk
+  /// (`stream_options.include_usage`); some OpenAI-compatible servers refuse
+  /// the field, so `OpenAICompatibleClient` can leave it out.
   Stream<String> chatCompletionStream(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     void Function(int inputTokens, int outputTokens)? onUsage,
+    bool streamUsage = true,
   }) async* {
     final body = <String, dynamic>{
       'model': model,
       'stream': true,
-      'stream_options': {'include_usage': true},
+      if (streamUsage) 'stream_options': {'include_usage': true},
       'messages': buildMessages(messages, systemPrompt: systemPrompt),
     };
 
@@ -309,12 +373,35 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     }
   }
 
+  /// The `error` object of an error body: `{"error": {...}}`, or Gemini's
+  /// array of them (`[{"error": {...}}]`), decoded from a string if needed.
+  /// Its message and code words ([OpenAIException.errorCode]); nulls when
+  /// the body has none.
+  static ({String? message, String? code}) errorFields(Object? data) {
+    var body = data;
+    if (body is String) {
+      try {
+        body = jsonDecode(body);
+      } catch (_) {
+        return (message: null, code: null);
+      }
+    }
+    if (body is List && body.isNotEmpty) body = body.first;
+    final error = body is Map ? body['error'] : null;
+    if (error is! Map) return (message: null, code: null);
+    final message = error['message'];
+    final words = [error['status'], error['code'], error['type']].whereType<String>().where((w) => w.isNotEmpty);
+    return (message: message is String ? message : null, code: words.isEmpty ? null : words.join(' '));
+  }
+
   /// An `error` object in a 200 body (OpenRouter), as an exception.
   OpenAIException? _errorIn(Map<String, dynamic> json) {
     final error = json['error'];
     if (error is! Map) return null;
-    final message = error['message'] as String? ?? 'Unknown error';
-    final code = (error['code'] as num?)?.toInt();
+    final fields = errorFields(json);
+    final message = fields.message ?? 'Unknown error';
+    final rawCode = error['code'];
+    final code = rawCode is num ? rawCode.toInt() : null;
     unawaited(KeyHealth.reportRejected(
       provider,
       statusCode: code,
@@ -325,6 +412,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       message,
       statusCode: code,
       isRetryable: code == 408 || code == 429 || (code != null && code >= 500),
+      errorCode: fields.code,
     );
   }
 
@@ -343,24 +431,20 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
             .timeout(const Duration(seconds: 3));
         decoded = jsonDecode(utf8.decode(bytes.takeBytes(), allowMalformed: true));
       } catch (_) {}
-      response.data = decoded is Map<String, dynamic> ? decoded : null;
+      response.data = decoded is Map<String, dynamic> || decoded is List ? decoded : null;
     }
     return _handleDioError(e);
   }
 
   OpenAIException _handleDioError(DioException e) {
     final statusCode = e.response?.statusCode;
-    String message;
+    final data = e.response?.data;
+    final fields = errorFields(data);
+    final message = fields.message ?? e.message ?? (data is Map || data is List ? 'Unknown error' : 'Network error');
 
-    if (e.response?.data is Map<String, dynamic>) {
-      final error = (e.response!.data as Map<String, dynamic>)['error'];
-      message = error is Map ? (error['message'] as String? ?? e.message ?? 'Unknown error') : e.message ?? 'Unknown error';
-    } else {
-      message = e.message ?? 'Network error';
-    }
-
+    final tls = e.type == DioExceptionType.badCertificate || e.error is TlsException;
     final retryable = statusCode == null
-        ? e.type != DioExceptionType.cancel
+        ? e.type != DioExceptionType.cancel && !tls
         : statusCode == 408 || statusCode == 429 || statusCode >= 500;
 
     // 401/403 marks the key as rejected (Home banner, Settings "Rejected").
@@ -371,6 +455,12 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       apiKey: _apiKey,
     ));
 
-    return OpenAIException(message, statusCode: statusCode, isRetryable: retryable);
+    return OpenAIException(
+      message,
+      statusCode: statusCode,
+      isRetryable: retryable,
+      tlsFailure: tls,
+      errorCode: fields.code,
+    );
   }
 }

@@ -23,12 +23,19 @@ final liveTranscriptProvider = StreamProvider.family<Transcript?, String>((ref, 
 });
 
 /// "$0.39 spent" chip and the Details & cost sheet: cost by operation for
-/// this recording. Invalidate after a summary, chat answer or tagging run.
-/// Dropped when the page closes, so a transcription that finished while the
-/// page was closed shows its cost on reopen (QA: it showed "$0.00 spent").
-final recordingCostProvider = FutureProvider.autoDispose.family<Map<String, double>, String>((ref, recordingId) {
-  final db = ref.watch(databaseProvider);
-  return db.getCostTotalsByOperation(recordingId: recordingId);
+/// this recording, live from the usage rows, so a job that logs while the
+/// page is open (a background auto-tag, a summary, a chat answer) shows at
+/// once (QA 1.1.5: "<$0.01 spent" until reopened). Dropped when the page
+/// closes.
+final recordingCostProvider = StreamProvider.autoDispose.family<Map<String, double>, String>((ref, recordingId) {
+  return ref.watch(databaseProvider).watchCostTotalsByOperation(recordingId);
+});
+
+/// The tasks of this recording whose cost is unknown (an OpenAI-compatible
+/// model saved without prices): the cost link and Details & cost say
+/// "Cost unknown" / "+ unknown" for them. Live like [recordingCostProvider].
+final recordingUnknownCostProvider = StreamProvider.autoDispose.family<Set<String>, String>((ref, recordingId) {
+  return ref.watch(databaseProvider).watchUnknownCostOperations(recordingId);
 });
 
 extension RecordingCostTotals on Map<String, double> {

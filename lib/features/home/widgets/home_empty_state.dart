@@ -10,11 +10,8 @@ import '../../../core/widgets/glass_mic.dart';
 /// removed, user 2026-11-10).
 /// Short screens use the 58 dp mic so nothing scrolls.
 class HomeEmptyState extends StatelessWidget {
-  const HomeEmptyState({super.key, required this.onImport, this.onMicShown, required this.short});
+  const HomeEmptyState({super.key, required this.onImport, required this.short});
   final VoidCallback onImport;
-  /// Fires once when the mic has had its first frame (the Record pill's
-  /// beckon ring pulses once).
-  final VoidCallback? onMicShown;
   final bool short;
 
   @override
@@ -26,7 +23,7 @@ class HomeEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GlassMic(size: short ? GlassMic.short : GlassMic.large, onFirstVisible: onMicShown),
+          GlassMic(size: short ? GlassMic.short : GlassMic.large),
           SizedBox(height: short ? 4 : HoloSpace.s2),
           Semantics(
             header: true,

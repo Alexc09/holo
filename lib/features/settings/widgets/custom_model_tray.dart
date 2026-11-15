@@ -1,11 +1,16 @@
 // Custom model tray, replacing v1's
-// CustomModelDialog: (1) Provider (AWS Bedrock | OpenRouter) + Model ID +
-// Display name → (2) Prices → Save model. The copy follows the provider.
-// D-S13: the name is optional (falls back to the ID) and a blank price is $0.
+// CustomModelDialog: (1) Provider (AWS Bedrock | OpenRouter |
+// OpenAI-compatible) + Model ID + Display name → (2) Prices → Save model.
+// The copy follows the provider.
+// D-S13: the name is optional (falls back to the ID) and a blank price is $0
+// (OpenAI-compatible: both prices blank = cost unknown).
 // Saving closes the tray; the page shows the toast (no ✓ card).
 // Save first sends one tiny test request ([ModelCheck]) when the model is new
 // or its ID/provider changed; an OpenRouter model's prices are filled from
 // OpenRouter's public list ([PriceLookup]) into empty fields.
+// An OpenAI-compatible model also takes a Base URL (https only) and an API
+// key (kept in secure storage per base URL, [SaveKey]), and has "Test
+// connection" ([ConnectionTest]), which the save check reuses.
 
 import 'dart:async';
 
@@ -14,9 +19,11 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api/bedrock_client.dart';
 import '../../../core/api/openai_client.dart';
+import '../../../core/api/openai_compatible_client.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../../core/widgets/segmented_control.dart';
 import 'settings_kit.dart';
@@ -30,11 +37,26 @@ typedef ModelCheck = Future<void> Function(CustomModel model);
 /// OpenRouter doesn't list it. May throw (offline).
 typedef PriceLookup = Future<(double, double)?> Function(String id);
 
+/// One tiny chat request to [modelId] at [baseUrl] (an OpenAI-compatible
+/// address) with [apiKey]; completes when it answered in the OpenAI shape,
+/// throws the client's exception otherwise.
+typedef ConnectionTest = Future<void> Function(String baseUrl, String apiKey, String modelId);
+
+/// Saves the API key for an OpenAI-compatible [baseUrl] (secure storage).
+typedef SaveKey = Future<void> Function(String baseUrl, String apiKey);
+
+/// The key already saved for [baseUrl], or null.
+typedef SavedKey = String? Function(String baseUrl);
+
 /// Opens the tray. [existingIds] = every model id already in the pickers
 /// (built-in + custom); [builtInIds] tells the two apart for the message.
 /// [check] runs on Save (skipped when null, or when editing a model whose ID
 /// and provider are unchanged); [lookupPrices] fills an OpenRouter model's
-/// empty price fields (skipped when null).
+/// empty price fields (skipped when null). For OpenAI-compatible models,
+/// [testConnection] backs "Test connection" and the save check, [saveKey]
+/// stores a typed key just before the tray closes with the model, and
+/// [savedKey] finds the key already saved for an address (default:
+/// [CustomModelKeys.keyFor]).
 /// Completes with the model to save, or null when dismissed.
 Future<CustomModel?> openCustomModelTray(
   BuildContext context, {
@@ -46,20 +68,29 @@ Future<CustomModel?> openCustomModelTray(
   Duration checkTimeout = const Duration(seconds: 20),
   PriceLookup? lookupPrices,
   Duration lookupTimeout = const Duration(seconds: 10),
+  ConnectionTest? testConnection,
+  SaveKey? saveKey,
+  SavedKey? savedKey,
 }) {
+  final unpriced = initial != null && !initial.priced;
   final draft = _Draft(
     originalId: initial?.id,
     originalProvider: initial?.provider,
+    originalBaseUrl: initial?.baseUrl,
     provider: initial?.provider ?? CustomModel.providerBedrock,
     id: initial?.id ?? '',
     // A stored name equal to the id means it was left blank.
     name: initial == null || initial.displayName == initial.id ? '' : initial.displayName,
-    input: initial == null ? '' : formatPrice(initial.inputPricePerMillion),
-    output: initial == null ? '' : formatPrice(initial.outputPricePerMillion),
+    baseUrl: initial?.baseUrl ?? '',
+    input: initial == null || unpriced ? '' : formatPrice(initial.inputPricePerMillion),
+    output: initial == null || unpriced ? '' : formatPrice(initial.outputPricePerMillion),
     check: check,
     checkTimeout: checkTimeout,
     lookupPrices: lookupPrices,
     lookupTimeout: lookupTimeout,
+    testConnection: testConnection,
+    saveKey: saveKey,
+    savedKey: savedKey ?? CustomModelKeys.keyFor,
   );
   return MorphingTray.show<CustomModel>(
     context,
@@ -97,7 +128,17 @@ typedef CustomModelCopy = ({
   String? priceHint,
 });
 
-CustomModelCopy customModelCopy(String provider) => provider == CustomModel.providerOpenRouter
+CustomModelCopy customModelCopy(String provider) => provider == CustomModel.providerOpenAiCompatible
+    ? (
+        sub: 'Any service with an OpenAI-style chat API, like Groq, Together, Fireworks, Mistral, DeepSeek or your '
+            'own server. Copy the model ID exactly from its model list.',
+        idHint: 'e.g. llama-3.3-70b-versatile',
+        idNote: null,
+        nameHint: 'e.g. Llama 3.3 on Groq',
+        prices: 'Optional. Find them on your provider’s pricing page.',
+        priceHint: null,
+      )
+    : provider == CustomModel.providerOpenRouter
     ? (
         sub: 'Copy the model ID exactly as it appears on openrouter.ai/models.',
         idHint: 'e.g. meta-llama/llama-5-70b',
@@ -116,9 +157,15 @@ CustomModelCopy customModelCopy(String provider) => provider == CustomModel.prov
         priceHint: 'Find prices at aws.amazon.com/bedrock/pricing',
       );
 
-/// "AWS Bedrock" / "OpenRouter".
-String customProviderLabel(String provider) =>
-    provider == CustomModel.providerOpenRouter ? 'OpenRouter' : 'AWS Bedrock';
+/// "AWS Bedrock" / "OpenRouter" / "OpenAI-compatible".
+String customProviderLabel(String provider) => switch (provider) {
+      CustomModel.providerOpenRouter => 'OpenRouter',
+      CustomModel.providerOpenAiCompatible => 'OpenAI-compatible',
+      _ => 'AWS Bedrock',
+    };
+
+/// "Connected · Llama 3.3 replied": what a good connection test says.
+String connectedText(String name) => 'Connected · $name replied';
 
 /// ID check for step 1; null when fine. Format rules per provider come from
 /// [CustomModel.idError]; any whitespace counts as a space.
@@ -151,27 +198,59 @@ class _Draft {
   _Draft({
     required this.originalId,
     required this.originalProvider,
+    required this.originalBaseUrl,
     required this.provider,
     required this.id,
     required this.name,
+    required this.baseUrl,
     required this.input,
     required this.output,
     required this.check,
     required this.checkTimeout,
     required this.lookupPrices,
     required this.lookupTimeout,
+    required this.testConnection,
+    required this.saveKey,
+    required this.savedKey,
   });
   final String? originalId;
   final String? originalProvider;
+  final String? originalBaseUrl;
   String provider;
   String id;
   String name;
+
+  /// OpenAI-compatible: the Base URL field as typed, and the key field
+  /// ('' = keep / use the key saved for that address).
+  String baseUrl;
+  String apiKey = '';
   String input;
   String output;
   final ModelCheck? check;
   final Duration checkTimeout;
   final PriceLookup? lookupPrices;
   final Duration lookupTimeout;
+  final ConnectionTest? testConnection;
+  final SaveKey? saveKey;
+  final SavedKey savedKey;
+
+  /// (base URL, key, model id) of the last test that connected, so Save
+  /// doesn't send the same test again.
+  (String, String, String)? testedOk;
+
+  bool get compatible => provider == CustomModel.providerOpenAiCompatible;
+
+  /// The normalized base URL, or null when the field isn't a valid address.
+  String? get url => CustomModel.parseBaseUrl(baseUrl).url;
+
+  /// The key requests will use: the typed one, else the one saved for
+  /// [url].
+  String? get effectiveKey {
+    final typed = apiKey.trim();
+    if (typed.isNotEmpty) return typed;
+    final u = url;
+    return u == null ? null : savedKey(u);
+  }
 }
 
 class _IdStep extends StatefulWidget {
@@ -187,25 +266,140 @@ class _IdStep extends StatefulWidget {
 class _IdStepState extends State<_IdStep> {
   late final _id = TextEditingController(text: widget.draft.id);
   late final _name = TextEditingController(text: widget.draft.name);
+  late final _url = TextEditingController(text: widget.draft.baseUrl);
+  late final _key = TextEditingController(text: widget.draft.apiKey);
   final _idFocus = FocusNode(debugLabel: 'CustomModelId');
+  final _urlFocus = FocusNode(debugLabel: 'CustomModelBaseUrl');
+  final _keyFocus = FocusNode(debugLabel: 'CustomModelKey');
   String? _idError;
+  String? _urlError;
+  String? _keyError;
+  bool _keyShown = false;
+
+  /// "Test connection" is running.
+  bool _testing = false;
+
+  /// The last test's sentence, and whether it connected.
+  String? _testNote;
+  bool _testOk = false;
 
   @override
   void initState() {
     super.initState();
+    // Only a text change clears a shown error: focusing a field (which the
+    // error itself does) also notifies, with just a new selection.
     _id.addListener(() {
+      if (_id.text == widget.draft.id) return;
       widget.draft.id = _id.text;
-      if (_idError != null) setState(() => _idError = null);
+      if (_idError != null || _testNote != null) {
+        setState(() {
+          _idError = null;
+          _testNote = null;
+        });
+      }
     });
     _name.addListener(() => widget.draft.name = _name.text);
+    // Leaving the Base URL field shows what will be saved.
+    _urlFocus.addListener(() {
+      if (!_urlFocus.hasFocus) _normalizeUrl();
+    });
+    _url.addListener(() {
+      if (_url.text == widget.draft.baseUrl) return;
+      widget.draft.baseUrl = _url.text;
+      if (_urlError != null || _testNote != null) {
+        setState(() {
+          _urlError = null;
+          _testNote = null;
+        });
+      }
+    });
+    _key.addListener(() {
+      if (_key.text == widget.draft.apiKey) return;
+      widget.draft.apiKey = _key.text;
+      if (_keyError != null || _testNote != null) {
+        setState(() {
+          _keyError = null;
+          _testNote = null;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
     _id.dispose();
     _name.dispose();
+    _url.dispose();
+    _key.dispose();
     _idFocus.dispose();
+    _urlFocus.dispose();
+    _keyFocus.dispose();
     super.dispose();
+  }
+
+  /// Puts the normalized address in the Base URL field (no /chat/completions,
+  /// no trailing slash, lower-case host); a bad address is left as typed.
+  void _normalizeUrl() {
+    if (!mounted) return;
+    final r = CustomModel.parseBaseUrl(_url.text);
+    if (r.url != null && r.url != _url.text) _url.text = r.url!;
+  }
+
+  /// OpenAI-compatible: the base URL and key checks; marks the first bad
+  /// field and returns false.
+  bool _addressOk() {
+    final d = widget.draft;
+    final urlError = CustomModel.parseBaseUrl(_url.text).error;
+    final keyError = urlError == null && d.effectiveKey == null ? 'Paste the API key for this address.' : null;
+    setState(() {
+      _urlError = urlError;
+      _keyError = keyError;
+    });
+    if (urlError != null) {
+      _urlFocus.requestFocus();
+      return false;
+    }
+    if (keyError != null) {
+      _keyFocus.requestFocus();
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _test() async {
+    final d = widget.draft;
+    final test = d.testConnection;
+    if (_testing || test == null) return;
+    final idErr = _check();
+    final addressOk = _addressOk();
+    if (idErr != null) setState(() => _idError = idErr);
+    if (!addressOk) return;
+    if (idErr != null) {
+      _idFocus.requestFocus();
+      return;
+    }
+    final url = d.url!, key = d.effectiveKey!, id = _id.text.trim();
+    final name = _name.text.trim().isEmpty ? id : _name.text.trim();
+    setState(() {
+      _testing = true;
+      _testNote = null;
+    });
+    String note;
+    var ok = false;
+    try {
+      await test(url, key, id).timeout(d.checkTimeout);
+      ok = true;
+      note = connectedText(name);
+      d.testedOk = (url, key, id);
+    } catch (e) {
+      note = OpenAICompatibleClient.describeTestFailure(e, timeout: d.checkTimeout);
+    }
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _testNote = note;
+      _testOk = ok;
+    });
   }
 
   String? _check() => validateModelId(
@@ -222,11 +416,16 @@ class _IdStepState extends State<_IdStep> {
     setState(() {
       widget.draft.provider = p;
       if (_idError != null) _idError = _check();
+      _testNote = null;
     });
   }
 
   void _next() {
     final err = _check();
+    if (widget.draft.compatible && !_addressOk()) {
+      if (err != null) setState(() => _idError = err);
+      return;
+    }
     if (err != null) {
       setState(() => _idError = err);
       _idFocus.requestFocus();
@@ -249,6 +448,7 @@ class _IdStepState extends State<_IdStep> {
         SegmentedControl<String>(
           semanticLabel: 'Provider',
           expand: true,
+          wrapLabels: true,
           style: SegmentedStyle.accentRing,
           value: widget.draft.provider,
           onChanged: _setProvider,
@@ -258,6 +458,7 @@ class _IdStepState extends State<_IdStep> {
         ),
         const SizedBox(height: HoloSpace.s3),
         SheetSub(copy.sub),
+        if (widget.draft.compatible) ..._addressFields(context),
         const FieldLabel('Model ID'),
         Semantics(
           label: 'Model ID',
@@ -266,7 +467,7 @@ class _IdStepState extends State<_IdStep> {
           child: TextField(
             controller: _id,
             focusNode: _idFocus,
-            autofocus: true,
+            autofocus: !widget.draft.compatible,
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: TextInputAction.next,
@@ -296,10 +497,96 @@ class _IdStepState extends State<_IdStep> {
             decoration: holoInputDecoration(context, hint: copy.nameHint),
           ),
         ),
+        if (widget.draft.compatible && widget.draft.testConnection != null) ...[
+          const SizedBox(height: HoloSpace.s4),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: HoloButton(
+              label: _testing ? 'Testing…' : 'Test connection',
+              kind: HoloButtonKind.outline,
+              onTap: _testing ? null : _test,
+            ),
+          ),
+          if (_testNote != null) Semantics(liveRegion: true, child: FieldNote(_testNote!, error: !_testOk)),
+        ],
         const SizedBox(height: HoloSpace.s5),
         TrayActions(children: [HoloButton(label: 'Next', onTap: _next)]),
       ],
     );
+  }
+
+  /// Base URL and API key, for an OpenAI-compatible model.
+  List<Widget> _addressFields(BuildContext context) {
+    final h = context.holo;
+    final d = widget.draft;
+    final url = d.url;
+    final saved = url == null ? null : d.savedKey(url);
+    final tail = saved == null ? null : (saved.length <= 4 ? saved : saved.substring(saved.length - 4));
+    final keyNote = saved == null
+        ? 'Sent only to this address. Stored encrypted on this phone, never in backups.'
+        : url == d.originalBaseUrl
+            ? 'Leave it empty to keep the saved key (ending in $tail).'
+            : 'Leave it empty to use the key saved for ${Uri.parse(url!).host} (ending in $tail).';
+    return [
+      const FieldLabel('Base URL'),
+      Semantics(
+        label: 'Base URL',
+        hint: _urlError,
+        textField: true,
+        child: TextField(
+          controller: _url,
+          focusNode: _urlFocus,
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.next,
+          style: h.textStyles.body,
+          decoration: holoInputDecoration(context, hint: 'e.g. https://api.groq.com/openai/v1', invalid: _urlError != null),
+          onEditingComplete: () {
+            _normalizeUrl();
+            _keyFocus.requestFocus();
+          },
+        ),
+      ),
+      if (_urlError != null)
+        Semantics(liveRegion: true, child: FieldNote(_urlError!, error: true))
+      else
+        const FieldNote('The part before /chat/completions.'),
+      const SizedBox(height: HoloSpace.s4),
+      const FieldLabel('API key'),
+      Semantics(
+        label: 'API key',
+        hint: _keyError,
+        textField: true,
+        obscured: !_keyShown,
+        child: TextField(
+          controller: _key,
+          focusNode: _keyFocus,
+          obscureText: !_keyShown,
+          autocorrect: false,
+          enableSuggestions: false,
+          keyboardType: TextInputType.visiblePassword,
+          textInputAction: TextInputAction.next,
+          style: h.textStyles.body,
+          decoration: holoInputDecoration(
+            context,
+            hint: saved == null ? 'Paste key' : '••••$tail',
+            invalid: _keyError != null,
+            suffix: HoloIconButton(
+              icon: _keyShown ? HoloIcons.eyeOff : HoloIcons.eye,
+              semanticLabel: _keyShown ? 'Hide key' : 'Show key',
+              onTap: () => setState(() => _keyShown = !_keyShown),
+            ),
+          ),
+        ),
+      ),
+      if (_keyError != null)
+        Semantics(liveRegion: true, child: FieldNote(_keyError!, error: true))
+      else
+        FieldNote(keyNote),
+      const SizedBox(height: HoloSpace.s4),
+    ];
   }
 }
 
@@ -419,13 +706,26 @@ class _PriceStepState extends State<_PriceStep> {
     }
     final d = widget.draft;
     final name = d.name.trim();
+    // OpenAI-compatible: both prices blank = no price, so costs show as
+    // unknown rather than $0.
+    final priced = !d.compatible || _in.text.trim().isNotEmpty || _out.text.trim().isNotEmpty;
     return CustomModel(
       id: d.id.trim(),
       displayName: name.isEmpty ? d.id.trim() : name,
       inputPricePerMillion: input,
       outputPricePerMillion: output,
       provider: d.provider,
+      baseUrl: d.compatible ? d.url : null,
+      priced: priced,
     );
+  }
+
+  /// Saves a typed key for the model's address, then closes with [model].
+  Future<void> _close(CustomModel model) async {
+    final d = widget.draft;
+    final typed = d.apiKey.trim();
+    if (d.compatible && typed.isNotEmpty && model.baseUrl != null) await d.saveKey?.call(model.baseUrl!, typed);
+    if (mounted) MorphingTray.of(context).close(model);
   }
 
   /// Save: test the model first when it's new or its ID/provider changed.
@@ -434,6 +734,7 @@ class _PriceStepState extends State<_PriceStep> {
     final model = _model();
     if (model == null) return;
     final d = widget.draft;
+    if (d.compatible) return _saveCompatible(model);
     final check = d.check;
     final unchanged = d.originalId == model.id && d.originalProvider == model.provider;
     if (check == null || unchanged) return MorphingTray.of(context).close(model);
@@ -464,10 +765,42 @@ class _PriceStepState extends State<_PriceStep> {
     if (mounted) MorphingTray.of(context).close(model);
   }
 
+  /// OpenAI-compatible Save: the connection test first, unless nothing that
+  /// it depends on changed (an edit of the name or prices) or the same
+  /// address, key and ID already connected in step 1.
+  Future<void> _saveCompatible(CustomModel model) async {
+    final d = widget.draft;
+    final test = d.testConnection;
+    final key = d.effectiveKey;
+    final unchanged = d.originalId == model.id &&
+        d.originalProvider == model.provider &&
+        d.originalBaseUrl == model.baseUrl &&
+        d.apiKey.trim().isEmpty;
+    final tested = key != null && d.testedOk == (model.baseUrl!, key, model.id);
+    if (test == null || key == null || unchanged || tested) return _close(model);
+    setState(() {
+      _checking = true;
+      _checkError = null;
+    });
+    try {
+      await test(model.baseUrl!, key, model.id).timeout(d.checkTimeout);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _checkError = OpenAICompatibleClient.describeTestFailure(e, timeout: d.checkTimeout);
+        });
+      }
+      return;
+    }
+    d.testedOk = (model.baseUrl!, key, model.id);
+    await _close(model);
+  }
+
   /// "Save anyway" / "Save without testing".
   void _saveUntested() {
     final model = _model();
-    if (model != null) MorphingTray.of(context).close(model);
+    if (model != null) unawaited(_close(model));
   }
 
   Widget _field(String label, TextEditingController c, FocusNode f, bool bad, {bool last = false}) {
@@ -489,7 +822,8 @@ class _PriceStepState extends State<_PriceStep> {
             textInputAction: last ? TextInputAction.done : TextInputAction.next,
             onSubmitted: last ? (_) => _save() : null,
             style: h.textStyles.body.copyWith(fontFeatures: HoloFonts.tabular),
-            decoration: holoInputDecoration(context, hint: '0', invalid: bad),
+            // OpenAI-compatible: blank = cost unknown, so "0" would read as free.
+            decoration: holoInputDecoration(context, hint: widget.draft.compatible ? 'e.g. 0.05' : '0', invalid: bad),
           ),
         ),
       ],
@@ -544,6 +878,9 @@ class _PriceStepState extends State<_PriceStep> {
               'Add your ${customProviderLabel(widget.draft.provider)} key in Settings › API keys to test this model.',
             ),
           )
+        else if (widget.draft.compatible)
+          const FieldNote('Used for cost tracking only. Leave both blank if you don’t know them: holo then shows '
+              'the cost as unknown.')
         else
           const FieldNote('Used for cost tracking only. Leave blank to record \$0.'),
         const SizedBox(height: HoloSpace.s5),

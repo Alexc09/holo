@@ -314,7 +314,7 @@ class AppConstants {
         ApiProvider.openai => openAiTextModel,
         ApiProvider.openrouter => openRouterDeepSeek,
         ApiProvider.bedrock => 'global.anthropic.claude-haiku-5-5',
-        ApiProvider.gemini || ApiProvider.meta => geminiFlashLite,
+        ApiProvider.gemini || ApiProvider.meta || ApiProvider.openaiCompatible => geminiFlashLite,
       };
 
   /// Default tag model for [p]; the same cheapest tier.
@@ -328,7 +328,8 @@ class AppConstants {
         ApiProvider.gemini ||
         ApiProvider.anthropic ||
         ApiProvider.openrouter ||
-        ApiProvider.bedrock =>
+        ApiProvider.bedrock ||
+        ApiProvider.openaiCompatible =>
           defaultTranscriptionModel,
       };
 

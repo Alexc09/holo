@@ -24,7 +24,8 @@ const List<DataUseBullet> dataUseBullets = [
       ('Transcript text', true),
       (' goes to the summary provider you choose (OpenAI, Anthropic, Gemini, OpenRouter or AWS Bedrock) when you summarize, '
           'tag or chat, and on its own after each transcript for auto-tags (on by default), an auto-summary (if on) '
-          'and matching speakers in long recordings. OpenRouter passes it on to the model you pick.', false),
+          'and matching speakers in long recordings. OpenRouter passes it on to the model you pick. With an '
+          'OpenAI-compatible custom model, it goes to the address you entered, under that provider’s terms.', false),
     ]
   ),
   (

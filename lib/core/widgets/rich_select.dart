@@ -2132,10 +2132,17 @@ String modelSubLine(AIModel m, {bool needsKey = false}) =>
 
 /// The providers with no saved key, for [modelSelectItems]' `needsKey`
 /// (empty while settings load, so nothing flashes "Needs a key").
+/// OpenAI-compatible models have a key each: see [modelNeedsKey].
 Set<ApiProvider> keylessProviders(WidgetRef ref) => {
-  for (final p in ApiProvider.values)
+  for (final p in ApiProvider.keyed)
     if (!ref.watch(hasKeyProvider(p))) p,
 };
+
+/// Whether [m] still needs a key: its provider is in [keyless], or, for an
+/// OpenAI-compatible custom model, no key is saved for its address (e.g.
+/// after a restore, which never brings keys back).
+bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) =>
+    m.apiProvider.perModelKey ? CustomModelKeys.keyForModel(m.id) == null : keyless.contains(m.apiProvider);
 
 /// Menu items for [models]: grouped by provider in [groups] order (default [kModelGroups]; custom =
 /// not a built-in id), each with its creature, strength line and
@@ -2263,7 +2270,7 @@ class ModelSelect extends ConsumerWidget {
     final keyless = keylessProviders(ref);
     return RichSelect<AIModel>(
       items: modelSelectItems(list,
-          estimate: priceEstimate, needsKey: (m) => keyless.contains(m.apiProvider), groups: groups),
+          estimate: priceEstimate, needsKey: (m) => modelNeedsKey(m, keyless), groups: groups),
       value: matchModel(list, value),
       onChanged: onChanged,
       title: title,

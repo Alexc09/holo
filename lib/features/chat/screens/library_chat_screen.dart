@@ -168,7 +168,11 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
     if (provider == null) return keep('This model isn’t available any more', 'Pick another model, then tap Send.');
     final settings = await ref.read(settingsProvider.future);
     if (!mounted) return;
-    if (settings.apiKeyFor(provider).isEmpty) {
+    if (settings.apiKeyForModel(chat.selectedModel.id, provider).isEmpty) {
+      if (provider.perModelKey) {
+        return keep('No key for ${chat.selectedModel.displayName} yet', 'Add it in Settings › Custom models, then tap Send.',
+            ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.custom))));
+      }
       return keep('No ${provider.label} key yet', 'Add one in Settings › API keys, then tap Send.',
           ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys))));
     }
@@ -319,7 +323,8 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
       context,
       title: 'Prepare $n older recording${n == 1 ? '' : 's'}?',
       message: 'holo sends ${n == 1 ? 'its transcript' : 'each transcript'} to $name once and saves a one-line gist, '
-          'so it can pick the right recordings when you ask. ${aboutCostSentence(info.cost, 'in total')}. '
+          'so it can pick the right recordings when you ask. '
+          '${ApiPricing.costUnknown(info.model) ? 'Its cost is unknown: no prices were entered for $name' : aboutCostSentence(info.cost, 'in total')}. '
           'It runs in the background, and the cost shows in API usage.',
       confirmLabel: 'Prepare',
       icon: HoloIcons.chat,
@@ -575,7 +580,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
     }
     final now = ref.read(clockProvider)();
     final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
-        '${chat.totalCost > 0 ? ' · ${ApiPricing.formatCost(chat.totalCost)} so far' : ''}';
+        '${ApiPricing.costSoFarSuffix(chat.totalCost, unknown: chat.messages.any((m) => m.role == 'assistant' && ApiPricing.answerCostUnknown(m.model, m.costUsd)))}';
     return ListView(
       padding: _sides.copyWith(top: HoloSpace.s2, bottom: HoloSpace.s4),
       children: [
@@ -659,6 +664,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
           onCite: _openSource,
           model: _modelLabel(chat, m.model),
           costUsd: m.costUsd,
+          costUnknown: ApiPricing.answerCostUnknown(m.model, m.costUsd),
           stopped: m.stopped,
           onReport: (origin) => showReportAiTray(
             context,

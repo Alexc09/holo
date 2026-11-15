@@ -188,6 +188,11 @@ class UsageDashboard {
   final Map<String, double> byOperation; // transcription / summary / chat / tagging
   final List<UsageActivity> recent;
   final WeekRecap week;
+
+  /// Tasks in [period] with requests whose cost is unknown (an
+  /// OpenAI-compatible model saved without prices); their totals read
+  /// "+ unknown" instead of passing as complete.
+  final Set<String> unknownCostOperations;
   const UsageDashboard({
     required this.period,
     required this.from,
@@ -197,7 +202,11 @@ class UsageDashboard {
     required this.byOperation,
     required this.recent,
     required this.week,
+    this.unknownCostOperations = const {},
   });
+
+  /// Some request in [period] has an unknown cost.
+  bool get hasUnknownCost => unknownCostOperations.isNotEmpty;
 }
 
 /// Not a stream: invalidate after a job finishes or a recording is deleted.
@@ -216,6 +225,7 @@ final usageDashboardProvider = FutureProvider.family<UsageDashboard, UsagePeriod
     db.getCostTotalsByProvider(from: from, to: to),
     db.getCostTotalsByOperation(from: from, to: to),
     db.getRecentActivity(limit: 50, from: from, to: to),
+    db.getUnknownCostOperations(from: from, to: to),
   ]);
 
   // Week recap: per-day minutes are bucketed by local calendar day, so the
@@ -255,5 +265,6 @@ final usageDashboardProvider = FutureProvider.family<UsageDashboard, UsagePeriod
     byOperation: results[3] as Map<String, double>,
     recent: results[4] as List<UsageActivity>,
     week: week,
+    unknownCostOperations: results[5] as Set<String>,
   );
 });

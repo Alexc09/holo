@@ -323,9 +323,33 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       );
     }
     final reason = describeAiError(error);
-    final name = provider?.label ?? 'The provider';
+    // An OpenAI-compatible model is named by its address ("api.groq.com"),
+    // and its key is fixed in Settings › Custom models.
+    final compatible = provider == ApiProvider.openaiCompatible;
+    final model = modelId == null ? null : CustomModelStore.byId(modelId);
+    final name = compatible ? (model?.host ?? 'The service') : provider?.label ?? 'The provider';
     final custom = modelId != null && CustomModelStore.providerOf(modelId) != null;
     final (title, detail, fix) = switch (reason) {
+      'No API key' when compatible => (
+          'No key for ${model?.displayName ?? modelId ?? 'this model'} yet',
+          'Add it in Settings › Custom models, then tap Retry.',
+          ChatErrorFix.customModels,
+        ),
+      'Key rejected' when compatible => (
+          '$name refused the key',
+          'Update the key for ${model?.displayName ?? 'this model'} in Settings › Custom models, then tap Retry.',
+          ChatErrorFix.customModels,
+        ),
+      'Not OpenAI-compatible' => (
+          '$name didn’t answer like an OpenAI-compatible API',
+          'Check the base URL in Settings › Custom models.',
+          ChatErrorFix.customModels,
+        ),
+      'Certificate not valid' => (
+          '$name’s security certificate isn’t valid',
+          'holo didn’t send your question. Check the base URL in Settings › Custom models.',
+          ChatErrorFix.customModels,
+        ),
       'No API key' => ('No $name key yet', 'Add one in Settings › API keys, then tap Retry.', ChatErrorFix.addKey),
       'Key rejected' => (
           '$name rejected your key',
@@ -344,7 +368,9 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       'Model not found' => custom
           ? (
               '$name doesn’t recognise this model',
-              'Check the ID “$modelId” in Settings › Custom models.',
+              compatible
+                  ? 'Check the base URL and the ID “$modelId” in Settings › Custom models.'
+                  : 'Check the ID “$modelId” in Settings › Custom models.',
               ChatErrorFix.customModels,
             )
           : ('$name doesn’t recognise this model', 'Pick another model and try again.', null),
@@ -418,7 +444,7 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       // this chat had it picked) — not to OpenAI, not anywhere.
       final provider = ChatService.providerOf(model.id);
       if (provider == null) throw ModelNotAvailableException(model.id);
-      if (settings.apiKeyFor(provider).isEmpty) throw MissingKeyException(provider);
+      if (settings.apiKeyForModel(model.id, provider).isEmpty) throw MissingKeyException.forModel(model.id, provider);
 
       final earlier = messages.length > 1 ? messages.sublist(0, messages.length - 1) : <ChatMessage>[];
       final unanswered = _unanswered(earlier, sending: false);

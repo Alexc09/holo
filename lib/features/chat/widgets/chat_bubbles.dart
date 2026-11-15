@@ -57,6 +57,7 @@ class AiAnswer extends StatelessWidget {
     required this.onCite,
     this.model,
     this.costUsd,
+    this.costUnknown = false,
     this.stopped = false,
     this.streaming = false,
     this.speakerColors = const {},
@@ -69,6 +70,10 @@ class AiAnswer extends StatelessWidget {
   final ValueChanged<CitedLine> onCite;
   final String? model;
   final double? costUsd;
+
+  /// The model has no price (an OpenAI-compatible model saved without one):
+  /// the line says "cost unknown" instead of leaving the cost out.
+  final bool costUnknown;
   final bool stopped;
   final bool streaming;
 
@@ -92,7 +97,7 @@ class AiAnswer extends StatelessWidget {
     final meta = <String>[
       if (model != null && model!.isNotEmpty) model!,
       if (stopped && !empty) 'stopped',
-      if ((costUsd ?? 0) > 0) ApiPricing.formatCost(costUsd!),
+      if ((costUsd ?? 0) > 0) ApiPricing.formatCost(costUsd!) else if (costUnknown && !streaming) 'cost unknown',
     ].join(' · ');
 
     return Row(

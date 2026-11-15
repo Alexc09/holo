@@ -287,7 +287,6 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       task.future.then((_) {
         if (!mounted) return;
         ref.invalidate(transcriptProvider(widget.recordingId));
-        ref.invalidate(recordingCostProvider(widget.recordingId));
         if (task.error == null && task.noSpeech) {
           _toast('No speech found', kind: ToastKind.info);
         } else if (task.error == null) {
@@ -736,6 +735,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       Map<String, double> cost, int chatMessages, BuildContext origin) {
     final tr = live ?? data?.transcript;
     final summary = tr == null ? null : SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    final costUnknown = ref.read(recordingUnknownCostProvider(widget.recordingId)).valueOrNull ?? const <String>{};
     RecordingMoreMenu.show(
       context,
       origin: origin,
@@ -748,6 +748,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         isTagging: _tagsKey.currentState?.tagging ?? false,
         hasSpeakers: data != null && data.segments.isNotEmpty,
         totalCost: cost.total,
+        costUnknown: costUnknown.isNotEmpty,
         chatMessages: chatMessages,
       ),
       actions: RecordingMenuActions(
@@ -758,7 +759,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         summarize: (o) => _summarize(data, origin: o),
         transcribe: (_) => _transcribeAgain(r, data != null),
         suggestTags: (_) => _tagsKey.currentState?.runAutoTag(),
-        detailsAndCost: (o) => showCostTray(context, byOperation: cost, origin: o),
+        detailsAndCost: (o) => showCostTray(context, byOperation: cost, unknown: costUnknown, origin: o),
         clearChat: (_) => confirmClearChat(context, ref, widget.recordingId),
         delete: (o) => _delete(r, origin: o),
       ),
@@ -782,6 +783,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final links = data == null ? null : SpeakerMatchService.of(data.transcript);
     final summaryTask = ref.watch(backgroundSummaryProvider)[widget.recordingId];
     final cost = ref.watch(recordingCostProvider(widget.recordingId)).valueOrNull ?? const <String, double>{};
+    final costUnknown = ref.watch(recordingUnknownCostProvider(widget.recordingId)).valueOrNull ?? const <String>{};
     final settings = ref.watch(settingsProvider).valueOrNull;
     final models = ref.watch(allModelsProvider);
 
@@ -797,7 +799,6 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ref.read(backgroundSummaryProvider.notifier).dismissTask(widget.recordingId);
-        ref.invalidate(recordingCostProvider(widget.recordingId));
         if (summaryTask.error == null && _tabs.index != RecordingTab.summary.index) {
           _toast(
             'Summary ready',
@@ -999,11 +1000,12 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                         segments: data?.segments ?? const [],
                         hasTranscript: hasTranscript,
                         cost: cost,
+                        costUnknown: costUnknown.isNotEmpty,
                         editMode: _modes.edit,
                         tagsKey: _tagsKey,
                         gist: data?.transcript.gist,
                         onRename: recording == null ? null : (ctx) => _rename(recording, origin: ctx),
-                        onCost: (ctx) => showCostTray(context, byOperation: cost, origin: ctx),
+                        onCost: (ctx) => showCostTray(context, byOperation: cost, unknown: costUnknown, origin: ctx),
                       ),
                     ),
                   ),
@@ -1196,6 +1198,7 @@ class _Header extends StatelessWidget {
     required this.segments,
     required this.hasTranscript,
     required this.cost,
+    this.costUnknown = false,
     required this.editMode,
     required this.tagsKey,
     this.gist,
@@ -1217,6 +1220,7 @@ class _Header extends StatelessWidget {
   final List<TranscriptSegment> segments;
   final bool hasTranscript;
   final Map<String, double> cost;
+  final bool costUnknown;
   final bool editMode;
   final GlobalKey<TagChipsState> tagsKey;
   final void Function(BuildContext origin)? onRename;
@@ -1254,7 +1258,7 @@ class _Header extends StatelessWidget {
           if (player != null)
             ExcludeSemantics(
               excluding: playerHidden,
-              child: PlayerCard(player: player!, bars: bars, cost: total, onCost: onCost),
+              child: PlayerCard(player: player!, bars: bars, cost: total, costUnknown: costUnknown, onCost: onCost),
             ),
           const SizedBox(height: HoloSpace.s5),
           // `.d-head` / `.d-tags`: 20 dp sides (the player card keeps 16).
@@ -1294,7 +1298,7 @@ class _Header extends StatelessWidget {
                 Text.rich(HoloType.tabularDigits(_meta(r), t.meta)),
                 // No audio file, so no player card: the cost link sits under
                 // the meta line instead (still always shown, $0.00 too).
-                if (player == null) CostLink(total: total, onTap: onCost),
+                if (player == null) CostLink(total: total, unknown: costUnknown, onTap: onCost),
                 const SizedBox(height: HoloSpace.s3),
                 TagChips(
                   key: tagsKey,

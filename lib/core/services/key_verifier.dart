@@ -118,6 +118,12 @@ class KeyVerifier {
       ApiProvider.bedrock => await _verifyBedrock(
           trimmed, (region == null || region.isEmpty) ? ApiConfig.defaultBedrockRegion : region),
       ApiProvider.meta => await _verifyMeta(trimmed),
+      // Checked per model with "Test connection" in the custom-model tray.
+      ApiProvider.openaiCompatible => KeyCheckResult(
+          provider: provider,
+          status: KeyCheckStatus.unavailable,
+          message: 'Use Test connection in Settings › Custom models.',
+        ),
     };
     if (result.isOk) await KeyHealth.reportSuccess(provider);
     return result;

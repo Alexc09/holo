@@ -297,7 +297,7 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
       context,
       anchor: box.localToGlobal(Offset.zero) & box.size,
       bar: bar is RenderBox && bar.hasSize ? bar.localToGlobal(Offset.zero) & bar.size : null,
-      items: modelSelectItems(models, estimate: _estimate, needsKey: (m) => keyless.contains(m.apiProvider)),
+      items: modelSelectItems(models, estimate: _estimate, needsKey: (m) => modelNeedsKey(m, keyless)),
       value: current,
       title: 'Chat model',
       semanticLabel: 'Chat model',

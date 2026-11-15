@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/holo_theme_ext.dart';
@@ -29,15 +28,11 @@ import '../theme/holo_tokens.dart';
 /// **Reduce transparency:** no aura and no specular band.
 ///
 /// Decorative: excluded from semantics.
-class GlassMic extends StatefulWidget {
-  const GlassMic({super.key, this.size = large, this.onFirstVisible});
+class GlassMic extends StatelessWidget {
+  const GlassMic({super.key, this.size = large});
 
   /// `m`, the capsule-head width: [large], [short] or [small].
   final double size;
-
-  /// Called once, after the first frame the mic is shown (the Record pill's
-  /// beckon ring pulses once when the empty state appears).
-  final VoidCallback? onFirstVisible;
 
   /// Empty library.
   static const double large = 84;
@@ -61,23 +56,8 @@ class GlassMic extends StatefulWidget {
   static const Key turnKey = ValueKey<String>('glassMic.turn');
 
   @override
-  State<GlassMic> createState() => _GlassMicState();
-}
-
-class _GlassMicState extends State<GlassMic> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.onFirstVisible != null) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onFirstVisible?.call();
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final m = widget.size;
+    final m = size;
     final colors = MicColors.of(context.holo);
     final stage = GlassMic.stageSize(m);
     final solid = context.holo.solidGlass;

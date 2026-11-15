@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/utils/constants.dart';
 
-/// The user's custom Bedrock models.
+/// The user's custom models (Bedrock, OpenRouter, OpenAI-compatible).
 ///
 /// Seeded synchronously from [CustomModelStore], which `main()` loads before
 /// the app starts, so the model dropdowns never have to await.
@@ -11,9 +11,19 @@ class CustomModelsNotifier extends Notifier<List<CustomModel>> {
   @override
   List<CustomModel> build() => CustomModelStore.models;
 
+  /// Saves the list, then drops the key of any address no OpenAI-compatible
+  /// model uses any more (the last model there was deleted or moved).
   Future<void> _persist(List<CustomModel> models) async {
     await CustomModelStore.save(models);
+    await CustomModelKeys.prune(models);
     state = CustomModelStore.models;
+  }
+
+  /// Saves [key] for [baseUrl] (an OpenAI-compatible model's address), then
+  /// rebuilds the menus' "Needs a key" lines. Call before saving the model.
+  Future<void> saveKey(String baseUrl, String key) async {
+    await CustomModelKeys.save(baseUrl, key);
+    state = [...CustomModelStore.models];
   }
 
   /// Adds a model, or replaces the existing entry with the same id.
@@ -62,7 +72,14 @@ final allModelsProvider = Provider<List<AIModel>>((ref) {
     // Custom models always get the neutral chip badge (ModelCreature.blob),
     // never a creature guessed from the id ("…llama-4-maverick" → fox; Q3).
     for (final m in custom)
-      AIModel(id: m.id, displayName: m.displayName, provider: m.provider, creature: ModelCreature.blob),
+      AIModel(
+        id: m.id,
+        displayName: m.displayName,
+        provider: m.provider,
+        creature: ModelCreature.blob,
+        // "Your model at api.groq.com": the address is what tells two apart.
+        strength: m.isOpenAiCompatible && m.host != null ? 'Your model at ${m.host}' : null,
+      ),
   ];
 });
 

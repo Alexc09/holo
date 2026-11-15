@@ -138,7 +138,14 @@ class SettingsState {
         ApiProvider.openrouter => openrouterApiKey,
         ApiProvider.bedrock => bedrockApiKey,
         ApiProvider.meta => metaApiKey,
+        // Per base URL: [apiKeyForModel].
+        ApiProvider.openaiCompatible => '',
       };
+
+  /// The saved key a request to [model] on [p] uses, '' when none: the
+  /// provider's key, or an OpenAI-compatible custom model's own key.
+  String apiKeyForModel(String model, ApiProvider p) =>
+      p.perModelKey ? (CustomModelKeys.keyForModel(model) ?? '') : apiKeyFor(p);
 
   /// Every saved key, for the AI services' `keys:` parameter.
   ProviderKeys get providerKeys => ProviderKeys(
@@ -246,6 +253,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // Refresh the custom-model registry: a settings import may have replaced
     // it since startup, and its ids count as valid model selections below.
     await CustomModelStore.load();
+    await CustomModelKeys.load();
 
     // Migrate API keys from SharedPreferences to secure storage (one-time)
     String openaiKey = await secureStorage.read(key: _keyOpenaiApiKey) ?? '';

@@ -164,10 +164,12 @@ Future<void> showRecordingDetailsTray(
   BuildContext? origin,
 }) async {
   final byOperation = await ref.read(recordingCostProvider(recordingId).future);
+  final unknown = await ref.read(recordingUnknownCostProvider(recordingId).future);
   if (!context.mounted) return;
   return showCostTray(
     context,
     byOperation: byOperation,
+    unknown: unknown,
     origin: origin != null && origin.mounted ? origin : null,
   );
 }
@@ -177,6 +179,7 @@ Future<void> showRecordingDetailsTray(
 Future<void> showCostTray(
   BuildContext context, {
   required Map<String, double> byOperation,
+  Set<String> unknown = const {},
   BuildContext? origin,
 }) {
   return MorphingTray.show<void>(
@@ -186,6 +189,7 @@ Future<void> showCostTray(
       title: 'Cost for this recording',
       builder: (ctx) => CostBreakdown(
         byOperation: byOperation,
+        unknown: unknown,
         onSeeAll: () {
           MorphingTray.of(ctx).close();
           context.push(HoloRoutes.usage);
@@ -198,10 +202,16 @@ Future<void> showCostTray(
 /// The cost tray's body: the four jobs (zero reads "$0.00"), the Total,
 /// the footnote and "See all API usage". Public for the Help demo (D26).
 class CostBreakdown extends StatelessWidget {
-  const CostBreakdown({super.key, required this.byOperation, required this.onSeeAll});
+  const CostBreakdown({super.key, required this.byOperation, required this.onSeeAll, this.unknown = const {}});
 
   final Map<String, double> byOperation;
   final VoidCallback onSeeAll;
+
+  /// Jobs that ran on a model without a price: "Cost unknown" / "+ unknown".
+  final Set<String> unknown;
+
+  static String _amount(double v, bool unknown) =>
+      !unknown ? ApiPricing.formatCost(v) : v > 0 ? '${ApiPricing.formatCost(v)} + unknown' : ApiPricing.costUnknownLabel;
 
   static const _order = [
     ('transcription', 'Transcription'),
@@ -215,13 +225,13 @@ class CostBreakdown extends StatelessWidget {
     final holo = context.holo;
     final t = holo.textStyles;
     final total = byOperation.values.fold(0.0, (a, b) => a + b);
-    Widget row(String label, double v, {bool strong = false}) => Padding(
+    Widget row(String label, double v, {bool strong = false, bool unknown = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: HoloSpace.s2),
           child: Row(
             children: [
               Expanded(child: Text(label, style: strong ? t.rowTitle : t.body)),
               Text(
-                ApiPricing.formatCost(v),
+                _amount(v, unknown),
                 style: HoloType.tabular(strong ? t.rowTitle : t.body.copyWith(color: holo.textMuted)),
               ),
             ],
@@ -233,9 +243,9 @@ class CostBreakdown extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (key, label) in _order) row(label, byOperation[key] ?? 0),
+          for (final (key, label) in _order) row(label, byOperation[key] ?? 0, unknown: unknown.contains(key)),
           Divider(color: holo.line, height: HoloSpace.s4),
-          row('Total', total, strong: true),
+          row('Total', total, strong: true, unknown: unknown.isNotEmpty),
           const SizedBox(height: HoloSpace.s2),
           Text('Charged by each provider to your own key.', style: t.caption),
           const SizedBox(height: HoloSpace.s3),

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 
@@ -106,8 +108,9 @@ class RetagNotifier extends StateNotifier<RetagState> {
       state = const RetagState(error: 'This model isn’t available any more. Pick another tag model first');
       return;
     }
-    if ((keys[apiProvider.secureStorageKey] ?? '').trim().isEmpty) {
-      state = RetagState(error: 'Add your ${apiProvider.longLabel} key first');
+    final saved = apiProvider.perModelKey ? CustomModelKeys.keyForModel(model) : keys[apiProvider.secureStorageKey];
+    if ((saved ?? '').trim().isEmpty) {
+      state = RetagState(error: missingKeyLine(model, apiProvider));
       return;
     }
 

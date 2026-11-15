@@ -16,7 +16,7 @@ import 'settings_screen.dart';
 
 /// The rows top to bottom: Google Gemini, the recommended key, first (QA:
 /// it was third under its "Recommended" badge), then the rest as declared.
-final keysPageOrder = [ApiProvider.gemini, ...ApiProvider.values.where((p) => p != ApiProvider.gemini)];
+final keysPageOrder = [ApiProvider.gemini, ...ApiProvider.keyed.where((p) => p != ApiProvider.gemini)];
 
 class ApiKeysPage extends ConsumerWidget {
   const ApiKeysPage({super.key});
@@ -24,7 +24,7 @@ class ApiKeysPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider).valueOrNull;
-    final none = s != null && ApiProvider.values.every((p) => savedKey(s, p).trim().isEmpty);
+    final none = s != null && ApiProvider.keyed.every((p) => savedKey(s, p).trim().isEmpty);
     return SettingsSubPageScaffold(
       page: SettingsPage.keys,
       children: [
@@ -59,6 +59,7 @@ class KeyRow extends ConsumerWidget {
     ApiProvider.openrouter => HoloIcons.share,
     ApiProvider.bedrock => HoloIcons.cpu,
     ApiProvider.meta => HoloIcons.captions,
+    ApiProvider.openaiCompatible => HoloIcons.sliders,
   };
 
   @override

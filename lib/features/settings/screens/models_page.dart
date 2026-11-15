@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/config/pref_keys.dart';
@@ -128,7 +129,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
               _modelSaved(m);
             },
           ),
-          if (picked != null) ModelKeyNote(provider: picked.apiProvider),
+          if (picked != null) ModelKeyNote(provider: picked.apiProvider, model: picked),
         ],
       );
     }
@@ -192,7 +193,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           children: [
             SwitchRow(
               label: 'Auto-transcribe after recording',
-              help: 'Sends new audio to your transcription provider as soon as you stop.',
+              help: 'Sends new audio to your transcription provider as soon as you stop recording.',
               value: s.autoTranscribe,
               onChanged: (v) => unawaited(_toggleAutoTranscribe(v, s)),
             ),
@@ -276,12 +277,22 @@ class _LanguageFlag extends StatelessWidget {
 }
 
 class ModelKeyNote extends ConsumerWidget {
-  const ModelKeyNote({super.key, required this.provider});
+  const ModelKeyNote({super.key, required this.provider, this.model});
   final ApiProvider provider;
+
+  /// The picked model: an OpenAI-compatible one has its own key, added in
+  /// Settings › Custom models.
+  final AIModel? model;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(hasKeyProvider(provider))) return const SizedBox.shrink();
+    final custom = provider.perModelKey && model != null;
+    if (custom) {
+      ref.watch(customModelsProvider); // a saved key comes with a saved model
+      if (!modelNeedsKey(model!, const {})) return const SizedBox.shrink();
+    } else if (ref.watch(hasKeyProvider(provider))) {
+      return const SizedBox.shrink();
+    }
     final h = context.holo;
     return Padding(
       padding: const EdgeInsets.only(top: HoloSpace.s1),
@@ -289,7 +300,7 @@ class ModelKeyNote extends ConsumerWidget {
         children: [
           Expanded(
             child: Text(
-              'No ${provider.longLabel} key yet',
+              custom ? 'No key for ${model!.displayName} yet' : 'No ${provider.longLabel} key yet',
               style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
             ),
           ),
@@ -298,7 +309,9 @@ class ModelKeyNote extends ConsumerWidget {
               label: 'Add key',
               kind: HoloButtonKind.text,
               minHeight: HoloSpace.touchTargetMin,
-              onTap: () => openKeyTray(context, provider, origin: button),
+              onTap: () => custom
+                  ? context.push(HoloRoutes.settingsPage(SettingsPage.custom))
+                  : openKeyTray(context, provider, origin: button),
             ),
           ),
         ],

@@ -97,6 +97,7 @@ void main() async {
       await recordInstalledBefore112(prefs);
       // Custom models must be in memory before any cost lookup or model picker.
       await CustomModelStore.load();
+      await CustomModelKeys.load();
       break;
     } on PlatformException {
       await Future.delayed(Duration(milliseconds: 200 * (i + 1)));

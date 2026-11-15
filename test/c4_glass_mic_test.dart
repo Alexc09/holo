@@ -15,9 +15,9 @@ void main() {
     expect(GlassMic.restTilt, -6);
   });
 
-  Widget host(HoloThemeId theme, {double size = GlassMic.large, VoidCallback? onFirst}) => MaterialApp(
+  Widget host(HoloThemeId theme, {double size = GlassMic.large}) => MaterialApp(
         theme: AppTheme.fromMode(theme),
-        home: Scaffold(body: Center(child: GlassMic(size: size, onFirstVisible: onFirst))),
+        home: Scaffold(body: Center(child: GlassMic(size: size))),
       );
 
   double turnOf(WidgetTester t) =>
@@ -55,18 +55,14 @@ void main() {
     });
   }
 
-  testWidgets('home no-recordings state: the mic is still, the beckon still fires once', (tester) async {
-    var shown = 0;
+  testWidgets('home no-recordings state: the mic is still', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.fromMode(HoloThemeId.pastel),
-      home: Scaffold(body: Center(child: HomeEmptyState(onImport: () {}, onMicShown: () => shown++, short: false))),
+      home: Scaffold(body: Center(child: HomeEmptyState(onImport: () {}, short: false))),
     ));
     await tester.pump(const Duration(seconds: 2));
     expect(turnOf(tester), closeTo(GlassMic.restTurn, 1e-3));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'no ticker running');
-    expect(shown, 1);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(shown, 1);
     expect(find.text('Record is right below'), findsNothing, reason: 'removed (user, 2026-11-10)');
     expect(find.text('Import audio'), findsOneWidget);
   });

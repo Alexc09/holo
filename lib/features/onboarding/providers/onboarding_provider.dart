@@ -291,7 +291,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       bedrockRegion: s?.bedrockRegion,
       keys: replay && s != null
           ? {
-              for (final p in ApiProvider.values)
+              for (final p in ApiProvider.keyed)
                 if (s.apiKeyFor(p).isNotEmpty) p: KeyEntry(value: s.apiKeyFor(p)),
             }
           : null,

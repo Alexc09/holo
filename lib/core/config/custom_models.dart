@@ -1,13 +1,17 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 
 /// A model the user added themselves by pasting its ID: an AWS Bedrock model
-/// ID or an OpenRouter `maker/model` ID. The user supplies the per-1M-token
-/// rates so cost tracking keeps working for them.
+/// ID, an OpenRouter `maker/model` ID, or any model at an OpenAI-compatible
+/// address ([baseUrl]). The user supplies the per-1M-token rates so cost
+/// tracking keeps working for them (optional for OpenAI-compatible models:
+/// without them the cost shows as unknown, see [priced]).
 class CustomModel {
   final String id;
   final String displayName;
@@ -15,8 +19,18 @@ class CustomModel {
   final double outputPricePerMillion;
 
   /// `'bedrock'` (default; entries saved before OpenRouter existed carry no
-  /// provider) or `'openrouter'`.
+  /// provider), `'openrouter'` or `'openai_compatible'`.
   final String provider;
+
+  /// OpenAI-compatible models only: the normalized https base URL that
+  /// `/chat/completions` is added to ([parseBaseUrl]). Its key lives in
+  /// [CustomModelKeys], never here, so it never reaches a settings export.
+  final String? baseUrl;
+
+  /// False when the user left both prices blank on an OpenAI-compatible
+  /// model: its costs show as unknown instead of $0. Bedrock and OpenRouter
+  /// models are always priced (a blank price there is $0, as before).
+  final bool priced;
 
   const CustomModel({
     required this.id,
@@ -24,21 +38,79 @@ class CustomModel {
     required this.inputPricePerMillion,
     required this.outputPricePerMillion,
     this.provider = providerBedrock,
+    this.baseUrl,
+    this.priced = true,
   });
 
   static const providerBedrock = 'bedrock';
   static const providerOpenRouter = 'openrouter';
+  static const providerOpenAiCompatible = 'openai_compatible';
 
   /// Providers a custom model can belong to, in the tray's order.
-  static const providers = [providerBedrock, providerOpenRouter];
+  static const providers = [providerBedrock, providerOpenRouter, providerOpenAiCompatible];
+
+  bool get isOpenAiCompatible => provider == providerOpenAiCompatible;
+
+  /// The host requests go to ("api.groq.com"), for OpenAI-compatible models.
+  String? get host => baseUrl == null ? null : Uri.tryParse(baseUrl!)?.host;
 
   static final _openRouterId = RegExp(r'^[\w.-]+/[\w.:-]+$');
+
+  static const _chatCompletions = '/chat/completions';
+
+  /// Reads the Base URL field of an OpenAI-compatible model: returns the
+  /// normalized address (`https://host[:port]/path`, no trailing slash, a
+  /// pasted `…/chat/completions` taken off) or the red sentence for it.
+  /// Only https: holo never sends data or a key over a plain connection.
+  static ({String? url, String? error}) parseBaseUrl(String raw) {
+    const example = 'It should look like https://api.groq.com/openai/v1.';
+    final v = raw.trim();
+    if (v.isEmpty) return (url: null, error: 'Enter the base URL. $example');
+    if (v.contains(RegExp(r'\s'))) {
+      return (url: null, error: 'Addresses can’t contain spaces. Copy the base URL exactly.');
+    }
+    final uri = Uri.tryParse(v);
+    if (uri == null || !uri.hasScheme || !v.contains('://')) {
+      return (url: null, error: 'Start the address with https://. $example');
+    }
+    if (uri.scheme.toLowerCase() != 'https') {
+      return (url: null, error: 'Use an https:// address. holo only sends your data over encrypted connections.');
+    }
+    if (uri.userInfo.isNotEmpty) {
+      return (
+        url: null,
+        error: 'Don’t put a user name or password in the address. Paste the key under API key instead.',
+      );
+    }
+    if (uri.host.isEmpty) return (url: null, error: 'That address has no host name. $example');
+    if (uri.hasQuery || uri.hasFragment) {
+      return (url: null, error: 'Leave out anything after ? or # in the address.');
+    }
+    var path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    if (path.toLowerCase().endsWith(_chatCompletions)) {
+      path = path.substring(0, path.length - _chatCompletions.length).replaceFirst(RegExp(r'/+$'), '');
+    }
+    final normalized = Uri(
+      scheme: 'https',
+      host: uri.host.toLowerCase(),
+      port: uri.hasPort ? uri.port : null,
+      path: path,
+    ).toString();
+    return (url: normalized, error: null);
+  }
 
   /// The design's red sentence for a model id that can't be right for
   /// [provider], or null when it's fine. Checked on blur in the custom-model
   /// tray.
   static String? idError(String provider, String id) {
     final v = id.trim();
+    if (provider == providerOpenAiCompatible) {
+      if (v.isEmpty) return 'Enter the model ID.';
+      if (v.contains(' ')) {
+        return 'Model IDs can’t contain spaces. Copy the ID exactly from your provider’s model list.';
+      }
+      return null;
+    }
     if (provider == providerOpenRouter) {
       if (v.isEmpty) return 'Enter the OpenRouter model ID.';
       if (v.contains(' ')) {
@@ -58,25 +130,40 @@ class CustomModel {
 
   AIModel toAIModel() => AIModel(id: id, displayName: displayName, provider: provider);
 
+  /// The stored (and exported) form. Never holds a key.
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': displayName,
         'input': inputPricePerMillion,
         'output': outputPricePerMillion,
         'provider': provider,
+        'base_url': ?baseUrl,
+        if (!priced) 'priced': false,
       };
 
+  /// Null for an entry that can't be used: no id, or an OpenAI-compatible
+  /// model without a valid https base URL (an edited or foreign file).
   static CustomModel? fromJson(Map<String, dynamic> json) {
     final id = (json['id'] as String?)?.trim();
     if (id == null || id.isEmpty) return null;
     final name = (json['name'] as String?)?.trim();
     final provider = json['provider'] as String?;
+    final known = providers.contains(provider) ? provider! : providerBedrock;
+    String? baseUrl;
+    if (known == providerOpenAiCompatible) {
+      final raw = json['base_url'];
+      if (raw is! String) return null;
+      baseUrl = parseBaseUrl(raw).url;
+      if (baseUrl == null) return null;
+    }
     return CustomModel(
       id: id,
       displayName: name == null || name.isEmpty ? id : name,
       inputPricePerMillion: (json['input'] as num?)?.toDouble() ?? 0,
       outputPricePerMillion: (json['output'] as num?)?.toDouble() ?? 0,
-      provider: providers.contains(provider) ? provider! : providerBedrock,
+      provider: known,
+      baseUrl: baseUrl,
+      priced: known != providerOpenAiCompatible || json['priced'] != false,
     );
   }
 
@@ -86,6 +173,8 @@ class CustomModel {
     double? inputPricePerMillion,
     double? outputPricePerMillion,
     String? provider,
+    String? baseUrl,
+    bool? priced,
   }) {
     return CustomModel(
       id: id ?? this.id,
@@ -93,6 +182,8 @@ class CustomModel {
       inputPricePerMillion: inputPricePerMillion ?? this.inputPricePerMillion,
       outputPricePerMillion: outputPricePerMillion ?? this.outputPricePerMillion,
       provider: provider ?? this.provider,
+      baseUrl: baseUrl ?? this.baseUrl,
+      priced: priced ?? this.priced,
     );
   }
 }
@@ -110,15 +201,26 @@ class CustomModelStore {
   static List<CustomModel> get models => _models;
 
   /// Per-model (input, output) rates per 1M tokens, for [ApiPricing].
+  /// Unpriced OpenAI-compatible models are left out (their cost is unknown).
   static Map<String, (double, double)> get pricing => {
         for (final m in _models)
-          m.id: (m.inputPricePerMillion, m.outputPricePerMillion),
+          if (m.priced) m.id: (m.inputPricePerMillion, m.outputPricePerMillion),
       };
 
+  /// Who runs [model] and charges for it, as a reader sees it: the host of
+  /// an OpenAI-compatible custom model ("api.groq.com"), else its provider
+  /// ("Google Gemini"). "OpenAI-compatible" names a kind of model, not who
+  /// charges.
+  static String serviceLabel(AIModel model) =>
+      (model.provider == CustomModel.providerOpenAiCompatible ? byId(model.id)?.host : null) ?? model.providerLabel;
+
   /// Provider id of a custom model, or null when [id] isn't one.
-  static String? providerOf(String id) {
+  static String? providerOf(String id) => byId(id)?.provider;
+
+  /// The custom model saved under [id], or null.
+  static CustomModel? byId(String id) {
     for (final m in _models) {
-      if (m.id == id) return m.provider;
+      if (m.id == id) return m;
     }
     return null;
   }
@@ -156,4 +258,91 @@ class CustomModelStore {
     }
     return List.unmodifiable(result);
   }
+}
+
+/// The API keys of OpenAI-compatible custom models, one per base URL: models
+/// at the same address share it, and it is only ever sent to that address.
+///
+/// Held encrypted in secure storage as one JSON map {base URL: key} under
+/// [storageKey], like the provider keys, so it is never in a backup or a
+/// settings export (those only copy plain prefs). Static, like
+/// [CustomModelStore], because the AI services and background managers that
+/// route a request hold no Riverpod ref. Loaded with the custom models at
+/// startup and on every settings load.
+class CustomModelKeys {
+  CustomModelKeys._();
+
+  static const storageKey = 'openai_compatible_api_keys';
+
+  static const _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  static Map<String, String> _keys = const {};
+
+  /// The key saved for [baseUrl], or null.
+  static String? keyFor(String? baseUrl) {
+    if (baseUrl == null) return null;
+    final k = _keys[baseUrl];
+    return k == null || k.trim().isEmpty ? null : k;
+  }
+
+  /// The key the OpenAI-compatible custom model [modelId] sends, or null
+  /// (not such a model, or its key is missing, e.g. after a restore).
+  static String? keyForModel(String modelId) {
+    final m = CustomModelStore.byId(modelId);
+    return m == null || !m.isOpenAiCompatible ? null : keyFor(m.baseUrl);
+  }
+
+  static Future<void> load() async {
+    try {
+      final raw = await _storage.read(key: storageKey);
+      final decoded = raw == null ? null : jsonDecode(raw);
+      _keys = decoded is Map
+          ? Map.unmodifiable({
+              for (final e in decoded.entries)
+                if (e.key is String && e.value is String) e.key as String: e.value as String,
+            })
+          : const {};
+    } catch (_) {
+      // Unreadable: keep what is in memory rather than forgetting every key.
+    }
+  }
+
+  /// Saves (or replaces) the key for [baseUrl].
+  static Future<void> save(String baseUrl, String key) async {
+    await _write({..._keys, baseUrl: key.trim()});
+  }
+
+  /// Deletes the keys of base URLs no OpenAI-compatible model in [models]
+  /// uses any more (the last model at an address was deleted or moved).
+  static Future<void> prune(Iterable<CustomModel> models) async {
+    final used = {for (final m in models) if (m.isOpenAiCompatible && m.baseUrl != null) m.baseUrl!};
+    if (_keys.keys.every(used.contains)) return;
+    final kept = {for (final e in _keys.entries) if (used.contains(e.key)) e.key: e.value};
+    try {
+      await _write(kept);
+    } catch (_) {
+      // Storage unavailable: at least forget them in memory, so no model
+      // can send them this run.
+      _keys = Map.unmodifiable(kept);
+    }
+  }
+
+  static Future<void> _write(Map<String, String> keys) async {
+    if (keys.isEmpty) {
+      await _storage.delete(key: storageKey);
+    } else {
+      await _storage.write(key: storageKey, value: jsonEncode(keys));
+    }
+    _keys = Map.unmodifiable(keys);
+  }
+
+  /// Test hook: set the keys without touching secure storage.
+  @visibleForTesting
+  static void setForTest(Map<String, String> keys) => _keys = Map.unmodifiable(keys);
+
+  /// Test hook: what is in memory now.
+  @visibleForTesting
+  static Map<String, String> get all => _keys;
 }

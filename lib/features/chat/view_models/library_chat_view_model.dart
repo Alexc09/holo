@@ -470,7 +470,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       // Never send an id holo doesn't know, nor to a provider with no key.
       final provider = ChatService.providerOf(model.id);
       if (provider == null) throw ModelNotAvailableException(model.id);
-      if (settings.apiKeyFor(provider).isEmpty) throw MissingKeyException(provider);
+      if (settings.apiKeyForModel(model.id, provider).isEmpty) throw MissingKeyException.forModel(model.id, provider);
       final chat = ref.read(libraryChatServiceProvider);
       final today = ref.read(clockProvider)();
 

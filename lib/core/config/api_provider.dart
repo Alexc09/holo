@@ -1,5 +1,8 @@
 /// The six services the app can hold a key for, in the order Settings ›
-/// API keys lists them. Re-exported by `core/services/key_health.dart`.
+/// API keys lists them ([keyed]), plus [openaiCompatible]: custom models at
+/// an address the user entered, each with its own key (saved in Settings ›
+/// Custom models, never on the API keys page). Re-exported by
+/// `core/services/key_health.dart`.
 ///
 /// `id` doubles as the `usage_logs.provider` value and the `AIModel.provider`
 /// string, so it must never change.
@@ -106,6 +109,29 @@ enum ApiProvider {
     keyRejectedMessage:
         'Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.',
     keyForms: [('', 12)],
+  ),
+
+  /// Custom models at any OpenAI-compatible address (Groq, Together, a
+  /// self-hosted server…). Text only. The key belongs to the model's base
+  /// URL (`CustomModelKeys`), so it is not one of the [keyed] providers:
+  /// `ProviderKeys[openaiCompatible]` is always null; use
+  /// `ProviderKeys.forModel`.
+  openaiCompatible(
+    'openai_compatible',
+    'OpenAI-compatible',
+    longLabel: 'OpenAI-compatible',
+    speech: false,
+    text: true,
+    keyLabel: 'API key',
+    keyPlaceholder: 'Paste key',
+    keyHelp: 'Sent only to the address you entered.',
+    keyWhere: 'Find it in your provider’s console.',
+    keyUrl: '',
+    keyNoneHint: 'Not added',
+    keyRejectedMessage: 'The key was refused. Check that you copied all of it.',
+    keyForms: [('', 1)],
+    keyFormatStrict: false,
+    perModelKey: true,
   );
 
   const ApiProvider(
@@ -123,7 +149,12 @@ enum ApiProvider {
     required this.keyRejectedMessage,
     required this.keyForms,
     this.keyFormatStrict = true,
+    this.perModelKey = false,
   });
+
+  /// True for [openaiCompatible]: each custom model's base URL has its own
+  /// key, kept in Settings › Custom models rather than Settings › API keys.
+  final bool perModelKey;
 
   /// Same strings `ApiPricing.getProvider` returns.
   final String id;
@@ -168,13 +199,19 @@ enum ApiProvider {
   /// flutter_secure_storage key that holds this provider's API key.
   String get secureStorageKey => '${id}_api_key';
 
+  /// The providers with one key each, as Settings › API keys lists them
+  /// (everything but [openaiCompatible]).
+  static List<ApiProvider> get keyed =>
+      values.where((p) => !p.perModelKey).toList(growable: false);
+
   /// Providers offered for "Turn speech into text", in menu order.
   static List<ApiProvider> get speechProviders =>
       values.where((p) => p.speech).toList(growable: false);
 
-  /// Providers offered for "Summaries, chat and tags", in menu order.
+  /// Providers offered for "Summaries, chat and tags", in menu order
+  /// (onboarding's choice; custom OpenAI-compatible models aren't one).
   static List<ApiProvider> get textProviders =>
-      values.where((p) => p.text).toList(growable: false);
+      values.where((p) => p.text && !p.perModelKey).toList(growable: false);
 
   static ApiProvider? fromId(String? id) {
     for (final p in values) {

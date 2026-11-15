@@ -75,6 +75,7 @@ HoloIcons _glyph(ApiProvider p) => switch (p) {
       ApiProvider.openrouter => HoloIcons.share,
       ApiProvider.bedrock => HoloIcons.cpu,
       ApiProvider.meta => HoloIcons.captions,
+      ApiProvider.openaiCompatible => HoloIcons.sliders,
     };
 
 /// How close to the end of the body counts as "scrolled to the bottom".

@@ -442,7 +442,9 @@ class BackupService {
     'auto_summary',
     'folder_last_used',
     // Providers picked in onboarding (P1). The Gemini / OpenRouter / Anthropic keys live
-    // in secure storage like the others and are never exported.
+    // in secure storage like the others and are never exported, and so do the
+    // keys of OpenAI-compatible custom models (`custom_models` holds their
+    // base URL, never a key).
     'voice_provider',
     'text_provider',
     // Settings › Summary language (1.1.3); '' = same as the recording.
@@ -621,6 +623,10 @@ class BackupService {
     // `customModelsProvider` (it reads the registry synchronously, so it would
     // otherwise rebuild with the pre-import list until a restart).
     await CustomModelStore.load();
+    // Keys are never in the file: an OpenAI-compatible model whose address
+    // has a key on this phone keeps it, any other shows "Needs a key"; keys
+    // of addresses no imported model uses are deleted.
+    await CustomModelKeys.prune(CustomModelStore.models);
   }
 
   /// Why a restore must wait right now, or null. A restore replaces the

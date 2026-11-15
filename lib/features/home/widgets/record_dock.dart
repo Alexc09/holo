@@ -11,16 +11,6 @@ import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/toast_host.dart';
 
-/// Fires one soft beckon ring around the Record pill (empty state).
-class BeckonController extends ChangeNotifier {
-  int _n = 0;
-  int get token => _n;
-  void pulse() {
-    _n++;
-    notifyListeners();
-  }
-}
-
 /// The docked bottom chrome: the gradient Record pill, which morphs into the
 /// selection bar (Move · Rename · Tag · Delete) in selection mode. Toasts grow
 /// out of the pill (`ToastAnchor(origin: true)`). [bar] (the slim "Recording ·
@@ -32,7 +22,6 @@ class RecordDock extends StatelessWidget {
     required this.hidden,
     required this.selection,
     this.bar,
-    this.beckon,
   });
 
   /// Gets the pill's context: the recorder sheet grows out of its rect.
@@ -42,7 +31,6 @@ class RecordDock extends StatelessWidget {
   /// Non-null = selection mode.
   final SelectionBarActions? selection;
   final Widget? bar;
-  final BeckonController? beckon;
 
   /// The Record pill's flowing fill (a [CustomPaint] whose painter is a
   /// [RecordPillFlowPainter]); for tests.
@@ -98,7 +86,7 @@ class RecordDock extends StatelessWidget {
                       Center(
                         child: ToastAnchor(
                           origin: true,
-                          child: _RecordPill(onTap: onRecord, hidden: hidden, beckon: beckon),
+                          child: _RecordPill(onTap: onRecord, hidden: hidden),
                         ),
                       ),
                     ],
@@ -111,31 +99,25 @@ class RecordDock extends StatelessWidget {
 }
 
 class _RecordPill extends StatefulWidget {
-  const _RecordPill({required this.onTap, required this.hidden, required this.beckon});
+  const _RecordPill({required this.onTap, required this.hidden});
   final void Function(BuildContext origin) onTap;
   final bool hidden;
-  final BeckonController? beckon;
 
   @override
   State<_RecordPill> createState() => _RecordPillState();
 }
 
 class _RecordPillState extends State<_RecordPill> with TickerProviderStateMixin {
-  late final AnimationController _beckon =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   // Drives only the fill's repaint (no rebuilds). Runs while the pill can be
   // seen: not under reduced motion, not hidden behind the recorder sheet, not
   // muted (route covered / offstage tab) and not with the app backgrounded.
   late final AnimationController _flow = AnimationController(vsync: this, duration: RecordDock.flowPeriod);
   late final AppLifecycleListener _lifecycle;
   bool _foreground = true;
-  int _seen = 0;
 
   @override
   void initState() {
     super.initState();
-    _seen = widget.beckon?.token ?? 0;
-    widget.beckon?.addListener(_onBeckon);
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     _lifecycle = AppLifecycleListener(onStateChange: (state) {
@@ -153,10 +135,6 @@ class _RecordPillState extends State<_RecordPill> with TickerProviderStateMixin 
   @override
   void didUpdateWidget(_RecordPill old) {
     super.didUpdateWidget(old);
-    if (old.beckon != widget.beckon) {
-      old.beckon?.removeListener(_onBeckon);
-      widget.beckon?.addListener(_onBeckon);
-    }
     if (old.hidden != widget.hidden) _syncFlow();
   }
 
@@ -173,26 +151,15 @@ class _RecordPillState extends State<_RecordPill> with TickerProviderStateMixin 
     }
   }
 
-  void _onBeckon() {
-    final t = widget.beckon?.token ?? 0;
-    if (t != _seen) {
-      _seen = t;
-      if (!context.reduceMotion && mounted && !widget.hidden) _beckon.forward(from: 0);
-    }
-  }
-
   @override
   void dispose() {
-    widget.beckon?.removeListener(_onBeckon);
     _lifecycle.dispose();
-    _beckon.dispose();
     _flow.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final h = context.holo;
     final pill = RecordPillBody(phase: _flow);
 
     return AnimatedOpacity(
@@ -205,47 +172,19 @@ class _RecordPillState extends State<_RecordPill> with TickerProviderStateMixin 
         scale: widget.hidden ? .92 : 1,
         child: IgnorePointer(
           ignoring: widget.hidden,
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              // Beckon ring: one pulse (opacity .5→.95→.55, scale 1→1.18→1), never a loop.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _beckon,
-                    builder: (_, _) {
-                      final t = _beckon.value;
-                      if (!_beckon.isAnimating) return const SizedBox.shrink();
-                      final k = t < .35 ? HoloMotion.out.transform(t / .35) : 1 - HoloMotion.out.transform((t - .35) / .65);
-                      return Transform.scale(
-                        scale: 1 + .18 * k,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(HoloRadius.pill),
-                            border: Border.all(color: h.accent.withValues(alpha: .45 * k + .1), width: 2),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+          child: RecordPillOrigin(
+            child: Builder(
+              builder: (pillContext) => HoloPressable(
+                semanticLabel: 'Record',
+                onTap: () {
+                  HoloHaptics.light();
+                  widget.onTap(pillContext);
+                },
+                scale: .96,
+                focusRadius: HoloRadius.pill,
+                child: pill,
               ),
-              RecordPillOrigin(
-                child: Builder(
-                  builder: (pillContext) => HoloPressable(
-                    semanticLabel: 'Record',
-                    onTap: () {
-                      HoloHaptics.light();
-                      widget.onTap(pillContext);
-                    },
-                    scale: .96,
-                    focusRadius: HoloRadius.pill,
-                    child: pill,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

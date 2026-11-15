@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_switch.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -24,6 +25,16 @@ String holoMoney(double v) {
   if (v <= 0 || v.isNaN) return '\$0.00';
   if (v < 0.01) return '<\$0.01';
   return NumberFormat.currency(locale: 'en_US', symbol: '\$', decimalDigits: 2).format(v);
+}
+
+/// [holoMoney], or for a total that includes requests holo couldn't price
+/// ([unknown]: an OpenAI-compatible model saved without prices) "Cost
+/// unknown" when nothing else was spent and "$0.12 + unknown" otherwise.
+/// Never "$0.00" for an unknown cost.
+String holoCost(double v, {bool unknown = false}) {
+  if (!unknown) return holoMoney(v);
+  if (v <= 0 || v.isNaN) return ApiPricing.costUnknownLabel;
+  return '${holoMoney(v)} + unknown';
 }
 
 /// "1 recording", "2 recordings".

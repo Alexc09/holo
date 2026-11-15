@@ -25,6 +25,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/quiet_tabs.dart';
@@ -204,7 +205,7 @@ class _UsageStatsScreenState extends ConsumerState<UsageStatsScreen> with Single
         dim(
           Padding(
             padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s2),
-            child: RecordedTimeCard(data: shown.recorded),
+            child: RecordedTimeCard(data: shown.recorded, costUnknown: shown.dashboard.hasUnknownCost),
           ),
         ),
         dim(
@@ -275,12 +276,21 @@ class _UsagePanel extends ConsumerWidget {
       ...AppConstants.anthropicFallbackModels,
       ...AppConstants.retiredModels,
     ];
+    // OpenAI-compatible models get a row only once they have been used.
+    final compatible = ApiProvider.openaiCompatible;
     final rows = breakdown == _Breakdown.provider
-        ? [for (final p in ApiProvider.values) (label: p.longLabel, value: d.byProvider[p.id] ?? 0)]
+        ? [
+            for (final p in ApiProvider.values)
+              if (!p.perModelKey || d.byProvider.containsKey(p.id))
+                (label: p.longLabel, value: d.byProvider[p.id] ?? 0),
+          ]
         : [
             for (final k in const ['transcription', 'summary', 'chat', 'tagging', 'speaker_link'])
               (label: operationLabel(k), value: d.byOperation[k] ?? 0),
           ];
+    final unknownRows = breakdown == _Breakdown.provider
+        ? {if (d.hasUnknownCost) compatible.longLabel}
+        : {for (final k in d.unknownCostOperations) operationLabel(k)};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -306,6 +316,7 @@ class _UsagePanel extends ConsumerWidget {
                 // Morphs across periods; By provider <-> By task swaps.
                 key: ValueKey(breakdown),
                 rows: rows,
+                unknown: unknownRows,
                 semanticLabel: breakdown == _Breakdown.provider ? 'Spend by provider' : 'Spend by task',
               ),
             ],
@@ -429,7 +440,7 @@ class ActivityRow extends StatelessWidget {
     final recId = log.recordingId;
     final stacked = largeText(context);
     final amount = Text(
-      holoMoney(log.costUsd),
+      ApiPricing.rowCostUnknown(log.provider, log.costUsd) ? ApiPricing.costUnknownLabel : holoMoney(log.costUsd),
       style: h.textStyles.secondary.copyWith(
         color: h.text,
         fontWeight: FontWeight.w600,
@@ -630,8 +641,12 @@ final recordedTimeProvider = FutureProvider.autoDispose.family<RecordedTime, Usa
 /// on a new period the numbers count to their new values, the bars morph, the
 /// words that change cross-fade and the card's height eases (usage_charts.dart).
 class RecordedTimeCard extends StatelessWidget {
-  const RecordedTimeCard({super.key, required this.data});
+  const RecordedTimeCard({super.key, required this.data, this.costUnknown = false});
   final RecordedTime data;
+
+  /// Some request in the period has no price (an OpenAI-compatible model
+  /// saved without one): the cost reads "Cost unknown" / "$x + unknown".
+  final bool costUnknown;
 
   @override
   Widget build(BuildContext context) {
@@ -681,7 +696,7 @@ class RecordedTimeCard extends StatelessWidget {
 
     final List<Widget> body;
     final Key bodyKey;
-    if (d.recordings == 0 && d.cost <= 0) {
+    if (d.recordings == 0 && d.cost <= 0 && !costUnknown) {
       bodyKey = ValueKey(period);
       body = [
         const _FaintTiles.recap(),
@@ -736,14 +751,14 @@ class RecordedTimeCard extends StatelessWidget {
           // Announced once with the final numbers, not every counting frame.
           child: Semantics(
             liveRegion: true,
-            label: '${holoMoney(d.cost)} API cost · ${plural(d.recordings, 'recording')}',
+            label: '${holoCost(d.cost, unknown: costUnknown)} API cost · ${plural(d.recordings, 'recording')}',
             child: ExcludeSemantics(
               child: TweenedValue(
                 value: d.cost,
                 builder: (context, cost) => TweenedValue(
                   value: d.recordings.toDouble(),
                   builder: (context, n) => Text(
-                    '${holoMoney(cost)} API cost · ${plural(n.round(), 'recording')}',
+                    '${holoCost(cost, unknown: costUnknown)} API cost · ${plural(n.round(), 'recording')}',
                     style: h.textStyles.secondary.copyWith(fontFeatures: HoloFonts.tabular),
                   ),
                 ),

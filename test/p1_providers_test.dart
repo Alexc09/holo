@@ -1063,7 +1063,10 @@ void main() {
     });
 
     test('enum: ids, labels, storage keys, jobs', () {
-      expect(ApiProvider.values.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta']);
+      expect(ApiProvider.values.map((p) => p.id),
+          ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'openai_compatible']);
+      // OpenAI-compatible keys live with each custom model, not in API keys.
+      expect(ApiProvider.keyed.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta']);
       expect(ApiProvider.gemini.secureStorageKey, 'gemini_api_key');
       expect(ApiProvider.openrouter.secureStorageKey, 'openrouter_api_key');
       expect(ApiProvider.openai.secureStorageKey, 'openai_api_key');

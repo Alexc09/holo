@@ -575,9 +575,13 @@ typedef UsageBar = ({String label, double value});
 /// Rows 48 apart: label and value on top, a 10 px track (radius 5) below,
 /// bar = accentInk → (accentInk 62 % + acc-3); a non-zero value gets ≥ 4 px.
 class UsageBars extends StatelessWidget {
-  const UsageBars({super.key, required this.rows, required this.semanticLabel});
+  const UsageBars({super.key, required this.rows, required this.semanticLabel, this.unknown = const {}});
   final List<UsageBar> rows;
   final String semanticLabel;
+
+  /// Labels of rows that include requests with no price: their amount reads
+  /// "Cost unknown" / "$x + unknown" ([holoCost]).
+  final Set<String> unknown;
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +591,7 @@ class UsageBars extends StatelessWidget {
     final end = Color.lerp(acc3, h.accentInk, .62)!;
     final style = h.textStyles.secondary.copyWith(color: h.text);
     return Semantics(
-      label: '$semanticLabel: ${rows.map((r) => '${r.label} ${holoMoney(r.value)}').join(', ')}',
+      label: '$semanticLabel: ${rows.map((r) => '${r.label} ${holoCost(r.value, unknown: unknown.contains(r.label))}').join(', ')}',
       container: true,
       child: ExcludeSemantics(
         child: Column(
@@ -613,7 +617,7 @@ class UsageBars extends StatelessWidget {
                           TweenedValue(
                             value: r.value,
                             builder: (context, v) => Text(
-                              holoMoney(v),
+                              holoCost(v, unknown: unknown.contains(r.label)),
                               style: style.copyWith(fontWeight: FontWeight.w600, fontFeatures: HoloFonts.tabular),
                             ),
                           ),
