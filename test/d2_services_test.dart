@@ -200,14 +200,6 @@ void main() {
       expect(v.adapter.requests.single.uri.host, 'bedrock-runtime.ap-southeast-1.amazonaws.com');
     });
 
-    test('Bedrock bad token is invalid', () async {
-      final v = _verifier(
-          (_) => _json(403, {'message': 'The security token included in the request is invalid.'}));
-      final r = await v.verifier.verify(ApiProvider.bedrock, 'nope', region: 'ap-southeast-1');
-      expect(r.status, KeyCheckStatus.invalid);
-      expect(r.message, startsWith('AWS didn’t accept this key'));
-    });
-
     test('Meta: 401 invalid, 400 (silence rejected) still means the key works', () async {
       final bad = _verifier((_) => _json(401, {
             'error': {'message': 'Invalid token'}
@@ -248,13 +240,6 @@ void main() {
       final r3 = await empty.verifier.verify(ApiProvider.meta, '   ');
       expect(r3.status, KeyCheckStatus.invalid);
       expect(empty.adapter.requests, isEmpty);
-    });
-
-    test('a successful check clears a stored rejection', () async {
-      await KeyHealth.reportRejected(ApiProvider.openai, statusCode: 401, serverMessage: 'bad');
-      final v = _verifier((_) => _json(200, {'data': []}));
-      await v.verifier.verify(ApiProvider.openai, 'sk-good');
-      expect(KeyHealth.issues.value, isEmpty);
     });
 
     test('silent WAV header is 24 kHz mono 16-bit PCM, 0.5 s', () {

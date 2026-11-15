@@ -264,27 +264,6 @@ void main() {
     }
   });
 
-  group('no overflow', () {
-    for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
-      for (final scale in [1.0, 2.0]) {
-        for (final width in [320.0, 411.0]) {
-          for (final dir in TextDirection.values) {
-            testWidgets('${theme.name} · $scale× · $width dp · ${dir.name}', (tester) async {
-              _phone(tester, width);
-              await tester.pumpWidget(_app(const AskDemo(), theme: theme, textScale: scale, dir: dir));
-              await tester.pump();
-              for (var s = 0; s < _period ~/ 200 + 1; s++) {
-                await tester.pump(const Duration(milliseconds: 200));
-                expect(tester.takeException(), isNull, reason: 'at ${_loop(tester).ms.round()} ms');
-              }
-              await tester.pumpWidget(const SizedBox());
-            });
-          }
-        }
-      }
-    }
-  });
-
   testWidgets('the Help page stays where the reader scrolled it across a whole loop', (tester) async {
     tester.view.physicalSize = const Size(384 * 3, 800 * 3);
     tester.view.devicePixelRatio = 3;

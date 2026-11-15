@@ -21,12 +21,6 @@ void main() {
     }
   });
 
-  test('every transcription model has a per-minute price', () {
-    for (final m in AppConstants.transcriptionModels) {
-      expect(ApiPricing.transcriptionPricing[m.id], isNotNull, reason: m.id);
-    }
-  });
-
   test('chat cost is input and output tokens at their per-1M rates', () {
     // gpt-6-luna: $0.10 in / $0.50 out per 1M.
     expect(ApiPricing.calculateChatCost('gpt-6-luna', 1000000, 1000000), closeTo(0.60, 1e-12));

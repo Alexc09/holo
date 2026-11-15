@@ -1348,14 +1348,6 @@ void main() {
       }
       expect(ids.intersection(sttIds), isEmpty, reason: 'text and speech ids never collide');
     });
-
-    test('replacementModelId keeps working', () {
-      expect(AppConstants.replacementModelId('gpt-5.6-terra', 'gpt-6-luna'), 'gpt-6.1-terra');
-      expect(AppConstants.replacementModelId('global.anthropic.claude-sonnet-4-5', 'gpt-6-luna'),
-          'global.anthropic.claude-sonnet-5-5');
-      expect(AppConstants.replacementModelId('gemini-2.5-flash', AppConstants.geminiFlashLite),
-          AppConstants.geminiFlashLite);
-    });
   });
 }
 

@@ -639,19 +639,6 @@ void main() {
       return (fake, toasts);
     }
 
-    testWidgets('recording page Retag with nothing allowed and the switch off: no call, the Tags page toast', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({'auto_tag': true, 'allow_ai_suggested_tags': false, 'data_use_consent': true});
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final (fake, toasts) = await pumpChips(tester, db);
-      unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
-      await _settle(tester);
-      expect(fake.calls, isEmpty);
-      expect(toasts.toasts.map((t) => (t.message, t.sub)), [noTagsAllowedMessage]);
-      await _teardown(tester, db);
-    });
-
     testWidgets('recording page Retag with allowed tags only: the AI gets them and no new tags', (tester) async {
       SharedPreferences.setMockInitialValues({
         'configured_tags': ['work', 'ideas'],

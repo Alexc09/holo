@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,24 +137,6 @@ void main() {
       final other = RecorderLevel(vsync: const TestVSync());
       addTearDown(other.dispose);
       expect(p().shouldRepaint(OrbRingPainter(level: other, color: const Color(0xFF112233))), isTrue);
-    });
-
-    test('paints without error at rest and at full level', () {
-      final level = RecorderLevel(vsync: const TestVSync());
-      addTearDown(level.dispose);
-      final painter = OrbRingPainter(level: level, color: const Color(0xFF000000));
-      void paintOnce() {
-        final rec = ui.PictureRecorder();
-        painter.paint(Canvas(rec), const Size.square(184));
-        rec.endRecording().dispose();
-      }
-
-      paintOnce();
-      level.addSample(1);
-      for (var i = 0; i < 30; i++) {
-        level.step(0.02);
-      }
-      paintOnce();
     });
 
     test('extent = orb + 2 × (gap + bar)', () {

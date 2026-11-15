@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_surface.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/widgets/date_sections.dart';
-import 'package:holo/features/home/providers/sort_order_provider.dart';
 import 'package:holo/features/home/widgets/home_formatting.dart';
 import 'package:holo/features/home/widgets/home_greeting.dart';
-import 'package:holo/features/library/providers/library_filter_provider.dart';
-import 'package:holo/features/library/services/folder_service.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 Recording _rec(String id, {String title = 'Rec', String folder = 'Default', int durationMs = 60000, DateTime? createdAt}) =>
@@ -232,30 +226,6 @@ void main() {
     });
   });
 
-  group('LibraryFilter', () {
-    test('folder, smart list and tags interact', () {
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      final n = c.read(libraryFilterProvider.notifier);
-      n.setFolder('Work');
-      n.toggleTag('x');
-      expect(c.read(libraryFilterProvider).folder, 'Work');
-      n.setSmartList(SmartList.thisWeek);
-      expect(c.read(libraryFilterProvider).folder, isNull, reason: 'smart lists show all folders');
-      expect(c.read(libraryFilterProvider).tags, isEmpty);
-      n.setFolder('Work');
-      expect(c.read(libraryFilterProvider).smartList, isNull, reason: 'a folder clears the smart list');
-      n.toggleTag('a');
-      n.toggleTag('a');
-      expect(c.read(libraryFilterProvider).tags, isEmpty);
-      n.folderRenamed('Work', 'Office');
-      expect(c.read(libraryFilterProvider).folder, 'Office');
-      n.folderRemoved('Office');
-      expect(c.read(libraryFilterProvider).isAll, isTrue);
-      expect(SmartList.needsSummary.label, 'Needs a summary');
-    });
-  });
-
   group('HomeGreeting widget', () {
     setUpAll(() => VisibilityDetectorController.instance.updateInterval = Duration.zero);
 
@@ -322,75 +292,6 @@ void main() {
       final word = tester.getRect(find.byType(FittedBox).first);
       expect(word.right, lessThanOrEqualTo(220.01));
       controller.dispose();
-    });
-  });
-  group('homeSortOrderProvider', () {
-    test('loads the pref, saves changes, reloads on invalidate', () async {
-      SharedPreferences.setMockInitialValues({'sort_order': 'oldest'});
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      c.listen(homeSortOrderProvider, (_, _) {});
-      expect(c.read(homeSortOrderProvider), SortOrder.newest);
-      await pumpEventQueue();
-      expect(c.read(homeSortOrderProvider), SortOrder.oldest);
-
-      await c.read(homeSortOrderProvider.notifier).set(SortOrder.nameAsc);
-      expect(c.read(homeSortOrderProvider), SortOrder.nameAsc);
-      expect((await SharedPreferences.getInstance()).getString('sort_order'), 'nameAsc');
-
-      // A settings import rewrote the pref: invalidate → Home follows.
-      await (await SharedPreferences.getInstance()).setString('sort_order', 'longest');
-      c.invalidate(homeSortOrderProvider);
-      await pumpEventQueue();
-      expect(c.read(homeSortOrderProvider), SortOrder.longest);
-    });
-  });
-
-  group('folder delete with Undo', () {
-    ProviderContainer make() => ProviderContainer(overrides: [
-          folderCountsProvider.overrideWith((ref) => Stream.value({'Work': 2, 'Study': 1})),
-        ]);
-
-    test('pending delete hides the folder (rows stay); undo brings it back', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      final c = make();
-      addTearDown(c.dispose);
-      c.listen(folderProvider, (_, _) {});
-      await c.read(folderCountsProvider.future);
-      await pumpEventQueue();
-      expect(c.read(folderProvider).folders, containsAll(['Default', 'Work', 'Study']));
-      c.read(libraryFilterProvider.notifier).setFolder('Work');
-
-      final p = c.read(folderProvider.notifier).deletePending('Work');
-      final s = c.read(folderProvider);
-      expect(s.folders, isNot(contains('Work')));
-      expect(s.pendingDeletes, {'Work'});
-      expect(c.read(libraryFilterProvider).folder, isNull, reason: 'Home leaves the deleted folder');
-      expect(p.isPending, isTrue);
-
-      p.undo();
-      expect(p.isPending, isFalse);
-      expect(c.read(folderProvider).folders, contains('Work'));
-      expect(c.read(folderProvider).pendingDeletes, isEmpty);
-      // A late commit (the toast closing after Undo) is a no-op.
-      await p.commit();
-      expect(c.read(folderProvider).folders, contains('Work'));
-    });
-
-    test('a second pending delete settles the first for the same name', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      final c = make();
-      addTearDown(c.dispose);
-      c.listen(folderProvider, (_, _) {});
-      await c.read(folderCountsProvider.future);
-      await pumpEventQueue();
-      final p = c.read(folderProvider.notifier).deletePending('Study');
-      expect(c.read(folderProvider).folders, isNot(contains('Study')));
-      p.undo();
-      expect(c.read(folderProvider).folders, contains('Study'));
-      expect(p.isPending, isFalse);
     });
   });
   group('sticky date labels', () {

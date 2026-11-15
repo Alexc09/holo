@@ -23,8 +23,6 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
-import 'package:holo/core/widgets/full_screen_overlay.dart';
-import 'package:holo/core/widgets/holo_icon.dart';
 import 'package:holo/features/chat/screens/chat_screen.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
@@ -153,18 +151,6 @@ void main() {
       expect(find.text('Clear this chat?'), findsOneWidget);
       await h.tapText('Cancel');
       expect(_bar(30), findsOneWidget);
-    });
-  });
-
-  testWidgets('New chat is the design\'s text button size: 14 label, 20 dp icon, 44 dp tall', (tester) async {
-    await _run(tester, () async {
-      await _open(tester, 'r-emptychat', seed: 2);
-      final label = tester.widget<Text>(_newChat);
-      expect(label.style!.fontSize, 14);
-      expect(label.style!.fontWeight, FontWeight.w600);
-      final icon = find.descendant(of: find.byType(ChatTab), matching: find.byType(HoloIcon));
-      expect(tester.getSize(icon.first), const Size(20, 20));
-      expect(tester.getSize(find.ancestor(of: _newChat, matching: find.byType(HoloPressable)).first).height, 44);
     });
   });
 

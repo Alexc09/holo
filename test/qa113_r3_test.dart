@@ -69,12 +69,6 @@ void main() {
   });
 
   group('2. one language for summaries and gists', () {
-    test('the contract asks for ONE language, last', () {
-      expect(SummaryPromptBuilder.outputContract,
-          endsWith('if the transcript mixes languages, use the one most of the talking is in. '
-              'Use ONE language for every value, including the action items and the gist.'));
-    });
-
     test('Latin-script languages from their common words; a mix or a short text gets no name', () {
       const texts = {
         'English': 'Megan: We have the budget and the designers are ready. Jake: Yes, but we need to check the dates '

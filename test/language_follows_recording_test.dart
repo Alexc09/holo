@@ -11,14 +11,6 @@ import 'package:holo/features/transcription/services/summary_service.dart';
 void main() {
   const answerRule = 'Answer in the language of the user\'s question';
 
-  test('the summary output contract: the transcript’s language, the one most of the talking is in when mixed, English keys', () {
-    const c = SummaryPromptBuilder.outputContract;
-    expect(c, contains('Write every value (the overview, the points, the decisions, the action items\' text and the gist) in the same language as the transcript'));
-    expect(c, contains('if the transcript mixes languages, use the one most of the talking is in'));
-    expect(c, contains('Only the key names are fixed: keep them exactly as shown, in English.'));
-    expect(c, contains('{"overview": '), reason: 'the keys themselves are unchanged');
-  });
-
   test('a recording’s chat answers in the language of the question; the neutral prompt (summary, tags) doesn’t', () {
     expect(ChatService.systemPrompt('[#1 0:00] Sarah: Hola.', citations: true), contains(answerRule));
     expect(ChatService.systemPrompt(''), isNot(contains(answerRule)));

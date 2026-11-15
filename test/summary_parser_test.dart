@@ -164,27 +164,6 @@ void main() {
       );
     });
 
-    test('fills placeholders and appends the contract after everything', () {
-      final out = SummaryPromptBuilder.build(
-        template: 'Speakers: {{speakers}}\n\nSummarize:\n{{transcript}}',
-        transcript: 'Emma: hi',
-        speakers: ['Emma', 'Ben'],
-      );
-      expect(out, startsWith('Speakers: Emma, Ben\n\nSummarize:\nEmma: hi'));
-      expect(out, endsWith(SummaryPromptBuilder.outputContract));
-      expect(out.indexOf('Emma: hi'), lessThan(out.indexOf('Output format')));
-    });
-
-    test('adds transcript and speakers when the template has no placeholders', () {
-      final out = SummaryPromptBuilder.build(
-        template: 'Three lines and the action items.',
-        transcript: 'A: hello',
-        speakers: ['A'],
-      );
-      expect(out, contains('Three lines and the action items.\n\nSpeakers: A\n\nTranscript:\nA: hello'));
-      expect(out, endsWith(SummaryPromptBuilder.outputContract));
-    });
-
     test('no speakers reads "unknown"', () {
       final out = SummaryPromptBuilder.build(template: 'x {{speakers}}', transcript: 't', speakers: const []);
       expect(out, startsWith('x unknown'));

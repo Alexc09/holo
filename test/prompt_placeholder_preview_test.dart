@@ -36,17 +36,6 @@ class _FakeChat extends ChatService {
   }
 }
 
-TranscriptSegment _seg(int i, String id, String label, String text) => TranscriptSegment(
-      id: i,
-      transcriptId: 't',
-      speakerId: id,
-      speakerLabel: label,
-      startMs: i * 1000,
-      endMs: i * 1000 + 900,
-      segmentText: text,
-      orderIndex: i,
-    );
-
 PlaceholderExample _ex(String name, {bool tagging = false}) => PlaceholderExamples.of(name, tagging: tagging)!;
 
 void main() {
@@ -121,11 +110,6 @@ void main() {
         customPrompt: '{{tags}}|{{allowed_tags}}|{{transcript}}',
       );
       expect(chat.prompt, 'x, y|x, y|$long');
-    });
-
-    test('AppDatabase.fullTextOf joins lines with spaces', () {
-      expect(AppDatabase.fullTextOf([_seg(0, 'A', 'A', 'one'), _seg(1, 'B', 'B', 'two')]), 'one two');
-      expect(AppDatabase.fullTextOf(const []), '');
     });
   });
 

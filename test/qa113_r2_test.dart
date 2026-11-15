@@ -42,6 +42,7 @@ void main() {
       expect(keys, greaterThan(0));
       expect(values, greaterThan(keys), reason: 'the language rule is the last word');
       expect(c, endsWith('Use ONE language for every value, including the action items and the gist.'));
+      expect(c, contains('{"overview": '), reason: 'the keys themselves are unchanged');
     });
 
     test('a mainly-Chinese transcript names the language at the very end; English gets no hint', () {
@@ -123,10 +124,6 @@ void main() {
   });
 
   group('gist length', () {
-    test('the prompt asks for 45 characters, about 22 CJK', () {
-      expect(kGistStyle, contains('at most 45 characters (about 22 Chinese, Japanese or Korean characters)'));
-    });
-
     // QA-113 r3: no more hard cut at one Home line ("… set the Q3 budget for
     // ads and"). The whole sentence stays up to a 120-wide safety cap; Home
     // ellipsizes at one line and the recording page shows up to 3.

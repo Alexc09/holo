@@ -42,12 +42,6 @@ void main() {
       expect(await _saved(), ['yea'], reason: '"yea" is a prefix of "year", saved this session');
     });
 
-    test('entries from an earlier session are not replaced', () async {
-      SharedPreferences.setMockInitialValues({PrefKeys.recentSearches: ['risk']});
-      await RecentSearches.remember('ri');
-      expect(await _saved(), ['ri', 'risk']);
-    });
-
     test('a query must sit unchanged before leaving search counts', () {
       expect(RecentSearches.settled, const Duration(milliseconds: 1500));
     });

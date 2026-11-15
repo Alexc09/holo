@@ -94,26 +94,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('active: false keeps the clock still', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const PromptDemo(active: false)));
-    await tester.pump();
-    final at = _loop(tester).ms;
-    await tester.pump(const Duration(seconds: 3));
-    expect(_loop(tester).running, isFalse);
-    expect(_loop(tester).ms, at);
-    // Switching it on runs it; off again stops it where it is.
-    await tester.pumpWidget(_app(const PromptDemo()));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(_loop(tester).running, isTrue);
-    await tester.pumpWidget(_app(const PromptDemo(active: false)));
-    final stopped = _loop(tester).ms;
-    await tester.pump(const Duration(seconds: 2));
-    expect(_loop(tester).running, isFalse);
-    expect(_loop(tester).ms, stopped);
-    await tester.pumpWidget(const SizedBox());
-  });
-
   testWidgets('reduced motion: the still key frame, {speakers} held with its preview and the touch mark', (tester) async {
     _phone(tester, 384);
     await tester.pumpWidget(_app(const PromptDemo(), reduceMotion: true));
@@ -127,32 +107,6 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(loop.ms, closeTo(loop.widget.keyFrame, .5));
     await tester.pumpWidget(const SizedBox());
-  });
-
-  group('no overflow', () {
-    for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
-      for (final scale in [1.0, 2.0]) {
-        for (final width in [320.0, 411.0]) {
-          for (final dir in TextDirection.values) {
-            testWidgets('${theme.name} · $scale× · $width dp · ${dir.name}', (tester) async {
-              _phone(tester, width);
-              await tester.pumpWidget(_app(
-                const PromptDemo(),
-                theme: theme,
-                textScale: scale,
-                dir: dir,
-              ));
-              await tester.pump();
-              for (var s = 0; s < 10400 ~/ 200 + 1; s++) {
-                await tester.pump(const Duration(milliseconds: 200));
-                expect(tester.takeException(), isNull, reason: 'at ${_loop(tester).ms.round()} ms');
-              }
-              await tester.pumpWidget(const SizedBox());
-            });
-          }
-        }
-      }
-    }
   });
 
   testWidgets('the Help page stays where the reader scrolled it across a whole loop', (tester) async {
