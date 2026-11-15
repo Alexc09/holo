@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../features/transcription/services/placeholder_examples.dart';
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import 'content_column.dart';
 import 'holo_icon.dart';
 import 'rich_select.dart' show GlassBubble, HoldBubbleLayout, HoldRecognizer;
 
@@ -804,7 +805,9 @@ class _FullEditorState extends State<_FullEditor> {
     final h = context.holo;
     return Scaffold(
       backgroundColor: h.background,
-      body: SafeArea(
+      // Wide screens: the editor sits in the content column.
+      body: HoloContentColumn(
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(HoloSpace.s4, 4, HoloSpace.s4, HoloSpace.s3),
           child: Column(
@@ -888,6 +891,7 @@ class _FullEditorState extends State<_FullEditor> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

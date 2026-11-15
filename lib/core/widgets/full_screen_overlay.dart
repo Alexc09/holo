@@ -31,6 +31,7 @@ import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import 'content_column.dart';
 import 'grow_from.dart';
 import 'holo_icon.dart';
 import 'toast_host.dart';
@@ -865,9 +866,10 @@ class _OverlayPageState extends State<_OverlayPage> with TickerProviderStateMixi
                       child: RepaintBoundary(child: backdrop),
                     ),
                   ),
+                  // Wide screens: the card spans the pages' content column.
                   Positioned(
-                    left: 10,
-                    right: 10,
+                    left: 10 + HoloLayout.sideInset(mq.size.width),
+                    right: 10 + HoloLayout.sideInset(mq.size.width),
                     bottom: mq.padding.bottom + 6,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(

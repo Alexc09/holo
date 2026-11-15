@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
 import '../theme/holo_tokens.dart';
+import 'content_column.dart';
 import 'glass_surface.dart';
 import 'glass_toasts.dart';
 
@@ -375,7 +376,8 @@ class _ToastHostState extends ConsumerState<ToastHost> {
               onPointerDown: _onAppPointerDown,
               child: widget.child,
             ),
-            if (_entries.isNotEmpty) Positioned.fill(child: _buildLayer(context)),
+            // Wide screens: toasts sit in the pages' content column.
+            if (_entries.isNotEmpty) Positioned.fill(child: HoloContentColumn(child: _buildLayer(context))),
           ],
         ),
       ),

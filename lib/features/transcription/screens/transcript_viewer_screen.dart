@@ -21,6 +21,7 @@ import '../../../core/config/api_provider.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/dust_dissolve.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_surface.dart';
@@ -878,6 +879,9 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
             context.pop();
           },
           child: Stack(
+            // Wide screens: the bars' grounds run past the content column
+            // (HoloBleed); off-screen overflow is never visible anyway.
+            clipBehavior: Clip.none,
             children: [
               // 1 · the tab content (its own lazy lists; the header scrolls with it)
               Positioned.fill(
@@ -1334,39 +1338,49 @@ class RecordingTabsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final bg = holo.background.withValues(alpha: .82);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      // Stretch, or the content-width tab row is centred in the bar.
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GlassSurface(
-          strong: true,
-          borderRadius: BorderRadius.zero,
-          edge: false,
-          shadow: const [],
-          child: Container(
+    // Wide screens: the bar's glass and fade run to the screen edges; the
+    // tabs stay in the content column.
+    return HoloBleed(
+      background: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassSurface(
+            strong: true,
+            borderRadius: BorderRadius.zero,
+            edge: false,
+            shadow: const [],
+            child: Container(height: height, color: bg),
+          ),
+          IgnorePointer(
+            child: Container(
+              height: 16,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [holo.background.withValues(alpha: .88), holo.background.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        // Stretch, or the content-width tab row is centred in the bar.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
             height: height,
-            color: bg,
             child: QuietTabs(
               controller: controller,
               labels: const ['Summary', 'Transcript', 'Chat'],
               semanticLabel: 'Recording sections',
             ),
           ),
-        ),
-        IgnorePointer(
-          child: Container(
-            height: 16,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [holo.background.withValues(alpha: .88), holo.background.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ),
-      ],
+          const SizedBox(height: 16),
+        ],
+      ),
     );
   }
 }
@@ -1392,6 +1406,7 @@ class RecordingTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final top = MediaQuery.paddingOf(context).top;
+    final bleed = HoloBleed.sidesOf(context);
     return SizedBox(
       height: top + HoloSpace.topBar,
       child: Stack(
@@ -1399,8 +1414,15 @@ class RecordingTopBar extends StatelessWidget {
         children: [
           // Opaque (C1): the design's .d-bar sits above the scroll area, so
           // nothing shows between it and the mini-player; 1 px hairline once scrolled.
-          Positioned.fill(
-            child: IgnorePointer(child: ScrollBlurVeil(progress: veilProgress, opaque: true)),
+          // Wide screens: ground and hairline run to the screen edges.
+          Positioned(
+            left: -bleed.left,
+            right: -bleed.right,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: HoloBleed.ground(context, ScrollBlurVeil(progress: veilProgress, opaque: true)),
+            ),
           ),
           Positioned(
             top: top,

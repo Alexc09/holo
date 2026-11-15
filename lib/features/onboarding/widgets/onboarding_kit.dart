@@ -21,10 +21,16 @@ const kObHeaderHeight = 64.0; // `.topbar`: 48 controls + 8 above and below
 /// One setup page: its own full-bleed ground (pages slide over each other),
 /// a scrolling body under the header and a pinned footer.
 class ObPage extends StatelessWidget {
-  const ObPage({super.key, required this.body, required this.footer});
+  const ObPage({super.key, required this.body, required this.footer, this.controller, this.wrapScroll});
 
   final List<Widget> body;
   final Widget footer;
+
+  /// The body's scroll controller (the AI step scrolls it from its cue).
+  final ScrollController? controller;
+
+  /// Wraps the scrolling body, e.g. with a fade and a cue over its bottom edge.
+  final Widget Function(Widget scroll)? wrapScroll;
 
   @override
   Widget build(BuildContext context) {
@@ -32,26 +38,31 @@ class ObPage extends StatelessWidget {
     // The footer rides on the keyboard, so the scrolling body (and anything
     // scrolled into view in it) always ends above the buttons and the keys.
     final kb = MediaQuery.viewInsetsOf(context).bottom;
+    // A phone held sideways (~412 dp tall): the body gets the room the top
+    // and bottom gaps would take (the content column there is narrower than
+    // the screen, so text wraps more).
+    final short = MediaQuery.sizeOf(context).height < 480;
+    final scroll = SingleChildScrollView(
+      controller: controller,
+      padding: EdgeInsets.fromLTRB(HoloSpace.s5, short ? 0 : HoloSpace.s2, HoloSpace.s5, HoloSpace.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < body.length; i++) ...[
+            if (i > 0) const SizedBox(height: HoloSpace.s5),
+            body[i],
+          ],
+        ],
+      ),
+    );
     return HoloScreenBackground(
       child: Column(
         children: [
           SizedBox(height: pad.top + kObHeaderHeight),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s2, HoloSpace.s5, HoloSpace.s5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < body.length; i++) ...[
-                    if (i > 0) const SizedBox(height: HoloSpace.s5),
-                    body[i],
-                  ],
-                ],
-              ),
-            ),
-          ),
+          Expanded(child: wrapScroll?.call(scroll) ?? scroll),
           Padding(
-            padding: EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s3, HoloSpace.s5, HoloSpace.s6 + math.max(pad.bottom, kb)),
+            padding: EdgeInsets.fromLTRB(
+                HoloSpace.s5, HoloSpace.s3, HoloSpace.s5, (short ? HoloSpace.s3 : HoloSpace.s6) + math.max(pad.bottom, kb)),
             child: footer,
           ),
         ],

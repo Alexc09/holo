@@ -18,6 +18,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/holo_tokens.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_screen_background.dart';
 
@@ -339,7 +340,6 @@ class _OnboardingIntroState extends State<OnboardingIntro> with TickerProviderSt
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final size = mq.size;
-    final pad = mq.padding;
     final scaler = mq.textScaler;
     // Display text is already huge; it grows with the font setting, capped,
     // so the stack and the button stay on screen.
@@ -358,19 +358,29 @@ class _OnboardingIntroState extends State<OnboardingIntro> with TickerProviderSt
           double rise(double delay, double dur) =>
               (!arriving || _rm) ? 1 : HoloMotion.out.transform(((ams - delay) / dur).clamp(0, 1));
 
-          final inner = Padding(
-            padding: EdgeInsets.fromLTRB(HoloSpace.s5, pad.top + HoloSpace.s3, HoloSpace.s5, pad.bottom + HoloSpace.s4),
-            // Sizes follow the content box.
-            child: _content(
-              context,
-              Size(
-                size.width - 2 * HoloSpace.s5,
-                size.height - pad.top - pad.bottom - HoloSpace.s3 - HoloSpace.s4,
-              ),
-              ink,
-              displayScaler,
-              rise,
-            ),
+          // Wide screens: the scene's colour fills the screen, the words and
+          // the button sit in the content column.
+          final inner = HoloContentColumn(
+            child: Builder(builder: (context) {
+              final mq = MediaQuery.of(context);
+              final size = mq.size;
+              final pad = mq.padding;
+              return Padding(
+                padding:
+                    EdgeInsets.fromLTRB(HoloSpace.s5, pad.top + HoloSpace.s3, HoloSpace.s5, pad.bottom + HoloSpace.s4),
+                // Sizes follow the content box.
+                child: _content(
+                  context,
+                  Size(
+                    size.width - 2 * HoloSpace.s5,
+                    size.height - pad.top - pad.bottom - HoloSpace.s3 - HoloSpace.s4,
+                  ),
+                  ink,
+                  displayScaler,
+                  rise,
+                ),
+              );
+            }),
           );
 
           Widget ground = ColoredBox(color: bg);
@@ -387,6 +397,7 @@ class _OnboardingIntroState extends State<OnboardingIntro> with TickerProviderSt
           if (arriving && _rm) page = Opacity(opacity: _arrive.value, child: page);
           return HoloScreenBackground(
             systemOverlay: HoloTheme.overlayStyleFor(dark: ink.dark),
+            capContent: false,
             child: Semantics(
               container: true,
               label: 'Welcome',

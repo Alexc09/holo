@@ -39,6 +39,7 @@ import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import 'content_column.dart';
 import 'full_screen_overlay.dart' show HoloGrabHandle, HoloPanelSurface, HoloRoundButton;
 import 'grow_from.dart';
 import 'holo_icon.dart';
@@ -347,6 +348,8 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
     // their sum) is what the tray must clear.
     final lift = trayBottomInset(mq);
     final scrimColor = h.scrimStrong;
+    // Wide screens: the tray spans the pages' content column, not the screen.
+    final side = HoloSpace.s4 + HoloLayout.sideInset(mq.size.width);
 
     return Material(
       type: MaterialType.transparency,
@@ -386,8 +389,8 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
                   ),
                 ),
                 Positioned(
-                  left: HoloSpace.s4,
-                  right: HoloSpace.s4,
+                  left: side,
+                  right: side,
                   bottom: lift + MorphingTray.keyboardGap,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(

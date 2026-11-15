@@ -6,6 +6,7 @@ import '../../../core/theme/holo_tokens.dart' show HoloShared;
 import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -386,18 +387,21 @@ class MiniPlayerBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: holo.background,
-        border: Border(bottom: BorderSide(color: holo.line)),
-        boxShadow: [
-          BoxShadow(
-            color: HoloShared.black.withValues(alpha: .35),
-            offset: const Offset(0, 6),
-            blurRadius: 12,
-            spreadRadius: -10,
-          ),
-        ],
+    // Wide screens: the bar's ground runs to the screen edges.
+    return HoloBleed(
+      background: DecoratedBox(
+        decoration: BoxDecoration(
+          color: holo.background,
+          border: Border(bottom: BorderSide(color: holo.line)),
+          boxShadow: [
+            BoxShadow(
+              color: HoloShared.black.withValues(alpha: .35),
+              offset: const Offset(0, 6),
+              blurRadius: 12,
+              spreadRadius: -10,
+            ),
+          ],
+        ),
       ),
       child: SizedBox(
         height: MiniPlayer.height,

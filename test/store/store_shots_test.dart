@@ -1,19 +1,27 @@
 // Play Store phone screenshots: the real app through the screen harness
 // (test/screens/harness.dart) with its demo fixtures, no personal data.
-// Each scene renders twice:
+// Each scene renders once per size (kind):
 //   - `<name>-plain`  1080×1920 (9:16; Play's promotion size, and ≤ 2:1 as Play requires)
 //   - `<name>-tall`   1080×2340 (a 9:19.5 phone, used inside the captioned frames)
+//   - `<name>-tab7`   1080×1920, a 7" tablet in portrait (600×1067 dp at 1.8)
+//   - `<name>-tab10`  1620×2880, a 10" tablet in portrait (810×1440 dp at 2.0)
 // Render-only; skipped unless HOLO_SCREENS is set.
 //
 // Run (evening time zone, render lock):
 //   HOLO_SHOTS_DIR=/abs/dir ./test/screens/run_screens.sh test/store/store_shots_test.dart
+// One kind only: add `--plain-name '(tab10)'` (test names are `<name> (<kind>)`).
+// The Play listing set is composed from these by store_listing/screenshots/src/.
 @Tags(['screens'])
 library;
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/pref_keys.dart';
@@ -24,6 +32,8 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/transcription/widgets/audio_player_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,27 +47,65 @@ const double _bottom = 20;
 /// Recording page scroll that leaves the mini player and the tabs on top.
 const double _scroll = 300;
 
-/// How far above the end of the chat to stop.
-const double _chatBack = 50;
+/// Scrolls the recording page so the gist line sits right under the mini
+/// player (the title has scrolled away whole, at every size; a fixed offset
+/// left the title half under the player on the 10" tablet).
+Future<void> _underPlayer(WidgetTester tester, ScreenHarness h) async {
+  await h.jumpScroll(_scroll);
+  final pos = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+  final gist = tester.getTopLeft(find.byKey(const ValueKey('recording-gist'))).dy;
+  final player = tester.getBottomLeft(find.byType(MiniPlayer)).dy;
+  var target = pos.pixels + gist - player - 12;
+  if (target > pos.maxScrollExtent) {
+    // The page nearly fits (10" tablet): the end can't lift the gist that
+    // far, so keep the title whole under the player instead.
+    final title = find.text('Weekly product sync').evaluate().map((e) => tester.getTopLeft(find.byElementPredicate((x) => x == e)).dy).reduce(math.max);
+    target = pos.pixels + title - player - 12;
+  }
+  await h.jumpScroll(target);
+}
 
-const _sizes = [('plain', Size(1080, 1920)), ('tall', Size(1080, 2340))];
 
-/// Registers [name] once per size. [body] pumps the app (the harness
-/// geometry), then calls `fit(h)` to switch to the store size before the
-/// interactions, and finally takes the shot with `h.shot(file)`.
-void store(String name, Future<void> Function(WidgetTester t, Future<void> Function(ScreenHarness) fit, String file) body) {
-  for (final (kind, px) in _sizes) {
+/// Every kind: name, physical size in px, device pixel ratio.
+const _phone = [('plain', Size(1080, 1920), kDpr), ('tall', Size(1080, 2340), kDpr)];
+const _tablets = [('tab7', Size(1080, 1920), 1.8), ('tab10', Size(1620, 2880), 2.0)];
+const _all = [..._phone, ..._tablets];
+
+/// Registers [name] once per kind in [kinds]. [body] pumps the app (the
+/// harness geometry), then calls `fit(h)` to switch to the store size before
+/// the interactions, and finally takes the shot with `shot(h)`, which writes
+/// `<name>-<kind>.png` at the kind's exact pixel size.
+void store(
+  String name,
+  Future<void> Function(WidgetTester t, Future<void> Function(ScreenHarness) fit, Future<void> Function(ScreenHarness) shot) body, {
+  List<(String, Size, double)> kinds = _all,
+}) {
+  for (final (kind, px, dpr) in kinds) {
     testWidgets('$name ($kind)', skip: !screensEnabled, (tester) async {
       await loadAppFonts();
       Future<void> fit(ScreenHarness h) async {
+        tester.view.devicePixelRatio = dpr;
         tester.view.physicalSize = px;
-        tester.view.padding = const FakeViewPadding(top: _top * kDpr, bottom: _bottom * kDpr);
-        tester.view.viewPadding = const FakeViewPadding(top: _top * kDpr, bottom: _bottom * kDpr);
+        tester.view.padding = FakeViewPadding(top: _top * dpr, bottom: _bottom * dpr);
+        tester.view.viewPadding = FakeViewPadding(top: _top * dpr, bottom: _bottom * dpr);
         await h.settle(800);
       }
 
+      Future<void> shot(ScreenHarness h) async {
+        await tester.pump();
+        final boundary = h.shotKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: dpr);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          final file = File('$shotsDir/$name-$kind.png');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(bytes!.buffer.asUint8List());
+        });
+      }
+
       try {
-        await body(tester, fit, '$name-$kind');
+        await body(tester, fit, shot);
       } finally {
         await ScreenHarness.finish(tester);
       }
@@ -162,6 +210,15 @@ Future<void> _calmGemini(AppDatabase db) async {
   await _gemini(db);
 }
 
+/// Only a (demo) Gemini key: the fixture's OpenAI, Bedrock and Meta keys go.
+Future<void> _oneGeminiKey(AppDatabase db) async {
+  const storage = FlutterSecureStorage();
+  for (final k in ['openai_api_key', 'bedrock_api_key', 'meta_api_key']) {
+    await storage.delete(key: k);
+  }
+  await storage.write(key: 'gemini_api_key', value: 'AIza-demo-holo-5e8d');
+}
+
 /// Three recordings tagged #budget and one question asked across them, as
 /// "Ask across recordings" saves it: the answer cites a line from two of
 /// them, and the thread read all three.
@@ -246,76 +303,100 @@ Future<void> _budgetAsk(AppDatabase db) async {
 }
 
 void main() {
-  store('01-home', (tester, fit, file) async {
+  store('01-home', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, seedExtra: _calmGemini);
     await fit(h);
-    await h.shot(file);
+    await shot(h);
   });
 
-  store('02-summary', (tester, fit, file) async {
+  store('02-summary', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.transcript('r1', tab: RecordingTab.summary), seedExtra: _gemini);
     await fit(h);
     // Past the player and tags: the summary itself fills the screen.
-    await h.jumpScroll(_scroll);
-    await h.shot(file);
+    await _underPlayer(tester, h);
+    await shot(h);
   });
 
-  store('03-transcript', (tester, fit, file) async {
+  store('03-transcript', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.transcript('r1', tab: RecordingTab.transcript), seedExtra: _gemini);
     await fit(h);
-    await h.jumpScroll(_scroll);
-    await h.shot(file);
+    await _underPlayer(tester, h);
+    await shot(h);
   });
 
-  store('04-chat', (tester, fit, file) async {
+  store('04-chat', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.transcript('r1', tab: RecordingTab.chat), seedExtra: _gemini);
     await fit(h);
-    // The last question and its answer with sources, the question in view.
-    final pos = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    await h.jumpScroll(pos.maxScrollExtent - _chatBack);
-    await h.shot(file);
+    // Starts clean at the first question, under the "This chat" row (which
+    // pins under the tabs): its whole answer with both sources, then the next
+    // question. The header scrolls with the list, so step until it settles.
+    final first = find.text('When does offline mode reach the beta group?');
+    final row = find.textContaining('This chat ·', findRichText: true);
+    await h.jumpScroll(0); // the chat opens at its end; build the first question
+    for (var i = 0; i < 20; i++) {
+      final pos = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      final delta = tester.getTopLeft(first).dy - tester.getBottomLeft(row).dy - 28;
+      if (delta.abs() < .5 || pos.pixels >= pos.maxScrollExtent) break;
+      await h.jumpScroll(pos.pixels + delta);
+    }
+    await shot(h);
   });
 
-  store('05-recorder', (tester, fit, file) async {
-    // Animations on: with reduced motion the orb never swells.
-    final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, reducedMotion: false, seedExtra: _calmWeek);
+  store('05-recorder', (tester, fit, shot) async {
+    // Animations on: with reduced motion the orb never swells. A recording
+    // started at 7:20 PM today, the time the drawn status bar shows (the
+    // recorder opened from its bar, as from the notification).
+    final now = DateTime.now();
+    final h = await ScreenHarness.pump(
+      tester,
+      theme: HoloThemeId.light,
+      reducedMotion: false,
+      seedExtra: _calmWeek,
+      recording: HeadlessRecordingState(
+        status: HeadlessRecordingStatus.recording,
+        title: recorderDefaultTitle(DateTime(now.year, now.month, now.day, 19, 20)),
+        folder: 'Default',
+      ),
+    );
     await fit(h);
-    await h.tapLabel('Record', settleMs: 1500);
+    h.router.push(HoloRoutes.record);
+    await h.settle(1500);
     await h.tapLabel('Expand recorder to full screen', settleMs: 1200);
     h.recorder.seed(h.recorder.state.copyWith(elapsed: const Duration(minutes: 12, seconds: 48)));
     await h.settle(600);
-    await h.shot(file);
+    await shot(h);
     // Leave the recorder before teardown (its dispose writes a provider).
     await h.tapLabel('Discard recording', settleMs: 800);
     await h.tapText('Discard', settleMs: 2500);
   });
 
-  store('06-search', (tester, fit, file) async {
-    final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+  store('06-search', (tester, fit, shot) async {
+    // The same summary the summary shot shows, so the summary hits match it.
+    final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, seedExtra: _gemini);
     await fit(h);
     await h.tapLabel('Search recordings');
     await tester.enterText(find.byType(TextField).first, 'offline');
     await h.settle(900);
-    await h.shot(file);
+    await shot(h);
   });
 
-  store('07-hold-menu', (tester, fit, file) async {
+  store('07-hold-menu', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, seedExtra: _calmGemini);
     await fit(h);
     final row = find.text('Weekly product sync').first;
     await h.holdAt(tester.getCenter(row), hold: const Duration(milliseconds: 700));
     await h.release();
     await h.settle(500);
-    await h.shot(file);
-  });
+    await shot(h);
+  }, kinds: _phone);
 
-  store('08-themes', (tester, fit, file) async {
+  store('08-themes', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.midnight, route: HoloRoutes.settingsPage(SettingsPage.appearance));
     await fit(h);
-    await h.shot(file);
-  });
+    await shot(h);
+  }, kinds: _phone);
 
-  store('09-ask-across', (tester, fit, file) async {
+  store('09-ask-across', (tester, fit, shot) async {
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.askAcross(past: true), seedExtra: _budgetAsk);
     await fit(h);
     await h.tapText('What did we decide on the budget?', settleMs: 1200);
@@ -325,10 +406,10 @@ void main() {
     await h.settle(600);
     // The short frame opens scrolled to the answer's end: show the question too.
     await h.scrollBy(find.ancestor(of: find.text('What did we decide on the budget?'), matching: find.byType(Scrollable)).first, -600);
-    await h.shot(file);
+    await shot(h);
   });
 
-  store('10-citation-jump', (tester, fit, file) async {
+  store('10-citation-jump', (tester, fit, shot) async {
     // Where tapping source 1 of "Who is fixing the permissions screen?"
     // lands: Emma's line, highlighted, with the player at that moment.
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.transcript('r1', tab: RecordingTab.transcript, segment: 7), seedExtra: _gemini);
@@ -337,6 +418,14 @@ void main() {
     // playhead where the app's seek puts it (Emma's line starts at 3:23).
     tester.widget<MiniPlayer>(find.byType(MiniPlayer)).player.position.value = const Duration(seconds: 203);
     await h.settle(900);
-    await h.shot(file);
+    await shot(h);
+  }, kinds: _phone);
+
+  store('11-ai-keys', (tester, fit, shot) async {
+    // API keys with one Gemini key (holo's recommended start); the other
+    // providers wait for a key. Demo key ends in a made-up 5e8d.
+    final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.settingsPage(SettingsPage.keys), seedExtra: _oneGeminiKey);
+    await fit(h);
+    await shot(h);
   });
 }

@@ -35,6 +35,7 @@ import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import 'content_column.dart';
 import 'full_screen_overlay.dart' show BackdropSnapshot, HoloGrabHandle, HoloPanelSurface;
 import 'grow_from.dart';
 import 'holo_screen_background.dart';
@@ -57,6 +58,11 @@ class SpringSheetController {
 
   /// The sheet's current top offset in px from the top of its area, live.
   double get offset => _state?._y.value ?? 0;
+
+  /// The sheet's current left (= right) inset in px on a wide screen: the
+  /// content column's side band at the lower detents, 0 once it is full
+  /// screen (see [SpringSheet]).
+  double get inset => _state == null ? 0 : _state!._insetAt(_state!._y.value);
 
   bool get isAttached => _state != null;
 
@@ -88,6 +94,11 @@ class SpringSheetController {
 /// The sheet is laid out at full height at every detent: content near the top
 /// is what shows at a low detent (keep primary controls there), the rest is
 /// below the screen edge until it is expanded.
+///
+/// Wide screens: the sheet is as wide as the pages' content column
+/// ([HoloLayout]); going full screen (top detent ≥ 1) its ground widens to
+/// the whole screen with the full-screen fade, while the content stays in the
+/// column.
 class SpringSheet extends StatefulWidget {
   const SpringSheet({
     super.key,
@@ -207,6 +218,7 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
 
   double _height = 0; // available height (sheet area)
   double _top = 0; // y of the highest possible top (status bar inset)
+  double _side = 0; // content column side band (wide screens)
   late int _detentIndex = widget.initialDetent.clamp(0, widget.detents.length - 1);
   bool _entered = false;
   bool _closing = false;
@@ -249,6 +261,15 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
   double _yFor(int i) => _top + _available * (1 - widget.detents[i].clamp(0.0, 1.0));
   double get _yHigh => _yFor(widget.detents.length - 1);
   double get _yLow => _yFor(0);
+
+  /// How opaque / full-screen the sheet is at [y]: 0 below 60 % of the way
+  /// to the top detent, 1 there.
+  double _solidAt(double y) => !widget.solidAtTop || (widget.detents.length < 2 && widget.detents.first < 1)
+      ? 0.0
+      : ((_expansionAt(y) - 0.6) / 0.4).clamp(0.0, 1.0);
+
+  /// Left/right inset of the sheet's surface at [y] (see [SpringSheet]).
+  double _insetAt(double y) => _side * (1 - (widget.detents.reduce(math.max) >= 1 ? _solidAt(y) : 0.0));
 
   double _expansionAt(double y) {
     final span = _yLow - _yHigh;
@@ -459,6 +480,7 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
         child: LayoutBuilder(
           builder: (context, constraints) {
             _layout(constraints.maxHeight, widget.coverStatusBar ? 0 : mq.padding.top);
+            _side = HoloLayout.sideInset(constraints.maxWidth);
             final sheetHeight = _available;
             final surface = AnimatedBuilder(
               animation: Listenable.merge([_y, _fade]),
@@ -521,14 +543,14 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
 
   Widget _surface(HoloTheme h, Widget child) {
     final y = _y.value;
-    final f = _expansionAt(y);
     final solid = h.solidGlass;
-    final m = !widget.solidAtTop || (widget.detents.length < 2 && widget.detents.first < 1)
-        ? 0.0
-        : ((f - 0.6) / 0.4).clamp(0.0, 1.0);
+    final m = _solidAt(y);
     // Full screen (`.recorder.is-full`): the screen ground with its glows
     // (`--bg-screen`) fades in over the glass and the corners go square.
     final toFull = widget.detents.reduce(math.max) >= 1 ? m : 0.0;
+    // Wide screens: the surface leaves the content column for the whole
+    // screen as it goes full screen; the content stays in the column.
+    final inset = _insetAt(y);
     final radius = BorderRadius.vertical(top: Radius.circular(widget.borderRadius * (1 - toFull)));
     final glassFill = solid ? h.background : h.glass.fillStrong;
     // Solid themes paint an opaque base below instead (see `inner`).
@@ -545,7 +567,7 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
       children: [
         if (showSnapshot)
           Positioned(
-            left: snap.rect.left,
+            left: snap.rect.left - inset,
             top: snap.rect.top - y,
             width: snap.rect.width,
             height: snap.rect.height,
@@ -559,21 +581,30 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
         // Lined up with the screen (glow geometry is screen-relative).
         if (m > 0)
           Positioned(
-            left: 0,
+            left: -inset,
             top: -y,
             width: screen.width,
             height: screen.height,
             child: IgnorePointer(child: Opacity(opacity: m, child: const HoloScreenBackground())),
           ),
-        KeyedSubtree(key: const ValueKey<String>('sheet-content'), child: ColoredBox(color: fill, child: child)),
+        KeyedSubtree(
+          key: const ValueKey<String>('sheet-content'),
+          child: ColoredBox(
+            color: fill,
+            child: Padding(padding: EdgeInsets.symmetric(horizontal: _side - inset), child: child),
+          ),
+        ),
       ],
     );
-    return HoloPanelSurface(
-      borderRadius: radius,
-      fill: const Color(0x00000000),
-      blurSigma: liveBlur,
-      shadow: h.shadowFloating,
-      child: inner,
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      child: HoloPanelSurface(
+        borderRadius: radius,
+        fill: const Color(0x00000000),
+        blurSigma: liveBlur,
+        shadow: h.shadowFloating,
+        child: inner,
+      ),
     );
   }
 }

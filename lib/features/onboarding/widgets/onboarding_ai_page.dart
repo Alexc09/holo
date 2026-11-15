@@ -6,15 +6,23 @@
 // Gemini key covers both (P1's ApiProvider lists and default models). Each row reads provider · model · "$/hr" (the model-menu anatomy,
 // S3); the button is just "Continue" and the muted line
 // under it says how many keys come next. Continue saves the defaults shown.
+// Continue stays greyed until the page has been scrolled to its end (or fits
+// without scrolling), so the second job is seen too; until then a fade and a
+// bobbing down-arrow over the body's bottom edge show there is more.
 
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/theme/holo_tokens.dart' show HoloShared;
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../providers/onboarding_provider.dart';
 import 'onboarding_kit.dart';
@@ -69,11 +77,54 @@ HoloIcons _glyph(ApiProvider p) => switch (p) {
       ApiProvider.meta => HoloIcons.captions,
     };
 
-class OnboardingAiPage extends ConsumerWidget {
+/// How close to the end of the body counts as "scrolled to the bottom".
+const _bottomSlack = 4.0;
+
+class OnboardingAiPage extends ConsumerStatefulWidget {
   const OnboardingAiPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OnboardingAiPage> createState() => _OnboardingAiPageState();
+}
+
+class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
+  final _scroll = ScrollController();
+
+  /// Null until the body has been laid out once.
+  bool? _seenAll;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Once the end of the body has been on screen (scrolled to, or it fits),
+  /// Continue stays on; re-checked on every scroll and layout change.
+  bool _onScroll(Notification n) {
+    final ScrollMetrics? m = switch (n) {
+      ScrollMetricsNotification(depth: 0) => n.metrics,
+      ScrollUpdateNotification(depth: 0) => n.metrics,
+      _ => null,
+    };
+    if (m == null || _seenAll == true) return false;
+    final seen = m.extentAfter <= _bottomSlack;
+    if (seen != _seenAll) setState(() => _seenAll = seen);
+    return false;
+  }
+
+  void _scrollToEnd() {
+    if (!_scroll.hasClients) return;
+    final end = _scroll.position.maxScrollExtent;
+    if (context.reduceMotion) {
+      _scroll.jumpTo(end);
+    } else {
+      _scroll.animateTo(end, duration: const Duration(milliseconds: 500), curve: HoloMotion.inOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(onboardingProvider);
     final notifier = ref.read(onboardingProvider.notifier);
 
@@ -108,36 +159,197 @@ class OnboardingAiPage extends ConsumerWidget {
           onTap: onTap,
         );
 
-    return ObPage(
-      body: [
-        const ObTitle('Which AI should holo use?'),
-        const ObLead('holo uses AI for two jobs. Bring your own key and pay the provider only for what you use.'),
-        _Job(
-          title: 'Turn speech into text',
-          sub: 'Transcripts, who said what',
+    final seenAll = _seenAll == true;
+    return NotificationListener<Notification>(
+      onNotification: _onScroll,
+      child: ObPage(
+        controller: _scroll,
+        wrapScroll: (scroll) =>
+            _ScrollCue(show: _seenAll == false, onTap: _scrollToEnd, controller: _scroll, child: scroll),
+        body: [
+          const ObTitle('Which AI should holo use?'),
+          const ObLead('holo uses AI for two jobs. Bring your own key and pay the provider only for what you use.'),
+          _Job(
+            title: 'Turn speech into text',
+            sub: 'Transcripts, who said what',
+            children: [
+              for (final r in voice) choice(r, selected: s.voice == r.p, onTap: () => notifier.pickVoice(r.p)),
+            ],
+          ),
+          _Job(
+            title: 'Summaries, chat and tags',
+            sub: 'Reads the transcript',
+            children: [
+              for (final r in text) choice(r, selected: s.text == r.p, onTap: () => notifier.pickText(r.p)),
+            ],
+          ),
+        ],
+        // `.ob-foot` (gap s2): "Continue", then the key line under it, so two
+        // long provider names can't widen the button.
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final r in voice) choice(r, selected: s.voice == r.p, onTap: () => notifier.pickVoice(r.p)),
+            ObPrimaryButton(label: 'Continue', onPressed: seenAll ? () => notifier.next(from: OnboardingStep.ai) : null),
+            const SizedBox(height: HoloSpace.s2),
+            _KeyLine(note),
           ],
         ),
-        _Job(
-          title: 'Summaries, chat and tags',
-          sub: 'Reads the transcript',
-          children: [
-            for (final r in text) choice(r, selected: s.text == r.p, onTap: () => notifier.pickText(r.p)),
-          ],
+      ),
+    );
+  }
+}
+
+/// While the body still hides its end: its last 48 dp fade into the page
+/// ground (a mask, so the ambient glow shows through) and a muted down-arrow
+/// sits in that fade, bobbing 4 dp once every 3 s (it stays still under reduced
+/// motion). Tapping the arrow scrolls to the end; a drag that starts on it
+/// scrolls the body like a drag anywhere else (the arrow sits over the scroll
+/// view, so it hands the drag to [controller]). Both fade out in 180 ms.
+class _ScrollCue extends StatefulWidget {
+  const _ScrollCue({required this.show, required this.onTap, required this.controller, required this.child});
+  final bool show;
+  final VoidCallback onTap;
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  State<_ScrollCue> createState() => _ScrollCueState();
+}
+
+class _ScrollCueState extends State<_ScrollCue> with SingleTickerProviderStateMixin {
+  static const _fade = 48.0;
+  static const _fadeTime = Duration(milliseconds: 180);
+  static const _bobRise = 4.0;
+
+  /// One bob (700 ms) then a rest, per 3 s cycle.
+  late final AnimationController _bob = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = context.reduceMotion || MediaQuery.accessibleNavigationOf(context);
+    _syncBob();
+  }
+
+  @override
+  void didUpdateWidget(_ScrollCue old) {
+    super.didUpdateWidget(old);
+    if (old.show != widget.show) _syncBob();
+  }
+
+  void _syncBob() {
+    if (widget.show && !_still) {
+      if (!_bob.isAnimating) _bob.repeat();
+    } else {
+      _bob.stop();
+      _bob.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    super.dispose();
+  }
+
+  /// The body's drag while a drag that started on the arrow lasts.
+  Drag? _drag;
+
+  void _dragStart(DragStartDetails d) {
+    final c = widget.controller;
+    if (!c.hasClients) return;
+    _drag = c.position.drag(d, () => _drag = null);
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    _drag?.end(d);
+    _drag = null;
+  }
+
+  void _dragCancel() {
+    _drag?.cancel();
+    _drag = null;
+  }
+
+  double get _bobOffset {
+    final p = _bob.value * 3000 / 700;
+    if (p >= 1) return 0;
+    return _bobRise * Curves.easeInOut.transform(p < .5 ? p * 2 : (1 - p) * 2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: widget.show ? 1 : 0),
+            duration: _fadeTime,
+            curve: HoloMotion.out,
+            child: widget.child,
+            builder: (context, v, child) => ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [HoloShared.white, HoloShared.white, HoloShared.white.withValues(alpha: 1 - v)],
+                stops: [0, math.max(0, 1 - _fade / math.max(rect.height, 1)), 1],
+              ).createShader(rect),
+              child: child,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            ignoring: !widget.show,
+            child: ExcludeSemantics(
+              excluding: !widget.show,
+              child: AnimatedOpacity(
+                key: const ValueKey('ob-scroll-cue'),
+                opacity: widget.show ? 1 : 0,
+                duration: _fadeTime,
+                curve: HoloMotion.out,
+                child: Center(
+                  // Taps scroll to the end; a drag scrolls the body.
+                  child: GestureDetector(
+                    onVerticalDragStart: _dragStart,
+                    onVerticalDragUpdate: (d) => _drag?.update(d),
+                    onVerticalDragEnd: _dragEnd,
+                    onVerticalDragCancel: _dragCancel,
+                    excludeFromSemantics: true,
+                    child: HoloPressable(
+                    onTap: widget.onTap,
+                    semanticLabel: 'Scroll down to see summaries, chat and tags',
+                    focusRadius: HoloRadius.pill,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: AnimatedBuilder(
+                          animation: _bob,
+                          builder: (context, child) => Transform.translate(
+                            key: const ValueKey('ob-scroll-cue-arrow'),
+                            offset: Offset(0, _bobOffset),
+                            child: child,
+                          ),
+                          child: HoloIcon(HoloIcons.chevDown, size: 22, color: h.textMuted),
+                        ),
+                      ),
+                    ),
+                  ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ],
-      // `.ob-foot` (gap s2): "Continue", then the key line under it, so two
-      // long provider names can't widen the button.
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ObPrimaryButton(label: 'Continue', onPressed: () => notifier.next(from: OnboardingStep.ai)),
-          const SizedBox(height: HoloSpace.s2),
-          _KeyLine(note),
-        ],
-      ),
     );
   }
 }

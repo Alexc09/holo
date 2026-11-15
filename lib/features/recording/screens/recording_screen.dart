@@ -13,6 +13,7 @@ import '../../../core/router/holo_routes.dart';
 import '../../../core/services/device_storage.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -131,7 +132,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     if (origin == null || context.reduceMotion) return;
     final size = MediaQuery.sizeOf(context);
     _ghostFrom = origin;
-    _ghostTo = Rect.fromLTWH(0, size.height * (1 - _halfDetent), size.width, size.height * _halfDetent);
+    // Wide screens: the half-height sheet is as wide as the content column.
+    final side = HoloLayout.sideInset(size.width);
+    _ghostTo = Rect.fromLTWH(side, size.height * (1 - _halfDetent), size.width - 2 * side, size.height * _halfDetent);
     _morphIn = true;
     _sheetReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.sheetReveal);
     _contentReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.contentReveal);
@@ -356,9 +359,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     if (exit == _Exit.sink && origin != null && !reduce && _sheet.isAttached) {
       final size = MediaQuery.sizeOf(context);
       final top = _sheet.offset.clamp(0.0, size.height);
+      final side = _sheet.inset;
       setState(() {
         _endMorphIn();
-        _ghostFrom = Rect.fromLTWH(0, top, size.width, size.height - top);
+        _ghostFrom = Rect.fromLTWH(side, top, size.width - 2 * side, size.height - top);
         _ghostTo = origin;
         _ghostClosing = true;
       });

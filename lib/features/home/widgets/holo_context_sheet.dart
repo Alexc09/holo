@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle, HoloPressable;
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -49,6 +50,8 @@ Future<void> showHoloContextSheet(
     barrierOnTapHint: l10n.scrimOnTapHint(l10n.bottomSheetLabel),
     isScrollControlled: true,
     useSafeArea: false,
+    // Wide screens: as wide as the pages' content column.
+    constraints: const BoxConstraints(maxWidth: HoloLayout.maxContentWidth),
     sheetAnimationStyle: AnimationStyle(
       duration: reduce ? HoloMotion.reducedMotionFade : HoloMotion.navIn,
       reverseDuration: reduce ? const Duration(milliseconds: 120) : HoloMotion.navBack,
@@ -73,6 +76,7 @@ class _ContextSheetRoute<T> extends ModalBottomSheetRoute<T> {
     required super.isScrollControlled,
     super.useSafeArea,
     super.sheetAnimationStyle,
+    super.constraints,
   });
 
   @override

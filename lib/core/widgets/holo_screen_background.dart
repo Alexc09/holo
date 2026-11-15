@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/holo_theme_ext.dart';
 import '../theme/holo_tokens.dart';
+import 'content_column.dart';
 
 /// The full-bleed screen ground: the theme's `background` plus its ambient
 /// glow layers, painted across the WHOLE screen (behind the status bar and
@@ -18,11 +19,22 @@ import '../theme/holo_tokens.dart';
 /// Each page owns one (it is opaque), so pages stay opaque during the
 /// route cross-fade. Glow geometry is relative to the screen size
 /// (`MediaQuery.sizeOf`), so it lines up identically on every page; the
-/// widget assumes it starts at the screen's top-left corner.
+/// widget assumes it starts at the screen's top-left corner, or, inside a
+/// [HoloContentColumn], at the column's top-left corner (it then paints the
+/// glow of the whole screen, shifted, so a header's ground still lines up).
+///
+/// On a wide screen [child] is laid out in the centred content column
+/// ([HoloContentColumn]) while the ground fills the whole screen, so every
+/// page gets the tablet layout from here. [capContent] false hands [child]
+/// the full width (a page whose own ground must stay full-bleed caps its
+/// content itself).
 class HoloScreenBackground extends StatelessWidget {
-  const HoloScreenBackground({super.key, this.child, this.systemOverlay});
+  const HoloScreenBackground({super.key, this.child, this.systemOverlay, this.capContent = true});
 
   final Widget? child;
+
+  /// Whether [child] goes in the content column on wide screens.
+  final bool capContent;
 
   /// Overrides the status/navigation bar style (e.g. onboarding scenes:
   /// `HoloTheme.overlayStyleFor(dark: scene.dark)`).
@@ -31,14 +43,22 @@ class HoloScreenBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
-    final screen = MediaQuery.sizeOf(context);
+    final placement = HoloContentColumn.placementOf(context);
+    final screen = placement?.screen ?? MediaQuery.sizeOf(context);
+    final child = this.child;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemOverlay ?? holo.systemOverlay,
       child: CustomPaint(
-        painter: _AmbientPainter(holo.background, holo.ambient, screen),
+        painter: _AmbientPainter(holo.background, holo.ambient, screen, placement?.left ?? 0),
         isComplex: true,
         // Keeps page repaints from re-painting the glow layers.
-        child: RepaintBoundary(child: child ?? const SizedBox.expand()),
+        child: RepaintBoundary(
+          child: child == null
+              ? const SizedBox.expand()
+              : capContent
+                  ? HoloContentColumn(child: child)
+                  : child,
+        ),
       ),
     );
   }
@@ -47,13 +67,15 @@ class HoloScreenBackground extends StatelessWidget {
 /// Paints the screen background: CSS
 /// `radial-gradient(W% H% at X% Y%, color@strength 0%, transparent fade%)`
 /// layers over a flat background. Each layer is an ellipse with radii
-/// (W·screenWidth, H·screenHeight) centred at the glow's alignment.
+/// (W·screenWidth, H·screenHeight) centred at the glow's alignment. [left]
+/// is where this box starts on that screen (a content column's left edge).
 class _AmbientPainter extends CustomPainter {
-  const _AmbientPainter(this.background, this.glows, this.screen);
+  const _AmbientPainter(this.background, this.glows, this.screen, this.left);
 
   final Color background;
   final List<HoloGlow> glows;
   final Size screen;
+  final double left;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -65,7 +87,7 @@ class _AmbientPainter extends CustomPainter {
       final rx = g.widthFactor * screen.width;
       final ry = g.heightFactor * screen.height;
       if (rx <= 0 || ry <= 0 || g.strength <= 0) continue;
-      final cx = (g.alignment.x + 1) / 2 * screen.width;
+      final cx = (g.alignment.x + 1) / 2 * screen.width - left;
       final cy = (g.alignment.y + 1) / 2 * screen.height;
       canvas.save();
       canvas.clipRect(bounds);
@@ -84,5 +106,5 @@ class _AmbientPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AmbientPainter old) =>
-      old.background != background || old.screen != screen || !identical(old.glows, glows);
+      old.background != background || old.screen != screen || old.left != left || !identical(old.glows, glows);
 }

@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -186,9 +187,11 @@ class _Header extends StatelessWidget {
     )..layout();
     final skipW = math.max(56.0, skipText.width.ceilToDouble() + 2 * HoloSpace.s3);
     skipText.dispose();
+    // Wide screens: in the content column, over the pages' full-bleed ground.
+    final side = HoloLayout.sideInset(MediaQuery.sizeOf(context).width);
     return Positioned(
-      left: 0,
-      right: 0,
+      left: side,
+      right: side,
       top: top,
       height: kObHeaderHeight,
       child: IgnorePointer(

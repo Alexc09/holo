@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
+import 'content_column.dart';
 import 'holo_screen_background.dart';
 
 /// How the header separates from content scrolled under it.
@@ -143,6 +144,9 @@ class _ScrollBlurHeaderState extends State<ScrollBlurHeader> {
   Widget build(BuildContext context) {
     final top = MediaQuery.viewPaddingOf(context).top;
     final hairline = widget.style == ScrollHeaderStyle.hairline;
+    // Wide screens: ground, veil and hairline run past the content column
+    // to the screen edges; the bar's controls stay in the column.
+    final bleed = HoloBleed.sidesOf(context);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -151,11 +155,17 @@ class _ScrollBlurHeaderState extends State<ScrollBlurHeader> {
         // instant on purpose: at offset 0 nothing is under the bar, and a
         // fade would let content show through.
         if (hairline && _offset > 0)
-          const Positioned.fill(child: IgnorePointer(child: _PageGround())),
+          Positioned(
+            left: -bleed.left,
+            right: -bleed.right,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(child: HoloBleed.ground(context, const _PageGround())),
+          ),
         if (hairline)
           Positioned(
-            left: 0,
-            right: 0,
+            left: -bleed.left,
+            right: -bleed.right,
             bottom: -1,
             height: 1,
             child: IgnorePointer(
@@ -169,12 +179,12 @@ class _ScrollBlurHeaderState extends State<ScrollBlurHeader> {
           ),
         if (!hairline && _t > 0)
           Positioned(
-            left: 0,
-            right: 0,
+            left: -bleed.left,
+            right: -bleed.right,
             top: 0,
             // The veil runs 24 px past the bar so it never ends on a hard line.
             bottom: -ScrollBlurVeil.fadeExtent,
-            child: IgnorePointer(child: ScrollBlurVeil(progress: _t)),
+            child: IgnorePointer(child: HoloBleed.ground(context, ScrollBlurVeil(progress: _t))),
           ),
         Padding(
           padding: EdgeInsets.only(top: top),
