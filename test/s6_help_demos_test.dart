@@ -8,8 +8,6 @@
 //   page and a backgrounded app stop.
 // - Reduced motion: a still key frame with the finger's touch mark.
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -30,7 +28,7 @@ import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
 import 'package:holo/features/voices/widgets/voice_trimmer.dart';
 import 'package:holo/features/voices/widgets/who_is_in.dart' show WhoIsInBody;
 
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 final _themes = {for (final id in [HoloThemeId.light, HoloThemeId.midnight]) id: AppTheme.fromMode(id)};
 
@@ -84,7 +82,6 @@ Future<void> _next(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -167,7 +164,7 @@ void main() {
           for (final dir in TextDirection.values) {
             testWidgets('${theme.name} · $scale× · $width dp · ${dir.name}', (tester) async {
               await _phone(tester, width);
-              final db = AppDatabase.forTesting(NativeDatabase.memory());
+              final db = memoryDb();
               await tester.pumpWidget(_app(db, theme: theme, textScale: scale, dir: dir));
               await tester.pump();
               for (var i = 0; i < helpPages.length; i++) {
@@ -202,7 +199,7 @@ void main() {
       addTearDown(tester.view.reset);
       // Status bar and gesture bar, as on the emulator at 450 dpi (128 and 68 px).
       const insets = EdgeInsets.only(top: 128 / 2.8125, bottom: 68 / 2.8125);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(
         db,
         reduceMotion: true,
@@ -236,7 +233,7 @@ void main() {
   group('motion', () {
     testWidgets('each demo advances; only the page on screen ticks', (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db));
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
@@ -261,7 +258,7 @@ void main() {
 
     testWidgets('pauses while the app is in the background', (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db));
       await tester.pump(const Duration(milliseconds: 300));
       final loop = _loops(tester).single;
@@ -284,7 +281,7 @@ void main() {
 
     testWidgets('an inactive demo holds still', (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db, child: Material(child: ListView(children: [helpPages.first.demo(false)]))));
       await tester.pump(const Duration(milliseconds: 500));
       final loop = _loops(tester).single;
@@ -297,7 +294,7 @@ void main() {
   group('reduced motion', () {
     testWidgets('each page shows its still key frame with the touch mark', (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db, reduceMotion: true));
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
@@ -323,7 +320,7 @@ void main() {
     testWidgets('each demo describes itself; the picture takes no taps', (tester) async {
       final handle = tester.ensureSemantics();
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db, reduceMotion: true));
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
@@ -349,7 +346,7 @@ void main() {
     testWidgets('uses the real trimmer (12.0 s → 8.0 s) and the real Save to step (pick Sarah, then Save), as its alt text says',
         (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db, child: const Scaffold(body: VoiceProfilesDemo())));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 2300)); // the tray is up, before the drag
@@ -387,7 +384,7 @@ void main() {
     testWidgets('Transcribe → Who’s in (the real body, Gemini’s cost line and Why?) → the named transcript, as its alt text says',
         (tester) async {
       await _phone(tester, 411);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(db, child: const Scaffold(body: NameSpeakersDemo())));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500)); // the untranscribed recording

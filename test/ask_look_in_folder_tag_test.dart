@@ -9,11 +9,9 @@
 // Work"); with none it says what to do and Send is off. New question is a
 // clean page with "Past questions (N)"; a conversation is pinned under
 // "Read 4 of 12 recordings … · Follow-ups use these 4".
-import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemChannels;
@@ -24,7 +22,6 @@ import 'package:go_router/go_router.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -36,8 +33,10 @@ import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'screens/harness.dart' show loadAppFonts;
-import 't1_fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/seed.dart';
 
 final _now = DateTime(2026, 11, 13, 10);
 
@@ -46,18 +45,10 @@ final _huge = List.filled(72000, 'blah ').join();
 
 Future<void> _add(AppDatabase db, String id, String title,
     {String folder = 'Default', List<String> tags = const [], String? fullText, DateTime? at}) async {
-  await db.insertRecording(RecordingsCompanion.insert(
-    id: id,
-    title: title,
-    audioFilePath: '/$id.m4a',
-    folder: Value(folder),
-    isTranscribed: const Value(true),
-    createdAt: Value(at ?? DateTime(2026, 11, 10)),
-  ));
-  await db.insertTranscript(TranscriptsCompanion.insert(id: 't-$id', recordingId: id, fullText: fullText ?? '$title notes.'));
-  await db.insertSegments([
-    TranscriptSegmentsCompanion.insert(
-        transcriptId: 't-$id', speakerId: 'Ann', speakerLabel: 'Ann', startMs: 0, endMs: 9000, segmentText: '$title notes.', orderIndex: 0),
+  await seedRecording(db, id,
+      title: title, audioPath: '/$id.m4a', folder: folder, transcribed: true, createdAt: at ?? DateTime(2026, 11, 10));
+  await seedTranscript(db, id, id: 't-$id', fullText: fullText ?? '$title notes.', lines: [
+    ('Ann', 'Ann', 0, 9000, '$title notes.'),
   ]);
   if (tags.isNotEmpty) await db.insertTagsForRecording(id, tags);
 }
@@ -71,16 +62,8 @@ Future<void> _library(AppDatabase db) async {
   await _add(db, 'trip', 'Trip', tags: ['travel'], at: DateTime(2026, 11, 2));
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   group('LibraryScope.withFilters', () {
     test('a folder and a tag combine; null removes one; nothing left is All; days start empty', () {
@@ -147,14 +130,13 @@ void main() {
 
   group('libraryTagCounts', () {
     test('only recordings Ask would read, within the base scope; every tag listed', () async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       addTearDown(db.close);
       await _library(db);
-      await db.insertRecording(RecordingsCompanion.insert(
-          id: 'blank', title: 'Silent', audioFilePath: '/blank.m4a', folder: const Value('Work'), isTranscribed: const Value(true)));
-      await db.insertTranscript(TranscriptsCompanion.insert(id: 't-blank', recordingId: 'blank', fullText: ' '));
+      await seedRecording(db, 'blank', title: 'Silent', folder: 'Work', transcribed: true);
+      await seedTranscript(db, 'blank', id: 't-blank', fullText: ' ');
       await db.insertTagsForRecording('blank', ['budget']);
-      await db.insertRecording(RecordingsCompanion.insert(id: 'raw', title: 'Untranscribed', audioFilePath: '/raw.m4a'));
+      await seedRecording(db, 'raw', title: 'Untranscribed');
       await db.insertTagsForRecording('raw', ['budget']);
       expect(await libraryTagCounts(db, const LibraryScope.all(), now: _now), {'budget': 2, 'travel': 1});
       expect(await libraryTagCounts(db, const LibraryScope.filters(folder: 'Work'), now: _now), {'budget': 1, 'travel': 0});
@@ -162,24 +144,19 @@ void main() {
   });
 
   group('the answer reads only the folder / tag', () {
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late AppDatabase db;
     late ProviderContainer container;
 
-    setUpAll(() => HttpOverrides.global = http);
-    tearDownAll(() => HttpOverrides.global = null);
 
     setUp(() {
-      SharedPreferences.setMockInitialValues({
+      mockStorage(prefs: {
         PrefKeys.dataUseConsent: true,
         PrefKeys.defaultChatModel: AppConstants.openAiTextModel,
-      });
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-openai'});
-      KeyHealth.resetForTest();
+      }, keys: {'openai_api_key': 'sk-test-openai'});
       http.requests.clear();
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      db = memoryDb();
+      container = dbContainer(db, [
         clockProvider.overrideWithValue(() => _now),
       ]);
     });
@@ -265,7 +242,7 @@ void main() {
 
     Future<AppDatabase> seed(WidgetTester tester,
         {bool library = true, String? threadScope, String threadIds = '["w"]', int threadCount = 1}) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() async {
         if (library) {
           await _library(db);
@@ -307,7 +284,7 @@ void main() {
         overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => _now)],
         child: MaterialApp.router(theme: AppTheme.fromMode(theme), routerConfig: router),
       ));
-      await _settle(tester);
+      await settleAsync(tester);
     }
 
     Future<void> done(WidgetTester tester, AppDatabase db) async {
@@ -324,7 +301,7 @@ void main() {
       await tester.ensureVisible(f);
       await tester.pump();
       await tester.tap(f);
-      await _settle(tester);
+      await settleAsync(tester);
     }
 
     testWidgets('pick a folder, then a tag: they combine; ✕ removes each part; nothing left is All', (tester) async {
@@ -505,9 +482,8 @@ void main() {
       final db = await seed(tester);
       await tester.runAsync(() async {
         // Transcribed but blank: Ask never reads it, so it isn't counted.
-        await db.insertRecording(RecordingsCompanion.insert(
-            id: 'blank', title: 'Silent', audioFilePath: '/blank.m4a', folder: const Value('Work'), isTranscribed: const Value(true)));
-        await db.insertTranscript(TranscriptsCompanion.insert(id: 't-blank', recordingId: 'blank', fullText: '   '));
+        await seedRecording(db, 'blank', title: 'Silent', folder: 'Work', transcribed: true);
+        await seedTranscript(db, 'blank', id: 't-blank', fullText: '   ');
       });
       await pump(tester, db);
       expect(coverage(tester), 'Searches all 4 recordings');
@@ -527,7 +503,7 @@ void main() {
       final send = find.bySemanticsLabel('Send');
       expect(tester.getSemantics(send).flagsCollection.isEnabled, Tristate.isFalse, reason: 'nothing to ask about');
       await tester.testTextInput.receiveAction(TextInputAction.send);
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.widgetWithText(TextField, 'Any plans?'), findsOneWidget, reason: 'not sent, text kept');
 
       await tapAndSettle(tester, label('Remove folder Work'));
@@ -561,16 +537,16 @@ void main() {
       // One drift write per runAsync while streams are open (more can hang).
       await tester.runAsync(() => db.insertRecording(RecordingsCompanion.insert(
           id: 'new', title: 'New work', audioFilePath: '/new.m4a', folder: const Value('Work'), isTranscribed: const Value(true))));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(coverage(tester), 'Searches 2 recordings in Work', reason: 'no transcript text yet');
       await tester.runAsync(() => db.insertTranscript(TranscriptsCompanion.insert(id: 't-new', recordingId: 'new', fullText: 'New work notes.')));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(coverage(tester), 'Searches 3 recordings in Work');
       await tester.runAsync(() => (db.delete(db.recordings)..where((t) => t.id.equals('w'))).go());
-      await _settle(tester);
+      await settleAsync(tester);
       expect(coverage(tester), 'Searches 2 recordings in Work');
       await tester.runAsync(() => (db.delete(db.recordings)..where((t) => t.id.equals('old'))).go());
-      await _settle(tester);
+      await settleAsync(tester);
       expect(coverage(tester), 'Searches 1 recording in Work');
       expect(announced(), ['Searches 2 recordings in Work'], reason: 'count changes are not read out');
       await tester.pump(const Duration(seconds: 5));

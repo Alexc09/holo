@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 void main() {
   Future<List<String>> open(WidgetTester tester, {int count = 50, String? picked}) async {
@@ -15,7 +15,7 @@ void main() {
     addTearDown(tester.view.reset);
     final changes = <String>[];
     await tester.pumpWidget(
-      c3App(
+      testApp(
         Align(
           alignment: Alignment.topLeft,
           child: RichSelect<String>(

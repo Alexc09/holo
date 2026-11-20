@@ -5,8 +5,6 @@
 // the Add tag field keeps the keyboard up.
 import 'dart:async';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -25,6 +23,8 @@ import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:holo/features/transcription/widgets/tag_chips.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/seed.dart';
+import 'support/app_harness.dart';
 
 final _theme = AppTheme.fromMode(HoloThemeId.pastel);
 
@@ -75,16 +75,8 @@ class _FakeTagService extends TagService {
   }
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -181,8 +173,8 @@ void main() {
   group('applyAutoTags change count and no-wipe', () {
     late AppDatabase db;
     setUp(() async {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r', title: 'R', audioFilePath: '/r.m4a'));
+      db = memoryDb();
+      await seedRecording(db, 'r', title: 'R');
     });
     tearDown(() => db.close());
 
@@ -255,15 +247,15 @@ void main() {
         overrides: [databaseProvider.overrideWithValue(db), tagServiceProvider.overrideWithValue(fake)],
         child: MaterialApp.router(theme: _theme, routerConfig: router),
       ));
-      await _settle(tester);
+      await settleAsync(tester);
       return (fake, toasts);
     }
 
     Future<AppDatabase> seed(WidgetTester tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() async {
-        await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Launch', audioFilePath: '/r1.m4a'));
-        await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: 'We launch Friday.'));
+        await seedRecording(db, 'r1', title: 'Launch');
+        await seedTranscript(db, 'r1', id: 't1', fullText: 'We launch Friday.');
       });
       return db;
     }
@@ -283,7 +275,7 @@ void main() {
       final db = await seed(tester);
       final (fake, _) = await pump(tester, db, const ['work']);
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
-      await _settle(tester);
+      await settleAsync(tester);
       expect(fake.prompts, [SettingsState.defaultTagPromptWithSuggestions]);
       await teardown(tester, db);
     });
@@ -301,7 +293,7 @@ void main() {
       });
       final (_, toasts) = await pump(tester, db, const ['qamanual']);
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
-      await _settle(tester);
+      await settleAsync(tester);
       final left = await tester.runAsync(() => db.getTagsForRecording('r1'));
       expect(left!.map((t) => t.tag).toSet(),
           {'project update', 'payment bug', 'marketing copy', 'product launch', 'qamanual'});
@@ -314,13 +306,13 @@ void main() {
       final db = await seed(tester);
       final (fake, toasts) = await pump(tester, db, const []);
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
-      await _settle(tester);
+      await settleAsync(tester);
       expect(fake.prompts, isEmpty);
       final toast = toasts.toasts.single;
       expect((toast.message, toast.sub), noTagsAllowedMessage);
       expect(toast.action?.label, 'Tag settings');
       toast.action!.onPressed();
-      await _settle(tester);
+      await settleAsync(tester);
       expect(router.state.uri.toString(), HoloRoutes.settingsPage(SettingsPage.tags));
       await teardown(tester, db);
     });
@@ -329,7 +321,7 @@ void main() {
       final db = await seed(tester);
       await pump(tester, db, const []);
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).showAddTags());
-      await _settle(tester);
+      await settleAsync(tester);
       final field = find.byType(TextField);
       expect(field, findsOneWidget);
       await tester.showKeyboard(field);

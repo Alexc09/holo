@@ -10,22 +10,14 @@
 // onboardingPermissionsProvider, deviceStorageProvider) or through mock
 // method channels (permission_handler, package_info_plus, just_audio).
 
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/app_router.dart';
 import 'package:holo/core/services/device_storage.dart';
@@ -39,12 +31,17 @@ import 'package:holo/core/widgets/toast_host.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
 import 'package:holo/features/recording/providers/recording_provider.dart';
-import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
-import 'package:holo/features/widgets/services/widget_data_service.dart';
 
+import '../support/app_harness.dart';
+import '../support/fakes.dart';
+import '../support/platform_mocks.dart';
 import 'fixtures.dart';
+
+// Screen tests use these with the harness; one import brings them all.
+export '../support/app_harness.dart' show loadAppFonts;
+export '../support/fakes.dart';
 
 /// Where shots land. Override with `--dart-define=HOLO_SHOTS_DIR=…` (the run
 /// script forwards `$HOLO_SHOTS_DIR`) so experiments don't clobber app-shots.
@@ -62,214 +59,14 @@ const double kStatusBar = 52;
 const double kGestureBar = 24;
 
 // ---------------------------------------------------------------------------
-// Fonts
+// Theme
 // ---------------------------------------------------------------------------
-
-bool _fontsLoaded = false;
-
-/// Loads every font in the app's FontManifest (Inter, Figtree, Material
-/// icons) so text renders with the real faces instead of Ahem.
-Future<void> loadAppFonts() async {
-  if (_fontsLoaded) return;
-  _fontsLoaded = true;
-  final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
-  for (final family in manifest.cast<Map<String, dynamic>>()) {
-    final name = family['family'] as String;
-    final loader = FontLoader(name);
-    for (final font in (family['fonts'] as List).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-  // The app asks for `fontFamily: 'monospace'` (key fields) but bundles no
-  // mono face, so the test engine would draw Ahem boxes. Test-only: borrow
-  // the first mono face found on this machine under that family name.
-  for (final path in const [
-    '/System/Library/Fonts/SFNSMono.ttf',
-    '/System/Library/Fonts/Supplemental/Courier New.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
-  ]) {
-    final f = File(path);
-    if (!f.existsSync()) continue;
-    // Sync read: a real async file read never completes inside the test's
-    // fake-async zone.
-    final bytes = f.readAsBytesSync();
-    await (FontLoader('monospace')..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-    break;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Fakes behind the app's seams
-// ---------------------------------------------------------------------------
-
-/// The recorder's state machine without the microphone, files or the
-/// foreground service.
-/// No microphone: feeds the ring a steady stream of mid-level samples so the
-/// bars look like speech instead of rest dots.
-class FakeAudioRecorderService extends AudioRecorderService {
-  Timer? _timer;
-  int _i = 0;
-  late final StreamController<double> _ctl = StreamController<double>.broadcast(
-    onListen: () => _timer ??= Timer.periodic(const Duration(milliseconds: 80), (_) {
-      _i++;
-      // 0.25–0.75, two beating sines: varied but deterministic.
-      _ctl.add(0.5 + 0.18 * math.sin(_i * 0.9) + 0.09 * math.sin(_i * 2.3));
-    }),
-    onCancel: () {
-      _timer?.cancel();
-      _timer = null;
-    },
-  );
-
-  @override
-  Stream<double> get amplitudeStream => _ctl.stream;
-}
-
-class FakeRecorder extends HeadlessRecordingController {
-  FakeRecorder(AppDatabase db, FakeAudioRecorderService audio) : super(audio, db, WidgetDataService(db));
-
-  void seed(HeadlessRecordingState s) => state = s;
-
-  @override
-  Future<bool> startRecording({String? title, String folder = 'Default'}) async {
-    // The real controller awaits the platform first; mutating state inside
-    // the screen's initState is a Riverpod error.
-    await Future<void>.delayed(Duration.zero);
-    state = HeadlessRecordingState(
-      status: HeadlessRecordingStatus.recording,
-      title: title ?? 'Recording',
-      folder: folder,
-      elapsed: const Duration(seconds: 2),
-    );
-    return true;
-  }
-
-  @override
-  Future<void> togglePause() async {
-    state = state.copyWith(status: state.isPaused ? HeadlessRecordingStatus.recording : HeadlessRecordingStatus.paused);
-  }
-
-  @override
-  Future<String?> stopRecording({bool transcribing = false}) async {
-    state = const HeadlessRecordingState();
-    return null;
-  }
-
-  @override
-  Future<void> cancelRecording() async {
-    state = const HeadlessRecordingState();
-  }
-}
-
-/// Answers verifies with a queued result (default: never completes, so the
-/// "checking" state holds).
-class FakeVerifier extends KeyVerifier {
-  KeyCheckResult Function(ApiProvider p)? answer;
-
-  @override
-  Future<KeyCheckResult> verify(ApiProvider provider, String key, {String? region}) async {
-    final a = answer;
-    if (a == null) return Completer<KeyCheckResult>().future;
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    return a(provider);
-  }
-}
-
-/// Replaces connectivity_plus (no plugin in a widget test). Flip [online]
-/// to drive the manager's "Waiting for a connection" state.
-class FakeConnectivity implements ConnectivitySource {
-  FakeConnectivity({bool online = true}) : _online = online; // ignore: prefer_initializing_formals
-  bool _online;
-  final _changes = StreamController<bool>.broadcast();
-
-  bool get online => _online;
-  set online(bool v) {
-    if (v == _online) return;
-    _online = v;
-    _changes.add(v);
-  }
-
-  @override
-  Future<bool> isOnline() async => _online;
-  @override
-  Stream<bool> get onlineChanges => _changes.stream;
-}
-
-class FakePerms implements OnboardingPermissions {
-  PermissionStatus mic = PermissionStatus.denied;
-  PermissionStatus notif = PermissionStatus.denied;
-
-  @override
-  Future<PermissionStatus> status(Permission p) async => p == Permission.microphone ? mic : notif;
-  @override
-  Future<PermissionStatus> request(Permission p) async => PermissionStatus.granted;
-  @override
-  Future<bool> openSettings() async => true;
-}
 
 class _FixedTheme extends ThemeNotifier {
   _FixedTheme(this.id);
   final HoloThemeId id;
   @override
   HoloThemeId build() => id;
-}
-
-// ---------------------------------------------------------------------------
-// Mock platform channels
-// ---------------------------------------------------------------------------
-
-void installChannelMocks() {
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-
-  // permission_handler: everything granted.
-  messenger.setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/permissions/methods'), (call) async {
-    switch (call.method) {
-      case 'checkPermissionStatus':
-        return 1;
-      case 'requestPermissions':
-        final list = (call.arguments as List).cast<int>();
-        return {for (final p in list) p: 1};
-      case 'shouldShowRequestPermissionRationale':
-        return false;
-      case 'openAppSettings':
-        return true;
-    }
-    return null;
-  });
-
-  // package_info_plus
-  PackageInfo.setMockInitialValues(
-    appName: 'holo',
-    packageName: 'com.holo.assistant',
-    version: '2.0.0',
-    buildNumber: '41',
-    buildSignature: '',
-    installerStore: null,
-  );
-
-  // just_audio: an inert player (no file is ever decoded).
-  messenger.setMockMethodCallHandler(const MethodChannel('com.ryanheise.just_audio.methods'), (call) async {
-    if (call.method == 'init') {
-      final id = (call.arguments as Map)['id'] as String;
-      messenger.setMockMethodCallHandler(MethodChannel('com.ryanheise.just_audio.methods.$id'), (c) async {
-        if (c.method == 'load') return {'duration': 0};
-        return <String, dynamic>{};
-      });
-      for (final ch in ['com.ryanheise.just_audio.events.$id', 'com.ryanheise.just_audio.data.$id']) {
-        messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
-      }
-    }
-    // init / disposePlayer / disposeAllPlayers all expect a map back.
-    return <String, dynamic>{};
-  });
-
-  // holo/hotkey (free space): the app's own channel; the fake answers the
-  // storage query the same way Android would.
-  messenger.setMockMethodCallHandler(const MethodChannel('holo/hotkey'), (call) async {
-    if (call.method == 'getFreeSpace') return {'free': 38400000000, 'total': 128000000000};
-    return null;
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +104,6 @@ class ScreenHarness {
     TextDirection? textDirection,
     HeadlessRecordingState? recording,
   }) async {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     // flutter_test paints every BoxShadow as a hard, unblurred band. The
     // phone blurs them, so render like the phone; [finish] restores the flag
     // (the binding checks it at the end of the test body).
@@ -323,7 +119,7 @@ class ScreenHarness {
     seedPrefs(set, themeName: theme.name, onboardingComplete: onboardingComplete);
     KeyHealth.resetForTest();
     installChannelMocks();
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     await tester.runAsync(() async {
       await seedDatabase(db, set);
       if (seedExtra != null) await seedExtra(db);

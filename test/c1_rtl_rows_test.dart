@@ -3,15 +3,13 @@
 // left; app chrome and Latin titles stay LTR.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_health.dart';
-import 'package:holo/core/theme/app_theme.dart';
-import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/home/widgets/recording_list_tile.dart';
 import 'package:holo/features/library/widgets/library_rows.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'support/app_harness.dart';
 
 const _arabicShort = 'اجتماع الفريق';
 const _arabicLong = 'اجتماع الفريق الأسبوعي لمراجعة خطة المنتج والجدول الزمني والميزانية للربع القادم';
@@ -28,14 +26,6 @@ Recording _rec(String id, String title) => Recording(
       jobStatus: JobStatus.idle,
     );
 
-Widget _app(Widget child, {List<Override> overrides = const []}) => ProviderScope(
-      overrides: overrides,
-      child: MaterialApp(
-        theme: AppTheme.fromMode(HoloThemeId.light),
-        home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: 360, child: child))),
-      ),
-    );
-
 RenderParagraph _para(WidgetTester tester, String text) =>
     tester.renderObject<RenderParagraph>(find.text(text, findRichText: true).first);
 
@@ -46,7 +36,7 @@ RenderParagraph _para(WidgetTester tester, String text) =>
 }
 
 void main() {
-  Future<void> pumpTile(WidgetTester tester, String title) => tester.pumpWidget(_app(
+  Future<void> pumpTile(WidgetTester tester, String title) => tester.pumpWidget(narrowApp(
         RecordingListTile(recording: _rec('r', title)),
         overrides: [
           transcriptionStatusProvider('r').overrideWithValue(const TranscriptionStatus(state: TranscriptionState.notTranscribed)),
@@ -81,7 +71,7 @@ void main() {
   });
 
   testWidgets('Library folder row: an Arabic folder name reads right-to-left; chrome stays LTR', (tester) async {
-    await tester.pumpWidget(_app(Column(children: [
+    await tester.pumpWidget(narrowApp(Column(children: [
       LibraryRow(label: _arabicShort, onTap: () {}),
       LibraryRow(label: 'All recordings', onTap: () {}),
     ])));

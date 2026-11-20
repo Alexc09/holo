@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,30 +16,21 @@ import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_archive.dart';
 import 'package:holo/features/voices/services/voice_clip_store.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   late Directory root;
-  late Directory docs;
   late Directory cache;
   late AppDatabase db;
   late VoiceProfileRepository repo;
   late VoiceArchive archive;
 
   setUp(() async {
-    root = await Directory.systemTemp.createTemp('voice_archive_');
-    docs = await Directory(p.join(root.path, 'docs')).create();
-    cache = await Directory(p.join(root.path, 'cache')).create();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (call) async => switch (call.method) {
-        'getApplicationDocumentsDirectory' => docs.path,
-        'getTemporaryDirectory' => cache.path,
-        _ => null,
-      },
-    );
+    (root, _, cache) = await mockAppDirs('voice_archive_');
     SharedPreferences.setMockInitialValues({});
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     repo = VoiceProfileRepository(db);
@@ -81,7 +71,7 @@ void main() {
 
   /// A voices file holding one "Sarah" (colour 5, one clip [9, 9, 9]).
   Future<VoiceArchiveContents> sarahFile() async {
-    final otherDb = AppDatabase.forTesting(NativeDatabase.memory());
+    final otherDb = memoryDb();
     final other = VoiceProfileRepository(otherDb,
         store: VoiceClipStore(root: () async => Directory(p.join(root.path, 'other_phone'))));
     final sarah = await person(other, 'Sarah', 5, [
@@ -112,7 +102,7 @@ void main() {
     expect(entries, {'voices.json', 'voices/Sarah/1.m4a', 'voices/Sarah/2.m4a', 'voices/Ann_B/1.m4a'});
 
     // Another phone: its own database and clip folder.
-    final phone2 = AppDatabase.forTesting(NativeDatabase.memory());
+    final phone2 = memoryDb();
     addTearDown(phone2.close);
     final repo2 = VoiceProfileRepository(phone2, store: VoiceClipStore(root: () async => Directory(p.join(root.path, 'phone2'))));
     final contents = await VoiceArchive(repo2).read(zip);

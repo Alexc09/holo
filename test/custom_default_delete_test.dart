@@ -6,13 +6,9 @@
 // picker ("Choose a model"), never an exception.
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -21,13 +17,13 @@ import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/rich_select.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/custom_models_page.dart';
 import 'package:holo/features/settings/screens/models_page.dart';
 
-import 'screens/harness.dart' show installChannelMocks, loadAppFonts;
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
 
 const _deepseek = CustomModel(
   id: 'us.deepseek.r1-v1:0',
@@ -39,23 +35,20 @@ const _deepseek = CustomModel(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
   late ProviderContainer container;
 
   Future<void> setUpWith(Map<String, Object> prefs) async {
-    SharedPreferences.setMockInitialValues({
+    mockStorage(prefs: {
       PrefKeys.dataUseConsent: true,
       PrefKeys.customModels: [jsonEncode(_deepseek.toJson())],
       ...prefs,
-    });
-    FlutterSecureStorage.setMockInitialValues({'bedrock_api_key': 'ABSK-test'});
-    KeyHealth.resetForTest();
+    }, keys: {'bedrock_api_key': 'ABSK-test'});
     installChannelMocks();
     await CustomModelStore.load();
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    db = memoryDb();
+    container = dbContainer(db);
   }
 
   Future<void> pump(WidgetTester tester, Widget page) async {

@@ -11,34 +11,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/prompt_editor.dart';
 import 'package:holo/features/tutorial/demos/demo_kit.dart';
 import 'package:holo/features/tutorial/demos/prompt_demo.dart';
-
-Widget _app(
-  Widget child, {
-  HoloThemeId theme = HoloThemeId.light,
-  double textScale = 1,
-  TextDirection dir = TextDirection.ltr,
-  bool reduceMotion = false,
-}) =>
-    ProviderScope(
-      child: MaterialApp(
-        theme: AppTheme.fromMode(theme),
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),
-            child: Directionality(
-              textDirection: dir,
-              child: Scaffold(body: Align(alignment: Alignment.topCenter, child: SizedBox(width: 344, child: child))),
-            ),
-          ),
-        ),
-      ),
-    );
-
-void _phone(WidgetTester tester, double width) {
-  tester.view.devicePixelRatio = 2;
-  tester.view.physicalSize = Size(width * 2, 800 * 2);
-  addTearDown(tester.view.reset);
-}
+import 'support/app_harness.dart';
 
 DemoLoopState _loop(WidgetTester tester) => tester.state<DemoLoopState>(find.byType(DemoLoop));
 
@@ -57,8 +30,8 @@ const _transcriptLine = "Hannah: Morning! Let's start with the beta numbers.";
 
 void main() {
   testWidgets('the loop: hold shows the preview, letting go closes it, a tap inserts, then {transcript}', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const PromptDemo()));
+    phoneWidth(tester, 384);
+    await tester.pumpWidget(helpDemoApp(const PromptDemo()));
     await tester.pump();
     expect(_loop(tester).running, isTrue);
     expect(_prompt(tester), PromptDemo.typed);
@@ -95,8 +68,8 @@ void main() {
   });
 
   testWidgets('reduced motion: the still key frame, {speakers} held with its preview and the touch mark', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const PromptDemo(), reduceMotion: true));
+    phoneWidth(tester, 384);
+    await tester.pumpWidget(helpDemoApp(const PromptDemo(), reduceMotion: true));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final loop = _loop(tester);

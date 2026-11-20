@@ -7,14 +7,14 @@ import 'package:holo/core/widgets/glass_switch.dart';
 import 'package:holo/core/widgets/number_slider.dart';
 import 'package:holo/core/widgets/segmented_control.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 void main() {
   group('GlassSwitch', () {
     testWidgets('semantics: toggled + label, tap toggles', (tester) async {
       final handle = tester.ensureSemantics();
       var value = false;
-      await tester.pumpWidget(c3App(StatefulBuilder(
+      await tester.pumpWidget(testApp(StatefulBuilder(
         builder: (context, setState) => GlassSwitch(
           value: value,
           semanticLabel: 'Auto summary',
@@ -41,7 +41,7 @@ void main() {
 
     testWidgets('a drag past the middle turns it on; a short drag springs back', (tester) async {
       var value = false;
-      await tester.pumpWidget(c3App(Center(
+      await tester.pumpWidget(testApp(Center(
         child: StatefulBuilder(
           builder: (context, setState) => GlassSwitch(value: value, onChanged: (v) => setState(() => value = v)),
         ),
@@ -58,7 +58,7 @@ void main() {
 
     testWidgets('disabled: no tap action, dimmed', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(c3App(const GlassSwitch(value: true, onChanged: null, semanticLabel: 'Off limits')));
+      await tester.pumpWidget(testApp(const GlassSwitch(value: true, onChanged: null, semanticLabel: 'Off limits')));
       final data = tester.getSemantics(find.bySemanticsLabel('Off limits')).getSemanticsData();
       expect(data.hasAction(SemanticsAction.tap), isFalse);
       expect(data.flagsCollection.isEnabled, Tristate.isFalse);
@@ -79,7 +79,7 @@ void main() {
     testWidgets('semantics: slider with value, increased/decreased values', (tester) async {
       final handle = tester.ensureSemantics();
       var value = 4;
-      await tester.pumpWidget(c3App(StatefulBuilder(
+      await tester.pumpWidget(testApp(StatefulBuilder(
         builder: (context, setState) => slider(value: value, onChanged: (v) => setState(() => value = v)),
       )));
       final node = find.bySemanticsLabel('Parallel chunks');
@@ -101,11 +101,11 @@ void main() {
 
     testWidgets('range ends: no increase at max, no decrease at min', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(c3App(slider(value: 15, onChanged: (_) {})));
+      await tester.pumpWidget(testApp(slider(value: 15, onChanged: (_) {})));
       var data = tester.getSemantics(find.bySemanticsLabel('Parallel chunks')).getSemanticsData();
       expect(data.hasAction(SemanticsAction.increase), isFalse);
       expect(data.increasedValue, '');
-      await tester.pumpWidget(c3App(slider(value: 1, onChanged: (_) {})));
+      await tester.pumpWidget(testApp(slider(value: 1, onChanged: (_) {})));
       data = tester.getSemantics(find.bySemanticsLabel('Parallel chunks')).getSemanticsData();
       expect(data.hasAction(SemanticsAction.decrease), isFalse);
       handle.dispose();
@@ -113,7 +113,7 @@ void main() {
 
     testWidgets('value mapping: tap jumps to the step under the finger', (tester) async {
       final changes = <int>[];
-      await tester.pumpWidget(c3App(slider(value: 1, onChanged: changes.add)));
+      await tester.pumpWidget(testApp(slider(value: 1, onChanged: changes.add)));
       final track = find.descendant(of: find.byType(NumberSlider), matching: find.byType(GestureDetector)).first;
       final r = tester.getRect(track);
       // Thumb centre runs from left + 14 (min) to right − 14 (max).
@@ -130,7 +130,7 @@ void main() {
     testWidgets('drag commits once, on release', (tester) async {
       final changes = <int>[];
       final live = <int>[];
-      await tester.pumpWidget(c3App(NumberSlider(
+      await tester.pumpWidget(testApp(NumberSlider(
         value: 1,
         min: 1,
         max: 15,
@@ -152,7 +152,7 @@ void main() {
     testWidgets('radio semantics and selection', (tester) async {
       final handle = tester.ensureSemantics();
       var v = 'week';
-      await tester.pumpWidget(c3App(StatefulBuilder(
+      await tester.pumpWidget(testApp(StatefulBuilder(
         builder: (context, setState) => SegmentedControl<String>(
           segments: const [
             Segment(value: 'week', label: 'Week'),

@@ -3,18 +3,12 @@
 // default) keeps the same-language rule and the script hint. Chat and Ask
 // across recordings are untouched; tags are untouched.
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
-import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -23,7 +17,6 @@ import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/models_page.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
@@ -31,16 +24,16 @@ import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'screens/harness.dart' show installChannelMocks;
-import 't1_fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _zh = 'Megan：我们决定把发布推迟到五月十二日，因为质量保证需要一整周。Jake：预算是三万美元。';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  final http = FakeHttp();
-  setUpAll(() => HttpOverrides.global = http);
+  final http = useFakeHttp();
 
   group('prompts', () {
     test('the stored value maps to a prompt language; anything else is "Same as the recording"', () {
@@ -115,9 +108,7 @@ void main() {
 
   group('the setting', () {
     setUp(() {
-      SharedPreferences.setMockInitialValues({'data_use_consent': true});
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
-      KeyHealth.resetForTest();
+      mockStorage(prefs: {'data_use_consent': true}, keys: {'openai_api_key': 'sk-t1'});
       http.requests.clear();
     });
 
@@ -144,18 +135,14 @@ void main() {
 
     test('a summary run sends the picked language', () async {
       SharedPreferences.setMockInitialValues({'data_use_consent': true, PrefKeys.summaryLanguage: 'English'});
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final c = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      final db = memoryDb();
+      final c = dbContainer(db);
       addTearDown(() async {
         c.dispose();
         await db.close();
       });
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Launch', audioFilePath: '/r.m4a'));
-      await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: _zh));
-      await db.insertSegments([
-        TranscriptSegmentsCompanion.insert(
-            transcriptId: 't1', speakerId: 'A', speakerLabel: 'Megan', startMs: 0, endMs: 4000, segmentText: _zh, orderIndex: 0),
-      ]);
+      await seedRecording(db, 'r1', title: 'Launch', audioPath: '/r.m4a');
+      await seedTranscript(db, 'r1', id: 't1', fullText: _zh, lines: [('A', 'Megan', 0, 4000, _zh)]);
       http.handler = (_) => FakeReply(200,
           body: jsonEncode({
             'choices': [
@@ -173,12 +160,10 @@ void main() {
   });
 
   testWidgets('Models & defaults: "Summary language" under the summary model; the tray picks and saves', (tester) async {
-    SharedPreferences.setMockInitialValues({PrefKeys.dataUseConsent: true});
-    FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
-    KeyHealth.resetForTest();
+    mockStorage(prefs: {PrefKeys.dataUseConsent: true}, keys: {'openai_api_key': 'sk-t1'});
     installChannelMocks();
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    final c = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    final db = memoryDb();
+    final c = dbContainer(db);
     await tester.runAsync(() => c.read(settingsProvider.future));
     await tester.pumpWidget(UncontrolledProviderScope(
       container: c,
@@ -222,12 +207,10 @@ void main() {
   // saved it (or a backup / settings file that carries it) shows and uses
   // "Same as the recording": no crash, no blank field.
   testWidgets('a stored "Chinese (Traditional)" shows "Same as the recording"', (tester) async {
-    SharedPreferences.setMockInitialValues({PrefKeys.dataUseConsent: true, PrefKeys.summaryLanguage: 'Chinese (Traditional)'});
-    FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
-    KeyHealth.resetForTest();
+    mockStorage(prefs: {PrefKeys.dataUseConsent: true, PrefKeys.summaryLanguage: 'Chinese (Traditional)'}, keys: {'openai_api_key': 'sk-t1'});
     installChannelMocks();
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    final c = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    final db = memoryDb();
+    final c = dbContainer(db);
     await tester.runAsync(() => c.read(settingsProvider.future));
     expect(summaryLanguageForPrompt(c.read(settingsProvider).requireValue.summaryLanguage), isNull);
     await tester.pumpWidget(UncontrolledProviderScope(

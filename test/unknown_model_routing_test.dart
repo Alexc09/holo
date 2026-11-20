@@ -5,10 +5,7 @@
 // failed Suggest tags showed the raw "OpenAIException(400): …" for an
 // OpenRouter model. An id holo doesn't know is never sent anywhere.
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,7 +25,6 @@ import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/widgets/report_ai_tray.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/providers/retag_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
@@ -36,8 +32,10 @@ import 'package:holo/features/transcription/providers/transcription_provider.dar
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/widgets/summarize_tray.dart';
 
-import 'screens/harness.dart' show installChannelMocks, loadAppFonts;
-import 't1_fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
+import 'support/fake_http.dart';
+import 'support/seed.dart';
 
 const _rid = 'r1';
 const _tid = 't1';
@@ -62,12 +60,7 @@ const _qa = CustomModel(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
-  });
-  tearDownAll(() => HttpOverrides.global = null);
+  final http = useFakeHttp();
 
   late AppDatabase db;
   late ProviderContainer container;
@@ -89,16 +82,11 @@ void main() {
     KeyHealth.resetForTest();
     installChannelMocks();
     await CustomModelStore.load();
-    http.requests.clear();
-    http.handler = (_) => FakeReply.json(500, {'error': 'unexpected request'});
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-    await db.insertRecording(RecordingsCompanion.insert(id: _rid, title: 'Budget sync', audioFilePath: '/r.m4a'));
-    await db.insertTranscript(TranscriptsCompanion.insert(id: _tid, recordingId: _rid, fullText: 'We need a budget.'));
-    await db.insertSegments([
-      TranscriptSegmentsCompanion.insert(
-          transcriptId: _tid, speakerId: 'A', speakerLabel: 'Ann', startMs: 0, endMs: 4000, segmentText: 'We need a budget.', orderIndex: 0),
-    ]);
+    http.reset();
+    db = memoryDb();
+    container = dbContainer(db);
+    await seedRecording(db, _rid, title: 'Budget sync', audioPath: '/r.m4a');
+    await seedTranscript(db, _rid, id: _tid, lines: [('A', 'Ann', 0, 4000, 'We need a budget.')]);
   }
 
   tearDown(() async {

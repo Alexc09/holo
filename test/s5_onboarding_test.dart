@@ -28,7 +28,7 @@ import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
 import 'package:holo/features/onboarding/screens/onboarding_screen.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 final _theme = AppTheme.fromMode(HoloThemeId.pastel);
 

@@ -17,7 +17,7 @@ import 'package:holo/features/transcription/services/background_transcription_ma
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/widgets/summary_tab.dart';
 
-import 'screens/harness.dart';
+import 'support/app_harness.dart';
 
 void main() {
   group('transcription', () {

@@ -10,26 +10,23 @@
 // the thread, and still works there. "New chat" is `.btn-text` size: 14/20.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/chat/screens/chat_screen.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 
 import 'screens/fixtures.dart';
 import 'screens/harness.dart';
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 Future<void> _run(WidgetTester tester, Future<void> Function() body) async {
   await loadAppFonts();
@@ -222,30 +219,19 @@ void main() {
   });
 
   group('the chat itself', () {
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late AppDatabase db;
     late ProviderContainer container;
     const rid = 'r1';
 
-    setUpAll(() {
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      HttpOverrides.global = http;
-    });
-    tearDownAll(() => HttpOverrides.global = null);
 
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-s3'});
-      KeyHealth.resetForTest();
+      mockStorage(keys: {'openai_api_key': 'sk-s3'});
       http.requests.clear();
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-      await db.insertRecording(RecordingsCompanion.insert(id: rid, title: 'Budget sync', audioFilePath: '/r.m4a'));
-      await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: rid, fullText: 'We need a budget.'));
-      await db.insertSegments([
-        TranscriptSegmentsCompanion.insert(
-            transcriptId: 't1', speakerId: 'A', speakerLabel: 'Ann', startMs: 0, endMs: 4000, segmentText: 'We need a budget.', orderIndex: 0),
-      ]);
+      db = memoryDb();
+      container = dbContainer(db);
+      await seedRecording(db, rid, title: 'Budget sync', audioPath: '/r.m4a');
+      await seedTranscript(db, rid, id: 't1', lines: [('A', 'Ann', 0, 4000, 'We need a budget.')]);
     });
 
     tearDown(() async {

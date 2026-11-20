@@ -17,12 +17,8 @@
 import 'dart:async';
 import 'dart:ui' show Size;
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -31,7 +27,6 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable, HoloRoundButton;
 import 'package:holo/core/widgets/glass_toasts.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/recording/services/stop_recording.dart';
@@ -44,6 +39,9 @@ import 'package:holo/features/voices/widgets/who_is_in.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
 
 import 'screens/harness.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 class _SavingRecorder extends HeadlessRecordingController {
   _SavingRecorder(this.db) : super(AudioRecorderService(), db, WidgetDataService(db));
@@ -54,13 +52,9 @@ class _SavingRecorder extends HeadlessRecordingController {
   @override
   Future<String?> stopRecording({bool transcribing = false}) async {
     if (!state.isActive) return null;
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: 'rec-1',
-      title: state.title,
-      audioFilePath: '/missing/rec-1.m4a',
-      durationMs: const Value(55000),
-      createdAt: Value(DateTime.now().subtract(const Duration(seconds: 55))),
-    ));
+    await seedRecording(db, 'rec-1',
+        title: state.title, audioPath: '/missing/rec-1.m4a', durationMs: 55000,
+        createdAt: DateTime.now().subtract(const Duration(seconds: 55)));
     state = HeadlessRecordingState(
       lastEnd: RecordingEnd(RecordingEndKind.saved, id: 'rec-1', folder: state.folder, transcribing: transcribing),
     );
@@ -177,22 +171,19 @@ void main() {
 
   group('stopRecordingAndTranscribe', () {
     TestWidgetsFlutterBinding.ensureInitialized();
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
     late AppDatabase db;
     late ProviderContainer container;
     late _SavingRecorder recorder;
 
     Future<void> setUpWith({bool auto = true, bool askPref = true, int people = 1}) async {
-      SharedPreferences.setMockInitialValues({
+      mockStorage(prefs: {
         PrefKeys.dataUseConsent: true,
         PrefKeys.autoTranscribe: auto,
         PrefKeys.askWhoWasSpeaking: askPref,
         'auto_tag': false,
-      });
-      FlutterSecureStorage.setMockInitialValues({}); // no keys: a queued job can't send anything
-      KeyHealth.resetForTest();
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      }); // no keys: a queued job can't send anything
+      db = memoryDb();
       final repo = VoiceProfileRepository(db);
       for (final name in ['Sarah', 'Mike'].take(people)) {
         await repo.createPerson(name);
@@ -204,8 +195,7 @@ void main() {
           title: 'Recording Nov 20, 9:12 AM',
           folder: 'Work',
         ));
-      container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      container = dbContainer(db, [
         headlessRecordingProvider.overrideWith((ref) => recorder),
       ]);
     }

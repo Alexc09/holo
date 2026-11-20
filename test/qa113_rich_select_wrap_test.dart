@@ -10,8 +10,7 @@ import 'package:holo/core/utils/summary_language.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/screens/models_page.dart' show summaryLanguageItems;
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 List<RichSelectItem<AIModel>> _speech() => modelSelectItems(
   AppConstants.transcriptionModels,
@@ -28,7 +27,7 @@ Future<void> _pump(WidgetTester tester, double scale) async {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final items = _speech();
   await tester.pumpWidget(
-    c3App(RichSelect<AIModel>(items: items, value: items.first.value, onChanged: (_) {}, title: 'Transcription model')),
+    testApp(RichSelect<AIModel>(items: items, value: items.first.value, onChanged: (_) {}, title: 'Transcription model')),
   );
   await tester.pump();
 }
@@ -73,7 +72,7 @@ void main() {
     tester.view.physicalSize = const Size(384, 900);
     addTearDown(tester.view.reset);
     final items = modelSelectItems(AppConstants.availableModels);
-    await tester.pumpWidget(c3App(RichSelect<AIModel>(items: items, value: items.first.value, onChanged: (_) {}, title: 'Summary model')));
+    await tester.pumpWidget(testApp(RichSelect<AIModel>(items: items, value: items.first.value, onChanged: (_) {}, title: 'Summary model')));
     await tester.tap(find.byType(RichSelect<AIModel>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -110,7 +109,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final semantics = tester.ensureSemantics();
-        await tester.pumpWidget(c3App(
+        await tester.pumpWidget(testApp(
           RichSelect<String>(items: summaryLanguageItems(), value: 'Chinese (Simplified)', onChanged: (_) {}, title: 'Summary language', semanticLabel: 'Summary language'),
         ));
         await tester.pump();

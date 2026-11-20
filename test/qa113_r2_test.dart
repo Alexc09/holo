@@ -3,10 +3,7 @@
 // past one Home row line (CJK characters are twice as wide), a silent
 // recording counted as askable, citations left "3万美元 。", and a deleted
 // source marker read "Source 1: 0:00, .".
-import 'dart:io';
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -24,9 +21,10 @@ import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 import 'screens/harness.dart';
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/seed.dart';
 
 const _zh = 'Megan：我们决定把发布推迟到五月十二日，因为质量保证需要一整周。Jake：预算是三万美元，第一季度用完。';
 
@@ -98,8 +96,7 @@ void main() {
     });
 
     group('the gist prompts get the same hint', () {
-      final http = FakeHttp();
-      setUpAll(() => HttpOverrides.global = http);
+      final http = useFakeHttp();
 
       test('the tag call (Chinese: hint; English: none) and Prepare older', () async {
         http.handler = (_) => FakeReply.json(200, {
@@ -190,7 +187,6 @@ void main() {
   });
 
   group('silent recordings are not askable', () {
-    setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
     Recording rec(String id, {required DateTime at}) => Recording(
           id: id,
@@ -213,11 +209,11 @@ void main() {
     });
 
     test('the Ask scope, its count and the index leave it out', () async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       addTearDown(db.close);
       for (final (id, text) in [('talk', 'The budget is tight.'), ('silent', '   ')]) {
-        await db.insertRecording(RecordingsCompanion.insert(id: id, title: id, audioFilePath: '/$id.m4a', isTranscribed: const Value(true)));
-        await db.insertTranscript(TranscriptsCompanion.insert(id: 't$id', recordingId: id, fullText: text));
+        await seedRecording(db, id, title: id, audioPath: '/$id.m4a', transcribed: true);
+        await seedTranscript(db, id, id: 't$id', fullText: text);
       }
       final scoped = await resolveLibraryScope(db, const LibraryScope.all());
       expect(scoped.map((s) => s.recording.id), ['talk']);
@@ -236,7 +232,7 @@ void main() {
 
   testWidgets('a deleted source marker says so to screen readers and does nothing', (tester) async {
     var taps = 0;
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       CitationMarker(source: const CitedLine.deleted(number: 1, recordingId: 'gone'), onTap: () => taps++),
     ));
     expect(find.bySemanticsLabel('Source 1: recording deleted'), findsOneWidget);

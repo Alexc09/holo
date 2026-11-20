@@ -15,7 +15,7 @@ import 'package:holo/features/onboarding/widgets/onboarding_ai_page.dart';
 import 'package:holo/features/onboarding/widgets/onboarding_kit.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 class _FakeSettings extends SettingsNotifier {
   @override

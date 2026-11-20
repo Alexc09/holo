@@ -4,8 +4,7 @@
 // it is a Home row's line: "Writing the summary…" first, then the gist,
 // then the summary's first line, then the old no-summary texts.
 // Names: common American first names only (user rule).
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,8 @@ import 'package:holo/features/home/widgets/recording_list_tile.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 'screens/harness.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _gist = 'Daniel and Sarah move the beta launch to March.';
 final _long = List.filled(12, 'Mike walks Emily through the budget, the hiring plan and the launch dates.').join(' ');
@@ -80,7 +81,6 @@ void main() {
   });
 
   group('Home row line', () {
-    setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
     Recording rec() => Recording(
           id: 'r',
@@ -95,10 +95,10 @@ void main() {
         );
 
     Future<Transcript> transcript(WidgetTester tester, {String? gist, String? summary, SummaryStatus? status}) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       late Transcript t;
       await tester.runAsync(() async {
-        await db.insertRecording(RecordingsCompanion.insert(id: 'r', title: 'Weekly sync', audioFilePath: '/r.m4a'));
+        await seedRecording(db, 'r', title: 'Weekly sync');
         await db.insertTranscript(TranscriptsCompanion.insert(
           id: 't',
           recordingId: 'r',

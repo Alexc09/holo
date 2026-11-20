@@ -1,14 +1,13 @@
 // T1: usageDashboardProvider (N29) — period totals, provider / operation
 // splits, recent activity incl. deleted recordings, and the week recap card.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'support/app_harness.dart';
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   late AppDatabase db;
   late ProviderContainer c;
@@ -17,8 +16,8 @@ void main() {
   DateTime daysAgo(int d, {int hour = 12}) => DateTime(today.year, today.month, today.day - d, hour);
 
   setUp(() {
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    c = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    db = memoryDb();
+    c = dbContainer(db);
   });
   tearDown(() async {
     c.dispose();
@@ -118,8 +117,7 @@ void main() {
   // (US clocks spring forward on 2027-03-14 and fall back on 2026-11-01).
   group('week recap across a DST change (clockProvider)', () {
     Future<WeekRecap> recapAt(DateTime now) async {
-      final c2 = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      final c2 = dbContainer(db, [
         clockProvider.overrideWithValue(() => now),
       ]);
       addTearDown(c2.dispose);
@@ -152,8 +150,7 @@ void main() {
 
     test('weekStatsProvider uses the injected clock too', () async {
       await rec('in', DateTime(2027, 3, 12, 12));
-      final c2 = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      final c2 = dbContainer(db, [
         clockProvider.overrideWithValue(() => DateTime(2027, 3, 18, 12)),
       ]);
       addTearDown(c2.dispose);

@@ -4,8 +4,6 @@
 
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +19,8 @@ import 'package:holo/features/voices/widgets/add_clip_flow.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart' as seed;
 
 class _Recorder extends HeadlessRecordingController {
   _Recorder(AppDatabase db) : super(AudioRecorderService(), db, WidgetDataService(db));
@@ -29,7 +28,6 @@ class _Recorder extends HeadlessRecordingController {
 }
 
 void main() {
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late Directory tmp;
   late AppDatabase db;
   late VoiceProfileRepository repo;
@@ -38,7 +36,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     tmp = Directory.systemTemp.createTempSync('voice_flow_test');
-    db = AppDatabase.forTesting(NativeDatabase.memory());
+    db = memoryDb();
     repo = VoiceProfileRepository(db, store: VoiceClipStore(root: () async => Directory(p.join(tmp.path, 'voices'))));
     recorder = _Recorder(db);
   });
@@ -49,12 +47,8 @@ void main() {
   });
 
   Future<void> seedRecording() async {
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: 'r1',
-      title: 'Weekly product sync',
-      audioFilePath: p.join(tmp.path, 'missing.m4a'),
-    ));
-    await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: 'x'));
+    await seed.seedRecording(db, 'r1', title: 'Weekly product sync', audioPath: p.join(tmp.path, 'missing.m4a'));
+    await seed.seedTranscript(db, 'r1', id: 't1', fullText: 'x');
     var i = 0;
     for (final (spk, start, end, text) in [
       ('A', 0, 4000, 'Morning, everyone.'),
@@ -75,7 +69,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, AddClipStart start) async {
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       overrides: [
         databaseProvider.overrideWithValue(db),
         voiceRepositoryProvider.overrideWithValue(repo),

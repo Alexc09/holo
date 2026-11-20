@@ -11,7 +11,7 @@ import 'package:holo/features/transcription/services/placeholder_examples.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 class _FakeChat extends ChatService {
   String? prompt;
@@ -117,7 +117,7 @@ void main() {
     TextField field(WidgetTester t) => t.widget<TextField>(find.byType(TextField));
 
     Future<void> pumpEditor(WidgetTester tester, {List<String> placeholders = PromptPlaceholders.summary}) async {
-      await tester.pumpWidget(c3App(PromptEditor(value: 'Summarise.', onSaved: (_) {}, placeholders: placeholders)));
+      await tester.pumpWidget(testApp(PromptEditor(value: 'Summarise.', onSaved: (_) {}, placeholders: placeholders)));
       await tester.pump();
     }
 
@@ -170,7 +170,7 @@ void main() {
         tester.view.physicalSize = const Size(320 * 3, 640 * 3);
         tester.view.devicePixelRatio = 3;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(c3App(Builder(
+        await tester.pumpWidget(testApp(Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
             child: Align(alignment: at, child: PromptEditor(value: 'Summarise.', onSaved: (_) {})),

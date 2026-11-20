@@ -5,10 +5,8 @@
 // opens Settings › API keys. Wording is unchanged (D18).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/device_storage.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -17,6 +15,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/home/widgets/home_banners.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'support/platform_mocks.dart';
 
 class _FakeSettings extends SettingsNotifier {
   _FakeSettings(this.initial);
@@ -67,9 +66,7 @@ bool _bannerShown() => find.text(_title).evaluate().isNotEmpty;
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    KeyHealth.resetForTest();
+    mockStorage();
   });
   tearDown(KeyHealth.resetForTest);
 

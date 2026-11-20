@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +21,9 @@ import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/fakes.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
@@ -62,9 +64,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'data_use_consent': true});
-    FlutterSecureStorage.setMockInitialValues({});
-    KeyHealth.resetForTest();
+    mockStorage(prefs: {'data_use_consent': true});
   });
 
   group('KeyHealth', () {
@@ -321,10 +321,9 @@ void main() {
     late ProviderContainer container;
 
     setUp(() {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
-        connectivitySourceProvider.overrideWithValue(_FakeConnectivity()),
+      db = memoryDb();
+      container = dbContainer(db, [
+        connectivitySourceProvider.overrideWithValue(FakeConnectivity()),
       ]);
     });
 
@@ -382,16 +381,15 @@ void main() {
 
   group('Queue and offline', () {
     late AppDatabase db;
-    late _FakeConnectivity net;
+    late FakeConnectivity net;
     late _HangingSettings settings;
     late ProviderContainer container;
 
     setUp(() {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      net = _FakeConnectivity();
+      db = memoryDb();
+      net = FakeConnectivity();
       settings = _HangingSettings();
-      container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      container = dbContainer(db, [
         connectivitySourceProvider.overrideWithValue(net),
         // Jobs sit in "running" until settings load, so slots stay taken.
         settingsProvider.overrideWith(() => settings),
@@ -542,11 +540,10 @@ void main() {
     });
 
     test('no partial for a job that is only waiting', () async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final settings = _HangingSettings();
-      final container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
-        connectivitySourceProvider.overrideWithValue(_FakeConnectivity()),
+      final container = dbContainer(db, [
+        connectivitySourceProvider.overrideWithValue(FakeConnectivity()),
         settingsProvider.overrideWith(() => settings),
       ]);
       await db.insertRecording(const RecordingsCompanion(
@@ -568,10 +565,9 @@ void main() {
   group('Auto-tag after transcription', () {
     test('re-transcription replaces stale AI tags and keeps manual ones', () async {
       FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-1234'});
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
-        connectivitySourceProvider.overrideWithValue(_FakeConnectivity()),
+      final db = memoryDb();
+      final container = dbContainer(db, [
+        connectivitySourceProvider.overrideWithValue(FakeConnectivity()),
         settingsProvider.overrideWith(() => _FixedSettings(const SettingsState(
               autoTag: true,
               defaultTagModel: 'gpt-6-luna',
@@ -607,24 +603,6 @@ void main() {
       await db.close();
     });
   });
-}
-
-class _FakeConnectivity implements ConnectivitySource {
-  bool online = true;
-  final _changes = StreamController<bool>.broadcast();
-
-  void set(bool value) {
-    online = value;
-    _changes.add(value);
-  }
-
-  Future<void> close() => _changes.close();
-
-  @override
-  Future<bool> isOnline() async => online;
-
-  @override
-  Stream<bool> get onlineChanges => _changes.stream;
 }
 
 class _FixedSettings extends SettingsNotifier {

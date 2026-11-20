@@ -11,7 +11,7 @@ import 'package:holo/core/widgets/creature.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 const _custom = AIModel(id: 'arn:aws:bedrock:custom-claude-3-5-sonnet', displayName: 'Claude 3.5 Sonnet (mine)', provider: 'bedrock');
 const _blobby = AIModel(id: 'my-llama-70b', displayName: 'Llama 70B', provider: 'bedrock');
@@ -54,7 +54,7 @@ void main() {
   group('ModelSelect', () {
     testWidgets('reads allModelsProvider; a deleted custom model shows blank', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         const ModelSelect(value: _custom, onChanged: null, semanticLabel: 'Summary model'),
         overrides: [allModelsProvider.overrideWithValue(AppConstants.availableModels)],
       ));
@@ -68,7 +68,7 @@ void main() {
       final handle = tester.ensureSemantics();
       AIModel? picked;
       var value = AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6-luna');
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         StatefulBuilder(
           builder: (context, setState) => ModelSelect(
             value: value,
@@ -109,7 +109,7 @@ void main() {
 
     testWidgets('tapping outside closes without a change', (tester) async {
       AIModel? picked;
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         ModelSelect(value: AppConstants.availableModels.first, onChanged: (m) => picked = m),
         overrides: [allModelsProvider.overrideWithValue(AppConstants.availableModels)],
         reduceMotion: true,
@@ -144,7 +144,7 @@ void main() {
 
     testWidgets('still / idle / hop render; static art by theme brightness', (tester) async {
       for (final motion in CreatureMotion.values) {
-        await tester.pumpWidget(c3App(Row(children: [
+        await tester.pumpWidget(testApp(Row(children: [
           for (final k in ModelCreature.values) Creature(kind: k, size: 36, motion: motion),
         ])));
         await tester.pump(const Duration(milliseconds: 600));
@@ -160,7 +160,7 @@ void main() {
     testWidgets('custom / unknown models: a neutral chip badge, same size, never idles', (tester) async {
       expect(Directory('assets/creatures/blob').existsSync(), isFalse, reason: 'blob art deleted');
       for (final theme in [HoloThemeId.pastel, HoloThemeId.midnight]) {
-        await tester.pumpWidget(c3App(theme: theme, Row(children: [
+        await tester.pumpWidget(testApp(theme: theme, Row(children: [
           Creature(kind: ModelCreature.blob, size: 36, motion: CreatureMotion.idle),
           Creature.model(_blobby, size: 18),
         ])));
@@ -182,7 +182,7 @@ void main() {
 
     testWidgets('decorative unless labelled', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(c3App(const Column(children: [
+      await tester.pumpWidget(testApp(const Column(children: [
         Creature(kind: ModelCreature.owl),
         Creature(kind: ModelCreature.wolf, semanticLabel: 'Wolf — powerful model'),
       ])));

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/widgets/prompt_editor.dart';
 import 'package:holo/core/widgets/quiet_tabs.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 void main() {
   group('PromptPlaceholders', () {
@@ -45,7 +45,7 @@ void main() {
   group('PromptEditor', () {
     testWidgets('shows {x}, saves {{x}} 600 ms after typing, chips insert at the caret', (tester) async {
       final saved = <String>[];
-      await tester.pumpWidget(c3App(PromptEditor(
+      await tester.pumpWidget(testApp(PromptEditor(
         value: 'Summarise.\n{{transcript}}',
         onSaved: saved.add,
         title: 'Summary prompt',
@@ -67,7 +67,7 @@ void main() {
 
     testWidgets('tag prompt: {allowed_tags} chip (no {tags} chip); a v1 {{tags}} still round-trips', (tester) async {
       final saved = <String>[];
-      await tester.pumpWidget(c3App(PromptEditor(
+      await tester.pumpWidget(testApp(PromptEditor(
         value: 'Pick from [{{tags}}].',
         onSaved: saved.add,
         placeholders: PromptPlaceholders.tagging,
@@ -84,9 +84,9 @@ void main() {
     });
 
     testWidgets('showTitle draws the .field label above the box; off by default', (tester) async {
-      await tester.pumpWidget(c3App(PromptEditor(value: 'x', onSaved: (_) {}, title: 'Instructions')));
+      await tester.pumpWidget(testApp(PromptEditor(value: 'x', onSaved: (_) {}, title: 'Instructions')));
       expect(find.text('Instructions'), findsNothing);
-      await tester.pumpWidget(c3App(PromptEditor(value: 'x', onSaved: (_) {}, title: 'Instructions', showTitle: true)));
+      await tester.pumpWidget(testApp(PromptEditor(value: 'x', onSaved: (_) {}, title: 'Instructions', showTitle: true)));
       final label = tester.widget<Text>(find.text('Instructions'));
       expect(label.style!.fontSize, 14);
       expect(label.style!.fontWeight, FontWeight.w500);
@@ -98,10 +98,10 @@ void main() {
 
     testWidgets('a pending save is flushed on dispose', (tester) async {
       final saved = <String>[];
-      await tester.pumpWidget(c3App(PromptEditor(value: '', onSaved: saved.add)));
+      await tester.pumpWidget(testApp(PromptEditor(value: '', onSaved: saved.add)));
       await tester.enterText(find.byType(TextField), 'Keep this {transcript}');
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.pumpWidget(c3App(const SizedBox()));
+      await tester.pumpWidget(testApp(const SizedBox()));
       expect(saved, ['Keep this {{transcript}}']);
     });
 
@@ -109,7 +109,7 @@ void main() {
       final saved = <String>[];
       String? before;
       var value = 'Mine {{transcript}}';
-      await tester.pumpWidget(c3App(StatefulBuilder(
+      await tester.pumpWidget(testApp(StatefulBuilder(
         builder: (context, setState) => Column(children: [
           PromptEditor(
             value: value,
@@ -140,7 +140,7 @@ void main() {
   group('QuietTabs + QuietTabView', () {
     testWidgets('tap switches tab, semantics selected + n of N, visited tabs keep state', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(c3App(const _Tabs()));
+      await tester.pumpWidget(testApp(const _Tabs()));
       SemanticsNode tab(String l) => tester.getSemantics(find.bySemanticsLabel(RegExp('^$l, tab')));
       expect(tab('Summary').label, 'Summary, tab 1 of 3');
       expect(tab('Summary').getSemanticsData().flagsCollection.isSelected.toBoolOrNull(), isTrue);
@@ -159,7 +159,7 @@ void main() {
     });
 
     testWidgets('swipe: past 30 % commits, a short drag springs back', (tester) async {
-      await tester.pumpWidget(c3App(const _Tabs()));
+      await tester.pumpWidget(testApp(const _Tabs()));
       final view = find.byType(QuietTabView);
       final c = tester.getCenter(view);
       await tester.dragFrom(c, const Offset(-40, 0));

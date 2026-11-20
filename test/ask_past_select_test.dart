@@ -7,8 +7,7 @@
 // opens a clean Ask page; typing keeps the Ask row with the question.
 import 'dart:ui' show Tristate;
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -27,17 +26,10 @@ import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 final _now = DateTime(2026, 11, 13, 10);
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
 
 /// Every library row as text, to compare before a delete and after Undo.
 Future<List<String>> _rows(AppDatabase db) async => [
@@ -49,7 +41,6 @@ Future<List<String>> _rows(AppDatabase db) async => [
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'data_use_consent': true, 'default_chat_model': 'gpt-6-luna'});
@@ -59,11 +50,10 @@ void main() {
   /// Three conversations: Budget? (Nov 13, 2 questions), Dentist? (Nov 12),
   /// Trip? (Nov 10).
   Future<AppDatabase> seed(WidgetTester tester) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     await tester.runAsync(() async {
-      await db.insertRecording(
-          RecordingsCompanion.insert(id: 'a', title: 'Weekly sync', audioFilePath: '/a.m4a', isTranscribed: const Value(true)));
-      await db.insertTranscript(TranscriptsCompanion.insert(id: 'ta', recordingId: 'a', fullText: 'The budget is tight.'));
+      await seedRecording(db, 'a', title: 'Weekly sync', transcribed: true);
+      await seedTranscript(db, 'a', id: 'ta', fullText: 'The budget is tight.');
       Future<void> msg(String id, String th, String role, String text, DateTime at, {double? cost, String? sources}) =>
           db.insertLibraryMessage(LibraryMessagesCompanion.insert(
               id: id,
@@ -117,7 +107,7 @@ void main() {
         builder: (context, child) => ToastHost(controller: toasts, child: child!),
       ),
     ));
-    await _settle(tester);
+    await settleAsync(tester);
   }
 
   Future<void> done(WidgetTester tester, AppDatabase db) async {
@@ -138,7 +128,7 @@ void main() {
 
   Future<void> tapAndSettle(WidgetTester tester, Finder f) async {
     await tester.tap(f);
-    await _settle(tester);
+    await settleAsync(tester);
   }
 
   group('Past questions: select several and delete', () {
@@ -149,7 +139,7 @@ void main() {
       expect(selected(tester, budget), isNull, reason: 'not selecting yet');
 
       await tester.longPress(budget);
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('1 selected', findRichText: true), findsOneWidget);
       expect(label('Stop selecting'), findsOneWidget);
       expect(selected(tester, budget), isTrue);
@@ -188,7 +178,7 @@ void main() {
       final db = await seed(tester);
       await pump(tester, db);
       await tester.longPress(dentist);
-      await _settle(tester);
+      await settleAsync(tester);
       await tapAndSettle(tester, label('Delete 1 question'));
       expect(find.text('Deleted 1 question'), findsOneWidget);
       expect(dentist, findsNothing);
@@ -200,15 +190,15 @@ void main() {
 
       // System Back leaves selecting, not the screen.
       await tester.longPress(trip);
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('1 selected', findRichText: true), findsOneWidget);
       await tester.binding.handlePopRoute();
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Past questions'), findsOneWidget);
       expect(selected(tester, trip), isNull);
       // ✕ too.
       await tester.longPress(trip);
-      await _settle(tester);
+      await settleAsync(tester);
       await tapAndSettle(tester, label('Stop selecting'));
       expect(find.text('Past questions'), findsOneWidget);
       expect(find.text('Tight.'), findsNothing);
@@ -251,10 +241,10 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(LibraryChatScreen)));
       final vm = container.read(libraryChatViewModelProvider.notifier);
       vm.followUp('budget');
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Tight.'), findsOneWidget, reason: 'the conversation is showing');
       final removed = (await tester.runAsync(() => vm.deleteThreads({'budget'})))!;
-      await _settle(tester);
+      await settleAsync(tester);
       final state = container.read(libraryChatViewModelProvider).value!;
       expect(state.activeThreadId, isNull);
       expect(state.threads.map((t) => t.id), isNot(contains('budget')));
@@ -266,7 +256,7 @@ void main() {
       expect(find.text('Ask across all recordings'), findsOneWidget);
       expect(find.text('Past questions (2)', findRichText: true), findsOneWidget);
       await tester.runAsync(() => vm.restoreAll(removed));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Past questions (3)', findRichText: true), findsOneWidget);
       await done(tester, db);
     });
@@ -279,7 +269,7 @@ void main() {
         final db = await seed(tester);
         await pump(tester, db, theme: theme, width: 320);
         await tester.longPress(budget);
-        await _settle(tester);
+        await settleAsync(tester);
         await tapAndSettle(tester, dentist);
         expect(tester.takeException(), isNull, reason: '$theme');
         for (final s in ['Stop selecting', 'Delete 2 questions']) {
@@ -319,7 +309,7 @@ void main() {
     Future<List<String>> body(WidgetTester tester, AppDatabase db, {String query = '', List<String>? recent}) async {
       SharedPreferences.setMockInitialValues({'recent_searches': ?recent});
       final calls = <String>[];
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         HomeSearchBody(
           query: query,
           recordings: [sync],
@@ -338,10 +328,10 @@ void main() {
     }
 
     Future<AppDatabase> withTranscript(WidgetTester tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() async {
-        await db.insertRecording(RecordingsCompanion.insert(id: 's', title: 'Weekly sync', audioFilePath: '/tmp/s.m4a'));
-        await db.insertTranscript(TranscriptsCompanion.insert(id: 'ts', recordingId: 's', fullText: 'Notes.'));
+        await seedRecording(db, 's', title: 'Weekly sync', audioPath: '/tmp/s.m4a');
+        await seedTranscript(db, 's', id: 'ts', fullText: 'Notes.');
       });
       return db;
     }
@@ -435,7 +425,7 @@ void main() {
                 controller: GlassToasts(), child: LibraryChatScreen(key: ValueKey(scope), scope: scope)),
           ),
         ));
-        await _settle(tester);
+        await settleAsync(tester);
       }
 
       await open(const LibraryScope.filters(tag: 'budget').encode());

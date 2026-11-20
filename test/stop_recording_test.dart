@@ -2,21 +2,19 @@
 // in-app Stop and the home-screen widget did). Every stop now goes through
 // stopRecordingAndTranscribe, which queues the job through the transcription
 // manager (consent and key checks stay there).
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/recording/services/stop_recording.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 /// The real controller's stop without the microphone or the foreground
 /// service: saves a row and leaves the same outcome.
@@ -29,13 +27,9 @@ class _SavingRecorder extends HeadlessRecordingController {
   @override
   Future<String?> stopRecording({bool transcribing = false}) async {
     if (!state.isActive) return null;
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: 'rec-1',
-      title: state.title,
-      audioFilePath: '/missing/rec-1.m4a',
-      durationMs: const Value(55000),
-      createdAt: Value(DateTime.now().subtract(const Duration(seconds: 55))),
-    ));
+    await seedRecording(db, 'rec-1',
+        title: state.title, audioPath: '/missing/rec-1.m4a', durationMs: 55000,
+        createdAt: DateTime.now().subtract(const Duration(seconds: 55)));
     state = HeadlessRecordingState(
       lastEnd: RecordingEnd(RecordingEndKind.saved, id: 'rec-1', folder: state.folder, transcribing: transcribing),
     );
@@ -45,21 +39,18 @@ class _SavingRecorder extends HeadlessRecordingController {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
   late ProviderContainer container;
   late _SavingRecorder recorder;
 
   Future<void> setUpWith({required bool auto, bool consent = true}) async {
-    SharedPreferences.setMockInitialValues({
+    mockStorage(prefs: {
       PrefKeys.dataUseConsent: consent,
       PrefKeys.autoTranscribe: auto,
       'auto_tag': false,
-    });
-    FlutterSecureStorage.setMockInitialValues({}); // no keys: a queued job can't send anything
-    KeyHealth.resetForTest();
-    db = AppDatabase.forTesting(NativeDatabase.memory());
+    }); // no keys: a queued job can't send anything
+    db = memoryDb();
     recorder = _SavingRecorder(db)
       ..seed(const HeadlessRecordingState(
         status: HeadlessRecordingStatus.recording,
@@ -67,8 +58,7 @@ void main() {
         title: 'Recording Nov 13, 12:39 AM',
         folder: 'Work',
       ));
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
+    container = dbContainer(db, [
       // As headlessRecordingProvider wires it in the app.
       headlessRecordingProvider.overrideWith(
         (ref) => recorder..onStopRequested = () async => stopRecordingAndTranscribe(ref.read),
@@ -120,8 +110,8 @@ void main() {
   group('wiring', () {
     test('the app\'s controller sends the notification Stop through the shared stop', () async {
       SharedPreferences.setMockInitialValues({});
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      db = memoryDb();
+      container = dbContainer(db);
       expect(container.read(headlessRecordingProvider.notifier).onStopRequested, isNotNull);
     });
   });

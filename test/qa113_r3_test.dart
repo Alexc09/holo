@@ -4,7 +4,6 @@
 //    and names the question's language when it shows.
 // 2. One language for every summary value and the gist; Latin-script
 //    languages are named from their common function words.
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/provider_keys.dart';
@@ -15,7 +14,7 @@ import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
 
 const _rule = 'Answer in the language of the user\'s question, even when the summary or transcripts are in another language.';
 const _zhSummary = '概述：会议决定把发布推迟到五月十二日。门票每张四十美元。';
@@ -23,8 +22,7 @@ const _english = 'How much are the tickets?';
 
 void main() {
   // One for the file: the HTTP client is made once, under the first override.
-  final http = FakeHttp();
-  setUpAll(() => HttpOverrides.global = http);
+  final http = useFakeHttp();
 
   group('1. chat answers in the question\'s language', () {
     test('the question\'s language, named when its words show it', () {

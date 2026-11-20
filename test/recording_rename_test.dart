@@ -28,6 +28,7 @@ import 'package:holo/features/home/services/audio_import_service.dart';
 import 'package:holo/features/home/services/recording_rename.dart';
 import 'package:holo/features/home/widgets/home_trays.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
+import 'support/seed.dart';
 
 /// Records every `updateRecording`; [failUpdates] makes them throw.
 class _Db extends AppDatabase {
@@ -83,7 +84,7 @@ void main() {
   Future<Recording> rec(String title, String fileName, {JobStatus job = JobStatus.idle, bool create = true}) async {
     final path = create ? audio(fileName, title).path : p.join(tmp.path, fileName);
     final id = 'r${title.hashCode}';
-    await db.insertRecording(RecordingsCompanion.insert(id: id, title: title, audioFilePath: path));
+    await seedRecording(db, id, title: title, audioPath: path);
     if (job != JobStatus.idle) await db.markJobRunning(id, job);
     return (await db.getRecording(id))!;
   }

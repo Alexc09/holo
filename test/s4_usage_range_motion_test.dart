@@ -7,8 +7,7 @@
 
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -22,6 +21,7 @@ import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/screens/usage_stats_screen.dart';
 import 'package:holo/features/settings/widgets/usage_charts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/app_harness.dart';
 
 final _theme = AppTheme.fromMode(HoloThemeId.pastel);
 final _today = DateTime(2026, 11, 10);
@@ -85,7 +85,7 @@ String _costLine(UsagePeriod p) =>
 class _Harness {
   final dash = {for (final p in UsagePeriod.values) p: Completer<UsageDashboard>()};
   final rec = {for (final p in UsagePeriod.values) p: Completer<RecordedTime>()};
-  late final AppDatabase db = AppDatabase.forTesting(NativeDatabase.memory());
+  late final AppDatabase db = memoryDb();
 
   void open(UsagePeriod p) {
     if (!dash[p]!.isCompleted) dash[p]!.complete(_dashboard(p));
@@ -149,7 +149,6 @@ Future<void> _teardown(WidgetTester tester, AppDatabase db) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});

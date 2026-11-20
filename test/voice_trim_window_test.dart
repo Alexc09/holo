@@ -5,7 +5,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/voices/voice_limits.dart';
 import 'package:holo/features/voices/widgets/voice_trimmer.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 void main() {
   group('TrimWindow', () {
@@ -96,7 +96,7 @@ void main() {
     Future<List<TrimWindow>> pump(WidgetTester tester, TrimWindow start, {HoloThemeId theme = HoloThemeId.pastel}) async {
       final changes = <TrimWindow>[];
       var window = start;
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         theme: theme,
         StatefulBuilder(
           builder: (context, setState) => VoiceTrimmer(
@@ -159,7 +159,7 @@ void main() {
 
   testWidgets('loading: flat bars, handles ignore touches', (tester) async {
     final changes = <TrimWindow>[];
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       VoiceTrimmer(window: TrimWindow.initial(20000), peaks: null, onChanged: changes.add),
     ));
     final box = tester.getRect(find.byType(VoiceTrimmer));

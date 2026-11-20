@@ -5,18 +5,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/speaker_linker.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
@@ -26,7 +20,10 @@ import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
 import 'package:holo/features/voices/services/voice_lead_in.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 TranscriptionSegment seg(String spk, double start, double end, String text) =>
     TranscriptionSegment(speaker: spk, start: start, end: end, text: text);
@@ -98,7 +95,6 @@ class FakeReferenceProvider implements SpeakerReferenceTranscriptionClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   final sarah = VoiceLabels.person('s1');
   const names = {'s1': 'Sarah'};
@@ -113,11 +109,10 @@ void main() {
         () async {
       final tmp = await Directory.systemTemp.createTemp('vp_pipe_');
       addTearDown(() => tmp.delete(recursive: true));
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       addTearDown(db.close);
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(4000, 1));
-      await db.insertRecording(RecordingsCompanion.insert(
-          id: 'r1', title: 'Offsite', audioFilePath: audio.path, durationMs: const Value(400000)));
+      await seedRecording(db, 'r1', title: 'Offsite', audioPath: audio.path, durationMs: 400000);
       final c0 = p.join(tmp.path, 'c0.m4a'), c1 = p.join(tmp.path, 'c1.m4a');
       for (final c in [c0, c1]) {
         File(c).writeAsBytesSync([1]);
@@ -354,16 +349,13 @@ void main() {
   });
 
   group('BackgroundTranscriptionManager', () {
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late Directory tmp;
     late AppDatabase db;
     late ProviderContainer container;
 
     setUp(() async {
-      HttpOverrides.global = http;
-      SharedPreferences.setMockInitialValues({'data_use_consent': true, 'auto_tag': false});
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-vp'});
-      KeyHealth.resetForTest();
+      mockStorage(prefs: {'data_use_consent': true, 'auto_tag': false}, keys: {'openai_api_key': 'sk-vp'});
       http.requests.clear();
       http.handler = (r) => FakeReply.json(200, {
             'text': 'Hello.',
@@ -373,10 +365,9 @@ void main() {
           });
       tmp = await Directory.systemTemp.createTemp('vp_mgr_');
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(512, 7));
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-      await db.insertRecording(RecordingsCompanion.insert(
-          id: 'r1', title: 'Hi', audioFilePath: audio.path, durationMs: const Value(1000), fileSize: const Value(512)));
+      db = memoryDb();
+      container = dbContainer(db);
+      await seedRecording(db, 'r1', title: 'Hi', audioPath: audio.path, durationMs: 1000, fileSize: 512);
     });
 
     tearDown(() async {

@@ -16,7 +16,7 @@ import 'package:holo/features/chat/screens/chat_screen.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 
 import 'screens/harness.dart';
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
 
 void main() {
   testWidgets('every failed send toasts, and each failed question offers Retry', (tester) async {

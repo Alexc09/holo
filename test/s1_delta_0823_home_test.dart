@@ -3,7 +3,6 @@
 // search count leaves out "· 0 transcript lines"; H5 the All folders list
 // shows each folder's colour dot. Checked at 320 dp with 2.0× text in Light
 // and Midnight.
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,8 +17,8 @@ import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/library/screens/all_folders_screen.dart';
 import 'package:holo/features/library/services/folder_service.dart';
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _themes = [HoloThemeId.light, HoloThemeId.midnight];
 
@@ -126,12 +125,12 @@ void main() {
 
   group('H4 search count', () {
     Future<(AppDatabase, Recording)> seed(WidgetTester tester, {required bool withLine}) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       late Recording rec;
       await tester.runAsync(() async {
-        await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Risk review', audioFilePath: '/x.m4a'));
+        await seedRecording(db, 'r1', title: 'Risk review', audioPath: '/x.m4a');
         if (withLine) {
-          await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: 'the risk is low'));
+          await seedTranscript(db, 'r1', id: 't1', fullText: 'the risk is low');
           await db.insertSegment(TranscriptSegmentsCompanion.insert(
             transcriptId: 't1',
             speakerId: 's1',
@@ -148,7 +147,7 @@ void main() {
     }
 
     Future<void> pumpSearch(WidgetTester tester, AppDatabase db, Recording rec, HoloThemeId theme) async {
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         HomeSearchBody(
           query: 'risk',
           recordings: [rec],
@@ -198,7 +197,7 @@ void main() {
       testWidgets('folders wear a 12 dp colour dot; All recordings keeps its icon (${theme.name}, 320 dp, 2.0x)',
           (tester) async {
         await _phone(tester);
-        await tester.pumpWidget(c3App(
+        await tester.pumpWidget(testApp(
           Builder(
             builder: (context) => TextButton(onPressed: () => showAllFoldersOverlay(context), child: const Text('open')),
           ),

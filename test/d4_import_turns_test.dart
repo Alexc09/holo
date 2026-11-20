@@ -4,8 +4,6 @@
 // turns, leading spaces, a 1-word Unknown counted as a 4th speaker).
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -17,7 +15,9 @@ import 'package:holo/features/home/services/audio_import_service.dart';
 import 'package:holo/features/transcription/services/transcript_turns.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 TranscriptionSegment seg(String speaker, double start, double end, String text) =>
     TranscriptionSegment(speaker: speaker, start: start, end: end, text: text);
@@ -181,17 +181,12 @@ void main() {
   });
 
   group('Pipeline: merge applies at transcription time', () {
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late Directory tmp;
     late AppDatabase db;
-    setUpAll(() {
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      HttpOverrides.global = http;
-    });
-    tearDownAll(() => HttpOverrides.global = null);
     setUp(() async {
       tmp = await Directory.systemTemp.createTemp('d4_turns_');
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
     });
     tearDown(() async {
       await db.close();
@@ -209,13 +204,7 @@ void main() {
     test('OpenAI diarized reply → stored segments are trimmed turns, no Unknown', () async {
       http.handler = (_) => FakeReply.json(200, {'text': 'x', 'segments': fragments});
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(1024, 7));
-      await db.insertRecording(RecordingsCompanion.insert(
-        id: 'r1',
-        title: 'Roadmap',
-        audioFilePath: audio.path,
-        durationMs: const Value(9000),
-        fileSize: const Value(1024),
-      ));
+      await seedRecording(db, 'r1', title: 'Roadmap', audioPath: audio.path, durationMs: 9000, fileSize: 1024);
       final result = await TranscriptionService().transcribe(
         audio.path,
         OpenAIClient(apiKey: 'sk-d4turns0000000000000000'),

@@ -7,7 +7,6 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
@@ -23,6 +22,8 @@ import 'package:holo/features/transcription/services/speaker_match_service.dart'
 import 'package:holo/features/transcription/services/transcript_edit_service.dart';
 
 import 'screens/harness.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _rid = 'r-cite';
 const _tid = 't-cite';
@@ -38,13 +39,8 @@ const _rows = <(String, String, int, int, String)>[
 ];
 
 Future<void> _seed(AppDatabase db) async {
-  await db.insertRecording(RecordingsCompanion.insert(
-    id: _rid,
-    title: 'Launch chat',
-    audioFilePath: '/nowhere/r-cite.m4a',
-    durationMs: const Value(20000),
-    isTranscribed: const Value(true),
-  ));
+  await seedRecording(db, _rid,
+      title: 'Launch chat', audioPath: '/nowhere/r-cite.m4a', durationMs: 20000, transcribed: true);
   await db.insertTranscript(TranscriptsCompanion.insert(
     id: _tid,
     recordingId: _rid,
@@ -263,7 +259,7 @@ void main() {
     late List<TranscriptSegment> before;
 
     setUp(() async {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
       await _seed(db);
       before = await db.getSegments(_tid);
     });
@@ -316,7 +312,7 @@ void main() {
     });
 
     test('another recording\'s messages are untouched, even with the same ids', () async {
-      await db.insertRecording(RecordingsCompanion.insert(id: 'other', title: 'Other', audioFilePath: '/o.m4a'));
+      await seedRecording(db, 'other', title: 'Other', audioPath: '/o.m4a');
       final raw = jsonEncode([before[3].id]);
       await _rawAnswer(db, 'elsewhere', raw, recordingId: 'other');
       await SpeakerMatchService(db, _tid).mergeInto(null, from: 'B', to: 'C');
@@ -418,7 +414,7 @@ void main() {
         ('A', 'Samantha', 32060, 37500, "Okay, then let's decide to keep a backup supplier on standby. Thanks. Daniel."),
       ];
       const tid = 't-meeting';
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r-meeting', title: 'meeting', audioFilePath: '/m.wav'));
+      await seedRecording(db, 'r-meeting', title: 'meeting', audioPath: '/m.wav');
       await db.insertTranscript(TranscriptsCompanion.insert(id: tid, recordingId: 'r-meeting', fullText: 'x'));
       await db.insertSegments([
         for (final (i, (id, label, start, end, text)) in lines.indexed)
@@ -520,9 +516,9 @@ void main() {
 
     test('restore from transcript JSON: segments get new ids, the chat keeps the old ones', () async {
       // The other recording's rows push this one's ids up, as on a real phone.
-      final source = AppDatabase.forTesting(NativeDatabase.memory());
+      final source = memoryDb();
       addTearDown(source.close);
-      await source.insertRecording(RecordingsCompanion.insert(id: 'other', title: 'Other', audioFilePath: '/o.m4a'));
+      await seedRecording(source, 'other', title: 'Other', audioPath: '/o.m4a');
       await source.insertTranscript(TranscriptsCompanion.insert(id: 't-other', recordingId: 'other', fullText: 'x'));
       await source.insertSegments([
         for (var i = 0; i < 3; i++)
@@ -548,9 +544,9 @@ void main() {
         chatList: await source.getChatMessages(_rid),
       );
 
-      final fresh = AppDatabase.forTesting(NativeDatabase.memory());
+      final fresh = memoryDb();
       addTearDown(fresh.close);
-      await fresh.insertRecording(RecordingsCompanion.insert(id: _rid, title: 'Launch chat', audioFilePath: '/n.m4a'));
+      await seedRecording(fresh, _rid, title: 'Launch chat', audioPath: '/n.m4a');
       expect(await BackupService().restoreTranscriptJson(fresh, (await fresh.getRecording(_rid))!, json), isTrue);
 
       final newSegs = await fresh.getSegments((await fresh.getTranscriptForRecording(_rid))!.id);

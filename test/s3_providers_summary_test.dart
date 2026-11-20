@@ -2,10 +2,7 @@
 // Gemini and OpenRouter) end to end, with the network faked at dart:io level
 // (see t1_fake_http.dart). Keys come from secure storage per provider.
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _rid = 'r1';
 const _tid = 't1';
@@ -59,37 +57,25 @@ String openRouterReply() => jsonEncode({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
-  });
+  final http = useFakeHttp();
 
   late AppDatabase db;
   late ProviderContainer container;
 
   Future<void> seed() async {
-    await db.insertRecording(RecordingsCompanion.insert(id: _rid, title: 'Budget sync', audioFilePath: '/r.m4a'));
-    await db.insertTranscript(TranscriptsCompanion.insert(
-      id: _tid,
-      recordingId: _rid,
-      fullText: 'We need a budget. The budget is approved.',
-    ));
-    await db.insertSegments([
-      TranscriptSegmentsCompanion.insert(
-          transcriptId: _tid, speakerId: 'A', speakerLabel: 'Ann', startMs: 0, endMs: 4000, segmentText: 'We need a budget.', orderIndex: 0),
-      TranscriptSegmentsCompanion.insert(
-          transcriptId: _tid, speakerId: 'B', speakerLabel: 'Ben', startMs: 4000, endMs: 8000, segmentText: 'The budget is approved.', orderIndex: 1),
+    await seedRecording(db, _rid, title: 'Budget sync', audioPath: '/r.m4a');
+    await seedTranscript(db, _rid, id: _tid, lines: [
+      ('A', 'Ann', 0, 4000, 'We need a budget.'),
+      ('B', 'Ben', 4000, 8000, 'The budget is approved.'),
     ]);
   }
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'data_use_consent': true});
     KeyHealth.resetForTest();
-    http.requests.clear();
-    http.handler = (_) => FakeReply.json(500, {'error': 'unexpected request'});
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    http.reset();
+    db = memoryDb();
+    container = dbContainer(db);
   });
 
   tearDown(() async {

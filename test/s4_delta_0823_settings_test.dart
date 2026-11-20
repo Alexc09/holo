@@ -3,15 +3,12 @@
 // use money format ("$5.40", not "$5.4"); I5 prompt editor tap targets are 44
 // (chips: a 36 pill inside a 44 target, footer row 44, Done 44). Checked at
 // 320 dp with 2.0× text in Light and Midnight.
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/custom_models.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
@@ -22,7 +19,7 @@ import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/screens/custom_models_page.dart';
 import 'package:holo/features/settings/widgets/theme_card.dart';
 
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 const _themes = [HoloThemeId.light, HoloThemeId.midnight];
 
@@ -77,7 +74,6 @@ Widget _cards(double width) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
@@ -132,7 +128,7 @@ void main() {
     for (final theme in _themes) {
       testWidgets('"\$5.40 in · \$15.00 out per 1M tokens" (${theme.name}, 320 dp, 2.0x)', (tester) async {
         await _phone(tester);
-        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        final db = memoryDb();
         const m = CustomModel(
           id: 'us.deepseek.r1-v1:0',
           displayName: 'DeepSeek R1',

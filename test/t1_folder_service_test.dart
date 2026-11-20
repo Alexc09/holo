@@ -4,19 +4,18 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/library/providers/library_filter_provider.dart';
 import 'package:holo/features/library/services/folder_service.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   late AppDatabase db;
   late ProviderContainer container;
@@ -25,8 +24,8 @@ void main() {
 
   Future<FolderNotifier> start({Map<String, Object> prefs = const {}}) async {
     SharedPreferences.setMockInitialValues(prefs);
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+    db = memoryDb();
+    container = dbContainer(db);
     container.listen(folderProvider, (_, _) {});
     await settle();
     return container.read(folderProvider.notifier);
@@ -40,12 +39,7 @@ void main() {
   // Waits for the folder-count stream to re-emit, so setup writes never race
   // the notifier.
   Future<void> addRec(String id, String folder) async {
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: id,
-      title: 'Rec $id',
-      folder: Value(folder),
-      audioFilePath: '/nowhere/$id.m4a',
-    ));
+    await seedRecording(db, id, title: 'Rec $id', audioPath: '/nowhere/$id.m4a', folder: folder);
     await settle();
   }
 
@@ -220,10 +214,8 @@ void main() {
   // "dependency changed but not rebuilt" assert (debug builds).
   test('a folder action right after an unrelated recordings write does not throw', () async {
     final n = await start();
-    await db.insertRecording(RecordingsCompanion.insert(
-        id: 'a', title: 'a', folder: const Value('Work'), audioFilePath: '/a.m4a'));
-    await db.insertRecording(RecordingsCompanion.insert(
-        id: 'b', title: 'b', folder: const Value('Work'), audioFilePath: '/b.m4a'));
+    await seedRecording(db, 'a', title: 'a', folder: 'Work');
+    await seedRecording(db, 'b', title: 'b', folder: 'Work');
     expect(() => n.deletePending('Work'), returnsNormally);
     await expectLater(n.markUsed('Work'), completes);
   });

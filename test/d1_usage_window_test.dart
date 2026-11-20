@@ -6,25 +6,23 @@
 // test/d1_usage_window_test.dart` (the window
 // edges only move in a DST zone).
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/screens/usage_stats_screen.dart';
+import 'support/app_harness.dart';
 
 double sum(Map<String, double> m) => m.values.fold(0.0, (a, b) => a + b);
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   late AppDatabase db;
-  setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+  setUp(() => db = memoryDb());
   tearDown(() => db.close());
 
   ProviderContainer containerAt(DateTime now) {
-    final c = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
+    final c = dbContainer(db, [
       clockProvider.overrideWithValue(() => now),
     ]);
     addTearDown(c.dispose);

@@ -12,8 +12,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/widgets/chat_empty_state.dart';
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 const double _dpr = 3;
 
@@ -75,7 +74,7 @@ void main() {
         final suggestions = chatSuggestions(firstSpeaker: 'Speaker A');
         final shot = GlobalKey();
         await tester.pumpWidget(
-          c3App(
+          testApp(
             _scaled(
               scale,
               SingleChildScrollView(
@@ -145,7 +144,7 @@ void main() {
     Future<ScrollPosition> openChatMenu(WidgetTester tester, {required List<Object?> result}) async {
       _phone(tester);
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: Alignment.bottomLeft,
             child: Builder(
@@ -247,7 +246,7 @@ void main() {
       final scroll = ScrollController();
       addTearDown(scroll.dispose);
       await tester.pumpWidget(
-        c3App(
+        testApp(
           ListView(
             controller: scroll,
             children: [

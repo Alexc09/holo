@@ -14,14 +14,13 @@ import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
 
 const _haiku = 'global.anthropic.claude-haiku-5-5';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() => HttpOverrides.global = http);
+  final http = useFakeHttp();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     http.requests.clear();

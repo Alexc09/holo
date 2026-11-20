@@ -8,7 +8,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/creature.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 /// The idle renderer splits layered.svg into parts and re-composes them. For
 /// creatures whose loops start at rest, the first idle frame must match the
@@ -19,7 +19,7 @@ void main() {
       testWidgets('idle frame 0 matches the static art: ${kind.name}${dark ? ' (dark)' : ''}', (tester) async {
         Future<ByteDataPixels> shot(CreatureMotion motion) async {
           final key = GlobalKey();
-          await tester.pumpWidget(c3App(
+          await tester.pumpWidget(testApp(
             Center(child: RepaintBoundary(key: key, child: Creature(kind: kind, size: 96, motion: motion))),
             theme: dark ? HoloThemeId.midnight : HoloThemeId.light,
           ));

@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/backup/services/transcript_json.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 /// A transcript JSON exactly as v1 (manifest schema 3) wrote it.
 const legacyJson = '''
@@ -27,21 +28,13 @@ void main() {
   late AppDatabase db;
   final service = BackupService();
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  });
-  setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+  setUp(() => db = memoryDb());
   tearDown(() => db.close());
 
   Future<Recording> insertRecording(String id) async {
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: id,
-      title: 'Team sync',
-      folder: const Value('Work'),
-      audioFilePath: '/audio/$id.m4a',
-      durationMs: const Value(1835000),
-      createdAt: Value(DateTime(2026, 11, 1, 10)),
-    ));
+    await seedRecording(db, id,
+        title: 'Team sync', audioPath: '/audio/$id.m4a', durationMs: 1835000, folder: 'Work',
+        createdAt: DateTime(2026, 11, 1, 10));
     return (await db.getRecording(id))!;
   }
 
@@ -145,9 +138,9 @@ void main() {
     final decoded = jsonDecode(encoded) as Map<String, dynamic>;
 
     // Restore into a second, empty database.
-    final db2 = AppDatabase.forTesting(NativeDatabase.memory());
+    final db2 = memoryDb();
     try {
-      await db2.insertRecording(RecordingsCompanion.insert(id: 'b', title: 'Team sync', audioFilePath: '/x.m4a'));
+      await seedRecording(db2, 'b', title: 'Team sync', audioPath: '/x.m4a');
       final rec2 = (await db2.getRecording('b'))!;
       expect(await service.restoreTranscriptJson(db2, rec2, decoded), isTrue);
 

@@ -1,17 +1,15 @@
 // Q1 end-to-end bugs owned by C3 (S1 paused): #9 recent searches saved
 // typing prefixes; #21 the sort trigger read its value twice.
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/widgets/home_formatting.dart' show SortOrder;
 import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/home/widgets/list_header.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 Future<List<String>> _saved() async => (await SharedPreferences.getInstance()).getStringList(PrefKeys.recentSearches) ?? const [];
 
@@ -38,9 +36,9 @@ void main() {
     });
 
     testWidgets('typing with pauses saves nothing; opening a result saves the query', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       addTearDown(() => tester.runAsync(db.close));
-      Widget body(String q) => c3App(
+      Widget body(String q) => testApp(
         HomeSearchBody(
           query: q,
           recordings: const [],
@@ -72,7 +70,7 @@ void main() {
 
   testWidgets('#21 the sort trigger reads its value once: "Sort: Newest first"', (tester) async {
     final handle = tester.ensureSemantics();
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       Material(
         type: MaterialType.transparency,
         child: ListHeader(

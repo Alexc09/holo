@@ -8,8 +8,6 @@
 // offline) it waits in the composer with the reason.
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -33,38 +31,23 @@ import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/library/services/folder_service.dart' show folderProvider;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 final _now = DateTime(2026, 11, 14, 9);
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
 
 /// Two transcribed recordings: "Budget review" (folder Work, tag budget,
 /// Megan speaks) and "Dentist" (Default, tag health, Jake).
 Future<AppDatabase> _seed(WidgetTester tester) async {
-  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  final db = memoryDb();
   await tester.runAsync(() async {
     for (final (id, title, folder, tag, speaker, text) in [
       ('a', 'Budget review', 'Work', 'budget', 'Megan', 'The budget is tight this quarter.'),
       ('b', 'Dentist', 'Default', 'health', 'Jake', 'The dentist is Tuesday at nine.'),
     ]) {
-      await db.insertRecording(RecordingsCompanion.insert(
-          id: id,
-          title: title,
-          audioFilePath: '/$id.m4a',
-          folder: Value(folder),
-          isTranscribed: const Value(true),
-          createdAt: Value(DateTime(2026, 11, 12))));
-      await db.insertTranscript(TranscriptsCompanion.insert(id: 't$id', recordingId: id, fullText: text));
-      await db.insertSegments([
-        TranscriptSegmentsCompanion.insert(
-            transcriptId: 't$id', speakerId: speaker, speakerLabel: speaker, startMs: 0, endMs: 9000, segmentText: text, orderIndex: 0),
-      ]);
+      await seedRecording(db, id,
+          title: title, folder: folder, transcribed: true, createdAt: DateTime(2026, 11, 12));
+      await seedTranscript(db, id, id: 't$id', fullText: text, lines: [(speaker, speaker, 0, 9000, text)]);
       await db.insertTagsForRecording(id, [tag]);
     }
   });
@@ -113,7 +96,6 @@ class _Offline implements ConnectivitySource {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'data_use_consent': true, 'default_chat_model': 'gpt-6-luna'});
@@ -139,7 +121,7 @@ void main() {
 
     Future<List<(String, LibraryScope)>> body(WidgetTester tester, AppDatabase db, {String query = 'When is it'}) async {
       final calls = <(String, LibraryScope)>[];
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         // Home keeps the folders and tag counts live; the sheets read them.
         Consumer(builder: (_, ref, child) {
           ref.watch(tagCountsProvider);
@@ -157,16 +139,16 @@ void main() {
         )),
         overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => _now)],
       ));
-      await _settle(tester);
+      await settleAsync(tester);
       return calls;
     }
 
     /// Search's filter chip [chip] ("Folder", "Speaker", "Tag") › [value].
     Future<void> pick(WidgetTester tester, String chip, String value) async {
       await tester.tap(find.bySemanticsLabel(RegExp('^$chip(:.*)?\$')));
-      await _settle(tester);
+      await settleAsync(tester);
       await tester.tap(find.text(value).last);
-      await _settle(tester);
+      await settleAsync(tester);
     }
 
     Finder line(String s) => find.text('$s, with sources');
@@ -191,7 +173,7 @@ void main() {
 
       // The chip row's Clear (the empty state below has one too).
       await tester.tap(find.bySemanticsLabel('Clear filters').first);
-      await _settle(tester);
+      await settleAsync(tester);
       expect(line('Across all recordings'), findsOneWidget);
       await tester.tap(askRow('Across all recordings'));
       expect(calls.last.$2, const LibraryScope.all());
@@ -292,7 +274,7 @@ void main() {
       ));
       // Search pushes the Ask page over Home.
       unawaited(router.push(HoloRoutes.askAcross(ask: ask, scope: scope.encode(), send: send)));
-      await _settle(tester);
+      await settleAsync(tester);
     }
 
     String composer(WidgetTester tester) => tester
@@ -318,20 +300,20 @@ void main() {
 
       // A rebuild of the whole tree.
       router.refresh();
-      await _settle(tester);
+      await settleAsync(tester);
       // Another page on top, then back.
       unawaited(router.push('/transcript/a'));
-      await _settle(tester);
+      await settleAsync(tester);
       router.pop();
-      await _settle(tester);
+      await settleAsync(tester);
       // New question: the clean page, nothing in the box.
       await tester.tap(find.text('New question'));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Ask across recordings'), findsOneWidget);
       expect(composer(tester), isEmpty);
       // Back to search (here Home).
       await tester.binding.handlePopRoute();
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('home'), findsOneWidget);
       expect(chat.asked, [q], reason: 'still once');
       expect(await questions(tester, db), [q]);
@@ -357,7 +339,7 @@ void main() {
       expect(find.text('No OpenAI key yet'), findsOneWidget);
       expect(find.text('Add one in Settings › API keys, then tap Send.'), findsOneWidget);
       await tester.tap(find.text('Add key'));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('settings keys'), findsOneWidget);
       await _done(tester, db);
     });

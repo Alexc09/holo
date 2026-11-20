@@ -11,8 +11,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -33,13 +31,13 @@ import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/widgets/report_ai_tray.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/screens/custom_models_page.dart';
 import 'package:holo/features/settings/widgets/custom_model_tray.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
-import 'screens/harness.dart' show installChannelMocks, loadAppFonts;
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
@@ -106,12 +104,9 @@ _FakeAdapter _prime(String baseUrl, String key, ResponseBody Function(RequestOpt
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    KeyHealth.resetForTest();
+    mockStorage();
     OpenAICompatibleClient.resetForTest();
     CustomModelStore.setForTest(const [_llama, _unpriced]);
     CustomModelKeys.setForTest(const {_groq: _key});
@@ -523,8 +518,8 @@ void main() {
       await CustomModelStore.load();
       await CustomModelKeys.load();
       CustomModelKeys.setForTest(const {});
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      db = memoryDb();
+      container = dbContainer(db);
     });
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -565,8 +560,8 @@ void main() {
       installChannelMocks();
       await CustomModelStore.load();
       CustomModelKeys.setForTest(const {_groq: _key});
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      db = memoryDb();
+      container = dbContainer(db);
     });
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,

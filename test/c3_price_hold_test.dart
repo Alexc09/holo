@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 const _items = [
   RichSelectItem<String>(
@@ -26,7 +26,7 @@ const _items = [
 
 Future<void> _open(WidgetTester tester, {ValueChanged<String>? onChanged, bool reduceMotion = false}) async {
   await tester.pumpWidget(
-    c3App(
+    testApp(
       RichSelect<String>(items: _items, value: 'luna', onChanged: onChanged ?? (_) {}, title: 'Summary model'),
       reduceMotion: reduceMotion,
     ),
@@ -183,7 +183,7 @@ void main() {
 
     testWidgets('below the row when there is no room above', (tester) async {
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: Alignment.bottomCenter,
             child: RichSelect<String>(
@@ -219,7 +219,7 @@ void main() {
       String? result;
       var done = false;
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: Alignment.topLeft,
             child: Builder(
@@ -261,7 +261,7 @@ void main() {
     testWidgets('dismissing returns null', (tester) async {
       String? result = 'unset';
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Builder(
             builder: (context) => TextButton(
               onPressed: () async =>
@@ -287,7 +287,7 @@ void main() {
     Future<List<int>> pumpRow(WidgetTester tester) async {
       final taps = <int>[];
       await tester.pumpWidget(
-        c3App(
+        testApp(
           ListView(
             children: [
               const SizedBox(height: 200),
@@ -352,7 +352,7 @@ void main() {
     });
 
     testWidgets('no price: the child as is', (tester) async {
-      await tester.pumpWidget(c3App(const HoldForPrice(name: 'x', price: null, child: Text('plain'))));
+      await tester.pumpWidget(testApp(const HoldForPrice(name: 'x', price: null, child: Text('plain'))));
       expect(find.descendant(of: find.byType(HoldForPrice), matching: find.byType(RawGestureDetector)), findsNothing);
     });
   });
@@ -368,7 +368,7 @@ void main() {
       final handle = tester.ensureSemantics();
       var value = 'd';
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: Alignment.topLeft,
             child: StatefulBuilder(
@@ -407,7 +407,7 @@ void main() {
 
     testWidgets('a long name ellipsizes inside a narrow slot', (tester) async {
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: Alignment.topLeft,
             child: SizedBox(

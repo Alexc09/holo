@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'support/app_harness.dart';
 
 /// The v4 schema exactly as drift created it for shipped installs (tables,
 /// defaults, indexes), plus a realistic data set. The database is opened at
@@ -206,7 +207,7 @@ void main() {
 
   setUp(() {
     migrated = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV4));
-    fresh = AppDatabase.forTesting(NativeDatabase.memory());
+    fresh = memoryDb();
   });
 
   tearDown(() async {

@@ -6,7 +6,6 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -28,6 +27,9 @@ import 'package:holo/features/transcription/widgets/recording_trays.dart' show S
 import 'package:holo/features/transcription/widgets/transcript_tab.dart';
 
 import 'screens/harness.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _rid = 'r-merge';
 const _tid = 't-merge';
@@ -43,12 +45,7 @@ const _rows = <(String, String, int, int, String)>[
 ];
 
 Future<void> _seed(AppDatabase db, {String audio = '/nowhere/r-merge.m4a', String? links}) async {
-  await db.insertRecording(RecordingsCompanion.insert(
-    id: _rid,
-    title: 'Launch chat',
-    audioFilePath: audio,
-    durationMs: const Value(20000),
-  ));
+  await seedRecording(db, _rid, title: 'Launch chat', audioPath: audio, durationMs: 20000);
   await db.insertTranscript(TranscriptsCompanion.insert(
     id: _tid,
     recordingId: _rid,
@@ -144,7 +141,6 @@ TranscriptSegment _seg(int id, String speaker, int start, int end) => Transcript
     );
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   group('D23 · merge on a duplicate name (page)', () {
     testWidgets('renaming B to an existing name asks; Merge joins the turns, persists; Undo restores', (tester) async {
@@ -227,7 +223,7 @@ void main() {
   group('D23 · the merge itself', () {
     late AppDatabase db;
     setUp(() async {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
       await _seed(db);
     });
     tearDown(() => db.close());
@@ -326,7 +322,7 @@ void main() {
 
     testWidgets('a long-press on a chip seeks to the clip, plays 5 s, pauses and puts the playhead back', (tester) async {
       installChannelMocks(); // the tab's own RecordingPlayer (inert)
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() => _seed(db));
       final t = (await tester.runAsync(() => db.getTranscriptForRecording(_rid)))!;
       final segs = (await tester.runAsync(() => _segs(db)))!;

@@ -5,21 +5,19 @@
 // and settings import still reading from a path on disk (never bytes).
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/document_picker.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/services/audio_import_service.dart';
 import 'package:holo/features/home/widgets/import_flow.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 const _channel = MethodChannel('holo/hotkey');
 
@@ -115,10 +113,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final memo = await tester.runAsync(() async => copy('memo.amr'));
     reply = (_) => [entry(memo!, 'memo.amr')];
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     late BuildContext ctx;
     late WidgetRef wref;
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       Consumer(builder: (c, ref, _) {
         ctx = c;
         wref = ref;

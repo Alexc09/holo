@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
@@ -10,25 +9,8 @@ import 'package:holo/features/transcription/widgets/recording_player.dart';
 import 'package:holo/features/transcription/widgets/recording_trays.dart';
 import 'package:holo/features/transcription/widgets/waveform_scrubber.dart';
 
-import 'screens/harness.dart';
-
-/// just_audio: an inert player (no file is ever decoded), as in the screens harness.
-void _mockJustAudio() {
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(const MethodChannel('com.ryanheise.just_audio.methods'), (call) async {
-    if (call.method == 'init') {
-      final id = (call.arguments as Map)['id'] as String;
-      messenger.setMockMethodCallHandler(MethodChannel('com.ryanheise.just_audio.methods.$id'), (c) async {
-        if (c.method == 'load') return {'duration': 0};
-        return <String, dynamic>{};
-      });
-      for (final ch in ['com.ryanheise.just_audio.events.$id', 'com.ryanheise.just_audio.data.$id']) {
-        messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
-      }
-    }
-    return <String, dynamic>{};
-  });
-}
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
 
 const _byOperation = {'transcription': 0.18, 'summary': 0.05, 'chat': 0.0, 'tagging': 0.0};
 
@@ -79,7 +61,7 @@ Future<void> _unmount(WidgetTester tester, RecordingPlayer player) async {
 }
 
 void main() {
-  setUp(_mockJustAudio);
+  setUp(mockJustAudio);
 
   testWidgets('the "spent" link sits in the player card, right of +10, and opens the cost tray', (tester) async {
     final player = await _pump(tester);

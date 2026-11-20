@@ -10,7 +10,7 @@ import 'package:holo/core/widgets/prompt_editor.dart';
 import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/home/widgets/list_header.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 Future<List<String>> _saved() async => (await SharedPreferences.getInstance()).getStringList(PrefKeys.recentSearches) ?? const [];
 
@@ -55,7 +55,7 @@ void main() {
     final anchor = GlobalKey();
     const dock = 104.0; // pill + its padding + the 28 dp inset
     await tester.pumpWidget(
-      c3App(
+      testApp(
         Builder(
           builder: (context) => Column(
             children: [
@@ -87,7 +87,7 @@ void main() {
   });
 
   testWidgets('F2 the full prompt editor opens as a Material route (covers the page under it)', (tester) async {
-    await tester.pumpWidget(c3App(PromptEditor(value: 'Summarise.', onSaved: (_) {}, title: 'Summary prompt')));
+    await tester.pumpWidget(testApp(PromptEditor(value: 'Summarise.', onSaved: (_) {}, title: 'Summary prompt')));
     await tester.tap(find.bySemanticsLabel('Expand Summary prompt editor'));
     await tester.pump();
     final route = ModalRoute.of(tester.element(find.byType(TextField).last));

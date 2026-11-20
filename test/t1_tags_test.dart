@@ -1,12 +1,12 @@
 // T1: TagService — "your own tags always stay" on retag / auto-tag
 // (applyAutoTags), the model-reply parser and the prompt it sends.
 import 'package:holo/core/config/provider_keys.dart';
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 class _FakeChat extends ChatService {
   _FakeChat(this.reply);
@@ -34,13 +34,12 @@ class _FakeChat extends ChatService {
 }
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   group('applyAutoTags', () {
     late AppDatabase db;
     setUp(() async {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r', title: 'R', audioFilePath: '/r.m4a'));
+      db = memoryDb();
+      await seedRecording(db, 'r', title: 'R');
     });
     tearDown(() => db.close());
 
@@ -65,7 +64,7 @@ void main() {
     });
 
     test('other recordings are untouched', () async {
-      await db.insertRecording(RecordingsCompanion.insert(id: 'other', title: 'O', audioFilePath: '/o.m4a'));
+      await seedRecording(db, 'other', title: 'O', audioPath: '/o.m4a');
       await db.insertTagsForRecording('other', ['ai-other']);
       await TagService.applyAutoTags(db, 'r', ['x']);
       expect((await db.getTagsForRecording('other')).map((t) => t.tag), ['ai-other']);

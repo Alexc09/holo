@@ -7,8 +7,7 @@
 // from search lands in the composer with the scope picked there.
 import 'dart:ui' show Tristate;
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -24,18 +23,11 @@ import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'screens/harness.dart' show loadAppFonts;
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   late GoRouter router;
 
@@ -45,7 +37,7 @@ void main() {
   });
 
   Future<AppDatabase> seed(WidgetTester tester, {int? lookedIn, bool big = false}) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     await tester.runAsync(() async {
       for (final (id, title, lines) in [
         ('a', 'Weekly sync', [('A', 'Hello all.'), ('Ann', 'The budget is tight.')]),
@@ -69,9 +61,8 @@ void main() {
       if (big) {
         // Over the read-everything limit with no summary or gist: the
         // Prepare older recordings card shows.
-        await db.insertRecording(
-            RecordingsCompanion.insert(id: 'big', title: 'Archive', audioFilePath: '/big.m4a', isTranscribed: const Value(true)));
-        await db.insertTranscript(TranscriptsCompanion.insert(id: 'tbig', recordingId: 'big', fullText: 'word ' * 70000));
+        await seedRecording(db, 'big', title: 'Archive', transcribed: true);
+        await seedTranscript(db, 'big', id: 'tbig', fullText: 'word ' * 70000);
       }
       final ann = (await db.getSegments('ta')).last;
       final dentist = (await db.getSegments('tb')).single;
@@ -115,15 +106,15 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
         child: MaterialApp.router(theme: AppTheme.fromMode(HoloThemeId.pastel), routerConfig: router)));
-    await _settle(tester);
+    await settleAsync(tester);
   }
 
   /// Past questions (1) › its one row: the conversation.
   Future<void> openThread(WidgetTester tester) async {
     await tester.tap(find.bySemanticsLabel('Past questions, 1'));
-    await _settle(tester);
+    await settleAsync(tester);
     await tester.tap(find.text('What happened?'));
-    await _settle(tester);
+    await settleAsync(tester);
   }
 
   /// The pinned bar's two lines as one: "Read … · Follow-ups use …"
@@ -157,7 +148,7 @@ void main() {
     expect(find.text('Ask a follow-up'), findsOneWidget, reason: 'the composer hint');
 
     await tester.tap(find.text('New question'));
-    await _settle(tester);
+    await settleAsync(tester);
     expect(find.text('What happened?'), findsNothing, reason: 'no old messages above a new question');
     expect(find.text('Last 7 days'), findsOneWidget);
     expect(find.text('Ask across all recordings'), findsOneWidget);
@@ -165,7 +156,7 @@ void main() {
 
     await openThread(tester);
     await tester.tap(find.bySemanticsLabel(RegExp('^Source 1: Weekly sync')));
-    await _settle(tester);
+    await settleAsync(tester);
     expect(find.text('transcript a segment=1'), findsOneWidget);
     await done(tester, db);
   });
@@ -175,12 +166,12 @@ void main() {
     await pump(tester, db);
     await openThread(tester);
     await tester.tap(find.bySemanticsLabel('Read 2 of 5 recordings · Follow-ups use these 2. Show the recordings it read'));
-    await _settle(tester);
+    await settleAsync(tester);
     expect(find.text('RECORDINGS IT READ'), findsOneWidget);
     expect(find.text('Weekly sync'), findsOneWidget);
     expect(find.text('Dentist'), findsOneWidget);
     await tester.tap(find.text('Dentist'));
-    await _settle(tester);
+    await settleAsync(tester);
     expect(find.text('transcript b '), findsOneWidget);
     await done(tester, db);
   });
@@ -217,7 +208,7 @@ void main() {
     expect(para(pinned).didExceedMaxLines, isFalse);
     expect(tester.getTopLeft(find.text('New question')).dy, greaterThan(tester.getBottomLeft(pinned).dy - 1));
     await tester.tap(find.text('New question'));
-    await _settle(tester);
+    await settleAsync(tester);
     expect(para(find.text('All')).didExceedMaxLines, isFalse);
     expect(tester.getSize(find.bySemanticsLabel('Look in: All recordings')).height, greaterThan(44), reason: 'no fixed 44 dp row');
     expect(tester.takeException(), isNull);

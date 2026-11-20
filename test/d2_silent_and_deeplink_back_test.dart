@@ -4,10 +4,7 @@
 // so Back lands on Home instead of leaving the app.
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,9 +13,7 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/app_router.dart' show openRecordingFromOutside;
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/job_notifications.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/screens/home_screen.dart';
 import 'package:holo/features/recording/screens/recording_screen.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
@@ -27,7 +22,10 @@ import 'package:holo/features/transcription/screens/transcript_viewer_screen.dar
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
 import 'screens/harness.dart';
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _running = HeadlessRecordingState(status: HeadlessRecordingStatus.recording, title: 'Team sync');
 
@@ -45,36 +43,25 @@ void main() {
     late Directory tmp;
     late AppDatabase db;
     late ProviderContainer container;
-    final http = FakeHttp();
+    final http = useFakeHttp();
 
     setUp(() async {
       posted = [];
       JobNotifications.post = (args) async => posted.add(args);
       JobNotifications.appVisible = () => false;
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      HttpOverrides.global = http;
       http.requests.clear();
-      SharedPreferences.setMockInitialValues({'auto_tag': false, 'data_use_consent': true});
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-d2'});
-      KeyHealth.resetForTest();
+      mockStorage(prefs: {'auto_tag': false, 'data_use_consent': true}, keys: {'openai_api_key': 'sk-d2'});
       tmp = await Directory.systemTemp.createTemp('d2_silent_');
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(2048, 0));
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-      await db.insertRecording(RecordingsCompanion.insert(
-        id: 'r1',
-        title: 'Quiet room',
-        audioFilePath: audio.path,
-        durationMs: const Value(6000),
-        fileSize: const Value(2048),
-      ));
+      db = memoryDb();
+      container = dbContainer(db);
+      await seedRecording(db, 'r1', title: 'Quiet room', audioPath: audio.path, durationMs: 6000, fileSize: 2048);
     });
 
     tearDown(() async {
       container.dispose();
       await db.close();
       await tmp.delete(recursive: true);
-      HttpOverrides.global = null;
     });
 
     Future<TranscriptionTask> transcribe(Map<String, Object> reply) async {

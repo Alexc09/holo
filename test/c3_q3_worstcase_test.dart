@@ -1,12 +1,10 @@
 // Q3 worst-case findings owned by C3: large text on narrow phones must not
 // truncate short labels or push controls off-screen. The test font gives
 // every glyph a square box, so these widths are harsher than Inter's.
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/widgets/full_screen_overlay.dart';
 import 'package:holo/core/widgets/holo_icon.dart';
 import 'package:holo/core/widgets/quiet_tabs.dart';
@@ -16,9 +14,9 @@ import 'package:holo/features/home/widgets/home_formatting.dart' show SortOrder;
 import 'package:holo/features/home/widgets/home_search.dart';
 import 'package:holo/features/home/widgets/list_header.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
-/// A [width] dp phone at text scale [scale]; c3App adds 16 dp padding.
+/// A [width] dp phone at text scale [scale]; testApp adds 16 dp padding.
 Future<void> _pump(WidgetTester tester, Widget child, {double width = 320, double scale = 2.0, List<dynamic> overrides = const []}) async {
   tester.view.physicalSize = Size(width * 3, 800 * 3);
   tester.view.devicePixelRatio = 3;
@@ -26,7 +24,7 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 320, doubl
   // App-wide, so menus in their own route get it too.
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(c3App(child, overrides: [...overrides.cast()]));
+  await tester.pumpWidget(testApp(child, overrides: [...overrides.cast()]));
   await tester.pump();
 }
 
@@ -137,7 +135,7 @@ void main() {
   });
 
   testWidgets('#13 "Ask holo" row: only the query ellipsizes', (tester) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     addTearDown(() => tester.runAsync(db.close));
     const q = 'what did we decide about the quarterly budget';
     await _pump(

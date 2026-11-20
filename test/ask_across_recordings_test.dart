@@ -3,10 +3,8 @@
 // transcripts as one citable text with continuous [#n] handles. A scope
 // under ~80k tokens skips step 1. Follow-ups reuse the picks. No request
 // without consent, a known model and its key.
-import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +23,9 @@ import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 final _now = DateTime(2026, 11, 13, 10);
 
@@ -42,15 +42,8 @@ Future<void> addRecording(
   List<String> tags = const [],
   int durationMs = 600000,
 }) async {
-  await db.insertRecording(RecordingsCompanion.insert(
-    id: id,
-    title: title,
-    audioFilePath: '/$id.m4a',
-    folder: Value(folder),
-    isTranscribed: const Value(true),
-    durationMs: Value(durationMs),
-    createdAt: Value(at),
-  ));
+  await seedRecording(db, id,
+      title: title, durationMs: durationMs, folder: folder, transcribed: true, createdAt: at);
   await db.insertTranscript(TranscriptsCompanion.insert(
     id: 't-$id',
     recordingId: id,
@@ -78,12 +71,7 @@ final _huge = List.filled(72000, 'blah ').join();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
-  });
-  tearDownAll(() => HttpOverrides.global = null);
+  final http = useFakeHttp();
 
   late AppDatabase db;
   late ProviderContainer container;
@@ -99,11 +87,9 @@ void main() {
     prefs();
     FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-openai'});
     KeyHealth.resetForTest();
-    http.requests.clear();
-    http.handler = (_) => FakeReply.json(500, {'error': 'unexpected request'});
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
+    http.reset();
+    db = memoryDb();
+    container = dbContainer(db, [
       clockProvider.overrideWithValue(() => _now),
     ]);
   });
@@ -205,7 +191,7 @@ void main() {
       await addRecording(db, 'h', 'Home', at: DateTime(2026, 11, 7), folder: 'Home', tags: ['budget'],
           lines: [('Ann', 'Hey')]);
       await addRecording(db, 'd30', 'Month ago', at: DateTime(2026, 10, 15), lines: [('Ann', 'Yo')]);
-      await db.insertRecording(RecordingsCompanion.insert(id: 'raw', title: 'Not transcribed', audioFilePath: '/x'));
+      await seedRecording(db, 'raw', title: 'Not transcribed', audioPath: '/x');
     });
 
     Future<List<String>> ids(LibraryScope s) async =>

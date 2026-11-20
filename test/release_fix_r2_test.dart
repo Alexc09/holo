@@ -9,8 +9,6 @@
 // - B5: a one-time "Turn on notifications" hint when a transcription starts.
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -37,8 +35,9 @@ import 'package:holo/features/transcription/services/audio_share.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/widgets/export_format_sheet.dart';
 
-import 'c3_helpers.dart';
-import 't1_fake_http.dart';
+import 'support/app_harness.dart';
+import 'support/fake_http.dart';
+import 'support/seed.dart';
 
 Recording _rec(String id, String title, {bool transcribed = false, String? path, int day = 7}) => Recording(
       id: id,
@@ -91,7 +90,7 @@ void main() {
     });
 
     testWidgets('ModelSelect reads the saved keys: the open menu marks only keyless providers', (tester) async {
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         ModelSelect(value: gpt, models: [gpt, claude], onChanged: (_) {}),
         overrides: [hasKeyProvider.overrideWith((ref, p) => p == ApiProvider.openai)],
       ));
@@ -106,7 +105,7 @@ void main() {
     testWidgets('Models & defaults: "No Anthropic key yet" with Add key under a keyless pick', (tester) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         const Column(children: [ModelKeyNote(provider: ApiProvider.anthropic), ModelKeyNote(provider: ApiProvider.openai)]),
         overrides: [hasKeyProvider.overrideWith((ref, p) => p == ApiProvider.openai)],
       ));
@@ -137,39 +136,30 @@ void main() {
     late Directory tmp;
     late AppDatabase db;
     late ProviderContainer container;
-    final http = FakeHttp();
+    final http = useFakeHttp();
 
     setUp(() async {
       posted = [];
       JobNotifications.post = (args) async => posted.add(args);
       JobNotifications.appVisible = () => false;
       NotificationHint.status = () async => PermissionStatus.granted;
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      HttpOverrides.global = http;
       http.requests.clear();
       FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-r2'});
       KeyHealth.resetForTest();
       tmp = await Directory.systemTemp.createTemp('r2_skip_');
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(2048, 0));
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      await db.insertRecording(RecordingsCompanion.insert(
-        id: 'r1',
-        title: 'Weekly sync',
-        audioFilePath: audio.path,
-        durationMs: const Value(6000),
-        fileSize: const Value(2048),
-      ));
+      db = memoryDb();
+      await seedRecording(db, 'r1', title: 'Weekly sync', audioPath: audio.path, durationMs: 6000, fileSize: 2048);
     });
 
     tearDown(() async {
       container.dispose();
       await db.close();
       await tmp.delete(recursive: true);
-      HttpOverrides.global = null;
     });
 
     Future<TranscriptionTask> transcribe() async {
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
+      container = dbContainer(db);
       http.handler = (r) => r.uri.path == '/v1/audio/transcriptions'
           ? FakeReply.json(200, {
               'text': 'Hello there.',
@@ -254,7 +244,7 @@ void main() {
     testWidgets('shares the file under the recording title, by path (no copy into memory)', (tester) async {
       final audio = File(p.join(tmp.path, 'rec_1731312000000.m4a'))..writeAsBytesSync([1, 2, 3, 4]);
       late BuildContext ctx;
-      await tester.pumpWidget(c3App(Builder(builder: (c) {
+      await tester.pumpWidget(testApp(Builder(builder: (c) {
         ctx = c;
         return const SizedBox();
       })));
@@ -269,7 +259,7 @@ void main() {
     testWidgets('a file already named after the title is shared as it is', (tester) async {
       final audio = File(p.join(tmp.path, 'Weekly sync.m4a'))..writeAsBytesSync([1]);
       late BuildContext ctx;
-      await tester.pumpWidget(c3App(Builder(builder: (c) {
+      await tester.pumpWidget(testApp(Builder(builder: (c) {
         ctx = c;
         return const SizedBox();
       })));
@@ -279,7 +269,7 @@ void main() {
 
     testWidgets('missing audio: a plain message, nothing shared', (tester) async {
       late BuildContext ctx;
-      await tester.pumpWidget(c3App(Builder(builder: (c) {
+      await tester.pumpWidget(testApp(Builder(builder: (c) {
         ctx = c;
         return const SizedBox();
       })));
@@ -293,10 +283,10 @@ void main() {
 
     testWidgets('quick-menu Share on an untranscribed recording shares the audio', (tester) async {
       final audio = File(p.join(tmp.path, 'Standup.m4a'))..writeAsBytesSync([9]);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       late BuildContext ctx;
       late WidgetRef wref;
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         Consumer(builder: (c, ref, _) {
           ctx = c;
           wref = ref;
@@ -313,7 +303,7 @@ void main() {
     });
 
     Future<void> openTray(WidgetTester tester, Recording r, {TranscriptData? data}) async {
-      await tester.pumpWidget(c3App(Builder(
+      await tester.pumpWidget(testApp(Builder(
         builder: (c) => TextButton(
           onPressed: () => showExportTray(c, recording: r, data: data, transcribing: false, onTranscribe: () {}),
           child: const Text('open'),
@@ -352,11 +342,11 @@ void main() {
       // Ask needs words in the transcript (QA-113 r2 #4), not just the flag.
       await tester.runAsync(() async {
         for (final r in recs.where((r) => r.isTranscribed)) {
-          await db.insertRecording(RecordingsCompanion.insert(id: r.id, title: r.title, audioFilePath: r.audioFilePath));
-          await db.insertTranscript(TranscriptsCompanion.insert(id: 't-${r.id}', recordingId: r.id, fullText: 'Notes.'));
+          await seedRecording(db, r.id, title: r.title, audioPath: r.audioFilePath);
+          await seedTranscript(db, r.id, id: 't-${r.id}', fullText: 'Notes.');
         }
       });
-      await tester.pumpWidget(c3App(
+      await tester.pumpWidget(testApp(
         HomeSearchBody(
           query: 'When is the dentist',
           recordings: recs,
@@ -372,7 +362,7 @@ void main() {
     }
 
     testWidgets('the row asks across all recordings; chips change where; Just asks one recording', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await pump(tester, [bulk, sync], db);
       // One text run (QA-113 B3): large text can't leave "Across all… , with sources".
       expect(find.text('Across all recordings, with sources'), findsOneWidget);
@@ -399,7 +389,7 @@ void main() {
     });
 
     testWidgets('QA-113 (b): Just stays inside the days chip, and hides when nothing there is transcribed', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final old = _rec('o', 'Old memo', transcribed: true, day: 1);
       // Nov 9 is 11 days before the 20th: in the last 30 days, not the last 7.
       await pump(tester, [bulk, sync, old], db, today: DateTime(2026, 11, 20, 9));
@@ -417,9 +407,9 @@ void main() {
     });
 
     testWidgets('QA-113 (c): before typing, "Your questions across recordings" reopens past questions', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       Future<void> body() async {
-        await tester.pumpWidget(c3App(
+        await tester.pumpWidget(testApp(
           HomeSearchBody(
             query: '',
             recordings: [sync],
@@ -466,7 +456,7 @@ void main() {
     });
 
     testWidgets('nothing transcribed: the row says so, no chips, no Just', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await pump(tester, [bulk], db);
       expect(find.text('Transcribe a recording first to ask about it'), findsOneWidget);
       expect(find.text('Last 7 days'), findsNothing);
@@ -545,10 +535,10 @@ void main() {
     });
 
     test('startTranscription shows it (the path every Transcribe / Retry / import takes)', () async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       SharedPreferences.setMockInitialValues({'data_use_consent': true});
-      final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Weekly sync', audioFilePath: '/nope/r1.m4a'));
+      final container = dbContainer(db);
+      await seedRecording(db, 'r1', title: 'Weekly sync', audioPath: '/nope/r1.m4a');
       await container.read(backgroundTranscriptionProvider.notifier).startTranscription('r1');
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(container.read(glassToastsProvider).toasts.map((t) => t.message), contains('Transcribing'));

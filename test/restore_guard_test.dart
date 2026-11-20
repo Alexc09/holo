@@ -20,7 +20,9 @@ import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/screens/storage_page.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
+import 'support/platform_mocks.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,13 +31,13 @@ void main() {
   const recording = RestoreBlockedException('Can’t restore while recording', 'Stop the recording first');
 
   Future<void> addRow(AppDatabase db, String id, JobStatus status) async {
-    await db.insertRecording(RecordingsCompanion.insert(id: id, title: 'Weekly sync', audioFilePath: '/x/$id.m4a'));
+    await seedRecording(db, id, title: 'Weekly sync', audioPath: '/x/$id.m4a');
     if (status != JobStatus.idle) await db.markJobRunning(id, status);
   }
 
   group('what blocks a restore', () {
     late AppDatabase db;
-    setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+    setUp(() => db = memoryDb());
     tearDown(() => db.close());
 
     test('a recording in progress (or paused)', () async {
@@ -70,17 +72,7 @@ void main() {
     late AppDatabase db;
 
     setUp(() async {
-      root = await Directory.systemTemp.createTemp('restore_guard_');
-      docs = await Directory(p.join(root.path, 'docs')).create();
-      final cache = await Directory(p.join(root.path, 'cache')).create();
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (call) async => switch (call.method) {
-          'getApplicationDocumentsDirectory' => docs.path,
-          'getTemporaryDirectory' => cache.path,
-          _ => null,
-        },
-      );
+      (root, docs, _) = await mockAppDirs('restore_guard_');
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
@@ -94,10 +86,10 @@ void main() {
     test('a recording started after the tap: the restore stops, nothing changes', () async {
       final audio = await Directory(p.join(docs.path, 'holo')).create();
       final file = await File(p.join(audio.path, 'a.m4a')).writeAsBytes([1, 2, 3]);
-      await db.insertRecording(RecordingsCompanion.insert(id: 'a', title: 'Weekly sync', audioFilePath: file.path));
+      await seedRecording(db, 'a', title: 'Weekly sync', audioPath: file.path);
       final zip = await File(await BackupService().exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
       await file.writeAsBytes([7]); // differs from the zip: a restore would replace it
-      await db.insertRecording(RecordingsCompanion.insert(id: 'new', title: 'Since the backup', audioFilePath: file.path));
+      await seedRecording(db, 'new', title: 'Since the backup', audioPath: file.path);
 
       var asked = 0;
       final notifier = BackupNotifier(db, () async {
@@ -116,7 +108,7 @@ void main() {
 
   testWidgets('tapping Restore while recording: a toast says why, no confirm, no picker', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     final picks = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('holo/hotkey'), (call) async {
@@ -126,7 +118,7 @@ void main() {
     addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('holo/hotkey'), null));
 
-    await tester.pumpWidget(c3App(
+    await tester.pumpWidget(testApp(
       const StoragePage(),
       overrides: [
         databaseProvider.overrideWithValue(db),

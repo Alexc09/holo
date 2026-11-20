@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -10,6 +9,8 @@ import 'package:holo/features/transcription/services/speaker_linker.dart';
 import 'package:holo/features/transcription/services/speaker_match_service.dart';
 import 'package:holo/features/transcription/widgets/match_speakers_tray.dart';
 import 'package:holo/features/transcription/widgets/recording_trays.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const tid = 't1';
 
@@ -34,8 +35,8 @@ SpeakerLinks links0() => const SpeakerLinks(
     );
 
 Future<AppDatabase> makeDb() async {
-  final db = AppDatabase.forTesting(NativeDatabase.memory());
-  await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'R', audioFilePath: '/a.m4a'));
+  final db = memoryDb();
+  await seedRecording(db, 'r1', title: 'R', audioPath: '/a.m4a');
   await db.insertTranscript(
     TranscriptsCompanion.insert(id: tid, recordingId: 'r1', fullText: 'x', speakerLinks: Value(links0().encode())),
   );
@@ -60,7 +61,6 @@ Future<List<String>> labels(AppDatabase db) async => (await db.getSegments(tid))
 Future<SpeakerLinks?> stored(AppDatabase db) async => SpeakerLinks.decode((await db.getTranscriptForRecording('r1'))!.speakerLinks);
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   group('SpeakerMatchService', () {
     late AppDatabase db;

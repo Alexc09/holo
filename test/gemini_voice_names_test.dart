@@ -8,20 +8,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/gemini_voice_names_client.dart';
 import 'package:holo/features/transcription/services/speaker_linker.dart';
@@ -33,7 +28,10 @@ import 'package:holo/features/voices/services/voice_labels.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
 import 'package:holo/features/voices/voice_limits.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 TranscriptionSegment seg(String spk, String text, [double start = 0]) =>
     TranscriptionSegment(speaker: spk, start: start, end: start + 1, text: text);
@@ -368,8 +366,7 @@ void main() {
 
   group('BackgroundTranscriptionManager on Gemini with a person picked', () {
     TestWidgetsFlutterBinding.ensureInitialized();
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late Directory tmp;
     late AppDatabase db;
     late ProviderContainer container;
@@ -428,35 +425,21 @@ void main() {
     }
 
     setUp(() async {
-      HttpOverrides.global = http;
-      SharedPreferences.setMockInitialValues({'data_use_consent': true, 'auto_tag': false});
-      FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'AIzaVOICE${'x' * 30}'});
-      KeyHealth.resetForTest();
-      http.requests.clear();
-      http.handler = gemini;
+      mockStorage(prefs: {'data_use_consent': true, 'auto_tag': false}, keys: {'gemini_api_key': 'AIzaVOICE${'x' * 30}'});
+      http.reset(gemini);
       tmp = await Directory.systemTemp.createTemp('vn_mgr_');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('plugins.flutter.io/path_provider'),
         (call) async => tmp.path,
       );
       final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(512, 7));
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
       final repo = VoiceProfileRepository(
         db,
         store: VoiceClipStore(root: () async => Directory(p.join(tmp.path, 'voices'))),
       );
-      container = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(db), voiceRepositoryProvider.overrideWithValue(repo)],
-      );
-      await db.insertRecording(
-        RecordingsCompanion.insert(
-          id: 'r1',
-          title: 'Hi',
-          audioFilePath: audio.path,
-          durationMs: const Value(5000),
-          fileSize: const Value(512),
-        ),
-      );
+      container = dbContainer(db, [voiceRepositoryProvider.overrideWithValue(repo)]);
+      await seedRecording(db, 'r1', title: 'Hi', audioPath: audio.path, durationMs: 5000, fileSize: 512);
       final sarah = await repo.createPerson('Sarah');
       sarahId = sarah.id;
       final clip = File(p.join(tmp.path, 'clip.m4a'))..writeAsBytesSync(List.filled(64, 3));
@@ -467,7 +450,6 @@ void main() {
       container.dispose();
       await db.close();
       await tmp.delete(recursive: true);
-      HttpOverrides.global = null;
     });
 
     Future<List<String>> run() async {

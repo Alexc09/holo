@@ -6,7 +6,7 @@ import 'package:holo/core/widgets/quiet_tabs.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/core/widgets/segmented_control.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 /// Fix round 1.
 void main() {
@@ -17,7 +17,7 @@ void main() {
     ];
 
     Future<void> pumpChip(WidgetTester tester, RichSelectStyle style) => tester.pumpWidget(
-      c3App(
+      testApp(
         Align(
           alignment: Alignment.topLeft,
           child: RichSelect<String>(items: sorts, value: 'new', style: style, title: 'Sort recordings', onChanged: (_) {}),
@@ -80,7 +80,7 @@ void main() {
 
     testWidgets('input: the .select form look (48 dp, background, lineStrong, r12, 16/400 label); focus border while open', (tester) async {
       await tester.pumpWidget(
-        c3App(
+        testApp(
           RichSelect<String>(
             items: const [
               RichSelectItem(value: 'us-east-1', label: 'us-east-1'),
@@ -111,7 +111,7 @@ void main() {
 
     testWidgets('a held row is tinted while its price bubble shows', (tester) async {
       await tester.pumpWidget(
-        c3App(
+        testApp(
           RichSelect<String>(
             items: const [
               RichSelectItem(value: 'a', label: 'Alpha', price: RichSelectPrice.tokens(input: 1, output: 2)),
@@ -146,7 +146,7 @@ void main() {
     final states = <bool>[];
     late BuildContext ctx;
     await tester.pumpWidget(
-      c3App(
+      testApp(
         HoldForPrice.builder(
           name: 'Llama 5 Maverick',
           price: const RichSelectPrice.tokens(input: 0.2, output: 0.6, provider: 'OpenRouter'),
@@ -181,7 +181,7 @@ void main() {
 
     testWidgets('default: 52 dp, content width, surface track without border', (tester) async {
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: SegmentedControl<String>(segments: segs, value: 'p', onChanged: (_) {}),
@@ -207,7 +207,7 @@ void main() {
     testWidgets('expand + accentRing: full width, equal options, accent ring and text on the selected one', (tester) async {
       String v = 'p';
       await tester.pumpWidget(
-        c3App(
+        testApp(
           StatefulBuilder(
             builder: (context, setState) => SegmentedControl<String>(
               segments: segs,
@@ -242,10 +242,10 @@ void main() {
 
   testWidgets('QuietTabs: left-aligned, content-width tabs', (tester) async {
     final tabs = TabController(length: 3, vsync: const TestVSync());
-    await tester.pumpWidget(c3App(QuietTabs(controller: tabs, labels: const ['Summary', 'Transcript', 'Chat'])));
+    await tester.pumpWidget(testApp(QuietTabs(controller: tabs, labels: const ['Summary', 'Transcript', 'Chat'])));
     final s = tester.getRect(find.text('Summary'));
     final c = tester.getRect(find.text('Chat'));
-    // c3App pads 16; the bar 12; the tab 12 → label at 40.
+    // testApp pads 16; the bar 12; the tab 12 → label at 40.
     expect(s.left, 40);
     expect(c.right, lessThan(500), reason: 'not spread across the 800 dp test screen (Ahem: 425)');
     final t = tester.getRect(find.text('Transcript'));
@@ -260,7 +260,7 @@ void main() {
       tester.view.padding = const FakeViewPadding(top: 52 * 3, bottom: 28 * 3);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        c3App(
+        testApp(
           Column(
             children: [
               SizedBox(height: above),

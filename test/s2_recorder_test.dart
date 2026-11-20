@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +19,7 @@ import 'package:holo/features/recording/services/headless_recording_controller.d
 import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/recording/widgets/recorder_ghost.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'support/app_harness.dart';
 
 /// The real controller's state machine without the microphone, files or the
 /// foreground service.
@@ -80,7 +80,7 @@ Future<_Harness> _pump(WidgetTester tester, {HeadlessRecordingState seed = _runn
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
-  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  final db = memoryDb();
   addTearDown(db.close);
   final recorder = _FakeRecorder(db)..seed(seed);
   final container = ProviderContainer(

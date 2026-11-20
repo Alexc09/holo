@@ -31,7 +31,7 @@ import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/widgets/transcript_states.dart' show HoloPrimaryButton;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 import 'screens/harness.dart';
 
 final _gpt = AppConstants.availableModels.firstWhere((m) => m.provider == 'openai');
@@ -74,7 +74,7 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     final picked = <AIModel>[];
-    await tester.pumpWidget(c3App(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: picked.add), overrides: _keys));
+    await tester.pumpWidget(testApp(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: picked.add), overrides: _keys));
     await tester.pump();
     await _open(tester);
 
@@ -127,7 +127,7 @@ void main() {
 
   testWidgets('Add key closes the menu and opens that provider\'s key tray', (tester) async {
     final picked = <AIModel>[];
-    await tester.pumpWidget(c3App(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: picked.add), overrides: _keys));
+    await tester.pumpWidget(testApp(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: picked.add), overrides: _keys));
     await tester.pump();
     await _open(tester);
     await tester.tap(find.text('Add key'));
@@ -138,7 +138,7 @@ void main() {
   });
 
   testWidgets('Enter on the greyed row opens Add key', (tester) async {
-    await tester.pumpWidget(c3App(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
+    await tester.pumpWidget(testApp(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
     await tester.pump();
     await _open(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // GPT → Claude
@@ -152,7 +152,7 @@ void main() {
   // QA2 N4: only where a keyboard is the norm does the row say Enter adds the key.
   testWidgets('desktop: a greyed row tells screen readers Enter adds the key', (tester) async {
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(c3App(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
+    await tester.pumpWidget(testApp(ModelSelect(value: _gpt, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
     await tester.pump();
     await _open(tester);
     expect(tester.getSemantics(_rowOf(_claude).first).label, startsWith('Needs a key. Press Enter to add it. ${_claude.displayName}'));
@@ -162,7 +162,7 @@ void main() {
   testWidgets('a pick saved before its key went away keeps its ✓ (faded); screen readers get a disabled row and a separate Add key button',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(c3App(ModelSelect(value: _claude, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
+    await tester.pumpWidget(testApp(ModelSelect(value: _claude, models: [_gpt, _claude], onChanged: (_) {}), overrides: _keys));
     await tester.pump();
     expect(find.text(_claude.displayName), findsOneWidget, reason: 'the field still shows the saved pick');
     await _open(tester);
@@ -190,7 +190,7 @@ void main() {
   testWidgets('chat model menu (showRichSelectMenu): Add key completes with null and calls onAddKey', (tester) async {
     final added = <AIModel>[];
     Object? result = 'pending';
-    await tester.pumpWidget(c3App(Builder(
+    await tester.pumpWidget(testApp(Builder(
       builder: (context) => TextButton(
         onPressed: () async {
           final box = context.findRenderObject()! as RenderBox;

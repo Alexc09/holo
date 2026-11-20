@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/number_slider.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 /// The Parallel chunks easter egg: NumberSlider(powerUp: true) at max.
 void main() {
@@ -55,7 +55,7 @@ void main() {
 
   testWidgets('(a) a slider without powerUp is unchanged at max: no power layers, no ticker', (tester) async {
     final haptics = recordHaptics(tester);
-    await tester.pumpWidget(c3App(host(initial: 14, powerUp: false)));
+    await tester.pumpWidget(testApp(host(initial: 14, powerUp: false)));
     await tapValue(tester, 15);
     await tester.pump(const Duration(milliseconds: 100));
     expect(powerPaint(), findsNothing);
@@ -67,7 +67,7 @@ void main() {
   testWidgets('(b) reaching 15 by hand: haptic, burst, gradient and sparkles; dropping below fades and stops the ticker',
       (tester) async {
     final haptics = recordHaptics(tester);
-    await tester.pumpWidget(c3App(host(initial: 10)));
+    await tester.pumpWidget(testApp(host(initial: 10)));
     expect(on(tester), 0);
     expect(time(tester).isAnimating, isFalse);
 
@@ -106,7 +106,7 @@ void main() {
   testWidgets('(c) opening at 15 (the default) shows the normal bar; an outside change to 15 does too; '
       'leaving and coming back resets it', (tester) async {
     final haptics = recordHaptics(tester);
-    await tester.pumpWidget(c3App(host(initial: 15)));
+    await tester.pumpWidget(testApp(host(initial: 15)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(on(tester), 0, reason: 'normal bar: no gradient, no sparkles');
     expect(burst(tester).value, 0);
@@ -129,16 +129,16 @@ void main() {
 
     // Leave the screen and come back at 15: normal bar again (nothing stored).
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(c3App(host(initial: 15)));
+    await tester.pumpWidget(testApp(host(initial: 15)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(on(tester), 0);
     expect(time(tester).isAnimating, isFalse);
 
     // A saved value arriving later (settings load) from 6 to 15: still normal, no haptic.
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(c3App(const NumberSlider(value: 6, min: 1, max: 15, powerUp: true, onChanged: null)));
+    await tester.pumpWidget(testApp(const NumberSlider(value: 6, min: 1, max: 15, powerUp: true, onChanged: null)));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpWidget(c3App(const NumberSlider(value: 15, min: 1, max: 15, powerUp: true, onChanged: null)));
+    await tester.pumpWidget(testApp(const NumberSlider(value: 15, min: 1, max: 15, powerUp: true, onChanged: null)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(on(tester), 0);
     expect(burst(tester).value, 0);
@@ -147,14 +147,14 @@ void main() {
   });
 
   testWidgets('(d) reduced motion: static gradient after a move to 15, no burst, nothing animating', (tester) async {
-    await tester.pumpWidget(c3App(host(initial: 15), reduceMotion: true));
+    await tester.pumpWidget(testApp(host(initial: 15), reduceMotion: true));
     await tester.pump();
     expect(on(tester), 0, reason: 'opening at 15: normal bar');
     expect(time(tester).isAnimating, isFalse);
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     await tester.pumpWidget(const SizedBox()); // fresh tree for the next case
-    await tester.pumpWidget(c3App(host(initial: 10), reduceMotion: true));
+    await tester.pumpWidget(testApp(host(initial: 10), reduceMotion: true));
     await tester.pump();
     await tapValue(tester, 15);
     await tester.pump();
@@ -170,7 +170,7 @@ void main() {
       (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
-    await tester.pumpWidget(c3App(ListView(
+    await tester.pumpWidget(testApp(ListView(
       controller: scroll,
       children: [host(initial: 14), const SizedBox(height: 3000)],
     )));
@@ -188,7 +188,7 @@ void main() {
     final seen = <HoloThemeId, List<Color>>{};
     for (final theme in [HoloThemeId.light, HoloThemeId.pastelCandy, HoloThemeId.midnight]) {
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(c3App(host(initial: 14), theme: theme));
+      await tester.pumpWidget(testApp(host(initial: 14), theme: theme));
       await tapValue(tester, 15);
       await tester.pump(const Duration(milliseconds: 300));
       final colors = ((tester.widget<CustomPaint>(powerPaint()).foregroundPainter as dynamic).colors as List).cast<Color>();
@@ -213,7 +213,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     for (final theme in [HoloThemeId.light, HoloThemeId.darkGlass, HoloThemeId.midnight]) {
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(c3App(host(initial: 14), theme: theme));
+      await tester.pumpWidget(testApp(host(initial: 14), theme: theme));
       await tapValue(tester, 15);
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);

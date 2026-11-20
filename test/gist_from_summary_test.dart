@@ -4,25 +4,21 @@
 // a completed summary saves it; a reply without one, or a failed summary,
 // leaves the old gist. The gist is never part of the summary itself.
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/gist_style.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _rid = 'r1';
 const _tid = 't1';
@@ -70,32 +66,19 @@ void main() {
 
   group('a summary run', () {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final http = FakeHttp();
+    final http = useFakeHttp();
     late AppDatabase db;
     late ProviderContainer container;
 
-    setUpAll(() {
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-      HttpOverrides.global = http;
-    });
 
     setUp(() async {
-      SharedPreferences.setMockInitialValues({'data_use_consent': true});
-      FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
-      KeyHealth.resetForTest();
+      mockStorage(prefs: {'data_use_consent': true}, keys: {'openai_api_key': 'sk-t1'});
       http.requests.clear();
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-      await db.insertRecording(RecordingsCompanion.insert(id: _rid, title: 'Budget sync', audioFilePath: '/r.m4a'));
-      await db.insertTranscript(TranscriptsCompanion.insert(
-        id: _tid,
-        recordingId: _rid,
-        fullText: 'We need a budget. The budget is approved.',
-        gist: const Value('Old gist from tagging'),
-      ));
-      await db.insertSegments([
-        TranscriptSegmentsCompanion.insert(
-            transcriptId: _tid, speakerId: 'A', speakerLabel: 'Ann', startMs: 0, endMs: 4000, segmentText: 'We need a budget.', orderIndex: 0),
+      db = memoryDb();
+      container = dbContainer(db);
+      await seedRecording(db, _rid, title: 'Budget sync', audioPath: '/r.m4a');
+      await seedTranscript(db, _rid, id: _tid, fullText: 'We need a budget. The budget is approved.', gist: 'Old gist from tagging', lines: [
+        ('A', 'Ann', 0, 4000, 'We need a budget.'),
       ]);
     });
 

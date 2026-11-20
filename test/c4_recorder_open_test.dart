@@ -3,7 +3,6 @@
 // freeze the morph mid-way), the title is final from the first frame, the
 // sheet does not slide, and nothing of the sheet shows under the growing
 // ghost.
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +26,7 @@ import 'package:holo/features/recording/widgets/recorder_ghost.dart';
 import 'package:holo/features/recording/widgets/recorder_header.dart';
 import 'package:holo/features/recording/widgets/recorder_title_field.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'support/app_harness.dart';
 
 class _FakeRecorder extends HeadlessRecordingController {
   _FakeRecorder(AppDatabase db) : super(AudioRecorderService(), db, WidgetDataService(db));
@@ -101,7 +101,7 @@ void main() {
       },
     );
     permissionRequests = 0;
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     addTearDown(db.close);
     recorder = _FakeRecorder(db)..mode = startMode;
     if (running != null) recorder.seed(running);

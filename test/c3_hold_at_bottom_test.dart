@@ -10,8 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 // A real phone: 384 x 823.47 dp, status bar 33.42 dp, nav bar 48 dp.
 const double _dpr = 1080 / 384;
@@ -31,7 +30,7 @@ void main() {
     final items = modelSelectItems(AppConstants.availableModels, estimate: (_) => 'About \$0.01 per question on this recording');
     final haiku = items.firstWhere((i) => i.label == 'Claude Haiku 5.5');
     await tester.pumpWidget(
-      c3App(
+      testApp(
         Builder(
           builder: (context) => TextButton(
             onPressed: () => showRichSelectMenu(context, anchor: _chip, items: items, value: items.first.value, title: 'Chat model'),

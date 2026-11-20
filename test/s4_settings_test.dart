@@ -3,8 +3,7 @@
 
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -36,6 +35,8 @@ import 'package:holo/features/settings/widgets/usage_charts.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:holo/features/transcription/widgets/tag_chips.dart';
 import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
+import 'support/seed.dart';
+import 'support/app_harness.dart';
 
 // One ThemeData for every test (rebuilding it per pump trips C1's caches).
 final _theme = AppTheme.fromMode(HoloThemeId.pastel);
@@ -84,14 +85,6 @@ Widget _app(Widget child, {required AppDatabase db, double textScale = 1, List<O
   );
 }
 
-/// Lets the in-memory database and the settings load finish.
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
 Future<void> _phone(WidgetTester tester, {double width = 360, double height = 780}) async {
   tester.view.devicePixelRatio = 3;
   tester.view.physicalSize = Size(width * 3, height * 3);
@@ -109,7 +102,6 @@ Future<void> _teardown(WidgetTester tester, AppDatabase db) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -358,20 +350,20 @@ void main() {
   group('worst-case renders', () {
     testWidgets('index with no keys at text scale 2.0', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const SettingsScreen(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('0 of 7 providers connected'), findsOneWidget);
       await _teardown(tester, db);
     });
 
     testWidgets('theme previews never overflow (320 / 412 wide, text scale 1 and 2)', (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       for (final (width, scale) in const [(320.0, 1.0), (320.0, 2.0), (412.0, 1.0), (412.0, 2.0)]) {
         await _phone(tester, width: width);
         await tester.pumpWidget(_app(const AppearancePage(), db: db, textScale: scale));
-        await _settle(tester);
+        await settleAsync(tester);
         expect(tester.takeException(), isNull, reason: '$width wide at ${scale}x');
         // Names come from the palette (Loom is shown as "Iris").
         expect(find.text(HoloThemeId.loom.label, skipOffstage: false), findsOneWidget);
@@ -392,13 +384,13 @@ void main() {
 
     testWidgets('API keys with no keys shows the banner and Add key on every row', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('Add a key to start'), findsOneWidget);
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Add key'), findsNWidgets(7));
       for (final name in ['OpenAI', 'Anthropic', 'Google Gemini', 'OpenRouter', 'AWS Bedrock', 'Meta', 'Deepgram']) {
         expect(find.text(name), findsOneWidget);
@@ -409,7 +401,7 @@ void main() {
 
     testWidgets('30 long custom models, narrow phone, text scale 2.0', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final models = [
         for (var i = 0; i < 30; i++)
           CustomModel(
@@ -430,7 +422,7 @@ void main() {
           overrides: [customModelsProvider.overrideWith(() => _FakeCustomModels(models))],
         ),
       );
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       // Scroll to the bottom; nothing may overflow on the way.
       await tester.fling(find.byType(Scrollable).first, const Offset(0, -20000), 3000);
@@ -441,9 +433,9 @@ void main() {
 
     testWidgets('usage with nothing logged', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const UsageStatsScreen(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(find.text('No API usage yet'), 200, scrollable: find.byType(Scrollable).first);
       expect(tester.takeException(), isNull);
@@ -453,21 +445,14 @@ void main() {
 
     testWidgets('usage leads with time; every period renders at 320 px, text scale 2.0', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final now = DateTime.now();
       await tester.runAsync(() async {
         var i = 0;
         for (final (daysAgo, minutes) in [(0, 42), (1, 210), (3, 5), (12, 75), (120, 600)]) {
           final at = DateTime(now.year, now.month, now.day - daysAgo, 9);
-          await db.insertRecording(
-            RecordingsCompanion.insert(
-              id: 'r${i++}',
-              title: 'Recording $daysAgo',
-              audioFilePath: '/r$daysAgo.m4a',
-              durationMs: Value(minutes * 60000),
-              createdAt: Value(at),
-            ),
-          );
+          await seedRecording(db, 'r${i++}',
+              title: 'Recording $daysAgo', audioPath: '/r$daysAgo.m4a', durationMs: minutes * 60000, createdAt: at);
         }
         await db.insertUsageLog(
           UsageLogsCompanion.insert(
@@ -483,7 +468,7 @@ void main() {
         await db.insertTagsForRecording('r4', ['old-project']);
       });
       await tester.pumpWidget(_app(const UsageStatsScreen(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       // 7 days: 42 + 210 + 5 min, three recordings, the cost and the label.
       expect(find.text('4 h 17 min'), findsOneWidget);
@@ -508,9 +493,9 @@ void main() {
       ]) {
         await tester.scrollUntilVisible(find.text(tab), 200, scrollable: find.byType(Scrollable).first);
         await tester.tap(find.text(tab));
-        await _settle(tester);
+        await settleAsync(tester);
         await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
-        await _settle(tester);
+        await settleAsync(tester);
         expect(tester.takeException(), isNull, reason: tab);
         expect(find.text(total), findsOneWidget, reason: tab);
         expect(find.text(label), findsOneWidget, reason: tab);
@@ -523,7 +508,7 @@ void main() {
 
     testWidgets('speaker_link requests read "Speaker matching" in By task and in activity', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() async {
         await db.insertUsageLog(
           UsageLogsCompanion.insert(
@@ -535,10 +520,10 @@ void main() {
         );
       });
       await tester.pumpWidget(_app(const UsageStatsScreen(), db: db));
-      await _settle(tester);
+      await settleAsync(tester);
       await tester.scrollUntilVisible(find.text('By task'), 200, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('By task'));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Speaker matching', skipOffstage: false), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('Speaker matching · '),
@@ -552,7 +537,7 @@ void main() {
 
     testWidgets('usage at \$10,000 with a deleted recording, text scale 2.0', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.runAsync(() async {
         for (final (op, provider, cost) in [
           ('transcription', 'openai', 6200.0),
@@ -572,7 +557,7 @@ void main() {
         }
       });
       await tester.pumpWidget(_app(const UsageStatsScreen(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       expect(find.text(r'$10,000.00 API cost · 0 recordings'), findsOneWidget);
       expect(find.text('0 min'), findsOneWidget);
@@ -608,9 +593,9 @@ void main() {
       testWidgets('Tags page hint: $name → ${shown ? 'shown' : 'hidden'}', (tester) async {
         SharedPreferences.setMockInitialValues(prefs);
         await _phone(tester);
-        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        final db = memoryDb();
         await tester.pumpWidget(_app(const TagsPage(), db: db));
-        await _settle(tester);
+        await settleAsync(tester);
         expect(find.text(autoTagNeedsTagsHint, skipOffstage: false), shown ? findsOneWidget : findsNothing);
         await _teardown(tester, db);
       });
@@ -618,10 +603,8 @@ void main() {
 
     Future<(_FakeTagService, GlassToasts)> pumpChips(WidgetTester tester, AppDatabase db) async {
       await tester.runAsync(() async {
-        await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Standup', audioFilePath: '/r1.m4a'));
-        await db.insertTranscript(
-          TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: 'We planned the sprint.'),
-        );
+        await seedRecording(db, 'r1', title: 'Standup');
+        await seedTranscript(db, 'r1', id: 't1', fullText: 'We planned the sprint.');
       });
       final fake = _FakeTagService();
       final toasts = GlassToasts();
@@ -635,7 +618,7 @@ void main() {
           overrides: [tagServiceProvider.overrideWithValue(fake)],
         ),
       );
-      await _settle(tester);
+      await settleAsync(tester);
       return (fake, toasts);
     }
 
@@ -645,12 +628,12 @@ void main() {
         'allow_ai_suggested_tags': false,
         'data_use_consent': true,
       });
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final (fake, _) = await pumpChips(tester, db);
-      // In the test zone, with _settle letting the database answer (runAsync
+      // In the test zone, with settleAsync letting the database answer (runAsync
       // would wait on the stream queries TagChips opened in this zone).
       unawaited(tester.state<TagChipsState>(find.byType(TagChips)).runAutoTag());
-      await _settle(tester);
+      await settleAsync(tester);
       expect(fake.calls, hasLength(1));
       expect(fake.calls.single.allowedTags, ['work', 'ideas']);
       expect(fake.calls.single.allowNew, isFalse);
@@ -663,9 +646,9 @@ void main() {
       // 1.1.2: the badge is on Google Gemini.
       FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'AIzaSyTest1234567890abcdefghijklmnop'});
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       final badge = tester.getRect(find.text('Recommended'));
       final connected = tester.getRect(find.textContaining('Connected').first);
@@ -676,9 +659,9 @@ void main() {
 
     testWidgets('1.1.2 QA: Google Gemini, the recommended key, is listed first', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db));
-      await _settle(tester);
+      await settleAsync(tester);
       final names = ['Google Gemini', 'OpenAI', 'Anthropic', 'OpenRouter', 'AWS Bedrock', 'Meta'];
       final tops = [for (final n in names) tester.getTopLeft(find.text(n)).dy];
       expect(tops, [...tops]..sort(), reason: 'rows top to bottom: $names');
@@ -690,28 +673,28 @@ void main() {
       KeyHealth.resetForTest(); // not a load left over from an earlier test
       addTearDown(KeyHealth.resetForTest);
       await _phone(tester, height: 1400); // every row on screen
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       final toasts = GlassToasts();
       // The tray sits above the page, so its toasts go to the app's controller.
       await tester.pumpWidget(
         _app(const ApiKeysPage(), db: db, overrides: [glassToastsProvider.overrideWithValue(toasts)]),
       );
-      await _settle(tester);
+      await settleAsync(tester);
       Finder metaButton(String label) => find.descendant(of: find.widgetWithText(KeyRow, 'Meta'), matching: find.text(label));
       expect(metaButton('Change'), findsOneWidget);
 
       await tester.tap(metaButton('Change'));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(find.text('Verify key'), findsOneWidget);
       await tester.tap(find.text('Remove'));
-      await _settle(tester);
+      await settleAsync(tester);
       final removed = toasts.toasts.single;
       expect(removed.message, 'Removed the Meta key');
       expect(removed.undo, isNotNull);
       expect(metaButton('Add key'), findsOneWidget);
 
       removed.undo!();
-      await _settle(tester);
+      await settleAsync(tester);
       expect(metaButton('Change'), findsOneWidget);
       expect(await const FlutterSecureStorage().read(key: 'meta_api_key'), 'LLM|meta-test-key-0006');
       await _teardown(tester, db);
@@ -719,7 +702,7 @@ void main() {
 
     testWidgets('#14 custom model actions move under the text at 2×, so the name keeps the width', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       const m = CustomModel(
         id: 'anthropic/claude-sonnet-5-5-provisioned-throughput',
         displayName: 'Claude Sonnet house model',
@@ -734,7 +717,7 @@ void main() {
           overrides: [customModelsProvider.overrideWith(() => _FakeCustomModels(const [m]))],
         ),
       );
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       final name = tester.getRect(find.text(m.displayName));
       final edit = tester.getRect(find.bySemanticsLabel('Edit ${m.displayName}'));
@@ -746,7 +729,7 @@ void main() {
           overrides: [customModelsProvider.overrideWith(() => _FakeCustomModels(const [m]))],
         ),
       );
-      await _settle(tester);
+      await settleAsync(tester);
       final name1 = tester.getRect(find.text(m.displayName));
       final edit1 = tester.getRect(find.bySemanticsLabel('Edit ${m.displayName}'));
       expect(edit1.left, greaterThan(name1.right), reason: 'at 1× they stay inline, as the design');
@@ -755,9 +738,9 @@ void main() {
 
     testWidgets('#15 a row title never breaks inside a word (Appearance, 320 dp, 2×)', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const SettingsScreen(), db: db, textScale: 2));
-      await _settle(tester);
+      await settleAsync(tester);
       expect(tester.takeException(), isNull);
       final title = find.text('Appearance');
       final style = tester.widget<Text>(title).style!;
@@ -800,7 +783,7 @@ void main() {
   group('help pager', () {
     testWidgets('every page renders at text scale 2.0; Next/Back walk the pages', (tester) async {
       await _phone(tester, width: 320);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const TutorialScreen(), db: db, textScale: 2));
       await tester.pump();
       expect(_helpTitle(tester), helpPages.first.title);
@@ -823,7 +806,7 @@ void main() {
 
     testWidgets('a swipe turns the page; a short drag springs back', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(_app(const TutorialScreen(), db: db));
       await tester.pump();
       final title = find.byKey(TutorialScreen.titleKey);
@@ -847,7 +830,7 @@ void main() {
 
     testWidgets('reduced motion: Next cross-fades without sliding', (tester) async {
       await _phone(tester);
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [databaseProvider.overrideWithValue(db)],

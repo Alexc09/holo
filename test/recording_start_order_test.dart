@@ -1,18 +1,17 @@
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
-import 'package:holo/features/recording/services/recording_notification.dart';
 import 'package:holo/features/recording/services/widget_toggle_service.dart';
 import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
 
 /// Microphone without hardware: logs when it would start.
 class _LoggingAudio extends AudioRecorderService {
@@ -44,11 +43,10 @@ class _LoggingAudio extends AudioRecorderService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  const fgs = MethodChannel('flutter_foreground_task/methods');
+  late FakeForegroundTask fgs;
   const hotkey = MethodChannel('holo/hotkey');
   final log = <String>[];
   var refuseService = false;
-  var running = false;
   late Directory docs;
   late AppDatabase db;
   late HeadlessRecordingController controller;
@@ -56,44 +54,32 @@ void main() {
   setUp(() async {
     log.clear();
     refuseService = false;
-    running = false;
     docs = await Directory.systemTemp.createTemp('rec_order_');
     SharedPreferences.setMockInitialValues({});
     await BackgroundWorkKeeper.resetForTest();
     BackgroundWorkKeeper.backend = const PluginForegroundServiceBackend();
     BackgroundWorkKeeper.stopGrace = Duration.zero;
-    FlutterForegroundTask.resetStatic();
-    initRecordingForegroundTask();
-    FlutterForegroundTask.skipServiceResponseCheck = true;
-    messenger.setMockMethodCallHandler(fgs, (call) async {
-      switch (call.method) {
-        case 'isRunningService':
-          return running;
-        case 'checkNotificationPermission':
-          return NotificationPermission.granted.index;
-        case 'startService':
-          // What the plugin reports when Android refuses startForeground.
-          if (refuseService) throw PlatformException(code: 'fgs', message: 'not allowed from background');
-          running = true;
-          log.add('service');
-        case 'stopService':
-          running = false;
+    fgs = FakeForegroundTask()
+      ..onStart = () {
+        // What the plugin reports when Android refuses startForeground.
+        if (refuseService) throw PlatformException(code: 'fgs', message: 'not allowed from background');
+        log.add('service');
       }
-      return null;
-    });
+      ..install();
     messenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => docs.path,
     );
     messenger.setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async => true);
-    db = AppDatabase.forTesting(NativeDatabase.memory());
+    db = memoryDb();
     controller = HeadlessRecordingController(_LoggingAudio(log), db, WidgetDataService(db));
   });
 
   tearDown(() async {
     controller.dispose();
     await db.close();
-    for (final c in [fgs, hotkey, const MethodChannel('plugins.flutter.io/path_provider'), const MethodChannel('home_widget')]) {
+    fgs.uninstall();
+    for (final c in [hotkey, const MethodChannel('plugins.flutter.io/path_provider'), const MethodChannel('home_widget')]) {
       messenger.setMockMethodCallHandler(c, null);
     }
     await docs.delete(recursive: true);
@@ -112,21 +98,8 @@ void main() {
   // "Recording Nov 11, 8:47 AM". createdAt is when it started.
   test('the saved recording is dated when it started, not when it stopped', () async {
     // just_audio (the stop's duration probe): an inert player reporting 5 s.
-    const audio = MethodChannel('com.ryanheise.just_audio.methods');
-    messenger.setMockMethodCallHandler(audio, (call) async {
-      if (call.method == 'init') {
-        final id = (call.arguments as Map)['id'] as String;
-        messenger.setMockMethodCallHandler(MethodChannel('com.ryanheise.just_audio.methods.$id'), (c) async {
-          if (c.method == 'load') return {'duration': 5000000};
-          return <String, dynamic>{};
-        });
-        for (final ch in ['com.ryanheise.just_audio.events.$id', 'com.ryanheise.just_audio.data.$id']) {
-          messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
-        }
-      }
-      return <String, dynamic>{};
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+    mockJustAudio(duration: const Duration(seconds: 5));
+    addTearDown(() => messenger.setMockMethodCallHandler(justAudioChannel, null));
     expect(await controller.startRecording(), isTrue);
     final started = DateTime.now();
     await Future<void>.delayed(const Duration(milliseconds: 1100));
@@ -142,7 +115,7 @@ void main() {
     await expectLater(controller.startRecording(), throwsA(isA<RecordingStartException>()));
     expect(log, isEmpty, reason: 'the microphone never started');
     expect(controller.state.isActive, isFalse);
-    expect(running, isFalse);
+    expect(fgs.running, isFalse);
   });
 
   group('widget toggle hides holo only after the start', () {

@@ -5,7 +5,6 @@
 // Converse and the converse-stream paths, and that normal replies still pass.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +14,7 @@ import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
 
 const _haiku = 'global.anthropic.claude-haiku-5-5';
 
@@ -79,8 +78,7 @@ FakeReply _stream(List<String> deltas, String stopReason) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() => HttpOverrides.global = http);
+  final http = useFakeHttp();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     http.requests.clear();

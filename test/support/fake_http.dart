@@ -1,9 +1,11 @@
-// T1 test helper (not a test file): a dart:io HttpClient stand-in installed
-// with HttpOverrides, so code that builds its own Dio inside (OpenAIClient,
+// Test kit (not a test file): a dart:io HttpClient stand-in installed with
+// HttpOverrides, so code that builds its own Dio inside (OpenAIClient,
 // ChatService, SummaryService) can be driven without a network.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
 
 /// One canned reply. Give [body] for a finished response, or [stream] to feed
 /// bytes over time (an SSE answer that a test can hold open).
@@ -51,11 +53,30 @@ class FakeRequestLog {
   Map<String, dynamic> get json => jsonDecode(body) as Map<String, dynamic>;
 }
 
-/// Install with `HttpOverrides.global = FakeHttp()`; set [handler] per test.
+/// One [FakeHttp] for the whole file, installed before its first test and
+/// removed after its last. Call it once, at the top of `main` (or a group).
+/// API clients cache their HttpClient under the first override, so never
+/// make one per test: later tests would see no requests.
+FakeHttp useFakeHttp() {
+  final http = FakeHttp();
+  setUpAll(() => HttpOverrides.global = http);
+  tearDownAll(() => HttpOverrides.global = null);
+  return http;
+}
+
+/// Install with `HttpOverrides.global = FakeHttp()` (or [useFakeHttp]); set
+/// [handler] per test.
 class FakeHttp extends HttpOverrides {
   FutureOr<FakeReply> Function(FakeRequestLog request) handler =
       (_) => FakeReply.json(500, {'error': 'no handler'});
   final requests = <FakeRequestLog>[];
+
+  /// Before each test: forget earlier requests and answer with [handler]
+  /// (default: a 500 "unexpected request").
+  void reset([FutureOr<FakeReply> Function(FakeRequestLog request)? handler]) {
+    requests.clear();
+    this.handler = handler ?? (_) => FakeReply.json(500, {'error': 'unexpected request'});
+  }
 
   @override
   HttpClient createHttpClient(SecurityContext? context) => _Client(this);

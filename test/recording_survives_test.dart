@@ -6,9 +6,7 @@
 
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,16 +15,17 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/unfinished_audio.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/recording/providers/recording_provider.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/recording/services/recording_host.dart';
 import 'package:holo/features/recording/services/recording_journal.dart';
-import 'package:holo/features/recording/services/recording_notification.dart';
 
 import 'screens/harness.dart';
 import 'unfinished_audio_test.dart' show unfinishedM4a;
+import 'support/app_harness.dart';
+import 'support/seed.dart';
+import 'support/platform_mocks.dart';
 
 /// Microphone without hardware: writes a small file on stop.
 class _FileAudio extends AudioRecorderService {
@@ -48,15 +47,13 @@ class _FileAudio extends AudioRecorderService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  const fgs = MethodChannel('flutter_foreground_task/methods');
-  const justAudio = MethodChannel('com.ryanheise.just_audio.methods');
 
   group('the recording note (RecordingJournal) and the activity flag', () {
     late Directory docs;
     late AppDatabase db;
     late ProviderContainer container;
     late List<bool> hostFlags;
-    var running = false;
+    late FakeForegroundTask fgs;
 
     setUp(() async {
       docs = await Directory.systemTemp.createTemp('rec_survives_');
@@ -66,42 +63,13 @@ void main() {
       await BackgroundWorkKeeper.resetForTest();
       BackgroundWorkKeeper.backend = const PluginForegroundServiceBackend();
       BackgroundWorkKeeper.stopGrace = Duration.zero;
-      FlutterForegroundTask.resetStatic();
-      initRecordingForegroundTask();
-      FlutterForegroundTask.skipServiceResponseCheck = true;
-      running = false;
-      messenger.setMockMethodCallHandler(fgs, (call) async {
-        switch (call.method) {
-          case 'isRunningService':
-            return running;
-          case 'checkNotificationPermission':
-            return NotificationPermission.granted.index;
-          case 'startService':
-            running = true;
-          case 'stopService':
-            running = false;
-        }
-        return null;
-      });
+      fgs = FakeForegroundTask()..install();
       messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (call) async => docs.path);
       messenger.setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async => true);
       // just_audio (the stop's duration probe): an inert player reporting 5 s.
-      messenger.setMockMethodCallHandler(justAudio, (call) async {
-        if (call.method == 'init') {
-          final id = (call.arguments as Map)['id'] as String;
-          messenger.setMockMethodCallHandler(MethodChannel('com.ryanheise.just_audio.methods.$id'), (c) async {
-            if (c.method == 'load') return {'duration': 5000000};
-            return <String, dynamic>{};
-          });
-          for (final ch in ['com.ryanheise.just_audio.events.$id', 'com.ryanheise.just_audio.data.$id']) {
-            messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
-          }
-        }
-        return <String, dynamic>{};
-      });
-      db = AppDatabase.forTesting(NativeDatabase.memory());
-      container = ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+      mockJustAudio(duration: const Duration(seconds: 5));
+      db = memoryDb();
+      container = dbContainer(db, [
         audioRecorderServiceProvider.overrideWithValue(_FileAudio()),
       ]);
     });
@@ -109,7 +77,8 @@ void main() {
     tearDown(() async {
       container.dispose();
       await db.close();
-      for (final c in [fgs, justAudio, const MethodChannel('plugins.flutter.io/path_provider'), const MethodChannel('home_widget')]) {
+      fgs.uninstall();
+      for (final c in [justAudioChannel, const MethodChannel('plugins.flutter.io/path_provider'), const MethodChannel('home_widget')]) {
         messenger.setMockMethodCallHandler(c, null);
       }
       await docs.delete(recursive: true);
@@ -189,7 +158,7 @@ void main() {
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('rec_recover_');
       SharedPreferences.setMockInitialValues({});
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
     });
 
     tearDown(() async {
@@ -217,7 +186,7 @@ void main() {
 
     test('saved just before the process died (row exists): no duplicate', () async {
       final path = await note('saved.m4a', bytes: [1]);
-      await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'Saved', audioFilePath: path));
+      await seedRecording(db, 'r1', title: 'Saved', audioPath: path);
       expect(await recover(), 0);
       expect(await db.select(db.recordings).get(), hasLength(1));
       expect(await RecordingJournal.entries(), isEmpty);

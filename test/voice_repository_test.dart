@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/voices/models/voice_matches.dart';
@@ -8,6 +7,7 @@ import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_clip_store.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
 import 'package:path/path.dart' as p;
+import 'support/app_harness.dart';
 
 void main() {
   late Directory tmp;
@@ -30,7 +30,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('voice_repo_test');
     root = Directory(p.join(tmp.path, 'voices'));
-    db = AppDatabase.forTesting(NativeDatabase.memory());
+    db = memoryDb();
     repo = VoiceProfileRepository(db, store: VoiceClipStore(root: () async => root));
   });
 

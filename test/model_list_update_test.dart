@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +22,7 @@ import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'support/app_harness.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.reply);
@@ -260,7 +260,7 @@ void main() {
     });
 
     test('usage rows logged before a change keep the cost they were logged with', () async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final db = memoryDb();
       addTearDown(db.close);
       ApiPricing.now = () => DateTime.utc(2026, 11, 30);
       final nov = ApiPricing.calculateChatCost('gemini-4-carbon', 12000, 800);

@@ -12,12 +12,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/utils/constants.dart';
+import '../support/app_harness.dart';
 
 /// Where the demo recordings' (empty) audio files live when a test needs the
 /// file to exist (the transcription manager stats it before a job runs).
@@ -1187,7 +1187,7 @@ Future<void> seedDatabase(AppDatabase db, DemoSet set) async {
 
 /// A fresh in-memory database seeded with the scenario.
 Future<AppDatabase> openSeededDb(String scenario) async {
-  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  final db = memoryDb();
   await seedDatabase(db, demoScenario(scenario));
   return db;
 }

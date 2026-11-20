@@ -1,23 +1,22 @@
 // T1: TranscriptEditService — edit, rename, split, merge and the Undo round
 // trips the Recording page builds on them (split ↔ merge).
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/transcription/services/transcript_edit_service.dart';
+import 'support/seed.dart';
+import 'support/app_harness.dart';
 
 void main() {
   late AppDatabase db;
   late TranscriptEditService service;
   const tid = 't1';
 
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() async {
-    db = AppDatabase.forTesting(NativeDatabase.memory());
+    db = memoryDb();
     service = TranscriptEditService(db);
-    await db.insertRecording(RecordingsCompanion.insert(id: 'r1', title: 'R', audioFilePath: '/a.m4a'));
-    await db.insertTranscript(TranscriptsCompanion.insert(id: tid, recordingId: 'r1', fullText: 'x'));
+    await seedRecording(db, 'r1', title: 'R', audioPath: '/a.m4a');
+    await seedTranscript(db, 'r1', id: tid, fullText: 'x');
     // Three lines: A (0–10 s), B (10–20 s), C (20–30 s).
     await db.insertSegments([
       for (final (i, (spk, text)) in [('S0', 'alpha one two'), ('S1', 'bravo three'), ('S0', 'charlie four')].indexed)

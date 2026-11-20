@@ -13,8 +13,7 @@ import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/widgets/chat_composer.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 
-import 'c3_helpers.dart';
-import 'screens/harness.dart' show loadAppFonts;
+import 'support/app_harness.dart';
 
 // A real phone: 384 x 823.47 dp, status bar 33.42 dp, nav bar 48 dp.
 const double _dpr = 1080 / 384;
@@ -31,7 +30,7 @@ final _items = modelSelectItems(AppConstants.availableModels, estimate: (_) => '
 Future<void> _open(WidgetTester tester) async {
   _phone(tester);
   await tester.pumpWidget(
-    c3App(
+    testApp(
       Builder(
         builder: (context) => Align(
           alignment: Alignment.topLeft,
@@ -140,7 +139,7 @@ void main() {
   testWidgets('chat model menu: its bottom edge sits 8 dp above the composer', (tester) async {
     _phone(tester);
     await tester.pumpWidget(
-      c3App(
+      testApp(
         Column(
           children: [
             const Spacer(),

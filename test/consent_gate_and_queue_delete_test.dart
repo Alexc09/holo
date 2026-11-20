@@ -6,21 +6,17 @@
 // 2: deleting a recording that waits for a connection takes it out of the
 //    line, so the offline banner and the "Waiting for a connection"
 //    notification go with it.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/network_status.dart';
 import 'package:holo/core/services/unfinished_audio.dart';
 import 'package:holo/core/theme/app_theme.dart';
@@ -35,41 +31,37 @@ import 'package:holo/features/settings/widgets/data_use_disclosure.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
 import 'unfinished_audio_test.dart' show unfinishedM4a;
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
+import 'support/fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
-  });
+  final http = useFakeHttp();
 
   late AppDatabase db;
-  late _Net net;
+  late FakeConnectivity net;
   late _Backend backend;
   late ProviderContainer container;
 
-  ProviderContainer make({SettingsState? settings}) => ProviderContainer(overrides: [
-        databaseProvider.overrideWithValue(db),
+  ProviderContainer make({SettingsState? settings}) => dbContainer(db, [
         connectivitySourceProvider.overrideWithValue(net),
         if (settings != null) settingsProvider.overrideWith(() => _Fixed(settings)),
       ]);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-consent'});
-    KeyHealth.resetForTest();
+    mockStorage(keys: {'openai_api_key': 'sk-consent'});
     await BackgroundWorkKeeper.resetForTest();
     backend = _Backend();
     BackgroundWorkKeeper.backend = backend;
     BackgroundWorkKeeper.minUpdateInterval = Duration.zero;
     BackgroundWorkKeeper.stopGrace = Duration.zero;
-    http.requests.clear();
-    http.handler = (_) => FakeReply.json(500, {'error': 'unexpected request'});
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    net = _Net();
+    http.reset();
+    db = memoryDb();
+    net = FakeConnectivity();
     container = make();
     container.listen(recordingsProvider, (_, _) {});
     container.listen(isOnlineProvider, (_, _) {});
@@ -94,11 +86,7 @@ void main() {
       durationMs: const Value(60000),
     ));
     if (transcript) {
-      await db.insertTranscript(TranscriptsCompanion.insert(
-        id: 't-$id',
-        recordingId: id,
-        fullText: 'We need a budget. The budget is approved.',
-      ));
+      await seedTranscript(db, id, id: 't-$id', fullText: 'We need a budget. The budget is approved.');
     }
   }
 
@@ -427,24 +415,6 @@ void main() {
     expect(http.requests, isEmpty);
     expect(status('u').error, unfinishedAudioMessage);
   });
-}
-
-class _Net implements ConnectivitySource {
-  bool online = true;
-  final _changes = StreamController<bool>.broadcast();
-
-  void set(bool value) {
-    online = value;
-    _changes.add(value);
-  }
-
-  Future<void> close() => _changes.close();
-
-  @override
-  Future<bool> isOnline() async => online;
-
-  @override
-  Stream<bool> get onlineChanges => _changes.stream;
 }
 
 class _Fixed extends SettingsNotifier {

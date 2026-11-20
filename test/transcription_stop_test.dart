@@ -4,34 +4,28 @@
 // request and ends quietly (back to "Not transcribed", no failure).
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/screens/about_page.dart' show withdrawDataUse;
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
+  final http = useFakeHttp();
   final defaultCheck = TranscriptionStop.defaultCheckEvery;
   setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
     TranscriptionStop.defaultCheckEvery = const Duration(milliseconds: 20);
   });
   tearDownAll(() {
-    HttpOverrides.global = null;
     TranscriptionStop.defaultCheckEvery = defaultCheck;
   });
 
@@ -76,23 +70,14 @@ void main() {
   int uploads() => http.requests.where((r) => r.uri.path == '/upload/v1beta/files').length;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'data_use_consent': true, 'auto_tag': false});
-    FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'AIzaSTOP${'x' * 31}'});
-    KeyHealth.resetForTest();
-    http.requests.clear();
-    http.handler = gemini;
+    mockStorage(prefs: {'data_use_consent': true, 'auto_tag': false}, keys: {'gemini_api_key': 'AIzaSTOP${'x' * 31}'});
+    http.reset(gemini);
     onInteraction = () {};
     tmp = await Directory.systemTemp.createTemp('stop_');
     final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(2048, 7));
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: 'r1',
-      title: 'Budget sync',
-      audioFilePath: audio.path,
-      durationMs: const Value(3000),
-      fileSize: const Value(2048),
-    ));
+    db = memoryDb();
+    container = dbContainer(db);
+    await seedRecording(db, 'r1', title: 'Budget sync', audioPath: audio.path, durationMs: 3000, fileSize: 2048);
   });
 
   tearDown(() async {

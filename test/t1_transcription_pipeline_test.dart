@@ -5,30 +5,23 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 
-import 't1_fake_http.dart';
+import 'support/fake_http.dart';
+import 'support/platform_mocks.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final http = FakeHttp();
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    HttpOverrides.global = http;
-  });
+  final http = useFakeHttp();
 
   late Directory tmp;
   late AppDatabase db;
@@ -61,21 +54,13 @@ void main() {
   }
 
   Future<void> start(Map<String, Object> prefs) async {
-    SharedPreferences.setMockInitialValues({'data_use_consent': true, ...prefs});
-    FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-t1'});
-    KeyHealth.resetForTest();
+    mockStorage(prefs: {'data_use_consent': true, ...prefs}, keys: {'openai_api_key': 'sk-t1'});
     http.requests.clear();
     tmp = await Directory.systemTemp.createTemp('t1_pipe_');
     final audio = File(p.join(tmp.path, 'r1.m4a'))..writeAsBytesSync(List.filled(2048, 7));
-    db = AppDatabase.forTesting(NativeDatabase.memory());
-    container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
-    await db.insertRecording(RecordingsCompanion.insert(
-      id: 'r1',
-      title: 'Trip',
-      audioFilePath: audio.path,
-      durationMs: const Value(3000),
-      fileSize: const Value(2048),
-    ));
+    db = memoryDb();
+    container = dbContainer(db);
+    await seedRecording(db, 'r1', title: 'Trip', audioPath: audio.path, durationMs: 3000, fileSize: 2048);
   }
 
   tearDown(() async {

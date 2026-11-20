@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/features/home/widgets/home_formatting.dart';
 import 'package:holo/features/home/widgets/list_header.dart';
 
-import 'c3_helpers.dart';
+import 'support/app_harness.dart';
 
 Future<void> _pump(WidgetTester tester, String label, SortOrder sort, {double width = 320, double scale = 2.0}) async {
   tester.view.physicalSize = Size(width * 3, 800 * 3);
@@ -12,7 +12,7 @@ Future<void> _pump(WidgetTester tester, String label, SortOrder sort, {double wi
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(c3App(Material(
+  await tester.pumpWidget(testApp(Material(
     type: MaterialType.transparency,
     child: ListHeader(
       label: label,

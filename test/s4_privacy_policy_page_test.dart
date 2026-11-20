@@ -3,20 +3,18 @@
 
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/privacy_policy_copy.dart';
 import 'package:holo/features/settings/screens/about_page.dart';
 import 'package:holo/features/settings/screens/privacy_policy_page.dart';
+import 'support/app_harness.dart';
 
 // One ThemeData per theme for the whole file (rebuilding per pump trips C1's caches).
 final _themes = {for (final id in HoloThemeId.values) id: AppTheme.fromMode(id)};
@@ -48,7 +46,6 @@ const _mdPath = 'docs/PRIVACY.md';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -57,7 +54,7 @@ void main() {
 
   testWidgets('About › Privacy policy opens the in-app page, and Back closes it', (tester) async {
     await _phone(tester);
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = memoryDb();
     await tester.pumpWidget(
       ProviderScope(overrides: [databaseProvider.overrideWithValue(db)], child: _app(const AboutPage())),
     );

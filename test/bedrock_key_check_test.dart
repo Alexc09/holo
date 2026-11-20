@@ -8,11 +8,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
+import 'support/platform_mocks.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.status, this.body);
@@ -36,9 +35,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    KeyHealth.resetForTest();
+    mockStorage();
   });
 
   Future<(KeyCheckResult, int)> check(int status, Object body) async {

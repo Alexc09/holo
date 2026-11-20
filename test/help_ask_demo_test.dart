@@ -20,36 +20,9 @@ import 'package:holo/features/chat/widgets/chat_bubbles.dart';
 import 'package:holo/features/tutorial/demos/ask_demo.dart';
 import 'package:holo/features/tutorial/demos/demo_kit.dart';
 import 'package:holo/features/transcription/widgets/transcript_states.dart' show HoloTextButton;
+import 'support/app_harness.dart';
 
 const _period = 16500;
-
-Widget _app(
-  Widget child, {
-  HoloThemeId theme = HoloThemeId.light,
-  double textScale = 1,
-  TextDirection dir = TextDirection.ltr,
-  bool reduceMotion = false,
-}) =>
-    ProviderScope(
-      child: MaterialApp(
-        theme: AppTheme.fromMode(theme),
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: reduceMotion),
-            child: Directionality(
-              textDirection: dir,
-              child: Scaffold(body: Align(alignment: Alignment.topCenter, child: SizedBox(width: 344, child: child))),
-            ),
-          ),
-        ),
-      ),
-    );
-
-void _phone(WidgetTester tester, double width) {
-  tester.view.devicePixelRatio = 2;
-  tester.view.physicalSize = Size(width * 2, 800 * 2);
-  addTearDown(tester.view.reset);
-}
 
 DemoLoopState _loop(WidgetTester tester) => tester.state<DemoLoopState>(find.byType(DemoLoop));
 
@@ -75,8 +48,8 @@ void main() {
   });
 
   testWidgets('the loop: search’s Tag filter carries to Ask holo, sent at once, New question, select and delete', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const AskDemo()));
+    phoneWidth(tester, 384);
+    await tester.pumpWidget(helpDemoApp(const AskDemo()));
     await tester.pump();
     expect(_loop(tester).running, isTrue);
     // Search with an empty box: the card above Your questions and recent searches.
@@ -188,17 +161,17 @@ void main() {
   });
 
   testWidgets('active: false keeps the clock still', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const AskDemo(active: false)));
+    phoneWidth(tester, 384);
+    await tester.pumpWidget(helpDemoApp(const AskDemo(active: false)));
     await tester.pump();
     final at = _loop(tester).ms;
     await tester.pump(const Duration(seconds: 3));
     expect(_loop(tester).running, isFalse);
     expect(_loop(tester).ms, at);
-    await tester.pumpWidget(_app(const AskDemo()));
+    await tester.pumpWidget(helpDemoApp(const AskDemo()));
     await tester.pump(const Duration(milliseconds: 500));
     expect(_loop(tester).running, isTrue);
-    await tester.pumpWidget(_app(const AskDemo(active: false)));
+    await tester.pumpWidget(helpDemoApp(const AskDemo(active: false)));
     final stopped = _loop(tester).ms;
     await tester.pump(const Duration(seconds: 2));
     expect(_loop(tester).running, isFalse);
@@ -207,8 +180,8 @@ void main() {
   });
 
   testWidgets('reduced motion: the still key frame, search narrowed to #budget, the finger mark on Ask holo: “…”', (tester) async {
-    _phone(tester, 384);
-    await tester.pumpWidget(_app(const AskDemo(), reduceMotion: true));
+    phoneWidth(tester, 384);
+    await tester.pumpWidget(helpDemoApp(const AskDemo(), reduceMotion: true));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final loop = _loop(tester);
@@ -242,8 +215,8 @@ void main() {
       for (final width in [320.0, 411.0]) {
         for (final dir in TextDirection.values) {
           testWidgets('$scale× · $width dp · ${dir.name}', (tester) async {
-            _phone(tester, width);
-            await tester.pumpWidget(_app(const AskDemo(), textScale: scale, dir: dir));
+            phoneWidth(tester, width);
+            await tester.pumpWidget(helpDemoApp(const AskDemo(), textScale: scale, dir: dir));
             await tester.pump();
             final finger = find.byType(DemoFinger);
             for (final (ms, name, rect) in targets) {

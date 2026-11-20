@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'support/app_harness.dart';
 
 RecordingsCompanion rec(String id, {String folder = 'Default', bool transcribed = false, DateTime? at, int durationMs = 60000, int fileSize = 1000}) =>
     RecordingsCompanion.insert(
@@ -28,11 +28,8 @@ UsageLogsCompanion log(String op, String provider, double cost, {String? recordi
 void main() {
   late AppDatabase db;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  });
 
-  setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+  setUp(() => db = memoryDb());
   tearDown(() => db.close());
 
   group('updateRecording', () {

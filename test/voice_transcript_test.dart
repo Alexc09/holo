@@ -4,7 +4,6 @@
 // voice mark, the matched note and the look-alike note, and a rename clears
 // them.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -16,6 +15,8 @@ import 'package:holo/features/transcription/widgets/transcript_tab.dart';
 import 'package:holo/features/voices/models/voice_matches.dart';
 
 import 'screens/harness.dart';
+import 'support/app_harness.dart';
+import 'support/seed.dart';
 
 const _rid = 'r-voice';
 const _tid = 't-voice';
@@ -36,12 +37,7 @@ const _matches = VoiceMatches(
 );
 
 Future<void> _seed(AppDatabase db) async {
-  await db.insertRecording(RecordingsCompanion.insert(
-    id: _rid,
-    title: 'Launch chat',
-    audioFilePath: '/nowhere/r-voice.m4a',
-    durationMs: const Value(12000),
-  ));
+  await seedRecording(db, _rid, title: 'Launch chat', audioPath: '/nowhere/r-voice.m4a', durationMs: 12000);
   await db.insertTranscript(TranscriptsCompanion.insert(
     id: _tid,
     recordingId: _rid,
@@ -77,7 +73,6 @@ TranscriptSegment _seg(int id, String speaker) => TranscriptSegment(
     );
 
 void main() {
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   group('Save as voice clip · one speaker', () {
     final segs = [_seg(1, 'A'), _seg(2, 'B'), _seg(3, 'A'), _seg(4, 'C')];
@@ -116,7 +111,7 @@ void main() {
   group('a rename or merge drops the match', () {
     late AppDatabase db;
     setUp(() async {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = memoryDb();
       await _seed(db);
     });
     tearDown(() => db.close());
