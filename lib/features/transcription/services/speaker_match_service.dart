@@ -1,4 +1,5 @@
 import '../../../core/database/app_database.dart';
+import '../../voices/models/voice_matches.dart';
 import 'speaker_linker.dart';
 import 'transcript_turns.dart';
 
@@ -60,8 +61,11 @@ class SpeakerMatchService {
   Future<Future<void> Function()> mergeInto(SpeakerLinks? links, {required String from, required String to}) async {
     final before = await _db.getSegments(transcriptId);
     var sources = const <String, String>{};
+    Future<void> Function()? restoreMatch;
     await _db.transaction(() async {
       await _db.mergeSpeakers(transcriptId, from: from, to: to);
+      // [from] is gone: so is its voice-profile match or look-alike note.
+      restoreMatch = await dropVoiceMatch(from);
       final runs = TranscriptTurns.storedRuns(
         await _db.getSegments(transcriptId),
         mergedIds: {for (final s in before) if (s.speakerId == from) s.id},
@@ -89,7 +93,21 @@ class SpeakerMatchService {
           await _db.restoreSegments(transcriptId, before);
           await _db.restoreChatSources(sources);
           if (links != null) await _db.saveSpeakerLinks(transcriptId, links.encode());
+          await restoreMatch?.call();
         });
+  }
+
+  /// A rename or merge of [speakerId] means its voice-profile match (or its
+  /// "sounded alike" note) no longer holds: drops it from
+  /// `transcripts.voiceMatches`. Returns the Undo, which puts the column back
+  /// as it was, or null when the speaker had neither.
+  Future<Future<void> Function()?> dropVoiceMatch(String speakerId) async {
+    final row = await (_db.select(_db.transcripts)..where((t) => t.id.equals(transcriptId))).getSingleOrNull();
+    final before = row?.voiceMatches;
+    final matches = VoiceMatches.decode(before);
+    if (!matches.isMatched(speakerId) && !matches.lookAlike.containsKey(speakerId)) return null;
+    await _db.saveVoiceMatches(transcriptId, matches.withoutSpeaker(speakerId).encode());
+    return () => _db.saveVoiceMatches(transcriptId, before);
   }
 
   /// "Keep separate": [label] really is another person.

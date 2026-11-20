@@ -44,6 +44,9 @@ import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
+import '../../voices/models/voice_matches.dart';
+import '../../voices/widgets/add_clip_flow.dart';
+import '../../voices/widgets/who_is_in.dart';
 import '../providers/recording_page_providers.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
@@ -355,15 +358,17 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
 
   // --------------------------------------------------------------- actions
 
-  Future<void> _startTranscription() async {
-    // Data use declined or never agreed: the disclosure first, nothing sent
-    // on Decline.
-    if (!await ensureDataUseConsent(context) || !mounted) return;
+  /// Before Transcribe, Transcribe again and Retry (D1, note 13): a
+  /// transcription that can't run (no key) says why and asks nothing; then
+  /// "Who's in this recording?" (asks nothing without voice profiles); then
+  /// the data-use disclosure if sending is off. The picked profile ids, or
+  /// null when it can't run, was cancelled or declined: start nothing.
+  Future<List<String>?> _beforeTranscribing({BuildContext? origin}) async {
     final settings = await ref.read(settingsProvider.future);
     final provider =
         ApiProvider.fromId(ApiPricing.getProvider(settings.defaultTranscriptionModel)) ?? ApiProvider.openai;
     final key = settings.apiKeyFor(provider);
-    if (!mounted) return;
+    if (!mounted) return null;
     if (key.isEmpty) {
       _toast(
         'No ${provider.label} key yet',
@@ -371,30 +376,57 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         sub: 'Add one in Settings › API keys',
         action: ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys))),
       );
-      return;
+      return null;
     }
-    await ref.read(backgroundTranscriptionProvider.notifier).startTranscription(widget.recordingId);
+    final ids = await askWhoIsIn(
+      context,
+      ref,
+      recordingId: widget.recordingId,
+      origin: origin != null && origin.mounted ? origin : null,
+    );
+    if (ids == null || !mounted) return null;
+    // Data use declined or never agreed: the disclosure, nothing sent on Decline.
+    if (!await ensureDataUseConsent(context) || !mounted) return null;
+    return ids;
+  }
+
+  Future<void> _startTranscription() async {
+    final ids = await _beforeTranscribing();
+    if (ids == null || !mounted) return;
+    await _runTranscription(ids);
+  }
+
+  Future<void> _runTranscription(List<String> voiceProfileIds) async {
+    await ref
+        .read(backgroundTranscriptionProvider.notifier)
+        .startTranscription(widget.recordingId, voiceProfileIds: voiceProfileIds);
     _watchTranscriptionTask();
   }
 
-  Future<void> _transcribeAgain(Recording r, bool hasTranscript) async {
-    if (hasTranscript) {
-      final ok = await showConfirmDialog(
-        context,
-        title: 'Transcribe again?',
-        message: 'This replaces the transcript, summary and chat for “${r.title}”. Your own tags stay.',
-        confirmLabel: 'Transcribe again',
-        destructive: true,
-        icon: HoloIcons.waveform,
-      );
-      if (!ok || !mounted) return;
-      // Before the reset, so Decline keeps the old transcript.
-      if (!await ensureDataUseConsent(context) || !mounted) return;
-      await ref.read(databaseProvider).resetTranscription(widget.recordingId);
-      ref.invalidate(transcriptProvider(widget.recordingId));
-      ref.invalidate(chatViewModelProvider(widget.recordingId));
-    }
-    if (mounted) await _startTranscription();
+  Future<void> _retryTranscription() async {
+    final ids = await _beforeTranscribing();
+    if (ids == null || !mounted) return;
+    await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId, voiceProfileIds: ids);
+  }
+
+  Future<void> _transcribeAgain(Recording r, bool hasTranscript, {BuildContext? origin}) async {
+    if (!hasTranscript) return _startTranscription();
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Transcribe again?',
+      message: 'This replaces the transcript, summary and chat for “${r.title}”. Your own tags stay.',
+      confirmLabel: 'Transcribe again',
+      destructive: true,
+      icon: HoloIcons.waveform,
+    );
+    if (!ok || !mounted) return;
+    // Before the reset, so a cancel or a Decline keeps the old transcript.
+    final ids = await _beforeTranscribing(origin: origin != null && origin.mounted ? origin : null);
+    if (ids == null || !mounted) return;
+    await ref.read(databaseProvider).resetTranscription(widget.recordingId);
+    ref.invalidate(transcriptProvider(widget.recordingId));
+    ref.invalidate(chatViewModelProvider(widget.recordingId));
+    if (mounted) await _runTranscription(ids);
   }
 
   Future<void> _summarize(TranscriptData? data, {bool retry = false, BuildContext? origin}) async {
@@ -465,12 +497,61 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   }
 
   Future<void> _renameSpeaker(TranscriptData data, String speakerId, String current, {BuildContext? origin}) async {
-    final name = await showSpeakerRenameTray(context, current: current, origin: origin);
+    final name = await showSpeakerRenameTray(
+      context,
+      current: current,
+      origin: origin,
+      matchedName: VoiceMatches.decode(data.transcript.voiceMatches).matched[speakerId]?.name,
+      onSaveVoice: () => _saveVoice(data, speakerId, origin: origin),
+    );
     if (name == null || name == current || !mounted) return;
     await _applySpeakerRename(data, speakerId, current, name);
   }
 
-  Future<void> _applySpeakerRename(TranscriptData data, String speakerId, String from, String to) async {
+  // ------------------------------------------------ voice profiles (D1)
+
+  /// "Save voice to a profile" (Rename speaker tray) or, with [segmentIds],
+  /// "Save as voice clip" (select mode): the add-a-clip flow, then the
+  /// speaker takes the person's name ([_afterVoiceSaved]).
+  Future<void> _saveVoice(TranscriptData data, String speakerId, {List<int>? segmentIds, BuildContext? origin}) async {
+    final saved = await showAddClipFlow(
+      context,
+      ref,
+      start: segmentIds == null
+          ? AddClipFromSpeaker(recordingId: widget.recordingId, speakerId: speakerId)
+          : AddClipFromSegments(recordingId: widget.recordingId, speakerId: speakerId, segmentIds: segmentIds),
+      origin: origin != null && origin.mounted ? origin : null,
+      showSavedToast: false,
+    );
+    if (saved == null || !mounted) return;
+    if (segmentIds != null) _modes.exitSelect();
+    await _afterVoiceSaved(data, speakerId, saved);
+  }
+
+  /// After a save (user decision): the speaker is renamed to the person
+  /// straight away, through [_applySpeakerRename] (so a name another
+  /// speaker has asks "Same person?"); the toast's Undo takes back the
+  /// rename and the clip. Already called that: just the saved toast.
+  Future<void> _afterVoiceSaved(TranscriptData data, String speakerId, AddClipResult saved) async {
+    final segments = await ref.read(databaseProvider).getSegments(data.transcript.id);
+    if (!mounted) return;
+    final self = segments.where((s) => s.speakerId == speakerId).firstOrNull;
+    final name = saved.profileName.trim();
+    if (self == null || TranscriptContext.displayName(self).toLowerCase() == name.toLowerCase()) {
+      _toast(_savedMessage(saved), undo: () => saved.undo());
+      return;
+    }
+    await _applySpeakerRename(data, speakerId, self.speakerLabel, name, saved: saved);
+  }
+
+  /// "Clip saved to Sarah", or "Sarah saved" for a new person (as the
+  /// add-a-clip flow's own toast).
+  static String _savedMessage(AddClipResult saved) =>
+      saved.newPerson ? '${saved.profileName.trim()} saved' : 'Clip saved to ${saved.profileName.trim()}';
+
+  /// [saved]: the rename follows a voice save ([_afterVoiceSaved]); its
+  /// toast says both and its Undo also takes the clip back.
+  Future<void> _applySpeakerRename(TranscriptData data, String speakerId, String from, String to, {AddClipResult? saved}) async {
     // D23: the name is another speaker's here already (trimmed, any case)?
     // Offer to merge the two; "Keep separate" renames as before.
     final segments = await ref.read(databaseProvider).getSegments(data.transcript.id);
@@ -490,17 +571,23 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         icon: HoloIcons.merge,
       );
       if (!mounted) return;
-      if (merge) return _mergeSpeakerInto(data, from: speakerId, to: twin.speakerId, was: was, into: into);
+      if (merge) return _mergeSpeakerInto(data, from: speakerId, to: twin.speakerId, was: was, into: into, saved: saved);
     }
-    final service = TranscriptEditService(ref.read(databaseProvider));
+    final db = ref.read(databaseProvider);
+    final service = TranscriptEditService(db);
+    final shownAs = self == null ? from : TranscriptContext.displayName(self);
     await service.renameSpeaker(data.transcript.id, speakerId, to);
+    // A rename means a voice-profile match (or "sounded alike") was wrong.
+    final restoreMatch = await SpeakerMatchService(db, data.transcript.id).dropVoiceMatch(speakerId);
     ref.invalidate(transcriptProvider(widget.recordingId));
     if (!mounted) return;
     _toast(
-      '“$from” is now “$to”',
-      sub: 'Everywhere in this recording',
+      saved == null ? '“$from” is now “$to”' : _savedMessage(saved),
+      sub: saved == null ? 'Everywhere in this recording' : '$shownAs is now $to',
       undo: () async {
         await service.renameSpeaker(data.transcript.id, speakerId, from);
+        await restoreMatch?.call();
+        await saved?.undo();
         ref.invalidate(transcriptProvider(widget.recordingId));
       },
     );
@@ -508,16 +595,20 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
 
   /// D23: [from] is the same person as [to]. Same code path as Match
   /// speakers' "Same person as …" ([SpeakerMatchService.mergeInto]).
-  Future<void> _mergeSpeakerInto(TranscriptData data, {required String from, required String to, required String was, required String into}) async {
+  /// [saved]: the merge follows a voice save (its Undo takes the clip back too).
+  Future<void> _mergeSpeakerInto(TranscriptData data,
+      {required String from, required String to, required String was, required String into, AddClipResult? saved}) async {
     final service = SpeakerMatchService(ref.read(databaseProvider), data.transcript.id);
+    // Also drops [from]'s voice-profile match; Undo puts it back.
     final undo = await service.mergeInto(SpeakerMatchService.of(data.transcript), from: from, to: to);
     ref.invalidate(transcriptProvider(widget.recordingId));
     if (!mounted) return;
     _toast(
-      '$was merged into $into',
-      sub: 'One person in this transcript now',
+      saved == null ? '$was merged into $into' : _savedMessage(saved),
+      sub: saved == null ? 'One person in this transcript now' : '$was merged into $into',
       undo: () async {
         await undo();
+        await saved?.undo();
         if (mounted) ref.invalidate(transcriptProvider(widget.recordingId));
       },
     );
@@ -540,11 +631,14 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   Future<void> _pickSpeakerToRename(TranscriptData data, {BuildContext? origin}) async {
     final speakers = _speakerNames(data);
     final links = SpeakerMatchService.of(data.transcript);
+    final matched = VoiceMatches.decode(data.transcript.voiceMatches).matched;
     final r = await showPickSpeakerTray(
       context,
       speakers: speakers,
       colorFor: _speakerColorFor(data),
       unlinked: links?.unlinked.toSet() ?? const {},
+      matchedNames: {for (final e in matched.entries) e.key: e.value.name},
+      onSaveVoice: (id) => _saveVoice(data, id, origin: origin),
       // Only recordings transcribed in parts have joins to check.
       matchStep: links == null || links.boundaries.isEmpty ? null : _matchStep(data, links),
       previewing: _preview?.speaker,
@@ -694,6 +788,22 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     _modes.exitSelect();
   }
 
+  /// Select mode's "Save as voice clip": who the picked lines are from, or
+  /// null unless every picked line is one speaker's.
+  String? _clipSpeakerName(TranscriptData data) {
+    final id = voiceClipSpeaker(data.segments, _modes.selectedIds);
+    if (id == null) return null;
+    return TranscriptContext.displayName(data.segments.firstWhere((s) => s.speakerId == id));
+  }
+
+  void _saveSelectedAsClip(TranscriptData data, BuildContext origin) {
+    final id = voiceClipSpeaker(data.segments, _modes.selectedIds);
+    if (id == null) return;
+    final lines = data.segments.where((s) => _modes.selectedIds.contains(s.id)).toList()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    _saveVoice(data, id, segmentIds: [for (final s in lines) s.id], origin: origin);
+  }
+
   void _copySummary(Transcript? tr) {
     final s = tr == null ? null : SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
     if (s == null || s.isEmpty) return;
@@ -757,7 +867,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         addTags: (o) => _tagsKey.currentState?.showAddTags(origin: o),
         renameSpeakers: (o) => data != null ? _pickSpeakerToRename(data, origin: o) : null,
         summarize: (o) => _summarize(data, origin: o),
-        transcribe: (_) => _transcribeAgain(r, data != null),
+        transcribe: (o) => _transcribeAgain(r, data != null, origin: o),
         suggestTags: (_) => _tagsKey.currentState?.runAutoTag(),
         detailsAndCost: (o) => showCostTray(context, byOperation: cost, unknown: costUnknown, origin: o),
         clearChat: (_) => confirmClearChat(context, ref, widget.recordingId),
@@ -838,7 +948,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final showComposer = isChat && hasTranscript;
     _focusComposerForAsk(showComposer);
     final composerHeight = showComposer ? _composerHeight + HoloSpace.s3 : 0.0;
-    final bottomChrome = (_modes.select ? 64.0 : composerHeight) + media.padding.bottom + (showComposer ? media.viewInsets.bottom : 0);
+    final bottomChrome = (_modes.select ? _SelectBar.height : composerHeight) + media.padding.bottom + (showComposer ? media.viewInsets.bottom : 0);
     final listPadding = EdgeInsets.only(top: topChrome + _headerHeight + _tabsHeight, bottom: bottomChrome + HoloSpace.s4);
 
     final tr = live ?? data?.transcript;
@@ -940,10 +1050,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             deepLink: _deepLink,
                             onTranscribe: _startTranscription,
                             onTranscribeAgain: recording == null ? null : () => _transcribeAgain(recording, true),
-                            onRetry: () async {
-                              if (!await ensureDataUseConsent(context) || !mounted) return;
-                              await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId);
-                            },
+                            onRetry: _retryTranscription,
                             onDismissFailure: () => ref.read(backgroundTranscriptionProvider.notifier).dismissFailure(widget.recordingId),
                             onRenameSpeaker: (id, cur) => data == null ? null : _renameSpeaker(data, id, cur),
                             previewing: _preview?.speaker,
@@ -955,6 +1062,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             ctaProviderLabel: ctaModel?.providerLabel ?? 'OpenAI',
                             ctaModelLabel: ctaModel?.displayName ?? transcriptionModel,
                             ctaEstimate: ctaEstimate,
+                            voiceMatches: VoiceMatches.decode(data?.transcript.voiceMatches),
                           ),
                         ChatTab(
                           recordingId: widget.recordingId,
@@ -1175,6 +1283,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                       onClose: _modes.exitSelect,
                       onSelectAll: () => _modes.selectAll(data.segments.map((s) => s.id)),
                       onCopy: _modes.selectedIds.isEmpty ? null : () => _copySelected(data),
+                      clipFrom: _clipSpeakerName(data),
+                      onSaveClip: (origin) => _saveSelectedAsClip(data, origin),
                     ),
                   ),
                 ),
@@ -1489,23 +1599,88 @@ class RecordingBarIcon extends StatelessWidget {
   }
 }
 
-/// Select mode bar: ✕ · "N lines selected" · Select all · Copy.
+/// Select mode bar: "Save as voice clip" on its own row (D1, note 6: a
+/// fifth button doesn't fit at 360 dp), then ✕ · "N lines selected" ·
+/// Select all · Copy.
 class _SelectBar extends StatelessWidget {
-  const _SelectBar({required this.count, required this.onClose, required this.onSelectAll, required this.onCopy});
+  const _SelectBar({
+    required this.count,
+    required this.onClose,
+    required this.onSelectAll,
+    required this.onCopy,
+    required this.clipFrom,
+    required this.onSaveClip,
+  });
   final int count;
   final VoidCallback onClose;
   final VoidCallback onSelectAll;
   final VoidCallback? onCopy;
 
+  /// Whose lines are picked ("From Sarah"); null = not one speaker's, so
+  /// Save as voice clip is off ("Pick lines from one speaker").
+  final String? clipFrom;
+  final void Function(BuildContext origin) onSaveClip;
+
+  /// What the transcript list keeps clear above the bottom edge.
+  static const double height = 116;
+
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
+    final on = clipFrom != null;
     return GlassSurface(
       strong: true,
       borderRadius: BorderRadius.circular(HoloRadius.panel),
       padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2, vertical: HoloSpace.s1),
-      child: LayoutBuilder(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(HoloSpace.s1, HoloSpace.s2, HoloSpace.s1, 0),
+            child: Row(
+              children: [
+                // At the largest text on a narrow phone the label wraps
+                // instead of pushing the row off the bar.
+                Flexible(
+                  flex: 3,
+                  child: Builder(
+                    builder: (ctx) => Opacity(
+                      opacity: on ? 1 : .45,
+                      child: HoloTonalButton(
+                        label: 'Save as voice clip',
+                        icon: HoloIcons.voiceMark,
+                        onTap: on ? () => onSaveClip(ctx) : null,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: HoloSpace.s3),
+                Expanded(
+                  flex: 2,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      on ? 'From $clipFrom' : 'Pick lines from one speaker',
+                      style: t.caption.copyWith(color: holo.textMuted),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _selectRow(holo, t),
+        ],
+      ),
+    );
+  }
+
+  /// ✕ · "N lines selected" · Select all · Copy.
+  Widget _selectRow(HoloTheme holo, HoloType t) {
+    return LayoutBuilder(
         builder: (context, c) => Row(
           children: [
             RecordingBarIcon(icon: HoloIcons.close, label: 'Leave selection', onTap: onClose),
@@ -1537,7 +1712,6 @@ class _SelectBar extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

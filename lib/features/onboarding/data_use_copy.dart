@@ -8,7 +8,7 @@ import '../../core/widgets/holo_icon.dart';
 /// An icon and its sentence as runs of (text, bold).
 typedef DataUseBullet = (HoloIcons icon, List<(String text, bool bold)> runs);
 
-/// The four bullets, in order.
+/// The five bullets, in order.
 const List<DataUseBullet> dataUseBullets = [
   (
     HoloIcons.mic,
@@ -16,6 +16,14 @@ const List<DataUseBullet> dataUseBullets = [
       ('Audio', true),
       (' goes to OpenAI, Gemini, Meta or Deepgram only when you transcribe, to turn speech into text. With Auto-transcribe on, '
           'each new recording is uploaded by itself as soon as you stop.', false),
+    ]
+  ),
+  (
+    HoloIcons.users,
+    [
+      ('Voice profiles', true),
+      (' stay on this phone and are included in backups. Their clips go to your chosen AI provider only when a '
+          'transcription uses them. A voice can identify someone, so save only people who agree.', false),
     ]
   ),
   (

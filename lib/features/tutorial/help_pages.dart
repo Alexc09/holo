@@ -14,12 +14,14 @@ import 'demos/background_demo.dart';
 import 'demos/chat_demo.dart';
 import 'demos/hold_row_demo.dart';
 import 'demos/jump_demo.dart';
+import 'demos/name_speakers_demo.dart';
 import 'demos/price_demo.dart';
 import 'demos/prompt_demo.dart';
 import 'demos/pull_search_demo.dart';
 import 'demos/record_demo.dart';
 import 'demos/recording_tabs_demo.dart';
 import 'demos/speakers_demo.dart';
+import 'demos/voice_profiles_demo.dart';
 
 /// Every quick trick the help must cover (one tip each, at least).
 enum HelpTrick {
@@ -36,6 +38,8 @@ enum HelpTrick {
   speakerPreview,
   renameMerge,
   matchSpeakers,
+  saveVoice,
+  whoIsIn,
   chatCitations,
   newChat,
   askAcross,
@@ -72,6 +76,8 @@ Widget _search(bool active) => PullSearchDemo(active: active);
 Widget _hold(bool active) => HoldRowDemo(active: active);
 Widget _tabs(bool active) => RecordingTabsDemo(active: active);
 Widget _speakers(bool active) => SpeakersDemo(active: active);
+Widget _voices(bool active) => VoiceProfilesDemo(active: active);
+Widget _names(bool active) => NameSpeakersDemo(active: active);
 Widget _chat(bool active) => ChatDemo(active: active);
 Widget _ask(bool active) => AskDemo(active: active);
 Widget _jump(bool active) => JumpDemo(active: active);
@@ -137,6 +143,28 @@ const List<HelpPage> helpPages = [
     ],
   ),
   HelpPage(
+    title: 'Voice profiles',
+    demo: _voices,
+    tips: [
+      HelpTip(HoloIcons.users, 'What a voice profile is', 'A name plus up to 30 seconds of that person’s voice, kept in Settings › Voice profiles. When you transcribe, holo uses it to put their name on their lines.'),
+      HelpTip(HoloIcons.voiceMark, 'Save a voice from a transcript', 'Tap a speaker’s name and pick Save voice to a profile, or hold lines by one speaker and tap Save as voice clip. That speaker then gets the person’s name. Undo takes back both.', trick: HelpTrick.saveVoice),
+      HelpTip(HoloIcons.plus, 'Three ways to add a clip', 'Tap Add a person, or Add a clip on a person’s page, then From a recording, Record now or Import a file, and keep just the clearest part. Clips under 2 seconds can’t be saved.'),
+      HelpTip(HoloIcons.waveform, 'Several short clips', 'A profile can hold several clips. A few short ones from different recordings work better than one long one. If a new clip won’t fit in the 30 seconds, holo asks which to remove.'),
+      HelpTip(HoloIcons.download, 'Move them to another phone', 'In Settings › Voice profiles, Export puts the people you pick in one file, and Import adds them on another phone. A full backup has every voice profile, and restoring it replaces them all.'),
+    ],
+  ),
+  HelpPage(
+    title: 'Name speakers',
+    demo: _names,
+    tips: [
+      HelpTip(HoloIcons.captions, 'Pick who’s in it', 'Before you transcribe, tick who’s in the recording, or tap Nobody I’ve saved. Speakers who match get their name, and the rest stay Speaker A, B and so on.', trick: HelpTrick.whoIsIn),
+      HelpTip(HoloIcons.mic, 'With Auto-transcribe on', 'When you stop recording, holo asks Who was speaking? Pick people, Skip or Don’t ask again. The Ask who was speaking switch in Settings › Models & defaults brings it back. It never asks without voice profiles.'),
+      HelpTip(null, 'How it knows who’s who', 'Gemini 3.5 Transcribe splits speakers but can’t tell who’s who, so Gemini 3.8 Flash hears the clips and names them (97–100% right in tests). Meta and Deepgram hear the clips before each part; OpenAI gets one clip per person.'),
+      HelpTip(HoloIcons.chart, 'Extra cost', 'Naming people costs more: with Gemini, Flash’s extra request can more than double it. Who’s in this recording? shows about how much more, and Why? explains Flash. OpenAI takes at most 4 people.'),
+      HelpTip(HoloIcons.rename, 'When holo isn’t sure', 'If holo isn’t sure, the speaker stays unnamed and a line under the names says who it sounded like: tap Rename it. Wrong name? Rename or merge speakers, or Transcribe again to pick other people.'),
+    ],
+  ),
+  HelpPage(
     title: 'Chat',
     demo: _chat,
     tips: [
@@ -174,7 +202,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.chart, 'What a recording cost', 'The “spent” link next to the player shows what this recording has cost so far, job by job.', trick: HelpTrick.costLink),
       HelpTip(null, 'Summary cost', 'Before a summary runs, you pick the model and see an estimate of the cost.'),
       HelpTip(HoloIcons.key, 'Your keys', 'One Google Gemini key covers transcripts, summaries and chat. OpenAI, Anthropic, OpenRouter, Bedrock, Meta and Deepgram keys work too. Keys stay encrypted on this phone.'),
-      HelpTip(HoloIcons.info, 'Model labels', 'Needs a key means you have to add that provider’s key first. Ends Feb 2027 means OpenAI stops that model then. Removed a key by mistake? Tap Undo.'),
+      HelpTip(HoloIcons.info, 'Model labels', 'A model marked Needs a key is greyed out until you add that provider’s key. Tap Add key next to it. Ends Feb 2027 means OpenAI stops that model then. Removed a key by mistake? Tap Undo.'),
       HelpTip(HoloIcons.globe, 'Languages', 'No language to set: transcription finds it. Gemini (the default) knows 85+ languages, Meta 25, Deepgram about 55 and OpenAI about 57. Deepgram also follows a switch of language mid-recording. Chat answers in the language you ask in.'),
       HelpTip(HoloIcons.file, 'Summaries in one language', 'Settings › Models & defaults › Summary language sets the language of new summaries and gists. To redo an older summary, tap Regenerate on its Summary tab.'),
       HelpTip(HoloIcons.shield, 'Sending data', 'Turn Send data to AI providers on or off in Settings › About & privacy. While it’s off, nothing leaves this phone, and Transcribe or Summarize asks first.'),

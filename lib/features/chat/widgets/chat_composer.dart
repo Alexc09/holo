@@ -12,6 +12,7 @@ import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
+import '../../settings/widgets/add_key.dart';
 
 /// The chat composer: a strong-glass pill with the
 /// model chip, a growing text field and the send (or Stop) button. Owns its
@@ -301,6 +302,8 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
       value: current,
       title: 'Chat model',
       semanticLabel: 'Chat model',
+      // A model without a key is greyed; its Add key opens the key tray.
+      onAddKey: (m) => openAddKey(context, m, origin: context),
     );
     _open = false;
     if (!mounted || picked == null || picked == current) return;

@@ -8,10 +8,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/voices/models/voice_matches.dart';
 
 import 'reference_extractor.dart';
 import 'speaker_linker.dart';
 import 'transcript_turns.dart';
+import 'voice_label_finalizer.dart';
 
 void _log(String msg) {
   if (kDebugMode) debugPrint(msg);
@@ -597,6 +599,7 @@ class TranscriptionService {
     PartialSegmentsCallback? onPartialSegments,
     SpeakerLinker? speakerLinker,
     TranscriptionStop? stop,
+    Map<String, String>? voiceNames,
   }) async {
     final durationSec = durationMs != null
         ? (durationMs / 1000).round()
@@ -609,7 +612,7 @@ class TranscriptionService {
         (fileSize <= client.maxUploadBytes || durationSec == 0)) {
       _log('[Transcription] Using single-file path');
       return _transcribeSingle(audioFilePath, client,
-          database: database, recordingId: recordingId, onProgress: onProgress, stop: stop);
+          database: database, recordingId: recordingId, onProgress: onProgress, stop: stop, voiceNames: voiceNames);
     }
 
     var chunkSec = client.maxChunkSeconds;
@@ -626,7 +629,16 @@ class TranscriptionService {
         onProgress: onProgress,
         onPartialSegments: onPartialSegments,
         speakerLinker: speakerLinker,
-        stop: stop);
+        stop: stop,
+        voiceNames: voiceNames);
+  }
+
+  /// With people picked ([voiceNames]: profile id → name), the voice labels
+  /// become the saved speakers ([VoiceLabelFinalizer]); else as it is.
+  static (TranscriptionResult, VoiceMatches?) _finalize(TranscriptionResult result, Map<String, String>? voiceNames) {
+    if (voiceNames == null) return (result, null);
+    final (named, matches) = VoiceLabelFinalizer.finalize(result, voiceNames);
+    return (named, matches);
   }
 
   Future<TranscriptionResult> _transcribeSingle(
@@ -636,6 +648,7 @@ class TranscriptionService {
     String? recordingId,
     void Function(TranscriptionProgress)? onProgress,
     TranscriptionStop? stop,
+    Map<String, String>? voiceNames,
   }) async {
     bool uploadComplete = false;
     final stopwatch = Stopwatch()..start();
@@ -674,13 +687,13 @@ class TranscriptionService {
     }
 
     _log('[Transcription] Server response received in ${stopwatch.elapsedMilliseconds}ms total');
-    final turns = TranscriptTurns.apply(result);
+    final (turns, matches) = _finalize(TranscriptTurns.apply(result), voiceNames);
 
     // Stopped while the answer was on its way (recording deleted, data use
     // withdrawn): nothing is saved.
     await stop?.throwIfStopped();
     if (database != null && recordingId != null) {
-      await _saveToDatabase(database, recordingId, turns);
+      await _saveToDatabase(database, recordingId, turns, voiceMatches: matches);
     }
 
     onProgress?.call(const TranscriptionProgress(
@@ -703,6 +716,7 @@ class TranscriptionService {
     PartialSegmentsCallback? onPartialSegments,
     SpeakerLinker? speakerLinker,
     TranscriptionStop? stop,
+    Map<String, String>? voiceNames,
   }) async {
     // Phase 1: Split audio
     onProgress?.call(const TranscriptionProgress(
@@ -823,7 +837,9 @@ class TranscriptionService {
           : (i, chunk, provisional) {
               final released = inOrder.add(i, chunk);
               if (released.isNotEmpty) {
-                onPartialSegments(released, inOrder.chunksInOrder, totalChunks, provisional);
+                // Known voices by name, never their `vp:` labels.
+                onPartialSegments(voiceNames == null ? released : VoiceLabelFinalizer.showNames(released, voiceNames),
+                    inOrder.chunksInOrder, totalChunks, provisional);
               }
             },
     );
@@ -849,17 +865,19 @@ class TranscriptionService {
 
     final chunkOffsets = {for (var i = 0; i < totalChunks; i++) i: i * chunkSec.toDouble()};
     final mergedText = _mergeResults(output.chunks, chunkOffsets);
-    final merged = TranscriptionResult(
-      fullText: mergedText.fullText,
-      segments: mergedText.segments,
-      speakerLinks: output.links,
-      linkInputTokens: output.linkInputTokens,
-      linkOutputTokens: output.linkOutputTokens,
-    );
+    final (merged, matches) = _finalize(
+        TranscriptionResult(
+          fullText: mergedText.fullText,
+          segments: mergedText.segments,
+          speakerLinks: output.links,
+          linkInputTokens: output.linkInputTokens,
+          linkOutputTokens: output.linkOutputTokens,
+        ),
+        voiceNames);
 
     await stop?.throwIfStopped();
     if (database != null && recordingId != null) {
-      await _saveToDatabase(database, recordingId, merged);
+      await _saveToDatabase(database, recordingId, merged, voiceMatches: matches);
     }
 
     onProgress?.call(TranscriptionProgress(
@@ -951,8 +969,9 @@ class TranscriptionService {
   Future<void> _saveToDatabase(
     AppDatabase database,
     String recordingId,
-    TranscriptionResult result,
-  ) async {
+    TranscriptionResult result, {
+    VoiceMatches? voiceMatches,
+  }) async {
     final transcriptId = _uuid.v4();
 
     await database.insertTranscript(TranscriptsCompanion(
@@ -961,6 +980,8 @@ class TranscriptionService {
       fullText: Value(result.fullText),
       // How chunk labels were joined (null for a single request).
       speakerLinks: Value(result.speakerLinks?.encode()),
+      // Speakers named from voice profiles (null when nobody was matched).
+      voiceMatches: Value(voiceMatches?.encode()),
     ));
 
     if (result.segments.isNotEmpty) {
@@ -970,7 +991,7 @@ class TranscriptionService {
         return TranscriptSegmentsCompanion(
           transcriptId: Value(transcriptId),
           speakerId: Value(seg.speaker),
-          speakerLabel: Value(seg.speaker),
+          speakerLabel: Value(seg.label ?? seg.speaker),
           startMs: Value((seg.start * 1000).round()),
           endMs: Value((seg.end * 1000).round()),
           segmentText: Value(seg.text),

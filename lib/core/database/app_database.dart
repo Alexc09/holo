@@ -16,6 +16,9 @@ enum JobStatus { idle, importing, transcribing, failed }
 /// State of the summary job for a transcript. Stored by enum name.
 enum SummaryStatus { idle, running, failed }
 
+/// Where a voice-profile clip came from. Stored by enum name.
+enum VoiceClipSource { recording, live, file }
+
 /// Smart lists shown on the Library page.
 enum SmartList { needsSummary, inProgress, failed, notTranscribed, thisWeek }
 
@@ -33,6 +36,10 @@ class Recordings extends Table {
   RealColumn get jobProgress => real().nullable()();
   TextColumn get jobError => text().nullable()();
   DateTimeColumn get jobErrorAt => dateTime().nullable()();
+  // v9
+  /// JSON list of the voice-profile ids picked for this recording's last
+  /// transcription (`VoicePick`); null = never picked.
+  TextColumn get voicePick => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -64,6 +71,9 @@ class Transcripts extends Table {
   /// (or "Prepare older recordings"). Ask across recordings reads it when the
   /// recording has no summary.
   TextColumn get gist => text().nullable()();
+  // v9
+  /// `VoiceMatches` JSON: which speakers were named from voice profiles.
+  TextColumn get voiceMatches => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -166,6 +176,44 @@ class LibraryMessages extends Table {
   /// the note doesn't change when a recording is deleted later. Null on
   /// questions, and on answers saved by v7 test builds.
   IntColumn get lookedIn => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// v9: a person whose voice holo knows (Settings › Voice profiles).
+class VoiceProfiles extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// The speaker colour, `--spk-0` … `--spk-7`.
+  IntColumn get colorIndex => integer().withDefault(const Constant(0))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// v9: one clip of a [VoiceProfiles] person's voice. `ProfileClip`, because
+/// `VoiceClip` is already taken (voice_preview.dart).
+@DataClassName('ProfileClip')
+@TableIndex(name: 'idx_voice_profile_clips_profile_id', columns: {#profileId})
+class VoiceProfileClips extends Table {
+  TextColumn get id => text()();
+  TextColumn get profileId => text()();
+
+  /// `<profileId>/<clipId>.m4a`, relative to `<app documents>/voices`.
+  TextColumn get fileName => text()();
+  IntColumn get durationMs => integer()();
+  TextColumn get source => textEnum<VoiceClipSource>()();
+  TextColumn get recordingId => text().nullable()();
+
+  /// The recording's title (or the imported file's name) when it was saved.
+  TextColumn get sourceTitle => text().nullable()();
+  IntColumn get sourceStartMs => integer().nullable()();
+  IntColumn get orderIndex => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -306,6 +354,8 @@ class AudioStorageTotals {
   RecordingTags,
   LibraryThreads,
   LibraryMessages,
+  VoiceProfiles,
+  VoiceProfileClips,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -330,7 +380,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -387,6 +437,15 @@ class AppDatabase extends _$AppDatabase {
       // v7 test builds only: from < 7 creates library_messages with it.
       if (from >= 7 && from < 8) {
         await m.addColumn(libraryMessages, libraryMessages.lookedIn);
+      }
+      if (from < 9) {
+        // Voice profiles
+        await m.createTable(voiceProfiles);
+        await m.createTable(voiceProfileClips);
+        await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_voice_profile_clips_profile_id ON voice_profile_clips (profile_id)');
+        await m.addColumn(recordings, recordings.voicePick);
+        await m.addColumn(transcripts, transcripts.voiceMatches);
       }
     },
   );
@@ -891,6 +950,20 @@ class AppDatabase extends _$AppDatabase {
           for (final r in rows) r.read(recordingTags.tag)!: r.read(count) ?? 0,
         });
   }
+
+  // Voice profiles (v9)
+
+  /// The people picked for [recordingId]'s transcription (`VoicePick` JSON);
+  /// null clears it (never picked).
+  Future<void> setVoicePick(String recordingId, List<String>? profileIds) =>
+      (update(recordings)..where((t) => t.id.equals(recordingId)))
+          .write(RecordingsCompanion(voicePick: Value(profileIds == null ? null : jsonEncode(profileIds))));
+
+  /// Saves the transcript's `VoiceMatches` JSON (null = no matches). This
+  /// column only.
+  Future<void> saveVoiceMatches(String transcriptId, String? json) =>
+      (update(transcripts)..where((t) => t.id.equals(transcriptId)))
+          .write(TranscriptsCompanion(voiceMatches: Value(json)));
 
   // Speakers (cross-chunk speaker fix; S3 "Match speakers" tray)
   Future<void> saveSpeakerLinks(String transcriptId, String? json) =>

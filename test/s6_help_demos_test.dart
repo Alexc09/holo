@@ -20,8 +20,15 @@ import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/settings/widgets/settings_kit.dart' show HoloButton;
+import 'package:holo/features/transcription/widgets/transcript_states.dart' show HoloPrimaryButton;
+import 'package:holo/features/transcription/widgets/transcript_tab.dart' show SpeakerChip;
 import 'package:holo/features/tutorial/demos/demo_kit.dart';
+import 'package:holo/features/tutorial/demos/name_speakers_demo.dart';
+import 'package:holo/features/tutorial/demos/voice_profiles_demo.dart';
 import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
+import 'package:holo/features/voices/widgets/voice_trimmer.dart';
+import 'package:holo/features/voices/widgets/who_is_in.dart' show WhoIsInBody;
 
 import 'screens/harness.dart' show loadAppFonts;
 
@@ -65,8 +72,12 @@ String? _title(WidgetTester tester) => tester.widget<Text>(find.byKey(TutorialSc
 
 List<DemoLoopState> _loops(WidgetTester tester) => tester.stateList<DemoLoopState>(find.byType(DemoLoop)).toList();
 
+/// The pager's Next (a demo may show its own Next button, e.g. Voice
+/// profiles' trimmer).
+final _nextButton = find.widgetWithText(HoloButton, 'Next');
+
 Future<void> _next(WidgetTester tester) async {
-  await tester.tap(find.text('Next'));
+  await tester.tap(_nextButton);
   await tester.pump(const Duration(milliseconds: 200));
   await tester.pump(const Duration(milliseconds: 800));
 }
@@ -102,6 +113,8 @@ void main() {
         HelpTrick.speakerPreview: 'Hold a speaker name for 5 s of their voice (D24)',
         HelpTrick.renameMerge: 'Rename speakers; the same name offers a merge (D23)',
         HelpTrick.matchSpeakers: 'Match speakers in long recordings',
+        HelpTrick.saveVoice: 'Save a speaker\'s voice to a voice profile from a transcript; the speaker takes the name, with Undo (D1)',
+        HelpTrick.whoIsIn: 'Pick who\'s in a recording before transcribing; matching speakers get the name (D1)',
         HelpTrick.chatCitations: 'Chat answers; tap a citation to jump there',
         HelpTrick.newChat: 'New chat clears, with Undo (D22)',
         HelpTrick.askAcross: 'Ask across recordings from search; pick a folder or tag; reopen from search to follow up',
@@ -112,14 +125,19 @@ void main() {
         HelpTrick.backgroundWork: 'Background transcription + done notification',
       };
       expect(HelpTrick.values.toSet(), expected.keys.toSet(), reason: 'a trick without a checklist line, or the reverse');
+      // D1: Voice profiles right after Speakers (pages 6 and 7 of 13), then
+      // Name speakers.
+      final titles = helpPages.map((p) => p.title).toList();
+      expect(titles.indexOf('Voice profiles'), titles.indexOf('Speakers') + 1);
+      expect(titles.indexOf('Name speakers'), titles.indexOf('Voice profiles') + 1);
       final covered = [for (final p in helpPages) for (final t in p.tips) ?t.trick];
       for (final trick in HelpTrick.values) {
         expect(covered.where((t) => t == trick).length, 1, reason: '${expected[trick]}: needs exactly one tip');
       }
     });
 
-    test('pages: 6 to 11, each with a title and tips', () {
-      expect(helpPages.length, inInclusiveRange(6, 11));
+    test('pages: 6 to 13, each with a title and tips', () {
+      expect(helpPages.length, inInclusiveRange(6, 13));
       for (final p in helpPages) {
         expect(p.title.trim(), isNotEmpty);
         expect(p.tips, isNotEmpty, reason: p.title);
@@ -128,6 +146,18 @@ void main() {
         }
       }
     });
+  });
+
+  // 2026-11-21: Voice profiles was one page of 9 long tips; now two short
+  // pages (making profiles, then naming speakers with them).
+  test('the voice pages stay short: at most 5 tips, each at most 40 words', () {
+    for (final title in ['Voice profiles', 'Name speakers']) {
+      final page = helpPages.firstWhere((p) => p.title == title);
+      expect(page.tips.length, lessThanOrEqualTo(5), reason: title);
+      for (final t in page.tips) {
+        expect(t.text.split(RegExp(r'\s+')).where((w) => w != '›').length, lessThanOrEqualTo(40), reason: '$title › ${t.title}');
+      }
+    }
   });
 
   group('every page builds without overflow', () {
@@ -186,7 +216,7 @@ void main() {
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
         if (i > 0) {
-          await tester.tap(find.text('Next'));
+          await tester.tap(_nextButton);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
         }
@@ -212,7 +242,7 @@ void main() {
       for (var i = 0; i < helpPages.length; i++) {
         if (i > 0) {
           // The leaving page stops while it slides out.
-          await tester.tap(find.text('Next'));
+          await tester.tap(_nextButton);
           await tester.pump(const Duration(milliseconds: 40));
           expect(_loops(tester).every((l) => !l.running), isTrue, reason: 'page $i leaving');
           await tester.pump(const Duration(milliseconds: 200));
@@ -272,7 +302,7 @@ void main() {
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
         if (i > 0) {
-          await tester.tap(find.text('Next'));
+          await tester.tap(_nextButton);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300)); // the 150 ms cross-fade
         }
@@ -298,7 +328,7 @@ void main() {
       await tester.pump();
       for (var i = 0; i < helpPages.length; i++) {
         if (i > 0) {
-          await tester.tap(find.text('Next'));
+          await tester.tap(_nextButton);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300)); // the 150 ms cross-fade
         }
@@ -309,6 +339,79 @@ void main() {
         expect(tester.widgetList<IgnorePointer>(ignore).any((w) => w.ignoring), isTrue);
       }
       handle.dispose();
+      await _teardown(tester, db);
+    });
+  });
+
+  // QA1 (2026-11-21): the Voice profiles demo drew a one-handle stand-in
+  // trimmer reading "10 s" mid-drag while its alt text said "8 seconds".
+  group('voice profiles demo', () {
+    testWidgets('uses the real trimmer (12.0 s → 8.0 s) and the real Save to step (pick Sarah, then Save), as its alt text says',
+        (tester) async {
+      await _phone(tester, 411);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await tester.pumpWidget(_app(db, child: const Scaffold(body: VoiceProfilesDemo())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2300)); // the tray is up, before the drag
+      expect(find.byType(VoiceTrimmer), findsOneWidget);
+      TrimWindow window() => tester.widget<VoiceTrimmer>(find.byType(VoiceTrimmer)).window;
+      expect(window().lengthMs, 12000);
+      expect(find.text('12.0 s'), findsOneWidget);
+      expect(find.text('Keep 2–30 s'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1000)); // after the drag
+      expect(window().startMs, 0, reason: 'the start handle stays');
+      expect(window().endMs, 8000, reason: 'the end handle came in');
+      expect(find.text('8.0 s'), findsOneWidget);
+      expect(VoiceProfilesDemo.semantics, contains('from 12.0 s to 8.0 s'));
+
+      // Save to, as the real step: the sub, the radio rows, Back / Save; Save
+      // turns on once Sarah is picked, then the finger taps it.
+      HoloPrimaryButton save() => tester.widget<HoloPrimaryButton>(find.widgetWithText(HoloPrimaryButton, 'Save'));
+      await tester.pump(const Duration(milliseconds: 1100)); // 4400: Save to, nothing picked
+      expect(find.text('Save to'), findsOneWidget);
+      expect(find.text('Whose voice is this 8 s clip?'), findsOneWidget);
+      for (final t in ['New person', 'Sarah', '14 s left', 'Mike', '18 s left', 'Back']) {
+        expect(find.descendant(of: find.byType(DemoTray), matching: find.text(t)), findsOneWidget, reason: t);
+      }
+      expect(save().enabled, isFalse);
+      await tester.pump(const Duration(milliseconds: 500)); // 4900: Sarah picked
+      expect(save().enabled, isTrue);
+      await tester.pump(const Duration(milliseconds: 1300)); // 6200: saved
+      expect(find.text('Clip saved to Sarah'), findsOneWidget);
+      expect(VoiceProfilesDemo.semantics, contains('picks Sarah, who has 14 s left, and taps Save'));
+      await _teardown(tester, db);
+    });
+  });
+
+  group('name speakers demo', () {
+    testWidgets('Transcribe → Who’s in (the real body, Gemini’s cost line and Why?) → the named transcript, as its alt text says',
+        (tester) async {
+      await _phone(tester, 411);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await tester.pumpWidget(_app(db, child: const Scaffold(body: NameSpeakersDemo())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // the untranscribed recording
+      expect(find.text('Not transcribed yet'), findsOneWidget);
+      expect(find.textContaining('Gemini 3.5 Transcribe'), findsOneWidget);
+
+      WhoIsInBody body() => tester.widget<WhoIsInBody>(find.byType(WhoIsInBody));
+      const sentence = 'Asks Gemini Flash who’s speaking in each piece';
+      await tester.pump(const Duration(milliseconds: 1200)); // 1700: the tray is up, nobody picked
+      expect(find.text('Who’s in this recording?'), findsOneWidget);
+      expect(body().picked, isEmpty);
+      expect(find.text('$sentence.'), findsOneWidget);
+      expect(find.text('Why?'), findsOneWidget);
+      for (final t in ['Sarah', 'Mike', 'Emily', 'Nobody I’ve saved', 'Transcribe']) {
+        expect(find.descendant(of: find.byType(DemoTray), matching: find.text(t)), findsOneWidget, reason: t);
+      }
+      await tester.pump(const Duration(milliseconds: 1600)); // 3300: Sarah and Mike ticked
+      expect(body().picked, {'sarah', 'mike'});
+      expect(find.textContaining(RegExp('^$sentence · about \\\$[0-9.]+ more\$')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2900)); // 6200: transcribed
+      expect(find.text('Matched from voice profiles · wrong? Rename or merge'), findsOneWidget);
+      expect(tester.widgetList<SpeakerChip>(find.byType(SpeakerChip)).map((c) => c.matchedFrom).toList(), ['Mike', 'Sarah']);
+      expect(find.textContaining('Speaker '), findsNothing);
+      expect(NameSpeakersDemo.semantics, contains('ticks Sarah and Mike'));
       await _teardown(tester, db);
     });
   });

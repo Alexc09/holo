@@ -12,6 +12,8 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../voices/providers/voice_providers.dart';
+import '../../voices/screens/voice_profiles_page.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/key_tray.dart' show savedKey;
@@ -33,6 +35,7 @@ String settingsPageLabel(SettingsPage p) => switch (p) {
       SettingsPage.tags => 'Tags',
       SettingsPage.custom => 'Custom models',
       SettingsPage.prompts => 'Prompts',
+      SettingsPage.voices => 'Voice profiles',
       SettingsPage.storage => 'Storage & backup',
       SettingsPage.about => 'About & privacy',
     };
@@ -44,6 +47,7 @@ HoloIcons _iconFor(SettingsPage p) => switch (p) {
       SettingsPage.tags => HoloIcons.tag,
       SettingsPage.custom => HoloIcons.sliders,
       SettingsPage.prompts => HoloIcons.prompt,
+      SettingsPage.voices => HoloIcons.users,
       SettingsPage.storage => HoloIcons.storage,
       SettingsPage.about => HoloIcons.shield,
     };
@@ -66,6 +70,7 @@ class SettingsScreen extends ConsumerWidget {
     final custom = ref.watch(customModelsProvider);
     final models = ref.watch(allModelsProvider);
     final spent = ref.watch(_spentSoFarProvider).valueOrNull;
+    final people = ref.watch(voicePeopleProvider).valueOrNull?.length ?? 0;
 
     final connected = ApiProvider.keyed.where((p) => savedKey(s, p).trim().isNotEmpty).length;
     final chat = resolveModel(models, s.defaultChatModel, AppConstants.defaultChatModel);
@@ -78,6 +83,8 @@ class SettingsScreen extends ConsumerWidget {
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',
           SettingsPage.custom => plural(custom.length, 'custom model'),
           SettingsPage.prompts => 'Summary and tagging instructions',
+          SettingsPage.voices =>
+            people > 0 ? '${plural(people, 'person', 'people')} · voices stay on this phone' : 'Name speakers by their voice',
           SettingsPage.storage => 'Recordings folder, backup and restore',
           SettingsPage.about => 'Data use, privacy policy, licenses',
         };
@@ -108,6 +115,8 @@ class SettingsScreen extends ConsumerWidget {
               row(p),
           ],
         ),
+        const GroupLabel('People'),
+        SettingsGroup(children: [row(SettingsPage.voices)]),
         const GroupLabel('Data'),
         SettingsGroup(
           children: [
@@ -161,6 +170,7 @@ class SettingsSubPage extends StatelessWidget {
         SettingsPage.tags => const TagsPage(),
         SettingsPage.custom => const CustomModelsPage(),
         SettingsPage.prompts => const PromptsPage(),
+        SettingsPage.voices => const VoiceProfilesPage(),
         SettingsPage.storage => const StoragePage(),
         SettingsPage.about => const AboutPage(),
       };

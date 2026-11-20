@@ -81,6 +81,13 @@ class GeminiClient implements TranscriptionClient {
   /// before every request and wakes a rate-limit wait early. Null: never.
   final TranscriptionStop? stop;
 
+  /// Times (seconds) where a speaker turn always ends, even when the same
+  /// voice goes on: the silences between the voice samples of a lead-in and
+  /// before the recording. Gemini gives one label to a person's sample and
+  /// their first words in the recording, which would otherwise be one turn
+  /// across the cut (see [parseTranscript]).
+  final List<double> turnBreaks;
+
   /// Shared per API key so repeated calls reuse keep-alive connections (same
   /// as [OpenAIClient]).
   static final _dioByKey = <String, Dio>{};
@@ -92,6 +99,7 @@ class GeminiClient implements TranscriptionClient {
     this.parts = 1,
     this.onRateLimitWait,
     this.stop,
+    this.turnBreaks = const [],
   })  : _dio = _dioFor(apiKey),
         _apiKey = apiKey;
 
@@ -234,8 +242,10 @@ class GeminiClient implements TranscriptionClient {
 
   /// The transcript from an Interaction: every `word_info` annotation on the
   /// model's text, grouped into speaker turns (a new segment whenever the
-  /// speaker changes). Without annotations the whole text is one segment.
-  static TranscriptionResult parseTranscript(Map<String, dynamic> json) {
+  /// speaker changes, or a word starts at or after one of [breaks] that the
+  /// previous word started before). Without annotations the whole text is
+  /// one segment.
+  static TranscriptionResult parseTranscript(Map<String, dynamic> json, {List<double> breaks = const []}) {
     final steps = json['steps'] as List? ?? const [];
     final texts = <String>[];
     // Each word with the index of its text block (its byte offsets only
@@ -285,13 +295,16 @@ class GeminiClient implements TranscriptionClient {
       last = null;
     }
 
+    var lastStart = 0.0;
     for (final (w, b) in words) {
       final s = (w['speaker'] as String?) ?? '';
-      if (buffer.isNotEmpty && s != speaker) flush();
+      final wordStart = parseOffset(w['start_offset']);
+      if (buffer.isNotEmpty && (s != speaker || breaks.any((t) => lastStart < t && wordStart >= t))) flush();
       if (buffer.isEmpty) {
         speaker = s;
-        start = parseOffset(w['start_offset']);
+        start = wordStart;
       }
+      lastStart = wordStart;
       end = parseOffset(w['end_offset']);
       final text = (w['text'] as String).trim();
       if (last != null) {
@@ -393,7 +406,32 @@ class GeminiClient implements TranscriptionClient {
     required String model,
     String? systemPrompt,
   }) async {
-    final body = buildChatBody(messages, systemPrompt: systemPrompt);
+    final r = await _generate(buildChatBody(messages, systemPrompt: systemPrompt), model);
+    return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens);
+  }
+
+  /// A `generateContent` request with any user [parts] (`text`,
+  /// `inline_data`, `file_data`), e.g. audio for a general model.
+  /// [generationConfig] goes in as it is (a JSON response schema, say).
+  /// [stop] is asked first. Same retries and errors as [generateContent];
+  /// [receiveTimeout] overrides the chat one (long audio takes minutes).
+  Future<({String text, int inputTokens, int outputTokens})> generateFromParts(
+    List<Map<String, dynamic>> parts, {
+    required String model,
+    Map<String, dynamic>? generationConfig,
+    Duration? receiveTimeout,
+  }) async {
+    await stop?.throwIfStopped();
+    return _generate({
+      'contents': [
+        {'role': 'user', 'parts': parts},
+      ],
+      'generationConfig': ?generationConfig,
+    }, model, receiveTimeout: receiveTimeout);
+  }
+
+  Future<({String text, int inputTokens, int outputTokens})> _generate(Map<String, dynamic> body, String model,
+      {Duration? receiveTimeout}) async {
     var attempt = 0;
     while (true) {
       attempt++;
@@ -401,6 +439,7 @@ class GeminiClient implements TranscriptionClient {
         final response = await _dio.post<Map<String, dynamic>>(
           ApiConfig.geminiGenerateUrl(model),
           data: body,
+          options: receiveTimeout == null ? null : Options(receiveTimeout: receiveTimeout),
         );
         final json = response.data ?? const <String, dynamic>{};
         final blocked = blockedReason(json);
@@ -500,7 +539,7 @@ class GeminiClient implements TranscriptionClient {
           throw TranscriptionException('Gemini could not transcribe this audio ($status)', isRetryable: true);
         }
         unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
-        return parseTranscript(json);
+        return parseTranscript(json, breaks: turnBreaks);
       } finally {
         // Google keeps uploads for 48 h; the recording should not outlive the
         // request. Best effort: a failed delete must not fail the chunk.
@@ -581,6 +620,23 @@ class GeminiClient implements TranscriptionClient {
       }
     } finally {
       if (waited > Duration.zero) onRateLimitWait?.call(false);
+    }
+  }
+
+  /// Uploads [filePath] with the Files API, waits until it is ACTIVE, runs
+  /// [use] with its `uri` and mime type (for a `file_data` part), then
+  /// deletes it (best effort, like [transcribe]).
+  Future<T> withUploadedFile<T>(String filePath, Future<T> Function(String uri, String mimeType) use) async {
+    await stop?.throwIfStopped();
+    final mimeType = mimeTypeFor(filePath);
+    final file = await uploadFile(filePath, mimeType);
+    try {
+      final active = await waitUntilActive(file);
+      return await use(active.uri, mimeType);
+    } finally {
+      try {
+        await deleteFile(file.name);
+      } catch (_) {}
     }
   }
 

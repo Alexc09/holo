@@ -806,7 +806,8 @@ void main() {
       expect(_helpTitle(tester), helpPages.first.title);
       expect(find.text('Back'), findsNothing);
       for (var i = 1; i < helpPages.length; i++) {
-        await tester.tap(find.text('Next'));
+        // The pager's Next (Voice profiles' demo shows a Next of its own).
+        await tester.tap(find.widgetWithText(HoloButton, 'Next'));
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull);

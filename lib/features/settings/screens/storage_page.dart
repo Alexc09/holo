@@ -1,7 +1,8 @@
 // Settings › Storage & backup: space used (holo's audio + database against
 // the phone's free space, D2), the recordings folder, FULL BACKUP (.zip with
-// recordings, transcripts, summaries and settings, D-S5) and SETTINGS ONLY
-// (.json, never API keys). Backup logic is D1's (read-only here).
+// recordings, transcripts, summaries, voice profiles and settings, D-S5, D1)
+// and SETTINGS ONLY (.json, never API keys). Backup logic is D1's (read-only
+// here).
 
 import 'dart:async';
 
@@ -243,7 +244,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     final ok = await showConfirmDialog(
       context,
       title: 'Restore from a backup?',
-      message: 'Everything on this phone will be replaced with the backup. holo closes afterwards so it can load it.',
+      message: 'Everything on this phone, every voice profile included, will be replaced with the backup. holo '
+          'closes afterwards so it can load it.',
       confirmLabel: 'Choose backup file',
       destructive: true,
       icon: HoloIcons.upload,
@@ -467,7 +469,14 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SheetSub('A backup is a single .zip with your recordings, transcripts, summaries and settings.'),
+              const SheetSub(
+                'A backup is a single .zip with your recordings, transcripts, summaries, every voice profile and your '
+                'settings.',
+              ),
+              const SheetSub(
+                'Voice clips stay on this phone and in your backups. They’re sent only to your chosen AI provider, when '
+                'a transcription uses them. To share only some people, use Export in Voice profiles.',
+              ),
               ButtonCluster(
                 children: [
                   HoloButton(

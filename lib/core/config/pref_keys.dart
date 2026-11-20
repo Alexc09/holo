@@ -117,4 +117,14 @@ class PrefKeys {
   /// (RecordingJournal). One left over at the next start means the process
   /// died mid-recording: its audio is added to the library. Not exported.
   static const recordingsInProgress = 'recordings_in_progress';
+
+  // Voice profiles
+  /// bool, default true. Settings › Models & defaults › "Ask who was
+  /// speaking": after a stop with Auto-transcribe on, ask who was in the
+  /// recording (only when voice profiles exist). Exported.
+  static const askWhoWasSpeaking = 'ask_who_was_speaking';
+
+  /// bool: the "Before you save" voice reminder was accepted (VoiceConsent).
+  /// Per install, not exported.
+  static const voiceConsentSeen = 'voice_consent_seen';
 }

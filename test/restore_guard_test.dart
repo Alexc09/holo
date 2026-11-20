@@ -137,6 +137,8 @@ void main() {
     ));
     await tester.pump();
     await tester.scrollUntilVisible(find.text('Restore from backup'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Restore from backup')); // built in the cache extent, not yet on screen
+    await tester.pump();
     await tester.tap(find.text('Restore from backup'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

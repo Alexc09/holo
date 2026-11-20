@@ -702,7 +702,7 @@ void main() {
       expect(settingsPageRedirect('storage'), isNull);
       expect(settingsPageRedirect('nope'), HoloRoutes.settings);
       expect(SettingsPage.values.map((p) => p.name),
-          ['appearance', 'keys', 'models', 'tags', 'custom', 'prompts', 'storage', 'about']);
+          ['appearance', 'keys', 'models', 'tags', 'custom', 'prompts', 'voices', 'storage', 'about']);
     });
 
     test('onboarding replay flag', () {

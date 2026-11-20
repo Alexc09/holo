@@ -1,4 +1,4 @@
-// T1: full backup zip — export contents (manifest v4, settings.json without
+// T1: full backup zip — export contents (manifest v5, settings.json without
 // keys or consent, DB, audio + transcript JSON by title), cancel, and a
 // restore onto a wiped install (DB, audio paths, settings, per-install prefs).
 import 'dart:convert';
@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/backup/providers/backup_provider.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
+import 'package:holo/features/backup/services/transcript_json.dart';
+import 'package:holo/features/voices/services/voice_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,7 +83,7 @@ void main() {
   Archive unzip(String path) => ZipDecoder().decodeBytes(File(path).readAsBytesSync());
   String text(Archive a, String name) => utf8.decode(a.findFile(name)!.content as List<int>);
 
-  test('export: manifest v4, settings without secrets, the DB, audio and transcripts by title', () async {
+  test('export: manifest v5, settings without secrets, the DB, audio and transcripts by title', () async {
     await seed();
     final progress = <double>[];
     final zip = await service.exportBackup(db, onProgress: (v, _) => progress.add(v));
@@ -543,6 +545,103 @@ void main() {
       final odd = unzip(zip)..addFile(ArchiveFile.string('transcripts/renamed by hand.json', jsonEncode({'title': 'Team sync', 'fullText': 'loose one'})));
       await restore((await File(p.join(root.path, 'odd.zip')).writeAsBytes(ZipEncoder().encode(odd))).path);
       expect((await textOf('a'), await textOf('b')), ('hello there', 'loose one'));
+    });
+  });
+
+  group('voice profiles (manifest v5)', () {
+    var n = 0;
+    Future<String> src(List<int> bytes) async =>
+        (await File(p.join(root.path, 'clip_${n++}.m4a')).writeAsBytes(bytes)).path;
+
+    /// Every file under <docs>/voices, trash included.
+    List<String> clipFiles() {
+      final dir = Directory(p.join(docs.path, 'voices'));
+      if (!dir.existsSync()) return const [];
+      return [for (final f in dir.listSync(recursive: true).whereType<File>()) p.relative(f.path, from: dir.path)]..sort();
+    }
+
+    Future<ProfileClip> saveSarah(VoiceProfileRepository repo) async {
+      final sarah = await repo.createPerson('Sarah', colorIndex: 2);
+      return repo.addClip(sarah.id,
+          audioPath: await src([1, 2, 3]),
+          durationMs: 4000,
+          source: VoiceClipSource.recording,
+          recordingId: 'a',
+          sourceTitle: 'Team sync',
+          sourceStartMs: 1500);
+    }
+
+    test('restore over different profiles leaves exactly the backup\'s (same ids) and removes the old clip files', () async {
+      SharedPreferences.setMockInitialValues({'ask_who_was_speaking': false});
+      await seed();
+      final repo = VoiceProfileRepository(db);
+      final clip = await saveSarah(repo);
+      await db.setVoicePick('a', [clip.profileId]);
+      final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'backup.zip'));
+      expect(jsonDecode(text(unzip(zip.path), 'settings.json'))['ask_who_was_speaking'], isFalse);
+
+      // Since the backup: Sarah deleted, Mike saved.
+      await repo.deleteAll();
+      final mike = await repo.createPerson('Mike');
+      final mikeClip = await repo.addClip(mike.id, audioPath: await src([7]), durationMs: 2500, source: VoiceClipSource.live);
+      final mikeFile = await repo.clipPath(mikeClip);
+      expect(File(mikeFile).existsSync(), isTrue);
+      SharedPreferences.setMockInitialValues({});
+
+      expect(await service.importBackup(zip.path, db: db), isTrue);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      final restored = VoiceProfileRepository(db);
+      final people = await restored.getPeople();
+      expect(people.map((x) => (x.id, x.name, x.profile.colorIndex)), [(clip.profileId, 'Sarah', 2)]);
+      final c = people.single.clips.single;
+      expect((c.id, c.durationMs, c.source, c.recordingId, c.sourceTitle, c.sourceStartMs),
+          (clip.id, 4000, VoiceClipSource.recording, 'a', 'Team sync', 1500));
+      expect(File(await restored.clipPath(c)).readAsBytesSync(), [1, 2, 3]);
+      expect(File(mikeFile).existsSync(), isFalse);
+      expect(clipFiles(), [clip.fileName], reason: 'only the backup\'s clip is left, no trash');
+      expect(await restored.getRecordingPick('a'), [clip.profileId], reason: 'the pick still points at Sarah');
+      expect((await SharedPreferences.getInstance()).getBool('ask_who_was_speaking'), isFalse);
+    });
+
+    test('a v4 backup restore leaves no profiles, even ones its database still had', () async {
+      await seed();
+      final repo = VoiceProfileRepository(db);
+      await saveSarah(repo);
+      // A v4 zip: same DB (Sarah's rows in it), no voices.json or voices/.
+      final v5 = unzip(await service.exportBackup(db));
+      final v4 = Archive();
+      for (final f in v5.files) {
+        if (f.name == 'voices.json' || f.name.startsWith('voices/')) continue;
+        final bytes = f.name == 'backup_manifest.json'
+            ? utf8.encode(jsonEncode({...jsonDecode(text(v5, f.name)) as Map<String, dynamic>, 'schemaVersion': 4}))
+            : f.readBytes()!;
+        v4.addFile(ArchiveFile(f.name, bytes.length, bytes));
+      }
+      final zip = await File(p.join(root.path, 'v4.zip')).writeAsBytes(ZipEncoder().encode(v4));
+      expect(clipFiles(), hasLength(1));
+
+      expect(await service.importBackup(zip.path, db: db), isTrue);
+      db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+      expect(await VoiceProfileRepository(db).getPeople(), isEmpty);
+      expect(clipFiles(), isEmpty);
+      expect((await db.getAllRecordings()).length, 3, reason: 'the rest of the restore still happens');
+    });
+
+    test('transcript JSON carries voiceMatches out and back in', () async {
+      await seed();
+      const matches = '{"v":1,"matched":{"A":{"profileId":"p1","name":"Ann"}},"lookAlike":{}}';
+      await db.saveVoiceMatches('ta', matches);
+      final map = TranscriptJson.build(
+        recording: (await db.getRecording('a'))!,
+        transcript: (await db.getTranscriptForRecording('a'))!,
+        segmentList: const [],
+        tagList: const [],
+      );
+      expect(map[TranscriptJson.voiceMatches], matches);
+
+      final b = (await db.getRecording('b'))!;
+      expect(await service.restoreTranscriptJson(db, b, jsonDecode(jsonEncode(map)) as Map<String, dynamic>), isTrue);
+      expect((await db.getTranscriptForRecording('b'))!.voiceMatches, matches);
     });
   });
 

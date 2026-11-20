@@ -91,6 +91,9 @@ enum HoloIcons {
   trash('trash'),
   upload('upload'),
   users('users'),
+
+  /// A head with sound waves: a speaker named from a voice profile.
+  voiceMark('voiceMark'),
   waveform('waveform'),
   za('za');
 

@@ -371,13 +371,16 @@ class _QuietTabViewState extends State<QuietTabView> with TickerProviderStateMix
     return LayoutBuilder(
       builder: (context, c) {
         _width = c.maxWidth.isFinite && c.maxWidth > 0 ? c.maxWidth : 320;
-        if (!_canSwipe) return body;
+        // Always in the tree, swipe or not: adding or removing it rebuilt the
+        // tabs, so entering select mode threw the transcript back to its
+        // top (QA2 B8).
+        final swipe = _canSwipe;
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: _start,
-          onHorizontalDragUpdate: _update,
-          onHorizontalDragEnd: _end,
-          onHorizontalDragCancel: _cancel,
+          onHorizontalDragStart: swipe ? _start : null,
+          onHorizontalDragUpdate: swipe ? _update : null,
+          onHorizontalDragEnd: swipe ? _end : null,
+          onHorizontalDragCancel: swipe ? _cancel : null,
           child: body,
         );
       },

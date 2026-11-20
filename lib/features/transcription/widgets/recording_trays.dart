@@ -36,7 +36,16 @@ Future<String?> showRenameTray(BuildContext context, {required String current, B
 }
 
 /// Rename a speaker (legend chip, edit-mode name tap, ⋮ › Rename speakers).
-Future<String?> showSpeakerRenameTray(BuildContext context, {required String current, BuildContext? origin}) {
+/// [onSaveVoice]: a "Save voice to a profile" row under the name; a tap
+/// closes the tray (null) and runs it. [matchedName]: the person this
+/// speaker was named from, for "Add more of Sarah’s voice".
+Future<String?> showSpeakerRenameTray(
+  BuildContext context, {
+  required String current,
+  BuildContext? origin,
+  VoidCallback? onSaveVoice,
+  String? matchedName,
+}) {
   return MorphingTray.show<String>(
     context,
     origin: origin,
@@ -48,12 +57,64 @@ Future<String?> showSpeakerRenameTray(BuildContext context, {required String cur
         help: 'Used everywhere in this recording.',
         action: 'Rename',
         onDone: (v) => MorphingTray.of(ctx).close(v),
+        extra: onSaveVoice == null ? null : _SaveVoiceRow(matchedName: matchedName, onTap: onSaveVoice),
       ),
     ),
   );
 }
 
+/// "Save voice to a profile" in the Rename speaker tray (D1): closes the
+/// tray, then [onTap] starts the add-a-clip flow from this speaker.
+class _SaveVoiceRow extends StatelessWidget {
+  const _SaveVoiceRow({required this.onTap, this.matchedName});
+  final VoidCallback onTap;
+  final String? matchedName;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    final help = matchedName == null ? 'Pick part of their lines, so holo can name them next time' : 'Add more of $matchedName’s voice';
+    return Padding(
+      padding: const EdgeInsets.only(top: HoloSpace.s3),
+      child: HoloPressable(
+        onTap: () {
+          MorphingTray.of(context).close();
+          onTap();
+        },
+        semanticLabel: 'Save voice to a profile, $help',
+        focusRadius: HoloRadius.control,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
+          child: Row(
+            children: [
+              HoloIcon(HoloIcons.voiceMark, size: 22, color: holo.accentInk),
+              const SizedBox(width: HoloSpace.s3),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Save voice to a profile', style: t.body.copyWith(fontWeight: FontWeight.w500)),
+                    Text(help, style: t.caption.copyWith(color: holo.textSubtle)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: HoloSpace.s2),
+              HoloIcon(HoloIcons.chevRight, size: 20, color: holo.textSubtle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// ⋮ › Rename speakers: pick a speaker first, then the rename step.
+/// [matchedNames]: speaker id → the voice profile it was named from ("Matched
+/// from Sarah’s voice profile"); [onSaveVoice]: the rename step's "Save voice
+/// to a profile" row, which closes the tray (null) and runs it.
 Future<({String speakerId, String name})?> showPickSpeakerTray(
   BuildContext context, {
   required Map<String, String> speakers,
@@ -62,6 +123,8 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
   TrayStep? matchStep,
   ValueListenable<String?>? previewing,
   ValueChanged<String>? onPreview,
+  Map<String, String> matchedNames = const {},
+  ValueChanged<String>? onSaveVoice,
   BuildContext? origin,
 }) {
   return MorphingTray.show<({String speakerId, String name})>(
@@ -79,6 +142,7 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
               builder: (playing) => _TrayRow(
                 leading: SpeakerAvatar(name: e.value, color: colorFor(e.key), size: 32, unlinked: unlinked.contains(e.key)),
                 label: TranscriptContext.nameFor(e.key, e.value),
+                help: matchedNames[e.key] == null ? null : 'Matched from ${matchedNames[e.key]}’s voice profile',
                 highlight: playing,
                 trailing: playing ? const VoicePlayingDot() : null,
                 // D24: hold a name to hear that voice; a tap while it plays stops it.
@@ -92,6 +156,9 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
                     help: 'Used everywhere in this recording.',
                     action: 'Rename',
                     onDone: (v) => MorphingTray.of(c2).close((speakerId: e.key, name: v)),
+                    extra: onSaveVoice == null
+                        ? null
+                        : _SaveVoiceRow(matchedName: matchedNames[e.key], onTap: () => onSaveVoice(e.key)),
                   ),
                 )),
               ),
@@ -428,9 +495,13 @@ class _TrayRow extends StatelessWidget {
     this.trailing,
     this.onLongPress,
     this.semanticHint,
+    this.help,
   });
   final Widget leading;
   final String label;
+
+  /// A quieter second line under [label].
+  final String? help;
   final VoidCallback onTap;
   final bool selected;
   final bool accent;
@@ -449,7 +520,7 @@ class _TrayRow extends StatelessWidget {
       child: HoloPressable(
         onTap: onTap,
         onLongPress: onLongPress,
-        semanticLabel: label,
+        semanticLabel: help == null ? label : '$label, $help',
         semanticHint: semanticHint,
         selected: selected,
         focusRadius: HoloRadius.control,
@@ -465,11 +536,18 @@ class _TrayRow extends StatelessWidget {
               leading,
               const SizedBox(width: HoloSpace.s3),
               Expanded(
-                child: Text(
-                  label,
-                  style: holo.textStyles.rowTitle.copyWith(color: accent ? holo.accentInk : holo.text),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: holo.textStyles.rowTitle.copyWith(color: accent ? holo.accentInk : holo.text),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (help != null) Text(help!, style: holo.textStyles.caption.copyWith(color: holo.textSubtle)),
+                  ],
                 ),
               ),
               ?trailing,
@@ -490,10 +568,14 @@ class _TextStep extends StatefulWidget {
     required this.action,
     required this.onDone,
     this.help,
+    this.extra,
   });
   final String initial;
   final String hint;
   final String? help;
+
+  /// Shown under the field, above the action (Save voice to a profile).
+  final Widget? extra;
   final String action;
   final ValueChanged<String> onDone;
 
@@ -538,6 +620,7 @@ class _TextStepState extends State<_TextStep> {
             const SizedBox(height: HoloSpace.s2),
             Text(widget.help!, style: holo.textStyles.caption),
           ],
+          ?widget.extra,
           const SizedBox(height: HoloSpace.s4),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,

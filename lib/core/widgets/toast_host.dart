@@ -50,9 +50,9 @@ class ToastHost extends ConsumerStatefulWidget {
 ///   the bottom (solid).
 ///
 /// Only anchors on a visible route count (a route covered by an opaque page
-/// has `TickerMode` off). The edge is read when a toast is shown and when
-/// anchors appear/disappear, not every frame, so a sheet being dragged does
-/// not drag the toast with it.
+/// has `TickerMode` off). The edge is read when a toast is shown, when
+/// anchors appear/disappear and when an anchor changes size, not every frame,
+/// so a sheet being dragged does not drag the toast with it.
 class ToastAnchor extends StatefulWidget {
   const ToastAnchor({
     super.key,
@@ -85,11 +85,15 @@ class _ToastAnchorState extends State<ToastAnchor> {
   _ToastHostState? _host;
   bool _tickerOn = true;
 
+  /// The route this anchor is on (a tray's or sheet's own route, or a page).
+  ModalRoute<Object?>? _route;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final host = context.getInheritedWidgetOfExactType<_ToastHostScope>()?.state;
     _tickerOn = TickerMode.valuesOf(context).enabled;
+    _route = ModalRoute.of(context);
     if (host != _host) {
       _host?._removeAnchor(this);
       _host = host;
@@ -117,8 +121,16 @@ class _ToastAnchorState extends State<ToastAnchor> {
     return _globalRectOf(context.findRenderObject());
   }
 
+  // A size change re-reads the edge (a tray growing as its chips load, a
+  // composer gaining a line); a move alone (a sheet being dragged) doesn't.
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _host?._anchorsChanged();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(child: widget.child),
+      );
 }
 
 Rect? _globalRectOf(RenderObject? ro) {
@@ -158,6 +170,9 @@ class _ToastHostState extends ConsumerState<ToastHost> {
   bool _held = false;
   double _anchorLift = 0;
 
+  /// The route of the anchor that sets [_anchorLift] (null with no lift).
+  ModalRoute<Object?>? _liftRoute;
+
   static const double _dockGap = ToastAnchor.dockGap;
   bool _overSolid = false;
   bool _placementScheduled = false;
@@ -165,6 +180,10 @@ class _ToastHostState extends ConsumerState<ToastHost> {
   /// The front capsule's global rect while one shows, else null. Read by
   /// [ToastRoom].
   final ValueNotifier<Rect?> _frontRect = ValueNotifier(null);
+
+  /// The route of the anchor lifting the published [_frontRect] (null when
+  /// it sits at the bottom). Set together with it.
+  ModalRoute<Object?>? _frontLiftRoute;
   bool _frontTopScheduled = false;
 
   /// Frame time of the last new toast content: a tap within 250 ms of it
@@ -293,6 +312,7 @@ class _ToastHostState extends ConsumerState<ToastHost> {
     final h = hostBox.size.height;
     var lift = 0.0;
     var solid = false;
+    ModalRoute<Object?>? liftRoute;
     for (final a in _anchors) {
       final r = a.globalRect;
       if (r == null) continue;
@@ -303,12 +323,16 @@ class _ToastHostState extends ConsumerState<ToastHost> {
       // and the pill's top is at safe + 66: a 26 px gap.
       final l = h - top + (a.widget.origin ? _dockGap : a.widget.gap);
       if (l > h - 140) continue; // no room above a tall sheet: stay at the bottom
-      lift = math.max(lift, l);
+      if (l > lift) {
+        lift = l;
+        liftRoute = a._route;
+      }
     }
-    if (lift != _anchorLift || solid != _overSolid) {
+    if (lift != _anchorLift || solid != _overSolid || liftRoute != _liftRoute) {
       setState(() {
         _anchorLift = lift;
         _overSolid = solid;
+        _liftRoute = liftRoute;
       });
     }
   }
@@ -407,8 +431,12 @@ class _ToastHostState extends ConsumerState<ToastHost> {
       final box = context.findRenderObject();
       Rect? rect;
       if (size != null && box is RenderBox && box.hasSize) {
-        final bottom = box.localToGlobal(Offset(0, box.size.height - _bottomOf(context))).dy;
+        final lifted = _bottomOf(context);
+        final bottom = box.localToGlobal(Offset(0, box.size.height - lifted)).dy;
         rect = Rect.fromLTRB(0, bottom - size.height, box.size.width, bottom);
+        _frontLiftRoute = _anchorLift > 0 && lifted == _anchorLift ? _liftRoute : null;
+      } else {
+        _frontLiftRoute = null;
       }
       _frontRect.value = rect;
     });
@@ -499,6 +527,8 @@ class ToastRoom extends StatefulWidget {
 
 class _ToastRoomState extends State<ToastRoom> with SingleTickerProviderStateMixin {
   ValueNotifier<Rect?>? _toast;
+  _ToastHostState? _host;
+  ModalRoute<Object?>? _route;
   bool _current = true;
   bool _rm = false;
 
@@ -513,9 +543,11 @@ class _ToastRoomState extends State<ToastRoom> with SingleTickerProviderStateMix
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _current = ModalRoute.of(context)?.isCurrent ?? true;
+    _route = ModalRoute.of(context);
+    _current = _route?.isCurrent ?? true;
     _rm = context.reduceMotion;
-    final toast = context.getInheritedWidgetOfExactType<_ToastHostScope>()?.state._frontRect;
+    _host = context.getInheritedWidgetOfExactType<_ToastHostScope>()?.state;
+    final toast = _host?._frontRect;
     if (toast != _toast) {
       _toast?.removeListener(_measure);
       _toast = toast?..addListener(_measure);
@@ -533,11 +565,16 @@ class _ToastRoomState extends State<ToastRoom> with SingleTickerProviderStateMix
   void _measure() {
     if (!mounted) return;
     final toast = _toast?.value;
+    final liftedBy = _host?._frontLiftRoute;
     final scrollable = Scrollable.maybeOf(context);
     final box = context.findRenderObject();
     final viewport = scrollable?.context.findRenderObject();
     if (toast == null ||
         !_current ||
+        // Lifted above another route's tray or sheet (still closing over this
+        // page): it covers that surface, not these rows. Measuring it scrolled
+        // short pages ~300 dp down after a tray's Save (QA1 B2).
+        (liftedBy != null && _route != null && liftedBy != _route) ||
         scrollable == null ||
         scrollable.axisDirection != AxisDirection.down ||
         box is! RenderBox ||
@@ -569,7 +606,10 @@ class _ToastRoomState extends State<ToastRoom> with SingleTickerProviderStateMix
     }
     // A list that doesn't scroll yet also needs its empty space below the end.
     final slack = maxWithout > 0 ? 0.0 : math.max(0.0, vpBottom - end);
-    _set(overlap + slack, glide: pos.pixels >= pos.maxScrollExtent - 8);
+    // Glide only a reader scrolled to the end. A page that fit without
+    // scrolling is at its top: gliding it pushed the person page's header
+    // under the app bar while the toast showed (QA2 B2').
+    _set(overlap + slack, glide: pos.pixels > 0 && pos.pixels >= pos.maxScrollExtent - 8);
   }
 
   void _set(double room, {required bool glide}) {

@@ -142,6 +142,17 @@ class $RecordingsTable extends Recordings
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _voicePickMeta = const VerificationMeta(
+    'voicePick',
+  );
+  @override
+  late final GeneratedColumn<String> voicePick = GeneratedColumn<String>(
+    'voice_pick',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -156,6 +167,7 @@ class $RecordingsTable extends Recordings
     jobProgress,
     jobError,
     jobErrorAt,
+    voicePick,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -250,6 +262,12 @@ class $RecordingsTable extends Recordings
         ),
       );
     }
+    if (data.containsKey('voice_pick')) {
+      context.handle(
+        _voicePickMeta,
+        voicePick.isAcceptableOrUnknown(data['voice_pick']!, _voicePickMeta),
+      );
+    }
     return context;
   }
 
@@ -309,6 +327,10 @@ class $RecordingsTable extends Recordings
         DriftSqlType.dateTime,
         data['${effectivePrefix}job_error_at'],
       ),
+      voicePick: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voice_pick'],
+      ),
     );
   }
 
@@ -334,6 +356,10 @@ class Recording extends DataClass implements Insertable<Recording> {
   final double? jobProgress;
   final String? jobError;
   final DateTime? jobErrorAt;
+
+  /// JSON list of the voice-profile ids picked for this recording's last
+  /// transcription (`VoicePick`); null = never picked.
+  final String? voicePick;
   const Recording({
     required this.id,
     required this.title,
@@ -347,6 +373,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     this.jobProgress,
     this.jobError,
     this.jobErrorAt,
+    this.voicePick,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -373,6 +400,9 @@ class Recording extends DataClass implements Insertable<Recording> {
     if (!nullToAbsent || jobErrorAt != null) {
       map['job_error_at'] = Variable<DateTime>(jobErrorAt);
     }
+    if (!nullToAbsent || voicePick != null) {
+      map['voice_pick'] = Variable<String>(voicePick);
+    }
     return map;
   }
 
@@ -396,6 +426,9 @@ class Recording extends DataClass implements Insertable<Recording> {
       jobErrorAt: jobErrorAt == null && nullToAbsent
           ? const Value.absent()
           : Value(jobErrorAt),
+      voicePick: voicePick == null && nullToAbsent
+          ? const Value.absent()
+          : Value(voicePick),
     );
   }
 
@@ -419,6 +452,7 @@ class Recording extends DataClass implements Insertable<Recording> {
       jobProgress: serializer.fromJson<double?>(json['jobProgress']),
       jobError: serializer.fromJson<String?>(json['jobError']),
       jobErrorAt: serializer.fromJson<DateTime?>(json['jobErrorAt']),
+      voicePick: serializer.fromJson<String?>(json['voicePick']),
     );
   }
   @override
@@ -439,6 +473,7 @@ class Recording extends DataClass implements Insertable<Recording> {
       'jobProgress': serializer.toJson<double?>(jobProgress),
       'jobError': serializer.toJson<String?>(jobError),
       'jobErrorAt': serializer.toJson<DateTime?>(jobErrorAt),
+      'voicePick': serializer.toJson<String?>(voicePick),
     };
   }
 
@@ -455,6 +490,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     Value<double?> jobProgress = const Value.absent(),
     Value<String?> jobError = const Value.absent(),
     Value<DateTime?> jobErrorAt = const Value.absent(),
+    Value<String?> voicePick = const Value.absent(),
   }) => Recording(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -468,6 +504,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     jobProgress: jobProgress.present ? jobProgress.value : this.jobProgress,
     jobError: jobError.present ? jobError.value : this.jobError,
     jobErrorAt: jobErrorAt.present ? jobErrorAt.value : this.jobErrorAt,
+    voicePick: voicePick.present ? voicePick.value : this.voicePick,
   );
   Recording copyWithCompanion(RecordingsCompanion data) {
     return Recording(
@@ -493,6 +530,7 @@ class Recording extends DataClass implements Insertable<Recording> {
       jobErrorAt: data.jobErrorAt.present
           ? data.jobErrorAt.value
           : this.jobErrorAt,
+      voicePick: data.voicePick.present ? data.voicePick.value : this.voicePick,
     );
   }
 
@@ -510,7 +548,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           ..write('jobStatus: $jobStatus, ')
           ..write('jobProgress: $jobProgress, ')
           ..write('jobError: $jobError, ')
-          ..write('jobErrorAt: $jobErrorAt')
+          ..write('jobErrorAt: $jobErrorAt, ')
+          ..write('voicePick: $voicePick')
           ..write(')'))
         .toString();
   }
@@ -529,6 +568,7 @@ class Recording extends DataClass implements Insertable<Recording> {
     jobProgress,
     jobError,
     jobErrorAt,
+    voicePick,
   );
   @override
   bool operator ==(Object other) =>
@@ -545,7 +585,8 @@ class Recording extends DataClass implements Insertable<Recording> {
           other.jobStatus == this.jobStatus &&
           other.jobProgress == this.jobProgress &&
           other.jobError == this.jobError &&
-          other.jobErrorAt == this.jobErrorAt);
+          other.jobErrorAt == this.jobErrorAt &&
+          other.voicePick == this.voicePick);
 }
 
 class RecordingsCompanion extends UpdateCompanion<Recording> {
@@ -561,6 +602,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
   final Value<double?> jobProgress;
   final Value<String?> jobError;
   final Value<DateTime?> jobErrorAt;
+  final Value<String?> voicePick;
   final Value<int> rowid;
   const RecordingsCompanion({
     this.id = const Value.absent(),
@@ -575,6 +617,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.jobProgress = const Value.absent(),
     this.jobError = const Value.absent(),
     this.jobErrorAt = const Value.absent(),
+    this.voicePick = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecordingsCompanion.insert({
@@ -590,6 +633,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     this.jobProgress = const Value.absent(),
     this.jobError = const Value.absent(),
     this.jobErrorAt = const Value.absent(),
+    this.voicePick = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -607,6 +651,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Expression<double>? jobProgress,
     Expression<String>? jobError,
     Expression<DateTime>? jobErrorAt,
+    Expression<String>? voicePick,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -622,6 +667,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       if (jobProgress != null) 'job_progress': jobProgress,
       if (jobError != null) 'job_error': jobError,
       if (jobErrorAt != null) 'job_error_at': jobErrorAt,
+      if (voicePick != null) 'voice_pick': voicePick,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -639,6 +685,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     Value<double?>? jobProgress,
     Value<String?>? jobError,
     Value<DateTime?>? jobErrorAt,
+    Value<String?>? voicePick,
     Value<int>? rowid,
   }) {
     return RecordingsCompanion(
@@ -654,6 +701,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
       jobProgress: jobProgress ?? this.jobProgress,
       jobError: jobError ?? this.jobError,
       jobErrorAt: jobErrorAt ?? this.jobErrorAt,
+      voicePick: voicePick ?? this.voicePick,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -699,6 +747,9 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
     if (jobErrorAt.present) {
       map['job_error_at'] = Variable<DateTime>(jobErrorAt.value);
     }
+    if (voicePick.present) {
+      map['voice_pick'] = Variable<String>(voicePick.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -720,6 +771,7 @@ class RecordingsCompanion extends UpdateCompanion<Recording> {
           ..write('jobProgress: $jobProgress, ')
           ..write('jobError: $jobError, ')
           ..write('jobErrorAt: $jobErrorAt, ')
+          ..write('voicePick: $voicePick, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -906,6 +958,17 @@ class $TranscriptsTable extends Transcripts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _voiceMatchesMeta = const VerificationMeta(
+    'voiceMatches',
+  );
+  @override
+  late final GeneratedColumn<String> voiceMatches = GeneratedColumn<String>(
+    'voice_matches',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -924,6 +987,7 @@ class $TranscriptsTable extends Transcripts
     summaryErrorModel,
     speakerLinks,
     gist,
+    voiceMatches,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1057,6 +1121,15 @@ class $TranscriptsTable extends Transcripts
         gist.isAcceptableOrUnknown(data['gist']!, _gistMeta),
       );
     }
+    if (data.containsKey('voice_matches')) {
+      context.handle(
+        _voiceMatchesMeta,
+        voiceMatches.isAcceptableOrUnknown(
+          data['voice_matches']!,
+          _voiceMatchesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1132,6 +1205,10 @@ class $TranscriptsTable extends Transcripts
         DriftSqlType.string,
         data['${effectivePrefix}gist'],
       ),
+      voiceMatches: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voice_matches'],
+      ),
     );
   }
 
@@ -1170,6 +1247,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
   /// (or "Prepare older recordings"). Ask across recordings reads it when the
   /// recording has no summary.
   final String? gist;
+
+  /// `VoiceMatches` JSON: which speakers were named from voice profiles.
+  final String? voiceMatches;
   const Transcript({
     required this.id,
     required this.recordingId,
@@ -1187,6 +1267,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     this.summaryErrorModel,
     this.speakerLinks,
     this.gist,
+    this.voiceMatches,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1233,6 +1314,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     if (!nullToAbsent || gist != null) {
       map['gist'] = Variable<String>(gist);
     }
+    if (!nullToAbsent || voiceMatches != null) {
+      map['voice_matches'] = Variable<String>(voiceMatches);
+    }
     return map;
   }
 
@@ -1274,6 +1358,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           ? const Value.absent()
           : Value(speakerLinks),
       gist: gist == null && nullToAbsent ? const Value.absent() : Value(gist),
+      voiceMatches: voiceMatches == null && nullToAbsent
+          ? const Value.absent()
+          : Value(voiceMatches),
     );
   }
 
@@ -1303,6 +1390,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       ),
       speakerLinks: serializer.fromJson<String?>(json['speakerLinks']),
       gist: serializer.fromJson<String?>(json['gist']),
+      voiceMatches: serializer.fromJson<String?>(json['voiceMatches']),
     );
   }
   @override
@@ -1327,6 +1415,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       'summaryErrorModel': serializer.toJson<String?>(summaryErrorModel),
       'speakerLinks': serializer.toJson<String?>(speakerLinks),
       'gist': serializer.toJson<String?>(gist),
+      'voiceMatches': serializer.toJson<String?>(voiceMatches),
     };
   }
 
@@ -1347,6 +1436,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     Value<String?> summaryErrorModel = const Value.absent(),
     Value<String?> speakerLinks = const Value.absent(),
     Value<String?> gist = const Value.absent(),
+    Value<String?> voiceMatches = const Value.absent(),
   }) => Transcript(
     id: id ?? this.id,
     recordingId: recordingId ?? this.recordingId,
@@ -1372,6 +1462,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
         : this.summaryErrorModel,
     speakerLinks: speakerLinks.present ? speakerLinks.value : this.speakerLinks,
     gist: gist.present ? gist.value : this.gist,
+    voiceMatches: voiceMatches.present ? voiceMatches.value : this.voiceMatches,
   );
   Transcript copyWithCompanion(TranscriptsCompanion data) {
     return Transcript(
@@ -1411,6 +1502,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           ? data.speakerLinks.value
           : this.speakerLinks,
       gist: data.gist.present ? data.gist.value : this.gist,
+      voiceMatches: data.voiceMatches.present
+          ? data.voiceMatches.value
+          : this.voiceMatches,
     );
   }
 
@@ -1432,7 +1526,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           ..write('summaryErrorAt: $summaryErrorAt, ')
           ..write('summaryErrorModel: $summaryErrorModel, ')
           ..write('speakerLinks: $speakerLinks, ')
-          ..write('gist: $gist')
+          ..write('gist: $gist, ')
+          ..write('voiceMatches: $voiceMatches')
           ..write(')'))
         .toString();
   }
@@ -1455,6 +1550,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     summaryErrorModel,
     speakerLinks,
     gist,
+    voiceMatches,
   );
   @override
   bool operator ==(Object other) =>
@@ -1475,7 +1571,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           other.summaryErrorAt == this.summaryErrorAt &&
           other.summaryErrorModel == this.summaryErrorModel &&
           other.speakerLinks == this.speakerLinks &&
-          other.gist == this.gist);
+          other.gist == this.gist &&
+          other.voiceMatches == this.voiceMatches);
 }
 
 class TranscriptsCompanion extends UpdateCompanion<Transcript> {
@@ -1495,6 +1592,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
   final Value<String?> summaryErrorModel;
   final Value<String?> speakerLinks;
   final Value<String?> gist;
+  final Value<String?> voiceMatches;
   final Value<int> rowid;
   const TranscriptsCompanion({
     this.id = const Value.absent(),
@@ -1513,6 +1611,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.summaryErrorModel = const Value.absent(),
     this.speakerLinks = const Value.absent(),
     this.gist = const Value.absent(),
+    this.voiceMatches = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TranscriptsCompanion.insert({
@@ -1532,6 +1631,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.summaryErrorModel = const Value.absent(),
     this.speakerLinks = const Value.absent(),
     this.gist = const Value.absent(),
+    this.voiceMatches = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        recordingId = Value(recordingId),
@@ -1553,6 +1653,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Expression<String>? summaryErrorModel,
     Expression<String>? speakerLinks,
     Expression<String>? gist,
+    Expression<String>? voiceMatches,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1572,6 +1673,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       if (summaryErrorModel != null) 'summary_error_model': summaryErrorModel,
       if (speakerLinks != null) 'speaker_links': speakerLinks,
       if (gist != null) 'gist': gist,
+      if (voiceMatches != null) 'voice_matches': voiceMatches,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1593,6 +1695,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Value<String?>? summaryErrorModel,
     Value<String?>? speakerLinks,
     Value<String?>? gist,
+    Value<String?>? voiceMatches,
     Value<int>? rowid,
   }) {
     return TranscriptsCompanion(
@@ -1612,6 +1715,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       summaryErrorModel: summaryErrorModel ?? this.summaryErrorModel,
       speakerLinks: speakerLinks ?? this.speakerLinks,
       gist: gist ?? this.gist,
+      voiceMatches: voiceMatches ?? this.voiceMatches,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1669,6 +1773,9 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     if (gist.present) {
       map['gist'] = Variable<String>(gist.value);
     }
+    if (voiceMatches.present) {
+      map['voice_matches'] = Variable<String>(voiceMatches.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1694,6 +1801,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
           ..write('summaryErrorModel: $summaryErrorModel, ')
           ..write('speakerLinks: $speakerLinks, ')
           ..write('gist: $gist, ')
+          ..write('voiceMatches: $voiceMatches, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4791,6 +4899,1003 @@ class LibraryMessagesCompanion extends UpdateCompanion<LibraryMessage> {
   }
 }
 
+class $VoiceProfilesTable extends VoiceProfiles
+    with TableInfo<$VoiceProfilesTable, VoiceProfile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VoiceProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorIndexMeta = const VerificationMeta(
+    'colorIndex',
+  );
+  @override
+  late final GeneratedColumn<int> colorIndex = GeneratedColumn<int>(
+    'color_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    colorIndex,
+    sortOrder,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'voice_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VoiceProfile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('color_index')) {
+      context.handle(
+        _colorIndexMeta,
+        colorIndex.isAcceptableOrUnknown(data['color_index']!, _colorIndexMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  VoiceProfile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VoiceProfile(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      colorIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_index'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $VoiceProfilesTable createAlias(String alias) {
+    return $VoiceProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class VoiceProfile extends DataClass implements Insertable<VoiceProfile> {
+  final String id;
+  final String name;
+
+  /// The speaker colour, `--spk-0` … `--spk-7`.
+  final int colorIndex;
+  final int sortOrder;
+  final DateTime createdAt;
+  const VoiceProfile({
+    required this.id,
+    required this.name,
+    required this.colorIndex,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['color_index'] = Variable<int>(colorIndex);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  VoiceProfilesCompanion toCompanion(bool nullToAbsent) {
+    return VoiceProfilesCompanion(
+      id: Value(id),
+      name: Value(name),
+      colorIndex: Value(colorIndex),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory VoiceProfile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VoiceProfile(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      colorIndex: serializer.fromJson<int>(json['colorIndex']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'colorIndex': serializer.toJson<int>(colorIndex),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  VoiceProfile copyWith({
+    String? id,
+    String? name,
+    int? colorIndex,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) => VoiceProfile(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    colorIndex: colorIndex ?? this.colorIndex,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  VoiceProfile copyWithCompanion(VoiceProfilesCompanion data) {
+    return VoiceProfile(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      colorIndex: data.colorIndex.present
+          ? data.colorIndex.value
+          : this.colorIndex,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VoiceProfile(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorIndex: $colorIndex, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, colorIndex, sortOrder, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VoiceProfile &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.colorIndex == this.colorIndex &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt);
+}
+
+class VoiceProfilesCompanion extends UpdateCompanion<VoiceProfile> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> colorIndex;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const VoiceProfilesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.colorIndex = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VoiceProfilesCompanion.insert({
+    required String id,
+    required String name,
+    this.colorIndex = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name);
+  static Insertable<VoiceProfile> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? colorIndex,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (colorIndex != null) 'color_index': colorIndex,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VoiceProfilesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? colorIndex,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return VoiceProfilesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      colorIndex: colorIndex ?? this.colorIndex,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (colorIndex.present) {
+      map['color_index'] = Variable<int>(colorIndex.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VoiceProfilesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorIndex: $colorIndex, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $VoiceProfileClipsTable extends VoiceProfileClips
+    with TableInfo<$VoiceProfileClipsTable, ProfileClip> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VoiceProfileClipsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<VoiceClipSource, String> source =
+      GeneratedColumn<String>(
+        'source',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<VoiceClipSource>(
+        $VoiceProfileClipsTable.$convertersource,
+      );
+  static const VerificationMeta _recordingIdMeta = const VerificationMeta(
+    'recordingId',
+  );
+  @override
+  late final GeneratedColumn<String> recordingId = GeneratedColumn<String>(
+    'recording_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceTitleMeta = const VerificationMeta(
+    'sourceTitle',
+  );
+  @override
+  late final GeneratedColumn<String> sourceTitle = GeneratedColumn<String>(
+    'source_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceStartMsMeta = const VerificationMeta(
+    'sourceStartMs',
+  );
+  @override
+  late final GeneratedColumn<int> sourceStartMs = GeneratedColumn<int>(
+    'source_start_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    profileId,
+    fileName,
+    durationMs,
+    source,
+    recordingId,
+    sourceTitle,
+    sourceStartMs,
+    orderIndex,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'voice_profile_clips';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileClip> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_durationMsMeta);
+    }
+    if (data.containsKey('recording_id')) {
+      context.handle(
+        _recordingIdMeta,
+        recordingId.isAcceptableOrUnknown(
+          data['recording_id']!,
+          _recordingIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_title')) {
+      context.handle(
+        _sourceTitleMeta,
+        sourceTitle.isAcceptableOrUnknown(
+          data['source_title']!,
+          _sourceTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_start_ms')) {
+      context.handle(
+        _sourceStartMsMeta,
+        sourceStartMs.isAcceptableOrUnknown(
+          data['source_start_ms']!,
+          _sourceStartMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProfileClip map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileClip(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+      source: $VoiceProfileClipsTable.$convertersource.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}source'],
+        )!,
+      ),
+      recordingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recording_id'],
+      ),
+      sourceTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_title'],
+      ),
+      sourceStartMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}source_start_ms'],
+      ),
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $VoiceProfileClipsTable createAlias(String alias) {
+    return $VoiceProfileClipsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<VoiceClipSource, String, String> $convertersource =
+      const EnumNameConverter<VoiceClipSource>(VoiceClipSource.values);
+}
+
+class ProfileClip extends DataClass implements Insertable<ProfileClip> {
+  final String id;
+  final String profileId;
+
+  /// `<profileId>/<clipId>.m4a`, relative to `<app documents>/voices`.
+  final String fileName;
+  final int durationMs;
+  final VoiceClipSource source;
+  final String? recordingId;
+
+  /// The recording's title (or the imported file's name) when it was saved.
+  final String? sourceTitle;
+  final int? sourceStartMs;
+  final int orderIndex;
+  final DateTime createdAt;
+  const ProfileClip({
+    required this.id,
+    required this.profileId,
+    required this.fileName,
+    required this.durationMs,
+    required this.source,
+    this.recordingId,
+    this.sourceTitle,
+    this.sourceStartMs,
+    required this.orderIndex,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    map['file_name'] = Variable<String>(fileName);
+    map['duration_ms'] = Variable<int>(durationMs);
+    {
+      map['source'] = Variable<String>(
+        $VoiceProfileClipsTable.$convertersource.toSql(source),
+      );
+    }
+    if (!nullToAbsent || recordingId != null) {
+      map['recording_id'] = Variable<String>(recordingId);
+    }
+    if (!nullToAbsent || sourceTitle != null) {
+      map['source_title'] = Variable<String>(sourceTitle);
+    }
+    if (!nullToAbsent || sourceStartMs != null) {
+      map['source_start_ms'] = Variable<int>(sourceStartMs);
+    }
+    map['order_index'] = Variable<int>(orderIndex);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  VoiceProfileClipsCompanion toCompanion(bool nullToAbsent) {
+    return VoiceProfileClipsCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      fileName: Value(fileName),
+      durationMs: Value(durationMs),
+      source: Value(source),
+      recordingId: recordingId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordingId),
+      sourceTitle: sourceTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceTitle),
+      sourceStartMs: sourceStartMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceStartMs),
+      orderIndex: Value(orderIndex),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ProfileClip.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileClip(
+      id: serializer.fromJson<String>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      source: $VoiceProfileClipsTable.$convertersource.fromJson(
+        serializer.fromJson<String>(json['source']),
+      ),
+      recordingId: serializer.fromJson<String?>(json['recordingId']),
+      sourceTitle: serializer.fromJson<String?>(json['sourceTitle']),
+      sourceStartMs: serializer.fromJson<int?>(json['sourceStartMs']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'fileName': serializer.toJson<String>(fileName),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'source': serializer.toJson<String>(
+        $VoiceProfileClipsTable.$convertersource.toJson(source),
+      ),
+      'recordingId': serializer.toJson<String?>(recordingId),
+      'sourceTitle': serializer.toJson<String?>(sourceTitle),
+      'sourceStartMs': serializer.toJson<int?>(sourceStartMs),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ProfileClip copyWith({
+    String? id,
+    String? profileId,
+    String? fileName,
+    int? durationMs,
+    VoiceClipSource? source,
+    Value<String?> recordingId = const Value.absent(),
+    Value<String?> sourceTitle = const Value.absent(),
+    Value<int?> sourceStartMs = const Value.absent(),
+    int? orderIndex,
+    DateTime? createdAt,
+  }) => ProfileClip(
+    id: id ?? this.id,
+    profileId: profileId ?? this.profileId,
+    fileName: fileName ?? this.fileName,
+    durationMs: durationMs ?? this.durationMs,
+    source: source ?? this.source,
+    recordingId: recordingId.present ? recordingId.value : this.recordingId,
+    sourceTitle: sourceTitle.present ? sourceTitle.value : this.sourceTitle,
+    sourceStartMs: sourceStartMs.present
+        ? sourceStartMs.value
+        : this.sourceStartMs,
+    orderIndex: orderIndex ?? this.orderIndex,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ProfileClip copyWithCompanion(VoiceProfileClipsCompanion data) {
+    return ProfileClip(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      source: data.source.present ? data.source.value : this.source,
+      recordingId: data.recordingId.present
+          ? data.recordingId.value
+          : this.recordingId,
+      sourceTitle: data.sourceTitle.present
+          ? data.sourceTitle.value
+          : this.sourceTitle,
+      sourceStartMs: data.sourceStartMs.present
+          ? data.sourceStartMs.value
+          : this.sourceStartMs,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileClip(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('fileName: $fileName, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('source: $source, ')
+          ..write('recordingId: $recordingId, ')
+          ..write('sourceTitle: $sourceTitle, ')
+          ..write('sourceStartMs: $sourceStartMs, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    profileId,
+    fileName,
+    durationMs,
+    source,
+    recordingId,
+    sourceTitle,
+    sourceStartMs,
+    orderIndex,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileClip &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.fileName == this.fileName &&
+          other.durationMs == this.durationMs &&
+          other.source == this.source &&
+          other.recordingId == this.recordingId &&
+          other.sourceTitle == this.sourceTitle &&
+          other.sourceStartMs == this.sourceStartMs &&
+          other.orderIndex == this.orderIndex &&
+          other.createdAt == this.createdAt);
+}
+
+class VoiceProfileClipsCompanion extends UpdateCompanion<ProfileClip> {
+  final Value<String> id;
+  final Value<String> profileId;
+  final Value<String> fileName;
+  final Value<int> durationMs;
+  final Value<VoiceClipSource> source;
+  final Value<String?> recordingId;
+  final Value<String?> sourceTitle;
+  final Value<int?> sourceStartMs;
+  final Value<int> orderIndex;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const VoiceProfileClipsCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.source = const Value.absent(),
+    this.recordingId = const Value.absent(),
+    this.sourceTitle = const Value.absent(),
+    this.sourceStartMs = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VoiceProfileClipsCompanion.insert({
+    required String id,
+    required String profileId,
+    required String fileName,
+    required int durationMs,
+    required VoiceClipSource source,
+    this.recordingId = const Value.absent(),
+    this.sourceTitle = const Value.absent(),
+    this.sourceStartMs = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       profileId = Value(profileId),
+       fileName = Value(fileName),
+       durationMs = Value(durationMs),
+       source = Value(source);
+  static Insertable<ProfileClip> custom({
+    Expression<String>? id,
+    Expression<String>? profileId,
+    Expression<String>? fileName,
+    Expression<int>? durationMs,
+    Expression<String>? source,
+    Expression<String>? recordingId,
+    Expression<String>? sourceTitle,
+    Expression<int>? sourceStartMs,
+    Expression<int>? orderIndex,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (fileName != null) 'file_name': fileName,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (source != null) 'source': source,
+      if (recordingId != null) 'recording_id': recordingId,
+      if (sourceTitle != null) 'source_title': sourceTitle,
+      if (sourceStartMs != null) 'source_start_ms': sourceStartMs,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VoiceProfileClipsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? profileId,
+    Value<String>? fileName,
+    Value<int>? durationMs,
+    Value<VoiceClipSource>? source,
+    Value<String?>? recordingId,
+    Value<String?>? sourceTitle,
+    Value<int?>? sourceStartMs,
+    Value<int>? orderIndex,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return VoiceProfileClipsCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      fileName: fileName ?? this.fileName,
+      durationMs: durationMs ?? this.durationMs,
+      source: source ?? this.source,
+      recordingId: recordingId ?? this.recordingId,
+      sourceTitle: sourceTitle ?? this.sourceTitle,
+      sourceStartMs: sourceStartMs ?? this.sourceStartMs,
+      orderIndex: orderIndex ?? this.orderIndex,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(
+        $VoiceProfileClipsTable.$convertersource.toSql(source.value),
+      );
+    }
+    if (recordingId.present) {
+      map['recording_id'] = Variable<String>(recordingId.value);
+    }
+    if (sourceTitle.present) {
+      map['source_title'] = Variable<String>(sourceTitle.value);
+    }
+    if (sourceStartMs.present) {
+      map['source_start_ms'] = Variable<int>(sourceStartMs.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VoiceProfileClipsCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('fileName: $fileName, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('source: $source, ')
+          ..write('recordingId: $recordingId, ')
+          ..write('sourceTitle: $sourceTitle, ')
+          ..write('sourceStartMs: $sourceStartMs, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4805,6 +5910,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LibraryMessagesTable libraryMessages = $LibraryMessagesTable(
     this,
   );
+  late final $VoiceProfilesTable voiceProfiles = $VoiceProfilesTable(this);
+  late final $VoiceProfileClipsTable voiceProfileClips =
+      $VoiceProfileClipsTable(this);
   late final Index idxTranscriptsRecordingId = Index(
     'idx_transcripts_recording_id',
     'CREATE INDEX idx_transcripts_recording_id ON transcripts (recording_id)',
@@ -4833,6 +5941,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_library_messages_thread_id',
     'CREATE INDEX idx_library_messages_thread_id ON library_messages (thread_id)',
   );
+  late final Index idxVoiceProfileClipsProfileId = Index(
+    'idx_voice_profile_clips_profile_id',
+    'CREATE INDEX idx_voice_profile_clips_profile_id ON voice_profile_clips (profile_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4846,6 +5958,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recordingTags,
     libraryThreads,
     libraryMessages,
+    voiceProfiles,
+    voiceProfileClips,
     idxTranscriptsRecordingId,
     idxSegmentsTranscriptId,
     idxChatMessagesRecordingId,
@@ -4853,6 +5967,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxUsageLogsCreatedAt,
     idxRecordingTagsRecordingId,
     idxLibraryMessagesThreadId,
+    idxVoiceProfileClipsProfileId,
   ];
 }
 
@@ -4870,6 +5985,7 @@ typedef $$RecordingsTableCreateCompanionBuilder =
       Value<double?> jobProgress,
       Value<String?> jobError,
       Value<DateTime?> jobErrorAt,
+      Value<String?> voicePick,
       Value<int> rowid,
     });
 typedef $$RecordingsTableUpdateCompanionBuilder =
@@ -4886,6 +6002,7 @@ typedef $$RecordingsTableUpdateCompanionBuilder =
       Value<double?> jobProgress,
       Value<String?> jobError,
       Value<DateTime?> jobErrorAt,
+      Value<String?> voicePick,
       Value<int> rowid,
     });
 
@@ -4958,6 +6075,11 @@ class $$RecordingsTableFilterComposer
     column: $table.jobErrorAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get voicePick => $composableBuilder(
+    column: $table.voicePick,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$RecordingsTableOrderingComposer
@@ -5028,6 +6150,11 @@ class $$RecordingsTableOrderingComposer
     column: $table.jobErrorAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get voicePick => $composableBuilder(
+    column: $table.voicePick,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecordingsTableAnnotationComposer
@@ -5084,6 +6211,9 @@ class $$RecordingsTableAnnotationComposer
     column: $table.jobErrorAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get voicePick =>
+      $composableBuilder(column: $table.voicePick, builder: (column) => column);
 }
 
 class $$RecordingsTableTableManager
@@ -5129,6 +6259,7 @@ class $$RecordingsTableTableManager
                 Value<double?> jobProgress = const Value.absent(),
                 Value<String?> jobError = const Value.absent(),
                 Value<DateTime?> jobErrorAt = const Value.absent(),
+                Value<String?> voicePick = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecordingsCompanion(
                 id: id,
@@ -5143,6 +6274,7 @@ class $$RecordingsTableTableManager
                 jobProgress: jobProgress,
                 jobError: jobError,
                 jobErrorAt: jobErrorAt,
+                voicePick: voicePick,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5159,6 +6291,7 @@ class $$RecordingsTableTableManager
                 Value<double?> jobProgress = const Value.absent(),
                 Value<String?> jobError = const Value.absent(),
                 Value<DateTime?> jobErrorAt = const Value.absent(),
+                Value<String?> voicePick = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecordingsCompanion.insert(
                 id: id,
@@ -5173,6 +6306,7 @@ class $$RecordingsTableTableManager
                 jobProgress: jobProgress,
                 jobError: jobError,
                 jobErrorAt: jobErrorAt,
+                voicePick: voicePick,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5215,6 +6349,7 @@ typedef $$TranscriptsTableCreateCompanionBuilder =
       Value<String?> summaryErrorModel,
       Value<String?> speakerLinks,
       Value<String?> gist,
+      Value<String?> voiceMatches,
       Value<int> rowid,
     });
 typedef $$TranscriptsTableUpdateCompanionBuilder =
@@ -5235,6 +6370,7 @@ typedef $$TranscriptsTableUpdateCompanionBuilder =
       Value<String?> summaryErrorModel,
       Value<String?> speakerLinks,
       Value<String?> gist,
+      Value<String?> voiceMatches,
       Value<int> rowid,
     });
 
@@ -5327,6 +6463,11 @@ class $$TranscriptsTableFilterComposer
     column: $table.gist,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get voiceMatches => $composableBuilder(
+    column: $table.voiceMatches,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TranscriptsTableOrderingComposer
@@ -5417,6 +6558,11 @@ class $$TranscriptsTableOrderingComposer
     column: $table.gist,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get voiceMatches => $composableBuilder(
+    column: $table.voiceMatches,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TranscriptsTableAnnotationComposer
@@ -5496,6 +6642,11 @@ class $$TranscriptsTableAnnotationComposer
 
   GeneratedColumn<String> get gist =>
       $composableBuilder(column: $table.gist, builder: (column) => column);
+
+  GeneratedColumn<String> get voiceMatches => $composableBuilder(
+    column: $table.voiceMatches,
+    builder: (column) => column,
+  );
 }
 
 class $$TranscriptsTableTableManager
@@ -5545,6 +6696,7 @@ class $$TranscriptsTableTableManager
                 Value<String?> summaryErrorModel = const Value.absent(),
                 Value<String?> speakerLinks = const Value.absent(),
                 Value<String?> gist = const Value.absent(),
+                Value<String?> voiceMatches = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion(
                 id: id,
@@ -5563,6 +6715,7 @@ class $$TranscriptsTableTableManager
                 summaryErrorModel: summaryErrorModel,
                 speakerLinks: speakerLinks,
                 gist: gist,
+                voiceMatches: voiceMatches,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5583,6 +6736,7 @@ class $$TranscriptsTableTableManager
                 Value<String?> summaryErrorModel = const Value.absent(),
                 Value<String?> speakerLinks = const Value.absent(),
                 Value<String?> gist = const Value.absent(),
+                Value<String?> voiceMatches = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion.insert(
                 id: id,
@@ -5601,6 +6755,7 @@ class $$TranscriptsTableTableManager
                 summaryErrorModel: summaryErrorModel,
                 speakerLinks: speakerLinks,
                 gist: gist,
+                voiceMatches: voiceMatches,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7195,6 +8350,519 @@ typedef $$LibraryMessagesTableProcessedTableManager =
       LibraryMessage,
       PrefetchHooks Function()
     >;
+typedef $$VoiceProfilesTableCreateCompanionBuilder =
+    VoiceProfilesCompanion Function({
+      required String id,
+      required String name,
+      Value<int> colorIndex,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$VoiceProfilesTableUpdateCompanionBuilder =
+    VoiceProfilesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<int> colorIndex,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$VoiceProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $VoiceProfilesTable> {
+  $$VoiceProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorIndex => $composableBuilder(
+    column: $table.colorIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VoiceProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $VoiceProfilesTable> {
+  $$VoiceProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorIndex => $composableBuilder(
+    column: $table.colorIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VoiceProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VoiceProfilesTable> {
+  $$VoiceProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get colorIndex => $composableBuilder(
+    column: $table.colorIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$VoiceProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VoiceProfilesTable,
+          VoiceProfile,
+          $$VoiceProfilesTableFilterComposer,
+          $$VoiceProfilesTableOrderingComposer,
+          $$VoiceProfilesTableAnnotationComposer,
+          $$VoiceProfilesTableCreateCompanionBuilder,
+          $$VoiceProfilesTableUpdateCompanionBuilder,
+          (
+            VoiceProfile,
+            BaseReferences<_$AppDatabase, $VoiceProfilesTable, VoiceProfile>,
+          ),
+          VoiceProfile,
+          PrefetchHooks Function()
+        > {
+  $$VoiceProfilesTableTableManager(_$AppDatabase db, $VoiceProfilesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VoiceProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VoiceProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VoiceProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> colorIndex = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceProfilesCompanion(
+                id: id,
+                name: name,
+                colorIndex: colorIndex,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<int> colorIndex = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceProfilesCompanion.insert(
+                id: id,
+                name: name,
+                colorIndex: colorIndex,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VoiceProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VoiceProfilesTable,
+      VoiceProfile,
+      $$VoiceProfilesTableFilterComposer,
+      $$VoiceProfilesTableOrderingComposer,
+      $$VoiceProfilesTableAnnotationComposer,
+      $$VoiceProfilesTableCreateCompanionBuilder,
+      $$VoiceProfilesTableUpdateCompanionBuilder,
+      (
+        VoiceProfile,
+        BaseReferences<_$AppDatabase, $VoiceProfilesTable, VoiceProfile>,
+      ),
+      VoiceProfile,
+      PrefetchHooks Function()
+    >;
+typedef $$VoiceProfileClipsTableCreateCompanionBuilder =
+    VoiceProfileClipsCompanion Function({
+      required String id,
+      required String profileId,
+      required String fileName,
+      required int durationMs,
+      required VoiceClipSource source,
+      Value<String?> recordingId,
+      Value<String?> sourceTitle,
+      Value<int?> sourceStartMs,
+      Value<int> orderIndex,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$VoiceProfileClipsTableUpdateCompanionBuilder =
+    VoiceProfileClipsCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<String> fileName,
+      Value<int> durationMs,
+      Value<VoiceClipSource> source,
+      Value<String?> recordingId,
+      Value<String?> sourceTitle,
+      Value<int?> sourceStartMs,
+      Value<int> orderIndex,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$VoiceProfileClipsTableFilterComposer
+    extends Composer<_$AppDatabase, $VoiceProfileClipsTable> {
+  $$VoiceProfileClipsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profileId => $composableBuilder(
+    column: $table.profileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<VoiceClipSource, VoiceClipSource, String>
+  get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sourceStartMs => $composableBuilder(
+    column: $table.sourceStartMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VoiceProfileClipsTableOrderingComposer
+    extends Composer<_$AppDatabase, $VoiceProfileClipsTable> {
+  $$VoiceProfileClipsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profileId => $composableBuilder(
+    column: $table.profileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sourceStartMs => $composableBuilder(
+    column: $table.sourceStartMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VoiceProfileClipsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VoiceProfileClipsTable> {
+  $$VoiceProfileClipsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get profileId =>
+      $composableBuilder(column: $table.profileId, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<VoiceClipSource, String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sourceStartMs => $composableBuilder(
+    column: $table.sourceStartMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$VoiceProfileClipsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VoiceProfileClipsTable,
+          ProfileClip,
+          $$VoiceProfileClipsTableFilterComposer,
+          $$VoiceProfileClipsTableOrderingComposer,
+          $$VoiceProfileClipsTableAnnotationComposer,
+          $$VoiceProfileClipsTableCreateCompanionBuilder,
+          $$VoiceProfileClipsTableUpdateCompanionBuilder,
+          (
+            ProfileClip,
+            BaseReferences<_$AppDatabase, $VoiceProfileClipsTable, ProfileClip>,
+          ),
+          ProfileClip,
+          PrefetchHooks Function()
+        > {
+  $$VoiceProfileClipsTableTableManager(
+    _$AppDatabase db,
+    $VoiceProfileClipsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VoiceProfileClipsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VoiceProfileClipsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VoiceProfileClipsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<VoiceClipSource> source = const Value.absent(),
+                Value<String?> recordingId = const Value.absent(),
+                Value<String?> sourceTitle = const Value.absent(),
+                Value<int?> sourceStartMs = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceProfileClipsCompanion(
+                id: id,
+                profileId: profileId,
+                fileName: fileName,
+                durationMs: durationMs,
+                source: source,
+                recordingId: recordingId,
+                sourceTitle: sourceTitle,
+                sourceStartMs: sourceStartMs,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String profileId,
+                required String fileName,
+                required int durationMs,
+                required VoiceClipSource source,
+                Value<String?> recordingId = const Value.absent(),
+                Value<String?> sourceTitle = const Value.absent(),
+                Value<int?> sourceStartMs = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VoiceProfileClipsCompanion.insert(
+                id: id,
+                profileId: profileId,
+                fileName: fileName,
+                durationMs: durationMs,
+                source: source,
+                recordingId: recordingId,
+                sourceTitle: sourceTitle,
+                sourceStartMs: sourceStartMs,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VoiceProfileClipsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VoiceProfileClipsTable,
+      ProfileClip,
+      $$VoiceProfileClipsTableFilterComposer,
+      $$VoiceProfileClipsTableOrderingComposer,
+      $$VoiceProfileClipsTableAnnotationComposer,
+      $$VoiceProfileClipsTableCreateCompanionBuilder,
+      $$VoiceProfileClipsTableUpdateCompanionBuilder,
+      (
+        ProfileClip,
+        BaseReferences<_$AppDatabase, $VoiceProfileClipsTable, ProfileClip>,
+      ),
+      ProfileClip,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7215,4 +8883,8 @@ class $AppDatabaseManager {
       $$LibraryThreadsTableTableManager(_db, _db.libraryThreads);
   $$LibraryMessagesTableTableManager get libraryMessages =>
       $$LibraryMessagesTableTableManager(_db, _db.libraryMessages);
+  $$VoiceProfilesTableTableManager get voiceProfiles =>
+      $$VoiceProfilesTableTableManager(_db, _db.voiceProfiles);
+  $$VoiceProfileClipsTableTableManager get voiceProfileClips =>
+      $$VoiceProfileClipsTableTableManager(_db, _db.voiceProfileClips);
 }

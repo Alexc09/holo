@@ -31,19 +31,31 @@ String savedKey(SettingsState s, ApiProvider p) => s.apiKeyFor(p);
 
 /// Opens the key tray for [provider], growing out of [origin].
 Future<void> openKeyTray(BuildContext context, ApiProvider provider, {BuildContext? origin}) =>
-    MorphingTray.show<void>(
-      context,
-      origin: origin,
-      step: TrayStep(
-        title: provider.keyLabel,
-        builder: (_) => KeyTrayStep(provider: provider),
-      ),
+    MorphingTray.show<void>(context, origin: origin, step: keyTrayStep(provider));
+
+/// The key tray's first step. [returns]: a side trip inside another tray (the
+/// Summarize tray's Add key, QA2 N3): Done, Save without checking, Remove
+/// and ✕ go back to the step it came from instead of closing the tray.
+TrayStep keyTrayStep(ApiProvider provider, {bool returns = false}) => TrayStep(
+      title: provider.keyLabel,
+      closeGoesBack: returns,
+      builder: (_) => KeyTrayStep(provider: provider, returns: returns),
     );
+
+/// Ends the key tray: back to the step it was opened from ([returns]) or
+/// closed.
+void _finishKeyTray(BuildContext context, {required bool returns}) {
+  final tray = MorphingTray.of(context);
+  returns && tray.canGoBack ? tray.back() : tray.close();
+}
 
 /// Step 1: the field (its own StatefulWidget: it owns the controller).
 class KeyTrayStep extends ConsumerStatefulWidget {
-  const KeyTrayStep({super.key, required this.provider});
+  const KeyTrayStep({super.key, required this.provider, this.returns = false});
   final ApiProvider provider;
+
+  /// See [keyTrayStep].
+  final bool returns;
 
   @override
   ConsumerState<KeyTrayStep> createState() => _KeyTrayStepState();
@@ -115,7 +127,9 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
       MorphingTray.of(context).go(
         TrayStep(
           title: _p.keyLabel,
-          builder: (_) => KeyWorksStep(provider: _p, tail: keyTail(key), region: region, note: result.note),
+          closeGoesBack: widget.returns,
+          builder: (_) =>
+              KeyWorksStep(provider: _p, tail: keyTail(key), region: region, note: result.note, returns: widget.returns),
         ),
         replace: true,
       );
@@ -140,7 +154,7 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
     await _save(key);
     if (!mounted) return;
     showHoloToast(context, 'Saved the ${keyProviderName(_p)} key', sub: 'Not checked yet · holo checks it on first use');
-    MorphingTray.of(context).close();
+    _finishKeyTray(context, returns: widget.returns);
   }
 
   Future<void> _remove() async {
@@ -160,7 +174,7 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
       sub: 'API keys',
       undo: () => notifier.saveApiKey(storageKey, was),
     );
-    MorphingTray.of(context).close();
+    _finishKeyTray(context, returns: widget.returns);
   }
 
   Future<void> _setRegion(String region) async {
@@ -270,8 +284,12 @@ class _KeyTrayStepState extends ConsumerState<KeyTrayStep> with SingleTickerProv
 
 /// Step 2: "Key works" (52 px gradient ✓, Figtree 18/600, detail, Done).
 class KeyWorksStep extends StatelessWidget {
-  const KeyWorksStep({super.key, required this.provider, required this.tail, required this.region, this.note});
+  const KeyWorksStep(
+      {super.key, required this.provider, required this.tail, required this.region, this.note, this.returns = false});
   final ApiProvider provider;
+
+  /// See [keyTrayStep].
+  final bool returns;
   final String tail;
   final String region;
 
@@ -315,7 +333,7 @@ class KeyWorksStep extends StatelessWidget {
             label: 'Done',
             expand: true,
             autofocus: true,
-            onTap: () => MorphingTray.of(context).close(),
+            onTap: () => _finishKeyTray(context, returns: returns),
           ),
         ],
       ),

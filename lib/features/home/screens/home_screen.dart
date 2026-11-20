@@ -26,9 +26,11 @@ import '../../recording/providers/recorder_sheet_provider.dart';
 import '../../recording/screens/open_recorder.dart' show openRecorderSheet;
 import '../../recording/services/headless_recording_controller.dart';
 import '../../recording/services/recording_host.dart';
+import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
+import '../../voices/widgets/who_is_in.dart' show askWhoIsIn, currentSpeechModel;
 import '../providers/recordings_provider.dart';
 import '../../../core/services/device_storage.dart';
 import '../providers/sort_order_provider.dart';
@@ -1172,8 +1174,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       // No hold on a row resting open.
       hold: open ? null : _holdFor(row),
       onRetry: () async {
-        if (!await ensureDataUseConsent(context) || !mounted) return;
-        await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(id);
+        // Voice profiles (D1 note 13): "Who's in this recording?" first (none
+        // saved → [] at once), then the data-use consent if sending is off.
+        // A retry that can't run (no key) skips the question and fails with
+        // the usual error, keeping last time's pick.
+        final settings = await ref.read(settingsProvider.future);
+        List<String>? people;
+        if (settings.apiKeyFor(currentSpeechModel(settings).provider).isNotEmpty) {
+          if (!mounted) return;
+          people = await askWhoIsIn(context, ref, recordingId: id, origin: key.currentContext);
+          if (people == null || !mounted) return;
+        }
+        if (!mounted || !await ensureDataUseConsent(context) || !mounted) return;
+        await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(id, voiceProfileIds: people);
       },
       semanticActions: _selectionMode
           ? null

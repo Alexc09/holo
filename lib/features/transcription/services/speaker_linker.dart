@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/features/voices/services/voice_labels.dart';
 
 /// Long recordings are transcribed in chunks, and every provider labels the
 /// speakers of each chunk independently (`A` = whoever spoke first in that
@@ -20,6 +21,12 @@ import 'package:holo/core/api/transcription_client.dart';
 ///
 /// Labels are capital letters (`A`, `B`, …, then `AA`, `AB`, …). The
 /// provider's `Unknown` label is never mapped and never counted.
+///
+/// Voice-profile labels (`vp:<id>`, `vpx:<ids>`, see [VoiceLabels]) are
+/// **pinned**: the lead-in or the provider's own references gave them, so
+/// the same label is the same voice in every chunk. They map to themselves,
+/// never get a fresh letter, are never "new" or unlinked, and are shown to
+/// the model by name.
 
 /// What the model may be asked with.
 typedef LinkerModelCall = Future<({String text, int inputTokens, int outputTokens})> Function(
@@ -240,6 +247,41 @@ class SpeakerLinks {
         userActions: [...userActions, {'type': 'keep', 'label': label}],
       );
 
+  /// Every global label renamed through [mapping] (labels not in it are
+  /// kept; two that land on one label become one). The finished transcript
+  /// uses it when its speakers get their final letters.
+  SpeakerLinks relabel(Map<String, String> mapping) {
+    if (mapping.isEmpty) return this;
+    String r(String l) => mapping[l] ?? l;
+    List<String> each(Iterable<String> labels) {
+      final seen = <String>{};
+      return [for (final l in labels) if (seen.add(r(l))) r(l)];
+    }
+
+    return SpeakerLinks(
+      source: source,
+      boundaries: [
+        for (final b in boundaries)
+          BoundaryLink(
+            chunkIndex: b.chunkIndex,
+            startSec: b.startSec,
+            mapping: b.mapping.map((local, global) => MapEntry(local, r(global))),
+            newSpeakers: each(b.newSpeakers),
+            confidence: b.confidence,
+            uncertain: b.uncertain,
+            evidence: b.evidence,
+            source: b.source,
+          ),
+      ],
+      speakers: each(speakers),
+      unlinked: each(unlinked),
+      userActions: [
+        for (final a in userActions)
+          {for (final e in a.entries) e.key: e.key == 'type' || e.value is! String ? e.value : r(e.value as String)},
+      ],
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'v': currentVersion,
         'source': source,
@@ -316,6 +358,9 @@ class SpeakerLinker {
   /// Boundaries asked in parallel.
   final int maxConcurrent;
 
+  /// Voice-profile id → name, so pinned labels read as names in the prompt.
+  final Map<String, String> voiceNames;
+
   static const String unknownLabel = 'Unknown';
 
   /// The only evidence that tells who is who across a cut. Matching words
@@ -339,6 +384,7 @@ class SpeakerLinker {
     this.threshold = 0.8,
     this.turnsPerSide = 15,
     this.maxConcurrent = 4,
+    this.voiceNames = const {},
   });
 
   /// Maps every chunk's local labels to global labels. [chunkStartSec] is
@@ -368,17 +414,20 @@ class SpeakerLinker {
         final k = next;
         if (k >= chunks.length) return;
         next++;
-        final prevSpeakers = localSpeakers(chunks[k - 1]);
-        final nextSpeakers = localSpeakers(chunks[k]);
+        // Pinned voices map to themselves (see [compose]); only the
+        // lettered ones are asked about.
+        final prevSpeakers = unpinned(localSpeakers(chunks[k - 1]));
+        final nextSpeakers = unpinned(localSpeakers(chunks[k]));
         if (prevSpeakers.isEmpty || nextSpeakers.isEmpty) {
-          // Nothing to join on one side (silence / music): everyone in this
-          // chunk is new relative to the previous one, nothing is uncertain.
+          // Nothing to join on one side (silence / music, or only known
+          // voices): everyone lettered in this chunk is new relative to the
+          // previous one, nothing is uncertain.
           raw[k] = RawBoundary(const {}, nextSpeakers.toSet(), 1, null);
           continue;
         }
         try {
-          final prompt = buildPrompt(chunks[k - 1], chunks[k], turnsPerSide: turnsPerSide);
-          final ex = excerpt(chunks[k - 1], chunks[k], turnsPerSide: turnsPerSide);
+          final prompt = buildPrompt(chunks[k - 1], chunks[k], turnsPerSide: turnsPerSide, names: voiceNames);
+          final ex = excerpt(chunks[k - 1], chunks[k], turnsPerSide: turnsPerSide, names: voiceNames);
           final r = await send(prompt);
           inputTokens += r.inputTokens;
           outputTokens += r.outputTokens;
@@ -461,6 +510,23 @@ class SpeakerLinker {
     return l.isNotEmpty && l != unknownLabel && RegExp(r'[A-Za-z0-9]').hasMatch(l);
   }
 
+  /// [labels] without the pinned voice-profile ones ([VoiceLabels.isPinned]).
+  static List<String> unpinned(List<String> labels) => [
+        for (final l in labels)
+          if (!VoiceLabels.isPinned(l)) l,
+      ];
+
+  /// How [label] is shown to the model: a pinned person by name ("Sarah"),
+  /// a look-alike as "Sarah or Mike", anything else as it is. [names] maps
+  /// profile ids to names.
+  static String displayLabel(String label, Map<String, String> names) {
+    final id = VoiceLabels.profileOf(label);
+    if (id != null) return names[id] ?? 'Known voice';
+    final ids = VoiceLabels.lookAlikeOf(label);
+    if (ids != null) return [for (final i in ids) names[i] ?? 'Known voice'].join(' or ');
+    return label;
+  }
+
   /// [chunk] with every non-speaker label (see [isSpeakerLabel]) as `Unknown`.
   static TranscriptionResult tidyLabels(TranscriptionResult chunk) {
     if (chunk.segments.every((s) => s.speaker == unknownLabel || isSpeakerLabel(s.speaker))) return chunk;
@@ -487,13 +553,14 @@ class SpeakerLinker {
   static bool isStrayVoice(TranscriptionResult chunk, String label) =>
       secondsSpoken(chunk, label) < minNewVoiceSeconds;
 
-  /// Consecutive same-speaker segments joined into turns: `A: text`.
-  static List<String> turns(TranscriptionResult chunk) {
+  /// Consecutive same-speaker segments joined into turns: `A: text`
+  /// (pinned voices by name, see [displayLabel]).
+  static List<String> turns(TranscriptionResult chunk, {Map<String, String> names = const {}}) {
     final out = <String>[];
     String? cur;
     final buf = StringBuffer();
     void flush() {
-      if (cur != null && buf.isNotEmpty) out.add('$cur: ${buf.toString().trim()}');
+      if (cur != null && buf.isNotEmpty) out.add('${displayLabel(cur, names)}: ${buf.toString().trim()}');
       buf.clear();
     }
 
@@ -512,9 +579,9 @@ class SpeakerLinker {
 
   /// The turns shown to the model: the end of [prev] and the start of [next].
   static ({List<String> tail, List<String> head}) excerpt(TranscriptionResult prev, TranscriptionResult next,
-      {int turnsPerSide = 15}) {
-    final pt = turns(prev);
-    final nt = turns(next);
+      {int turnsPerSide = 15, Map<String, String> names = const {}}) {
+    final pt = turns(prev, names: names);
+    final nt = turns(next, names: names);
     return (
       tail: pt.length > turnsPerSide ? pt.sublist(pt.length - turnsPerSide) : pt,
       head: nt.length > turnsPerSide ? nt.sublist(0, turnsPerSide) : nt,
@@ -522,16 +589,26 @@ class SpeakerLinker {
   }
 
   static String buildPrompt(TranscriptionResult prev, TranscriptionResult next,
-      {int turnsPerSide = 15}) {
-    final ex = excerpt(prev, next, turnsPerSide: turnsPerSide);
+      {int turnsPerSide = 15, Map<String, String> names = const {}}) {
+    final ex = excerpt(prev, next, turnsPerSide: turnsPerSide, names: names);
     final tail = ex.tail;
     final head = ex.head;
-    final prevSp = localSpeakers(prev).join(', ');
-    final nextSp = localSpeakers(next).join(', ');
+    final prevSp = unpinned(localSpeakers(prev)).join(', ');
+    final nextSp = unpinned(localSpeakers(next)).join(', ');
+    // Known voices (only when there are any, so other prompts stay as they were).
+    final known = <String>[];
+    for (final l in [...localSpeakers(prev), ...localSpeakers(next)]) {
+      if (!VoiceLabels.isPinned(l)) continue;
+      final shown = displayLabel(l, names);
+      if (!known.contains(shown)) known.add(shown);
+    }
     return 'A recording was transcribed in parts. Each part labels its speakers A, B, C… on its own, '
         'so the same letter can be a different person in the two parts, and the same person can have a '
         'different letter. Part 2 starts exactly where part 1 ends (possibly mid-sentence).\n\n'
         'Decide which speaker in part 2 is which speaker in part 1.\n\n'
+        '${known.isEmpty ? '' : 'Speakers shown by name (${known.join(', ')}) were recognised by their voice and are '
+            'the same person in both parts: never map them and never use them as a label. Only map the '
+            'lettered speakers.\n\n'}'
         'Only these count as evidence:\n'
         '- handoff: someone passes the word to a named person ("over to you, Elena") and that person '
         'speaks next.\n'
@@ -742,6 +819,13 @@ class SpeakerLinker {
       final map = <String, String>{};
       final created = <String>[];
       for (final local in localSpeakers(chunks[k])) {
+        if (VoiceLabels.isPinned(local)) {
+          // A known voice is itself in every chunk.
+          map[local] = local;
+          used.add(local);
+          if (!globals.contains(local)) globals.add(local);
+          continue;
+        }
         final prevLocal = raw.mapping[local];
         final global = prevLocal != null ? prevMap[prevLocal] : null;
         if (global != null) {

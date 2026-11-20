@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -12,8 +13,8 @@ import 'package:holo/core/services/key_health.dart';
 /// Deepgram Nova-3 (pre-recorded `POST /v1/listen`) with speaker labels.
 ///
 /// The audio goes as the raw request body (no multipart, no conversion:
-/// Deepgram reads m4a and the other import formats as they are). Turns come
-/// from `results.utterances`, one speaker each.
+/// Deepgram reads m4a and the other import formats as they are). Turns are
+/// built from the per-word speaker labels (see [parseResponse]).
 class DeepgramClient implements TranscriptionClient {
   final Dio _dio;
   final String _apiKey;
@@ -105,32 +106,31 @@ class DeepgramClient implements TranscriptionClient {
     }
   }
 
-  /// A `/v1/listen` answer → holo's turns: one segment per utterance, speaker
-  /// 0 → "A", 1 → "B" (the letters the other providers use). Without
-  /// utterances (no speech, or none returned) the whole transcript is one
-  /// "Unknown" segment.
+  /// A `/v1/listen` answer → holo's turns, speaker 0 → "A", 1 → "B" (the
+  /// letters the other providers use).
+  ///
+  /// Turns come from the words: consecutive words with the same `speaker`
+  /// make one segment, which also ends at a pause of [wordPauseSeconds] or
+  /// more and where an utterance starts (so segments stay sentence-sized).
+  /// Not from `utterances` alone: an utterance runs on across a change of
+  /// speaker, so its single label is wrong for part of it (live test,
+  /// qa/voice-mech 2026-11-21: 77–89% of words right with utterances,
+  /// 97.5–99.8% with the word labels of the same answer).
+  ///
+  /// Without words, one segment per utterance; without either (no speech,
+  /// or none returned) the whole transcript is one "Unknown" segment.
   @visibleForTesting
   static TranscriptionResult parseResponse(Map<String, dynamic> data) {
     final results = data['results'] as Map<String, dynamic>? ?? const {};
     final channels = results['channels'] as List? ?? const [];
     final alternatives =
         channels.isEmpty ? const [] : (channels.first as Map)['alternatives'] as List? ?? const [];
-    final fullText = alternatives.isEmpty
-        ? ''
-        : ((alternatives.first as Map)['transcript'] as String? ?? '').trim();
+    final alternative = alternatives.isEmpty ? const {} : alternatives.first as Map;
+    final fullText = (alternative['transcript'] as String? ?? '').trim();
+    final utterances = results['utterances'] as List? ?? const [];
 
-    final segments = <TranscriptionSegment>[];
-    for (final u in results['utterances'] as List? ?? const []) {
-      final text = ((u as Map)['transcript'] as String? ?? '').trim();
-      if (text.isEmpty) continue;
-      final speaker = u['speaker'];
-      segments.add(TranscriptionSegment(
-        speaker: speaker is num ? _letter(speaker.toInt()) : 'Unknown',
-        start: ((u['start'] as num?) ?? 0).toDouble(),
-        end: ((u['end'] as num?) ?? 0).toDouble(),
-        text: text,
-      ));
-    }
+    var segments = _fromWords(alternative['words'] as List? ?? const [], utterances);
+    if (segments.isEmpty) segments = _fromUtterances(utterances);
     if (segments.isEmpty && fullText.isNotEmpty) {
       final metadata = data['metadata'] as Map<String, dynamic>? ?? const {};
       segments.add(TranscriptionSegment(
@@ -145,6 +145,58 @@ class DeepgramClient implements TranscriptionClient {
       segments: segments,
     );
   }
+
+  /// A pause between two words of the same speaker this long or longer
+  /// starts a new segment (the live test's rule).
+  static const wordPauseSeconds = 1.0;
+
+  static List<TranscriptionSegment> _fromWords(List words, List utterances) {
+    final utteranceStarts = {
+      for (final u in utterances)
+        if ((u as Map)['start'] is num) (u['start'] as num).toDouble(),
+    };
+    final segments = <TranscriptionSegment>[];
+    String? speaker;
+    double start = 0, end = 0;
+    final tokens = <String>[];
+    void flush() {
+      if (speaker != null && tokens.isNotEmpty) {
+        segments.add(TranscriptionSegment(
+            speaker: speaker, start: start, end: end, text: GeminiClient.joinTokens(tokens)));
+      }
+      tokens.clear();
+    }
+
+    for (final w in words) {
+      final word = w as Map;
+      final text = ((word['punctuated_word'] ?? word['word']) as String? ?? '').trim();
+      if (text.isEmpty) continue;
+      final s = ((word['start'] as num?) ?? 0).toDouble();
+      final e = ((word['end'] as num?) ?? s).toDouble();
+      final sp = word['speaker'];
+      final label = sp is num ? _letter(sp.toInt()) : 'Unknown';
+      if (tokens.isEmpty || label != speaker || s - end >= wordPauseSeconds || utteranceStarts.contains(s)) {
+        flush();
+        speaker = label;
+        start = s;
+      }
+      tokens.add(text);
+      end = e;
+    }
+    flush();
+    return segments;
+  }
+
+  static List<TranscriptionSegment> _fromUtterances(List utterances) => [
+        for (final u in utterances)
+          if (((u as Map)['transcript'] as String? ?? '').trim().isNotEmpty)
+            TranscriptionSegment(
+              speaker: u['speaker'] is num ? _letter((u['speaker'] as num).toInt()) : 'Unknown',
+              start: ((u['start'] as num?) ?? 0).toDouble(),
+              end: ((u['end'] as num?) ?? 0).toDouble(),
+              text: (u['transcript'] as String).trim(),
+            ),
+      ];
 
   /// 0 → A … 25 → Z, 26 → AA …
   static String _letter(int i) {

@@ -15,6 +15,7 @@ import '../../../core/services/document_picker.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../home/services/recording_rename.dart';
+import '../../voices/services/voice_archive.dart';
 import 'transcript_json.dart';
 import '../../../core/services/recordings_folder.dart';
 
@@ -70,9 +71,10 @@ class RestoreBlockedException implements Exception {
 
 class BackupService {
   /// Zip manifest version. 3 = v1 zips (DB + audio + transcript JSON);
-  /// 4 = adds `settings.json` and the v5 transcript JSON fields. Import
-  /// accepts every version up to this one.
-  static const manifestSchemaVersion = 4;
+  /// 4 = adds `settings.json` and the v5 transcript JSON fields; 5 = adds
+  /// the voice profiles (`voices.json` + `voices/`). Import accepts every
+  /// version up to this one.
+  static const manifestSchemaVersion = 5;
   static const _settingsEntry = 'settings.json';
 
   /// [onUnreadableAudio]: how many recordings' audio couldn't be read and
@@ -222,6 +224,10 @@ class BackupService {
         addedFiles++;
       }
     }
+
+    // Voice profiles (v5): every person and clip, restored as a whole.
+    cancelToken?.throwIfCancelled();
+    await VoiceArchive.addToBackup(zip, db);
     return unreadable;
   }
 
@@ -359,7 +365,8 @@ class BackupService {
 
   /// Deletes exports left in holo's cache by earlier runs: unsaved or shared
   /// backups (holo_backup_*.zip, hundreds of MB each) and settings files
-  /// (holo_settings_*.json), plus zips and settings files the document picker
+  /// (holo_settings_*.json), voice profile exports (holo_voices_*.zip), plus
+  /// zips and settings files the document picker
   /// cached for a restore or import. Run before a backup or settings export
   /// and at app start.
   static Future<void> deleteStaleBackups() async {
@@ -369,6 +376,7 @@ class BackupService {
       for (final f in cache.listSync().whereType<File>()) {
         final name = p.basename(f.path);
         if ((name.startsWith('holo_backup_') && name.endsWith('.zip')) ||
+            (name.startsWith('holo_voices_') && name.endsWith('.zip')) ||
             (name.startsWith('holo_settings_') && name.endsWith('.json'))) {
           await f.delete();
         }
@@ -449,6 +457,8 @@ class BackupService {
     'text_provider',
     // Settings › Summary language (1.1.3); '' = same as the recording.
     'summary_language',
+    // Voice profiles (v9): ask who was in a recording when it stops.
+    'ask_who_was_speaking',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -476,6 +486,7 @@ class BackupService {
         'text_provider': 'gemini',
         'folder_last_used': '{}', // JSON map folder → last-used time, pairs with custom_folders
         'summary_language': '',
+        'ask_who_was_speaking': true,
       };
 
   static const _settingsFileVersion = 1;
@@ -734,6 +745,17 @@ class BackupService {
 
     await _writeEntry(dbArchiveFile, dbPath);
 
+    // Voice profiles: replaced by the backup's, on every version (a v4 zip
+    // has none, so it leaves nobody). Past the point of no return, so a bad
+    // voices part must not fail the rest of the restore.
+    final voiceDb = AppDatabase();
+    try {
+      await VoiceArchive.replaceAllFromBackup(archive, voiceDb);
+    } catch (_) {
+    } finally {
+      await voiceDb.close();
+    }
+
     // Settings (zips from before v4 have none; the DB restore stands alone)
     final settingsFile = archive.findFile(_settingsEntry);
     if (settingsFile != null) {
@@ -978,6 +1000,7 @@ class BackupService {
       summaryPrompt: Value(data[TranscriptJson.summaryPrompt] as String?),
       speakerLinks: Value(data[TranscriptJson.speakerLinks] as String?),
       gist: Value(data[TranscriptJson.gist] as String?),
+      voiceMatches: Value(data[TranscriptJson.voiceMatches] as String?),
     ));
 
     // Restore segments

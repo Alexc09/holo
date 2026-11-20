@@ -12,6 +12,7 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
+import '../../voices/models/voice_matches.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_transcription_manager.dart';
 import '../services/speaker_linker.dart';
@@ -131,6 +132,44 @@ int segmentIndexAt(List<TranscriptSegment> segs, int ms) {
   return best;
 }
 
+/// "Save as voice clip" (D1) takes lines of one speaker only: that speaker's
+/// id when every picked line ([selectedIds]) is theirs, else null (nothing
+/// picked, or lines from two or more speakers).
+String? voiceClipSpeaker(Iterable<TranscriptSegment> segments, Set<int> selectedIds) {
+  String? speaker;
+  var picked = 0;
+  for (final s in segments) {
+    if (!selectedIds.contains(s.id)) continue;
+    picked++;
+    if (speaker != null && speaker != s.speakerId) return null;
+    speaker = s.speakerId;
+  }
+  return picked == 0 ? null : speaker;
+}
+
+/// "Sarah and Mike", "Sarah, Mike and Emily" for the look-alike note (D1).
+String lookAlikeWho(List<String> names) {
+  if (names.length < 2) return 'Two people you picked';
+  return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+}
+
+/// The look-alike note (D1) for a speaker that sounded like [names], without
+/// the people already named on another speaker of this transcript
+/// ([namedElsewhere], QA2 B9): "Laura and Rachel sounded alike, so one
+/// speaker isn’t named"; with one person left "One speaker sounded like
+/// Rachel, but holo isn’t sure"; null when nobody is left. [speaker] is who
+/// the note is about ("Speaker A" for screen readers).
+String? lookAlikeNote(List<String> names, Iterable<String> namedElsewhere, {String speaker = 'one speaker'}) {
+  final taken = {for (final n in namedElsewhere) n.trim().toLowerCase()};
+  final left = [
+    for (final n in names)
+      if (!taken.contains(n.trim().toLowerCase())) n,
+  ];
+  if (left.isEmpty) return null;
+  if (left.length == 1) return '${speaker[0].toUpperCase()}${speaker.substring(1)} sounded like ${left.single}, but holo isn’t sure';
+  return '${lookAlikeWho(left)} sounded alike, so $speaker isn’t named';
+}
+
 /// Copied lines in the design's format (D-R11): `Emma (0:00): text`.
 String formatTranscriptLines(Iterable<TranscriptSegment> segments) => segments
     .map((s) => '${TranscriptContext.displayName(s)} (${DurationFormat.timer(Duration(milliseconds: s.startMs))}): ${s.segmentText}')
@@ -166,9 +205,14 @@ class TranscriptTab extends StatefulWidget {
     required this.ctaProviderLabel,
     required this.ctaModelLabel,
     required this.ctaEstimate,
+    this.voiceMatches = VoiceMatches.empty,
   });
 
   final TranscriptData? data;
+
+  /// D1: speakers named from voice profiles (a mark on the chip and a note
+  /// under the chips) and speakers that sounded like several people.
+  final VoiceMatches voiceMatches;
   final TranscriptionStatus status;
   final TranscriptionTask? task;
 
@@ -640,6 +684,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
                   label: shownAs[e.key] ?? e.value,
                   color: colors[e.key] ?? holo.speakerColorAt(colors.length),
                   unlinked: widget.links?.unlinked.contains(e.key) ?? false,
+                  matchedFrom: widget.voiceMatches.matched[e.key]?.name,
                   onTap: () => widget.onRenameSpeaker(e.key, e.value),
                   speakerId: e.key,
                   previewing: widget.previewing,
@@ -649,8 +694,103 @@ class _TranscriptTabState extends State<TranscriptTab> {
           ),
         if (!modes.edit && widget.links?.hasUncertain == true && widget.onMatchSpeakers != null)
           _MatchHint(onTap: widget.onMatchSpeakers!),
+        if (!modes.edit) ..._voiceNotes(speakers, shownAs),
         const SizedBox(height: HoloSpace.s3),
       ],
+    );
+  }
+
+  /// D1, under the chips: "Matched from voice profiles · wrong? Rename or
+  /// merge" while a speaker here is named from a profile, and for a speaker
+  /// that sounded like several picked people "Sarah and Mike sounded alike,
+  /// so one speaker isn’t named · Rename it" (a tap opens its rename tray),
+  /// leaving out people another speaker here is already named after
+  /// ([lookAlikeNote]). A rename or merge drops the speaker's entry, so the
+  /// notes go with it.
+  List<Widget> _voiceNotes(Map<String, String> speakers, Map<String, String> shownAs) {
+    final m = widget.voiceMatches;
+    if (m.isEmpty) return const [];
+    final hints = <Widget>[];
+    for (final e in m.lookAlike.entries) {
+      if (!speakers.containsKey(e.key)) continue;
+      final others = [
+        for (final o in shownAs.entries)
+          if (o.key != e.key) o.value,
+      ];
+      final note = lookAlikeNote(e.value, others);
+      if (note == null) continue;
+      final speaker = shownAs[e.key] ?? e.key;
+      hints.add(_LookAlikeHint(
+        note: note,
+        semanticNote: lookAlikeNote(e.value, others, speaker: speaker)!,
+        speaker: speaker,
+        onTap: () => widget.onRenameSpeaker(e.key, speakers[e.key]!),
+      ));
+    }
+    return [
+      if (speakers.keys.any(m.isMatched)) const _VoiceMatchNote(),
+      ...hints,
+    ];
+  }
+}
+
+/// D1: plain text with the voice mark, under the chips.
+class _VoiceMatchNote extends StatelessWidget {
+  const _VoiceMatchNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(HoloSpace.s1, HoloSpace.s2, HoloSpace.s1, 0),
+      child: Row(
+        children: [
+          HoloIcon(HoloIcons.voiceMark, size: 16, color: holo.accentInk),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Matched from voice profiles · wrong? Rename or merge',
+              style: holo.textStyles.caption.copyWith(color: holo.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// D1: two or more picked people sounded alike, so [speaker] stays unnamed.
+class _LookAlikeHint extends StatelessWidget {
+  const _LookAlikeHint({required this.note, required this.semanticNote, required this.speaker, required this.onTap});
+
+  /// [lookAlikeNote]'s words, shown; [semanticNote] names the speaker.
+  final String note;
+  final String semanticNote;
+  final String speaker;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    return HoloPressable(
+      onTap: onTap,
+      semanticLabel: '$semanticNote. Rename $speaker',
+      focusRadius: HoloRadius.control,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: HoloSpace.touchTargetMin),
+        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s1),
+        alignment: Alignment.centerLeft,
+        child: Text.rich(
+          TextSpan(
+            style: t.caption.copyWith(color: holo.textMuted),
+            children: [
+              TextSpan(text: '$note · '),
+              TextSpan(text: 'Rename it', style: TextStyle(color: holo.accentInk, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -782,7 +922,12 @@ class SpeakerChip extends StatelessWidget {
     required this.speakerId,
     this.previewing,
     this.onPreview,
+    this.matchedFrom,
   });
+
+  /// D1: named from this person's voice profile: a small voice mark after
+  /// the name.
+  final String? matchedFrom;
 
   /// The stored name (the avatar's initial comes from it).
   final String name;
@@ -812,7 +957,9 @@ class SpeakerChip extends StatelessWidget {
     return HoloPressable(
       onTap: playing && preview != null ? () => preview(speakerId) : onTap,
       onLongPress: preview == null ? null : () => preview(speakerId),
-      semanticLabel: '${label == name ? 'Speaker $name' : label}${unlinked ? ', may be the same person as another speaker' : ''}. Tap to rename',
+      semanticLabel: '${label == name ? 'Speaker $name' : label}'
+          '${matchedFrom != null ? ', matched from $matchedFrom’s voice profile' : ''}'
+          '${unlinked ? ', may be the same person as another speaker' : ''}. Tap to rename',
       semanticHint: preview == null ? null : 'Long-press to hear this voice',
       focusRadius: HoloRadius.pill,
       child: Container(
@@ -833,6 +980,10 @@ class SpeakerChip extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (matchedFrom != null) ...[
+              const SizedBox(width: 4),
+              HoloIcon(HoloIcons.voiceMark, size: 14, color: holo.accentInk),
+            ],
             const SizedBox(width: 6),
             if (playing) const SizedBox(width: 14, child: Center(child: VoicePlayingDot())) else HoloIcon(HoloIcons.edit, size: 14, color: holo.textSubtle),
           ],

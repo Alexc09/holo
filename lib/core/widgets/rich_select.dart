@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/settings/providers/custom_models_provider.dart';
+import '../../features/settings/widgets/add_key.dart';
 import '../config/custom_models.dart';
 import '../motion/motion.dart';
 import '../services/key_health.dart';
@@ -45,6 +46,8 @@ class RichSelectItem<T> {
     this.enabled = true,
     this.price,
     this.icon,
+    this.needsKey = false,
+    this.addKeyLabel,
   });
 
   final T value;
@@ -72,6 +75,18 @@ class RichSelectItem<T> {
   /// Group heading; consecutive items with the same group share one heading.
   final String? group;
   final bool enabled;
+
+  /// A model whose provider has no saved key: greyed out (icon, name, sub
+  /// and ✓ at 50 %) and never picked. With the select's `onAddKey`, an
+  /// "Add key" pill replaces [meta]; tapping the row nudges the pill, the
+  /// pill (or Enter on the row) closes the menu and calls `onAddKey`. For
+  /// screen readers the row is disabled and the pill is its own button
+  /// ([addKeyLabel]). Unlike a disabled row it can still take keyboard focus.
+  final bool needsKey;
+
+  /// Screen readers' name for a [needsKey] row's Add key button ("Add an
+  /// Anthropic key for Claude Opus 5.5"); null = "Add key for <label>".
+  final String? addKeyLabel;
 
   /// Optional price: press and hold the row (450 ms) for a bubble with it;
   /// the same words are the row's semantics hint. Its provider defaults to
@@ -208,11 +223,17 @@ class RichSelect<T> extends StatefulWidget {
     this.style = RichSelectStyle.field,
     this.searchHint,
     this.searchThreshold = 8,
+    this.onAddKey,
   });
 
   final List<RichSelectItem<T>> items;
   final T? value;
   final ValueChanged<T>? onChanged;
+
+  /// "Add key" on a [RichSelectItem.needsKey] row: called with its value
+  /// after the menu has closed (open that provider's key tray). Null: such
+  /// rows show their meta and can't be acted on.
+  final ValueChanged<T>? onAddKey;
 
   /// Optional heading at the top of the open menu ("Summary model").
   final String? title;
@@ -303,6 +324,7 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
         searchHint: widget.items.length > widget.searchThreshold ? widget.searchHint : null,
         reduceMotion: context.reduceMotion,
         dark: context.holo.isDark,
+        canAddKey: widget.onAddKey != null,
         onPick: (i) {
           if (!mounted) return;
           final v = widget.items[i].value;
@@ -319,6 +341,10 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
     );
     if (!mounted) return;
     setState(() => _open = false);
+    if (picked != null && picked.addKey) {
+      widget.onAddKey?.call(picked.value);
+      return;
+    }
     if (picked != null && picked.value != widget.value) widget.onChanged?.call(picked.value);
   }
 
@@ -505,6 +531,8 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
 /// [bar]: the GLOBAL rect of a bar the control sits in (the chat composer).
 /// The menu is then placed 8 dp above or below the whole bar instead of the
 /// control, so it never covers the bar; it still grows from [anchor].
+///
+/// [onAddKey]: see [RichSelect.onAddKey]; the menu then completes with null.
 Future<T?> showRichSelectMenu<T>(
   BuildContext context, {
   required Rect anchor,
@@ -514,6 +542,7 @@ Future<T?> showRichSelectMenu<T>(
   String? semanticLabel,
   bool fullWidth = true,
   Rect? bar,
+  ValueChanged<T>? onAddKey,
 }) async {
   final nav = Navigator.of(context);
   final navBox = nav.context.findRenderObject();
@@ -532,10 +561,15 @@ Future<T?> showRichSelectMenu<T>(
       reduceMotion: context.reduceMotion,
       dark: context.holo.isDark,
       onPick: (_) {},
+      canAddKey: onAddKey != null,
       capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
       fullWidth: fullWidth,
     ),
   );
+  if (picked != null && picked.addKey) {
+    onAddKey?.call(picked.value);
+    return null;
+  }
   return picked?.value;
 }
 
@@ -640,8 +674,11 @@ class _Face<T> extends StatelessWidget {
 }
 
 class _Picked<T> {
-  const _Picked(this.value);
+  const _Picked(this.value, {this.addKey = false});
   final T value;
+
+  /// "Add key" on a needs-key row, not a pick.
+  final bool addKey;
 }
 
 // ---------------------------------------------------------------------------
@@ -661,6 +698,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
     this.fullWidth = false,
     this.searchHint,
     this.place,
+    this.canAddKey = false,
   });
 
   final Rect field;
@@ -678,6 +716,9 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
   final CapturedThemes capturedThemes;
   final bool fullWidth;
   final String? searchHint;
+
+  /// The caller handles "Add key" ([RichSelect.onAddKey]).
+  final bool canAddKey;
 
   @override
   Color? get barrierColor => null; // the scrim below fades with its own curve
@@ -707,6 +748,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
         onPick(i);
         Navigator.of(context).pop(_Picked(items[i].value));
       },
+      onAddKey: canAddKey ? (i) => Navigator.of(context).pop(_Picked(items[i].value, addKey: true)) : null,
       pickDelay: reduceMotion ? Duration.zero : const Duration(milliseconds: 190),
     );
     return capturedThemes.wrap(
@@ -933,6 +975,7 @@ class _RichMenu<T> extends StatefulWidget {
     required this.onPick,
     required this.pickDelay,
     this.searchHint,
+    this.onAddKey,
   });
 
   final List<RichSelectItem<T>> items;
@@ -941,6 +984,9 @@ class _RichMenu<T> extends StatefulWidget {
   final String? label;
   final ValueChanged<int> onPick;
   final Duration pickDelay;
+
+  /// "Add key" on a needs-key row (closes the menu). Null: no pill.
+  final ValueChanged<int>? onAddKey;
 
   /// Non-null: the filter field ([RichSelect.searchHint]).
   final String? searchHint;
@@ -1151,8 +1197,23 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
     }
   }
 
-  void _choose(int i) {
+  /// Taps on each needs-key row so far: a change nudges its Add key pill.
+  final Map<int, int> _nudges = {};
+
+  /// [byKey]: Enter / Space / a screen reader's activate, which on a
+  /// needs-key row opens Add key; a tap there picks nothing and nudges the
+  /// pill (light haptic; the pill skips the bounce under reduced motion).
+  void _choose(int i, {bool byKey = false}) {
     if (_picking || i < 0 || i >= widget.items.length || !widget.items[i].enabled || !_visible(i)) return;
+    if (widget.items[i].needsKey) {
+      if (byKey && widget.onAddKey != null) {
+        _addKey(i);
+      } else {
+        HoloHaptics.light();
+        setState(() => _nudges[i] = (_nudges[i] ?? 0) + 1);
+      }
+      return;
+    }
     _picking = true;
     _cancelHold();
     _hidePrice();
@@ -1165,6 +1226,15 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
         if (mounted) widget.onPick(i);
       });
     }
+  }
+
+  void _addKey(int i) {
+    final add = widget.onAddKey;
+    if (_picking || add == null) return;
+    _picking = true;
+    _cancelHold();
+    _hidePrice();
+    add(i);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -1202,7 +1272,7 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
     } else if (k == LogicalKeyboardKey.end) {
       _setActive(_next(n, -1));
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.numpadEnter) {
-      _choose(_active);
+      _choose(_active, byKey: true);
     } else if (k == LogicalKeyboardKey.escape) {
       Navigator.of(context).maybePop();
     } else if (!_searchFocus.hasFocus && e.character != null && e.character!.trim().isNotEmpty && e.character!.length == 1) {
@@ -1240,7 +1310,8 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
     double? stackAbove;
     if (MediaQuery.textScalerOf(context).scale(16) > 16) {
       for (final it in widget.items) {
-        if (it.meta == null) continue;
+        // A needs-key row shows its Add key pill instead.
+        if (it.meta == null || (it.needsKey && widget.onAddKey != null)) continue;
         final w =
             _textWidth(context, it.label, RichMenuRow.titleStyle(type)) +
             HoloSpace.s3 +
@@ -1270,6 +1341,9 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
             // The held row (price bubble) is tinted like the active row.
             active: (_keyboard && i == _active) || i == _priceRow,
             onTap: () => _choose(i),
+            onActivate: () => _choose(i, byKey: true),
+            onAddKey: widget.onAddKey == null ? null : () => _addKey(i),
+            nudge: _nudges[i] ?? 0,
             priceHint: switch (richSelectPriceText(it.label, it.price?._withProvider(it.group))) {
               '' => null,
               final s => s,
@@ -1330,7 +1404,8 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Text(widget.title!, style: type.barTitle.copyWith(fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-          if (hint != null) _SearchField(controller: _query, focusNode: _searchFocus, hint: hint, onSubmitted: () => _choose(_active)),
+          if (hint != null)
+            _SearchField(controller: _query, focusNode: _searchFocus, hint: hint, onSubmitted: () => _choose(_active, byKey: true)),
           if (empty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -1897,6 +1972,9 @@ class RichMenuRow<T> extends StatelessWidget {
     this.priceHint,
     this.onHoldPointer,
     this.stackAbove,
+    this.onActivate,
+    this.onAddKey,
+    this.nudge = 0,
   });
 
   static TextStyle titleStyle(HoloType type) => type.rowTitle.copyWith(height: 1.3, fontWeight: FontWeight.w500);
@@ -1919,24 +1997,52 @@ class RichMenuRow<T> extends StatelessWidget {
   /// Raw pointer events for hold-for-price (rows with a price only).
   final ValueChanged<PointerEvent>? onHoldPointer;
 
+  /// A screen reader's activate (default [onTap]). A needs-key row has none:
+  /// screen readers reach its Add key pill as a separate button.
+  final VoidCallback? onActivate;
+
+  /// A [RichSelectItem.needsKey] row's Add key pill (null: no pill, the
+  /// meta shows).
+  final VoidCallback? onAddKey;
+
+  /// Bumped on each tap of a needs-key row: the pill bounces once.
+  final int nudge;
+
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
     final type = h.textStyles;
+    // No key: the model fades to 50 % (its ✓ too), the Add key pill stays
+    // full strength in the price's place; no hover / keyboard tint, no press.
+    final nk = item.needsKey;
+    final addKey = nk ? onAddKey : null;
+    Widget faded(Widget w) => nk ? Opacity(opacity: 0.5, child: w) : w;
     final bg = selected
-        ? h.accent.withValues(alpha: active ? 0.20 : 0.14)
-        : active
+        ? h.accent.withValues(alpha: active && !nk ? 0.20 : 0.14)
+        : active && !nk
         ? h.text.withValues(alpha: 0.07)
         : h.text.withValues(alpha: 0);
-    final label = [item.label, if (item.sub != null) item.sub!, if (item.meta != null) item.meta!, '${index + 1} of $count'].join(', ');
+    final shownMeta = addKey != null ? null : item.meta;
+    // "Needs a key. GPT-6 Luna, Ends Feb 2027 · …" ("Needs a key. Press
+    // Enter to add it. …" with a keyboard): the sub's own "Needs a key"
+    // isn't read twice.
+    final sub = nk ? item.sub?.replaceFirst(RegExp(r'^Needs a key( · )?'), '') : item.sub;
+    final label = [
+      item.label,
+      if (sub != null && sub.isNotEmpty) sub,
+      ?shownMeta,
+      '${index + 1} of $count',
+    ].join(', ');
     Widget row = Opacity(
       opacity: item.enabled ? 1 : 0.45,
       child: PressScale(
-        enabled: item.enabled,
+        enabled: item.enabled && !nk,
         scale: HoloMotionFixes.rowPressScale,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: item.enabled ? onTap : null,
+          // The row's Semantics below carries the tap (or, needs-key, none).
+          excludeFromSemantics: true,
           child: AnimatedContainer(
             duration: HoloMotion.xs,
             curve: HoloMotion.out,
@@ -1946,15 +2052,18 @@ class RichMenuRow<T> extends StatelessWidget {
             child: Row(
               children: [
                 if (item._hasLeading) ...[
-                  SizedBox.square(dimension: 36, child: Center(child: _leadingOf(context, item, RichSelectSlot.menu))),
+                  ExcludeSemantics(
+                    child: faded(SizedBox.square(dimension: 36, child: Center(child: _leadingOf(context, item, RichSelectSlot.menu)))),
+                  ),
                   const SizedBox(width: HoloSpace.s3),
                 ],
                 Expanded(
-                  child: LayoutBuilder(
+                  child: ExcludeSemantics(
+                    child: faded(LayoutBuilder(
                     builder: (context, c) {
                       final titleStyle = RichMenuRow.titleStyle(type);
                       final metaStyle = RichMenuRow.metaStyle(type);
-                      final meta = item.meta;
+                      final meta = shownMeta;
                       // The name has priority: when the menu's names + prices
                       // don't fit side by side (large text, narrow phone), the
                       // price moves under the name and the name may wrap.
@@ -1974,7 +2083,8 @@ class RichMenuRow<T> extends StatelessWidget {
                               item.sub!,
                               maxLines: lines,
                               overflow: TextOverflow.ellipsis,
-                              style: type.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3),
+                              // "Needs a key · …" a step stronger (text-2).
+                              style: type.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3, color: nk ? h.textMuted : null),
                             ),
                           if (stack) Text(meta, style: metaStyle),
                         ],
@@ -1988,10 +2098,17 @@ class RichMenuRow<T> extends StatelessWidget {
                         ],
                       );
                     },
+                  )),
                   ),
                 ),
+                if (addKey != null) ...[
+                  const SizedBox(width: HoloSpace.s3),
+                  // Its own enabled button for screen readers: the row
+                  // itself is disabled, so TalkBack can't activate it.
+                  AddKeyPill(onTap: addKey, nudge: nudge, semanticLabel: item.addKeyLabel ?? 'Add key for ${item.label}'),
+                ],
                 const SizedBox(width: HoloSpace.s3),
-                _Check(on: selected, color: h.accentText),
+                ExcludeSemantics(child: faded(_Check(on: selected, color: h.accentText))),
               ],
             ),
           ),
@@ -2002,6 +2119,24 @@ class RichMenuRow<T> extends StatelessWidget {
     if (hold != null) {
       row = Listener(onPointerDown: hold, onPointerMove: hold, onPointerUp: hold, onPointerCancel: hold, child: row);
     }
+    // A needs-key row is disabled and has no action of its own (it can't be
+    // picked); its Add key pill is a separate, enabled button inside it, so
+    // a screen reader can reach it. Enter on the row still opens Add key
+    // (the menu's key handler), but only desktop says so: on a phone the
+    // disabled row does nothing for TalkBack, the Add key button does (QA2 N4).
+    if (nk) {
+      final platform = Theme.of(context).platform;
+      final keyboard = platform == TargetPlatform.macOS || platform == TargetPlatform.windows || platform == TargetPlatform.linux;
+      return Semantics(
+        container: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        enabled: false,
+        label: '${addKey != null && keyboard ? 'Needs a key. Press Enter to add it.' : 'Needs a key.'} $label',
+        hint: priceHint,
+        child: row,
+      );
+    }
     return Semantics(
       button: true,
       selected: selected,
@@ -2009,8 +2144,91 @@ class RichMenuRow<T> extends StatelessWidget {
       enabled: item.enabled,
       label: label,
       hint: priceHint,
-      onTap: item.enabled ? onTap : null,
+      onTap: item.enabled ? (onActivate ?? onTap) : null,
       child: ExcludeSemantics(child: row),
+    );
+  }
+}
+
+/// The "Add key" pill of a greyed "Needs a key" model row (menus and the
+/// Summarize tray): 32 dp pill on `accentSoft`, 12 dp sides, "Add key"
+/// 12/600 in `accentText`, always full strength. Each change of [nudge]
+/// bounces it once (1 → 1.08 → 1 over 260 ms, ease-out; none under reduced
+/// motion). [tapHeight]: the hit area's height around the pill (the tray's
+/// 44 dp button). [semanticLabel]: a button for screen readers ("Add an
+/// Anthropic key for Claude Opus 5.5"); null = silent (the menu row speaks).
+class AddKeyPill extends StatefulWidget {
+  const AddKeyPill({super.key, required this.onTap, this.nudge = 0, this.tapHeight = 32, this.semanticLabel});
+
+  final VoidCallback onTap;
+  final int nudge;
+  final double tapHeight;
+  final String? semanticLabel;
+
+  @override
+  State<AddKeyPill> createState() => _AddKeyPillState();
+}
+
+class _AddKeyPillState extends State<AddKeyPill> with SingleTickerProviderStateMixin {
+  late final AnimationController _bounce = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  static final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.08), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: 1.08, end: 1), weight: 1),
+  ]).chain(CurveTween(curve: HoloMotion.out));
+
+  @override
+  void didUpdateWidget(AddKeyPill old) {
+    super.didUpdateWidget(old);
+    if (widget.nudge != old.nudge && !context.reduceMotion) _bounce.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    final pill = Container(
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
+      decoration: BoxDecoration(color: h.accentSoft, borderRadius: BorderRadius.circular(HoloRadius.pill)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Add key',
+            maxLines: 1,
+            softWrap: false,
+            style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w600, color: h.accentText, height: 1.2),
+          ),
+        ],
+      ),
+    );
+    final hit = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: widget.tapHeight),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: ScaleTransition(scale: _bounce.drive(_scale), child: pill),
+        ),
+      ),
+    );
+    final label = widget.semanticLabel;
+    if (label == null) return ExcludeSemantics(child: hit);
+    // Its own node (never merged into a disabled row around it).
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: true,
+      label: label,
+      onTap: widget.onTap,
+      child: ExcludeSemantics(child: hit),
     );
   }
 }
@@ -2125,10 +2343,18 @@ const List<String> kSpeechModelGroups = ['Gemini', 'OpenAI', 'Meta', 'Deepgram',
 
 /// A model's line under its name in a menu: its strength ("Fastest · great
 /// for tags"), led by "Needs a key" when its provider has no saved key (the
-/// model stays pickable; the jobs that use it can't run until a key is added)
-/// and by the model's notice ("Ends Feb 2027").
+/// row is then greyed and can't be picked: [RichSelectItem.needsKey]) and by
+/// the model's notice ("Ends Feb 2027").
 String modelSubLine(AIModel m, {bool needsKey = false}) =>
     [if (needsKey) 'Needs a key', ?m.notice, m.strengthLabel].join(' · ');
+
+/// Screen readers' name for the Add key button of [m]'s greyed row: "Add an
+/// Anthropic key for Claude Opus 5.5" (an OpenAI-compatible model: its
+/// address's host).
+String addKeySemanticLabel(AIModel m) {
+  final provider = m.apiProvider.perModelKey ? CustomModelStore.serviceLabel(m) : m.apiProvider.longLabel;
+  return 'Add ${RegExp('^[AEIOU]').hasMatch(provider) ? 'an' : 'a'} $provider key for ${m.displayName}';
+}
 
 /// The providers with no saved key, for [modelSelectItems]' `needsKey`
 /// (empty while settings load, so nothing flashes "Needs a key").
@@ -2149,8 +2375,9 @@ bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) =>
 /// cost per hour. Order inside a group is kept. Every model with a known rate
 /// gets a hold-for-price ([modelPrice]); [estimate] adds the caller's sentence
 /// (from D3's ApiPricing estimators, via [aboutCostSentence]). [needsKey]
-/// marks models whose provider has no key ([modelSubLine]); custom models
-/// count through their provider's key (Bedrock, OpenRouter).
+/// marks models whose provider has no key ([modelSubLine]; greyed, not
+/// pickable: [RichSelectItem.needsKey]); custom models count through their
+/// provider's key (Bedrock, OpenRouter) or, OpenAI-compatible, their own.
 List<RichSelectItem<AIModel>> modelSelectItems(
   List<AIModel> models, {
   String? Function(AIModel model)? estimate,
@@ -2175,6 +2402,8 @@ List<RichSelectItem<AIModel>> modelSelectItems(
         value: m,
         label: m.displayName,
         sub: modelSubLine(m, needsKey: needsKey?.call(m) ?? false),
+        needsKey: needsKey?.call(m) ?? false,
+        addKeyLabel: (needsKey?.call(m) ?? false) ? addKeySemanticLabel(m) : null,
         meta: switch (ApiPricing.formatCostPerHour(m.id)) {
           '' => null,
           final s => s,
@@ -2236,7 +2465,8 @@ AIModel? matchModel(List<AIModel> models, AIModel? value) {
 /// A [RichSelect] of models. Reads [allModelsProvider] (built-in + custom)
 /// unless [models] is given (e.g. `AppConstants.transcriptionModels`).
 /// Compares by id; a [value] that is not in the list shows [placeholder].
-/// Models whose provider has no saved key say "Needs a key".
+/// Models whose provider has no saved key say "Needs a key", are greyed and
+/// can't be picked; their Add key opens that provider's key tray.
 class ModelSelect extends ConsumerWidget {
   const ModelSelect({
     super.key,
@@ -2276,6 +2506,7 @@ class ModelSelect extends ConsumerWidget {
       title: title,
       semanticLabel: semanticLabel ?? title,
       placeholder: placeholder,
+      onAddKey: (m) => openAddKey(context, m, origin: context),
     );
   }
 }

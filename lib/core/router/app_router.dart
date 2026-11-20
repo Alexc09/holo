@@ -12,6 +12,7 @@ import '../../features/transcription/screens/transcript_viewer_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../features/settings/screens/usage_stats_screen.dart';
 import '../../features/tutorial/screens/tutorial_screen.dart';
+import '../../features/voices/screens/voice_profile_screen.dart';
 
 export 'holo_routes.dart';
 
@@ -114,6 +115,11 @@ GoRouter createAppRouter({bool showOnboarding = false}) => GoRouter(
       redirect: (context, state) => settingsPageRedirect(state.pathParameters['page']),
       pageBuilder: (context, state) =>
           _page(state, SettingsSubPage(page: SettingsPage.fromId(state.pathParameters['page'])!)),
+    ),
+    GoRoute(
+      path: '/voice/:profileId',
+      pageBuilder: (context, state) =>
+          _page(state, VoiceProfileScreen(profileId: state.pathParameters['profileId']!)),
     ),
     GoRoute(
       path: HoloRoutes.askAcrossPath,

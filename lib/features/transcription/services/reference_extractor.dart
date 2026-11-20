@@ -41,11 +41,15 @@ class ReferencePlan {
   double get totalSeconds => spans.fold(0, (sum, s) => sum + s.duration);
 }
 
-/// Cuts 2–10 s voice references per speaker out of a finished chunk, for
+/// Cuts 2–9.5 s voice references per speaker out of a finished chunk, for
 /// OpenAI's `known_speaker_references[]`.
 class ReferenceExtractor {
   static const minSeconds = 2.0;
-  static const maxSeconds = 10.0;
+
+  /// OpenAI takes 1.2–10.0 s but refuses an AAC m4a cut to exactly 10.0 s
+  /// (400 "must be between 1.2 and 10.0 seconds"; live test 2026-11-21), so
+  /// references stay a bit under.
+  static const maxSeconds = 9.5;
 
   /// Which audio to use per local speaker of [result] (pure; tested):
   /// - the longest single-speaker segment ≥ [minSec], clipped to [maxSec];

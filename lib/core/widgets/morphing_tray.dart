@@ -48,7 +48,8 @@ import 'toast_host.dart' show ToastAnchor;
 
 /// One step of a tray flow.
 class TrayStep {
-  TrayStep({required this.title, required this.builder, this.footer, Object? id}) : id = id ?? Object();
+  TrayStep({required this.title, required this.builder, this.footer, this.closeGoesBack = false, Object? id})
+      : id = id ?? Object();
 
   /// Shown centred in the tray header (cross-fades between steps).
   final String title;
@@ -65,6 +66,11 @@ class TrayStep {
 
   /// Identity of the step (its state is kept while it stays current).
   final Object id;
+
+  /// The header's ✕ goes back a step instead of closing the tray (when there
+  /// is one to go back to): a side trip opened from another step, like the
+  /// key tray from the Summarize tray's Add key (QA2 N3).
+  final bool closeGoesBack;
 }
 
 /// Controls the open tray; reach it with `MorphingTray.of(context)`.
@@ -266,7 +272,7 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
       final prev = _history.removeLast();
       _dir = -1;
       // Rebuilt fresh (new identity).
-      _step = TrayStep(title: prev.title, builder: prev.builder);
+      _step = TrayStep(title: prev.title, builder: prev.builder, footer: prev.footer, closeGoesBack: prev.closeGoesBack);
     });
   }
 
@@ -435,34 +441,41 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
       ),
     );
 
-    return IgnorePointer(
-      ignoring: _closing,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_y, _grow, _scrim]),
-        builder: (context, child) {
-          var opacity = 1.0;
-          if (!_measured) {
-            opacity = 0;
-          } else if (rm) {
-            opacity = _scrim.value;
-          } else if (_shrinking) {
-            opacity = (_grow.value / 0.06).clamp(0.0, 1.0);
-          }
-          Widget out = Transform.translate(offset: Offset(0, _y.value), child: child);
-          if (_growOrigin != null) {
-            final o = _growOrigin!;
-            out = GrowFrom(
-              origin: o,
-              progress: _grow,
-              originRadius: math.min(o.shortestSide / 2, 20),
-              radius: HoloRadius.tray,
-              child: out,
-            );
-          }
-          return Opacity(opacity: opacity, child: out);
-        },
-        // Toasts sit above the tray's top edge, solid.
-        child: ToastAnchor(solid: true, child: tray),
+    // Toasts sit above the tray's resting top edge, solid. The anchor sits
+    // outside the slide/grow transforms: the host reads its edge only when
+    // anchors come and go, and this route's first frames are offstage, so
+    // from inside it read the tray still below the screen and a toast that was
+    // already showing stayed at the bottom, over the tray's buttons (QA1 B3).
+    return ToastAnchor(
+      solid: true,
+      child: IgnorePointer(
+        ignoring: _closing,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_y, _grow, _scrim]),
+          builder: (context, child) {
+            var opacity = 1.0;
+            if (!_measured) {
+              opacity = 0;
+            } else if (rm) {
+              opacity = _scrim.value;
+            } else if (_shrinking) {
+              opacity = (_grow.value / 0.06).clamp(0.0, 1.0);
+            }
+            Widget out = Transform.translate(offset: Offset(0, _y.value), child: child);
+            if (_growOrigin != null) {
+              final o = _growOrigin!;
+              out = GrowFrom(
+                origin: o,
+                progress: _grow,
+                originRadius: math.min(o.shortestSide / 2, 20),
+                radius: HoloRadius.tray,
+                child: out,
+              );
+            }
+            return Opacity(opacity: opacity, child: out);
+          },
+          child: tray,
+        ),
       ),
     );
   }
@@ -495,7 +508,7 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
           ),
         ),
         title: _title(h, rm),
-        onClose: () => _close(),
+        onClose: () => _step.closeGoesBack && _history.isNotEmpty ? back() : _close(),
       ),
     );
   }
@@ -657,7 +670,13 @@ class MorphingTrayPanel extends StatelessWidget {
 /// centred [title] and ✕. The slot keeps its width when back is hidden, so
 /// the title stays centred.
 class MorphingTrayHeader extends StatelessWidget {
-  const MorphingTrayHeader({super.key, required this.back, required this.title, required this.onClose, this.dragging = false});
+  const MorphingTrayHeader({
+    super.key,
+    required this.back,
+    required this.title,
+    required this.onClose,
+    this.dragging = false,
+  });
   final Widget back;
   final Widget title;
   final VoidCallback onClose;
@@ -680,12 +699,7 @@ class MorphingTrayHeader extends StatelessWidget {
               const SizedBox(width: HoloSpace.s1),
               Expanded(child: title),
               const SizedBox(width: HoloSpace.s1),
-              HoloRoundButton(
-                icon: HoloIcons.close,
-                semanticLabel: 'Close',
-                iconColor: h.textMuted,
-                onTap: onClose,
-              ),
+              HoloRoundButton(icon: HoloIcons.close, semanticLabel: 'Close', iconColor: h.textMuted, onTap: onClose),
             ],
           ),
         ),

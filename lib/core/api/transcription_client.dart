@@ -10,11 +10,16 @@ class TranscriptionSegment {
   final double end;
   final String text;
 
+  /// The name shown for [speaker] when it differs from the id (a speaker
+  /// named from a voice profile: id "C", label "Sarah"); null = [speaker].
+  final String? label;
+
   TranscriptionSegment({
     required this.speaker,
     required this.start,
     required this.end,
     required this.text,
+    this.label,
   });
 }
 

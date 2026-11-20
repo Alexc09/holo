@@ -364,8 +364,11 @@ class _EditableSegmentTileState extends State<EditableSegmentTile> with SingleTi
               if (!_longPressTriggered && _pointerDownTime != null && _pointerDownPosition != null) {
                 final elapsed = DateTime.now().difference(_pointerDownTime!);
                 final distance = (e.position - _pointerDownPosition!).distance;
-                if (elapsed.inMilliseconds < 300 && distance < 20) {
-                  widget.selectMode ? widget.onToggleSelect() : widget.onTapTimestamp();
+                // Seek only: in select mode the text is plain (not selectable),
+                // so the row's GestureDetector gets the tap and toggles. Toggling
+                // here too made the two cancel out (QA1 B1).
+                if (elapsed.inMilliseconds < 300 && distance < 20 && !widget.selectMode) {
+                  widget.onTapTimestamp();
                 }
               }
               _pointerDownTime = null;

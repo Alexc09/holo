@@ -9,6 +9,8 @@ import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/api/deepgram_client.dart';
@@ -33,11 +35,17 @@ import '../../home/services/recording_rename.dart';
 import '../../chat/services/chat_service.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
+import '../../voices/models/voice_models.dart';
+import '../../voices/providers/voice_providers.dart';
+import '../../voices/services/voice_lead_in.dart';
+import '../../voices/voice_limits.dart';
 import '../providers/transcription_provider.dart';
 import 'background_summary_manager.dart';
+import 'gemini_voice_names_client.dart';
 import 'speaker_linker.dart';
 import 'tag_service.dart';
 import 'transcription_service.dart';
+import 'voice_lead_in_client.dart';
 
 /// Where a not-yet-finished job is.
 enum TranscriptionJobPhase {
@@ -407,7 +415,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   bool get hasActiveTranscriptions =>
       state.values.any((t) => !t.isComplete);
 
-  Future<void> startTranscription(String recordingId) async {
+  /// [voiceProfileIds]: the people picked for it ("Who's in"); non-null is
+  /// saved as the recording's pick first, null keeps the stored pick.
+  Future<void> startTranscription(String recordingId, {List<String>? voiceProfileIds}) async {
     if (isTranscribing(recordingId)) return;
 
     // In state before the first await, so a double tap can't start two jobs.
@@ -427,6 +437,16 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     if (recording == null) {
       state = Map.of(state)..remove(recordingId);
       return;
+    }
+
+    // "Who's in": the people picked now become the recording's pick (read
+    // again when the job runs); null keeps the last pick.
+    if (voiceProfileIds != null) {
+      try {
+        await db.setVoicePick(recordingId, voiceProfileIds);
+      } catch (e) {
+        if (kDebugMode) debugPrint('[Transcription] could not save the voice pick: $e');
+      }
     }
 
     // Audio cut off when Android closed holo mid-recording: nothing can
@@ -464,9 +484,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   /// The Retry pill / button on a failed row. Clears the failure and starts
   /// over.
-  Future<void> retryTranscription(String recordingId) async {
+  Future<void> retryTranscription(String recordingId, {List<String>? voiceProfileIds}) async {
     dismissTask(recordingId);
-    await startTranscription(recordingId);
+    await startTranscription(recordingId, voiceProfileIds: voiceProfileIds);
   }
 
   Future<void> _runTranscription(_QueuedJob job) async {
@@ -484,6 +504,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     Timer? easeTimer;
     var lastSavedPercent = -1;
     var lastSavedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    // Voice profiles: the lead-in / reference clips live here for the run.
+    Directory? voiceDir;
+    VoiceLeadIn? leadIn;
 
     Future<void> fail(String message, {String? raw}) async {
       task.complete(error: message, rawError: raw ?? message);
@@ -574,7 +597,55 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         showProgress();
       }
 
-      final TranscriptionClient client = switch (apiProvider) {
+      // The people picked for this recording ("Who's in"), with clips.
+      // Nobody → today's path, unchanged.
+      final people = await _pickedPeople(recording.id, apiProvider);
+      final strategy = people.isEmpty ? null : voiceStrategyFor(apiProvider);
+      final maxPeople = maxVoicePeopleFor(apiProvider);
+      if (maxPeople != null && people.length > maxPeople) {
+        await fail(tooManyVoicesMessage(providerLabel));
+        return;
+      }
+      List<VoiceReference>? references;
+      List<VoiceNamesPerson>? namesPeople;
+      if (strategy != null) {
+        voiceDir = Directory(p.join((await getTemporaryDirectory()).path, 'voice_run_${recording.id}'));
+        try {
+          final repo = _ref.read(voiceRepositoryProvider);
+          switch (strategy) {
+            case VoiceStrategy.leadIn:
+              leadIn = await VoiceLeadIn.build([
+                for (final person in people)
+                  LeadInPersonInput(
+                    profileId: person.id,
+                    name: person.name,
+                    clipPaths: [for (final c in person.clips) await repo.clipPath(c)],
+                  ),
+              ], workDir: voiceDir.path);
+            case VoiceStrategy.nativeReferences:
+              references = await VoiceReferencesClient.prepare(people, workDir: voiceDir.path, clipPath: repo.clipPath);
+            case VoiceStrategy.namesFromGeneralModel:
+              namesPeople = [
+                for (final person in people)
+                  (
+                    profileId: person.id,
+                    name: person.name,
+                    clipPaths: [for (final c in person.clips) await repo.clipPath(c)],
+                  ),
+              ];
+          }
+        } catch (e) {
+          // A clip that can't be read: transcribed without voices rather
+          // than not at all.
+          if (kDebugMode) debugPrint('[Transcription] voices not used: $e');
+          leadIn = null;
+          references = null;
+          namesPeople = null;
+        }
+      }
+      final voiceLeadIn = leadIn;
+
+      final TranscriptionClient inner = switch (apiProvider) {
         ApiProvider.meta => MetaClient(apiKey: key),
         ApiProvider.deepgram => DeepgramClient(apiKey: key),
         ApiProvider.gemini => GeminiClient(
@@ -583,17 +654,43 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             parts: GeminiClient.partsFor(audioSec),
             onRateLimitWait: onRateLimitWait,
             stop: stop,
+            turnBreaks: voiceLeadIn == null ? const [] : VoiceLeadInClient.turnBreaks(voiceLeadIn.plan),
           ),
         _ => OpenAIClient(apiKey: key),
       };
+      VoiceLeadInClient? leadInClient;
+      if (voiceLeadIn != null) {
+        leadInClient = VoiceLeadInClient.wrap(inner, voiceLeadIn,
+            workDir: voiceDir!.path,
+            // Meta converts every piece to WAV anyway: no AAC step between.
+            extension: apiProvider == ApiProvider.meta ? '.wav' : '.m4a');
+        if (leadInClient == null) {
+          await fail(tooManyVoicesMessage(providerLabel));
+          return;
+        }
+      }
+      final names = namesPeople != null && namesPeople.isNotEmpty && inner is GeminiClient
+          ? GeminiVoiceNamesClient.flash(inner, namesPeople)
+          : null;
+      final TranscriptionClient client = leadInClient ??
+          names ??
+          (references != null && references.isNotEmpty && inner is SpeakerReferenceTranscriptionClient
+              ? VoiceReferencesClient(inner, references)
+              : inner);
+      // Names for the people actually sent (profile id → name).
+      final voiceNames = leadInClient != null || names != null || client is VoiceReferencesClient
+          ? {for (final person in people) person.id: person.name}
+          : null;
 
       // Joins speakers across chunks (long recordings) with the user's tag
-      // model; null when that model's key is missing.
+      // model; null when that model's key is missing. Known voices keep
+      // their labels and are shown to it by name.
       final linkModel = settings.defaultTagModel;
       final linkProvider = ChatService.providerOf(linkModel);
       final linker = linkProvider != null && keys.hasForModel(linkModel, linkProvider)
           ? SpeakerLinker(
               model: linkModel,
+              voiceNames: voiceNames ?? const {},
               send: (prompt) async {
                 await stop.throwIfStopped();
                 final r = await ChatService().sendMessage(prompt, '', [], model: linkModel, keys: keys);
@@ -642,13 +739,15 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         },
         speakerLinker: linker,
         stop: stop,
+        voiceNames: voiceNames,
       );
       easeTimer?.cancel();
 
       // The transcript is saved at this point; a failed cost log must not
       // turn the row into "Couldn't transcribe".
       try {
-        final durationSec = recording.durationMs ~/ 1000;
+        // The lead-in is billed as audio too: count what was sent.
+        final durationSec = recording.durationMs ~/ 1000 + (leadInClient?.sentSeconds ?? 0).round();
         final cost = ApiPricing.calculateTranscriptionCost(durationSec, model: model);
         await db.insertUsageLog(UsageLogsCompanion(
           operationType: const Value('transcription'),
@@ -660,6 +759,23 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         ));
       } catch (e) {
         if (kDebugMode) debugPrint('[Transcription] usage log failed: $e');
+      }
+      // Gemini voice names: the general-model requests (audio of every
+      // piece + the clips), logged under speaker matching.
+      if (names != null && (names.namesInputTokens > 0 || names.namesOutputTokens > 0)) {
+        try {
+          await db.insertUsageLog(UsageLogsCompanion(
+            operationType: const Value('speaker_link'),
+            model: Value(names.namesModel),
+            provider: Value(ApiPricing.getProvider(names.namesModel)),
+            inputTokens: Value(names.namesInputTokens),
+            outputTokens: Value(names.namesOutputTokens),
+            costUsd: Value(names.namesCostUsd),
+            recordingId: Value(recording.id),
+          ));
+        } catch (e) {
+          if (kDebugMode) debugPrint('[Transcription] voice names usage log failed: $e');
+        }
       }
       // One log for the speaker matching, only when the linker really ran.
       if (result.linkInputTokens > 0 || result.linkOutputTokens > 0) {
@@ -737,8 +853,36 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       }
     } finally {
       easeTimer?.cancel();
+      await _cleanUpVoices(leadIn, voiceDir);
       if (identical(_stops[recording.id], stop)) _stops.remove(recording.id);
       if (!requeued) BackgroundWorkKeeper.end(jobId);
+    }
+  }
+
+  /// The people picked for [recordingId] (its stored pick), without deleted
+  /// ones or people with no clips; empty when nobody was picked, voices are
+  /// off for [provider] ([voicesOnFor]) or the pick can't be read.
+  Future<List<VoicePerson>> _pickedPeople(String recordingId, ApiProvider provider) async {
+    if (!voicesOnFor(provider)) return const [];
+    try {
+      final row = await _ref.read(databaseProvider).getRecording(recordingId);
+      final ids = VoicePick.decode(row?.voicePick);
+      if (ids.isEmpty) return const [];
+      final people = await _ref.read(voiceRepositoryProvider).getPeopleByIds(ids);
+      return [for (final person in people) if (person.clips.isNotEmpty) person];
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Transcription] could not read the voice pick: $e');
+      return const [];
+    }
+  }
+
+  /// Deletes a run's lead-in and reference clips. Never throws.
+  static Future<void> _cleanUpVoices(VoiceLeadIn? leadIn, Directory? dir) async {
+    try {
+      await leadIn?.dispose();
+      if (dir != null && await dir.exists()) await dir.delete(recursive: true);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Transcription] voice clean-up: $e');
     }
   }
 

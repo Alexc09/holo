@@ -22,6 +22,7 @@ import '../../../core/widgets/prompt_editor.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/add_key.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
 import '../services/summary_service.dart';
@@ -50,6 +51,12 @@ Future<void> showSummarizeTray(
     model: matchModel(models, AIModel(id: settings.defaultSummaryModel, displayName: '', provider: '')),
     preset: SummaryPreset.fromId(data.transcript.summaryPreset),
   );
+  // A model without a key can't be picked (design §5.8): the saved default
+  // may still need one (its ✓ shows faded), so Next stays off until a model
+  // with a key is picked. Keys are read live: a key added through a row's
+  // Add key comes back to this step (QA2 N3).
+  ProviderKeys keysNow(WidgetRef ref) => ref.watch(settingsProvider).valueOrNull?.providerKeys ?? settings.providerKeys;
+  bool keyed(AIModel? m, ProviderKeys keys) => m != null && keys.hasForModel(m.id, m.apiProvider);
   await MorphingTray.show<void>(
     context,
     origin: origin,
@@ -59,20 +66,27 @@ Future<void> showSummarizeTray(
           : (data.transcript.summary ?? '').trim().isNotEmpty
               ? 'Regenerate summary'
               : 'Summarize with',
-      builder: (ctx) => _ModelStep(flow: flow, models: models, keys: settings.providerKeys),
+      builder: (ctx) => Consumer(builder: (_, ref, _) => _ModelStep(flow: flow, models: models, keys: keysNow(ref))),
       // Pinned under the list: ~19 models overflow the tray, and Next must
       // not need scrolling to reach.
-      footer: (ctx) => ListenableBuilder(
-        listenable: flow,
-        builder: (context, _) => _TrayFooter(
-          left: HoloTonalButton(label: 'Cancel', expand: true, onTap: () => MorphingTray.of(context).close()),
-          right: HoloPrimaryButton(
-            label: 'Next',
-            expand: true,
-            enabled: flow.model != null,
-            onTap: () => MorphingTray.of(context).go(_styleStep(flow)),
-          ),
-        ),
+      footer: (ctx) => Consumer(
+        builder: (_, ref, _) {
+          final keys = keysNow(ref);
+          return ListenableBuilder(
+            listenable: flow,
+            builder: (context, _) => _TrayFooter(
+              left: HoloTonalButton(label: 'Cancel', expand: true, onTap: () => MorphingTray.of(context).close()),
+              right: HoloPrimaryButton(
+                label: 'Next',
+                expand: true,
+                enabled: keyed(flow.model, keys),
+                onTap: () {
+                  if (keyed(flow.model, keys)) MorphingTray.of(context).go(_styleStep(flow));
+                },
+              ),
+            ),
+          );
+        },
       ),
     ),
   );
@@ -171,6 +185,9 @@ class _ModelStep extends StatefulWidget {
 class _ModelStepState extends State<_ModelStep> {
   AIModel? _hopping;
 
+  /// Taps on each greyed (needs-key) row so far: a change nudges its Add key.
+  final Map<String, int> _nudges = {};
+
   /// The row picked when the step opens: scrolled into view (centred) so a
   /// default far down the list isn't off-screen, as the model menu does.
   /// Keyed once, so a later pick never moves the key (and rebuilds rows).
@@ -229,6 +246,11 @@ class _ModelStepState extends State<_ModelStep> {
             selected: flow.model?.id == it.value.id,
             hop: _hopping?.id == it.value.id,
             needsKey: !widget.keys.hasForModel(it.value.id, it.value.apiProvider),
+            nudge: _nudges[it.value.id] ?? 0,
+            onNudge: () {
+              HoloHaptics.light();
+              setState(() => _nudges[it.value.id] = (_nudges[it.value.id] ?? 0) + 1);
+            },
             trail: trail(it.value),
             stackAbove: stackAbove,
             price: modelPrice(
@@ -315,11 +337,19 @@ class _ModelRow extends StatelessWidget {
     required this.trail,
     required this.stackAbove,
     required this.onTap,
+    this.nudge = 0,
+    this.onNudge,
   });
   final AIModel model;
   final bool selected;
   final bool hop;
+
+  /// No key for its provider: greyed (creature, name, line and ✓ at 50 %),
+  /// not a button; its only control is the Add key button (44 dp), and a
+  /// tap elsewhere on it nudges that button ([onNudge], [nudge]).
   final bool needsKey;
+  final int nudge;
+  final VoidCallback? onNudge;
   final RichSelectPrice? price;
 
   /// This summary's estimate ("≈ $0.04", "<$0.01"); null = none shown.
@@ -345,6 +375,7 @@ class _ModelRow extends StatelessWidget {
     // models: "Your Bedrock model"; "Needs a key · …" without a key), as
     // modelSelectItems shows it.
     final help = modelSubLine(model, needsKey: needsKey);
+    if (needsKey) return _needsKeyRow(context, help);
     final trail = this.trail;
     // `.opt` in `.opt-list` (pulled 12 dp into the tray padding, so the
     // creature lines up with the text above): 52 dp min, 8/12 padding, 32 dp
@@ -408,6 +439,76 @@ class _ModelRow extends StatelessWidget {
                 SizedBox(
                   width: 28,
                   child: selected ? HoloIcon(HoloIcons.check, size: 20, color: holo.accentInk) : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The greyed row (`.opt.is-needs-key`): everything but the Add key button
+  /// at 50 %, the line in text-2. Screen readers get a disabled row with its
+  /// words ("Claude Opus 5.5, Needs a key · …") and, inside it, a separate
+  /// enabled button "Add an Anthropic key for Claude Opus 5.5".
+  Widget _needsKeyRow(BuildContext context, String help) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    Widget faded(Widget w) => Opacity(opacity: 0.5, child: w);
+    return _Bleed(
+      by: HoloSpace.s3,
+      child: Semantics(
+        container: true,
+        enabled: false,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        label: '${model.displayName}, $help',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onNudge,
+          excludeFromSemantics: true,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
+            decoration: BoxDecoration(
+              color: selected ? holo.accentSoft : null,
+              borderRadius: BorderRadius.circular(HoloRadius.control),
+            ),
+            child: Row(
+              children: [
+                faded(ExcludeSemantics(child: Creature.model(model, size: 32, motion: CreatureMotion.still))),
+                const SizedBox(width: HoloSpace.s3),
+                Expanded(
+                  child: faded(
+                    ExcludeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(model.displayName, style: titleStyle(t), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            help,
+                            style: t.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3, color: holo.textMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: HoloSpace.s3),
+                Builder(
+                  builder: (button) => AddKeyPill(
+                    tapHeight: HoloSpace.touchTargetMin,
+                    nudge: nudge,
+                    semanticLabel: addKeySemanticLabel(model),
+                    onTap: () => openAddKey(context, model, origin: button),
+                  ),
+                ),
+                SizedBox(
+                  width: 28,
+                  child: selected ? ExcludeSemantics(child: faded(HoloIcon(HoloIcons.check, size: 20, color: holo.accentInk))) : null,
                 ),
               ],
             ),

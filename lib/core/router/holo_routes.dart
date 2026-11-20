@@ -26,6 +26,7 @@ enum SettingsPage {
   tags,
   custom,
   prompts,
+  voices,
   storage,
   about;
 
@@ -146,6 +147,9 @@ abstract final class HoloRoutes {
   static const askAcrossPath = '/ask';
 
   static String settingsPage(SettingsPage page) => '/settings/${page.name}';
+
+  /// One voice profile's page (Settings › Voice profiles › a person).
+  static String voiceProfile(String profileId) => '/voice/$profileId';
 
   /// Onboarding started again from Settings › Show onboarding again.
   static const onboardingReplay = '/onboarding?replay=1';

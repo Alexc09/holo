@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 20 November 2026';
+const privacyPolicyUpdated = 'Last updated: 21 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -43,7 +43,8 @@ const privacyPolicySections = <PolicySection>[
     ),
     PolicyLine.bullet(' No analytics, no crash reporting, no tracking and no ads.', lead: 'Nothing tracks you.'),
     PolicyLine.bullet(
-      ' Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on this phone.',
+      ' Recordings, transcripts, summaries, chats, tags, folders, voice profiles and settings are stored only on '
+      'this phone.',
       lead: 'Your data stays on your phone.',
     ),
     PolicyLine.bullet(
@@ -57,6 +58,12 @@ const privacyPolicySections = <PolicySection>[
       ': audio files in holo’s private storage, which other apps can’t read. If you pick a different '
       'recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.',
       lead: 'Recordings',
+    ),
+    PolicyLine.bullet(
+      ': the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only '
+      'to your chosen AI provider when a transcription uses them. A voice can identify someone, so save only people '
+      'who agree.',
+      lead: 'Voice profiles',
     ),
     PolicyLine.bullet(': in a local database in holo’s private storage.',
         lead: 'Transcripts, summaries, chats, tags and folders'),
@@ -92,6 +99,14 @@ const privacyPolicySections = <PolicySection>[
       'holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers '
       'keep their labels across a long recording.',
       lead: 'Audio, for transcripts',
+    ),
+    PolicyLine.bullet(
+      ': if you pick people from your voice profiles before a transcription (or when holo asks who was speaking), '
+      'their saved clips go only to the same transcription provider, with every part of the recording that’s '
+      'sent, so it can tell who is who. With Google Gemini, each part also goes a second time, with the clips '
+      '(labelled Person 1, Person 2…, never by name), to Gemini 3.8 Flash under the same key, which says who is speaking. OpenAI gets '
+      'one clip of each person, for up to 4 people. With nobody picked, no clips are sent.',
+      lead: 'Voice clips, for naming speakers',
     ),
     PolicyLine.bullet(
       ': goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS '
@@ -147,9 +162,12 @@ const privacyPolicySections = <PolicySection>[
   PolicySection('Backups and exports', [
     PolicyLine('Backups and exports go only where you send them: a folder you pick in the system file picker, or '
         'an app you pick in the share sheet. holo never uploads them anywhere.'),
-    PolicyLine('A backup holds your recordings, transcripts, summaries, chats and settings, but no API keys. It '
-        'isn’t encrypted, so keep it somewhere safe.'),
-    PolicyLine('Audio files and backups you import are read only from the file you choose.'),
+    PolicyLine('A backup holds your recordings, transcripts, summaries, chats, settings and every voice profile, '
+        'but no API keys. It isn’t encrypted, so keep it somewhere safe. Restoring one replaces every voice profile '
+        'on this phone with the backup’s.'),
+    PolicyLine('Export in Settings › Voice profiles puts the people you pick, with their voice clips, in one file. '
+        'A voice can identify someone, so share it only with people you trust.'),
+    PolicyLine('Audio files, backups and voice profile files you import are read only from the file you choose.'),
   ]),
   PolicySection('Notifications and widgets', [
     PolicyLine('Notifications are made on your phone. Nothing is pushed from a server. Notifications and '
@@ -176,6 +194,9 @@ const privacyPolicySections = <PolicySection>[
   PolicySection('Deleting your data', [
     PolicyLine.bullet('Delete a recording in holo to remove its audio, transcript, summary, chat and tags from your '
         'phone. The cost log keeps its lines, with no content, so your spending totals stay right.'),
+    PolicyLine.bullet('Delete a person or a clip in Settings › Voice profiles to remove it. Its audio is kept hidden '
+        'for at least an hour so Undo can bring it back, then erased the next time holo uses its voice clips. Clips '
+        'are copies, so deleting the recording a clip came from doesn’t delete the clip.'),
     PolicyLine.bullet('To remove everything, clear holo’s storage in Android settings, or uninstall holo.'),
     PolicyLine.bullet('Recordings saved to a folder you picked, and backups or exports you saved or shared, stay '
         'where they are. Delete those yourself.'),

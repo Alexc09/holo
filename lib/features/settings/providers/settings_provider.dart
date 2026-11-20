@@ -47,6 +47,10 @@ class SettingsState {
   /// and gists, or '' for "Same as the recording" (see summary_language.dart).
   final String summaryLanguage;
 
+  /// Models & defaults › "Ask who was speaking" (voice profiles): after a
+  /// stop with Auto-transcribe on, ask who was in it. Default on.
+  final bool askWhoWasSpeaking;
+
   /// Structured default (D-R1): the Summary tab renders overview / key points /
   /// decisions / action items. The app appends its JSON output contract after
   /// this text at run time (`SummaryPromptBuilder.outputContract`), so the
@@ -130,6 +134,7 @@ class SettingsState {
     this.tagPrompt = defaultTagPrompt,
     this.autoSummary = false,
     this.summaryLanguage = '',
+    this.askWhoWasSpeaking = true,
   });
 
   /// The saved key for [p], '' when none.
@@ -187,6 +192,7 @@ class SettingsState {
     String? tagPrompt,
     bool? autoSummary,
     String? summaryLanguage,
+    bool? askWhoWasSpeaking,
   }) {
     return SettingsState(
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -213,6 +219,7 @@ class SettingsState {
       tagPrompt: tagPrompt ?? this.tagPrompt,
       autoSummary: autoSummary ?? this.autoSummary,
       summaryLanguage: summaryLanguage ?? this.summaryLanguage,
+      askWhoWasSpeaking: askWhoWasSpeaking ?? this.askWhoWasSpeaking,
     );
   }
 }
@@ -388,6 +395,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       tagPrompt: prefs.getString(_keyTagPrompt) ?? SettingsState.defaultTagPrompt,
       autoSummary: prefs.getBool(_keyAutoSummary) ?? false,
       summaryLanguage: prefs.getString(PrefKeys.summaryLanguage) ?? '',
+      askWhoWasSpeaking: prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true,
     );
   }
 
@@ -562,6 +570,13 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setString(PrefKeys.summaryLanguage, language);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(summaryLanguage: language));
+  }
+
+  Future<void> setAskWhoWasSpeaking(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(PrefKeys.askWhoWasSpeaking, value);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(askWhoWasSpeaking: value));
   }
 
   Future<void> toggleAutoSummary() async {

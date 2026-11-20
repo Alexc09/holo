@@ -5,6 +5,8 @@ import '../../../core/config/pref_keys.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../transcription/services/background_transcription_manager.dart';
+import '../../voices/providers/voice_providers.dart';
+import '../../voices/widgets/who_is_in.dart' show shouldAskWhoWasSpeaking, showWhoWasSpeakingSheet;
 import 'headless_recording_controller.dart';
 
 /// `ref.read`, `container.read` or `WidgetRef.read`.
@@ -19,18 +21,46 @@ typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 /// checks data-use consent and keys itself. Without consent nothing is
 /// queued, and the outcome doesn't say "transcribing".
 ///
+/// [canAskPeople]: the caller can ask "Who was speaking?" (the recorder's
+/// Stop). With voice profiles saved and Ask who was speaking on, the
+/// recording is saved and nothing is queued (`askPeople`): the caller asks
+/// and starts the job ([showWhoWasSpeakingSheet]). The widget and the
+/// notification have no screen to ask on, so they transcribe at once with
+/// nobody picked.
+///
 /// A placeholder job holds the foreground service across the stop. From the
 /// background, Android won't start a new one, so the microphone service is
 /// handed over to the transcription instead of being torn down.
 ///
-/// Returns the saved id (null when nothing was saved) and whether a
-/// transcription was queued.
-Future<({String? id, bool transcribing})> stopRecordingAndTranscribe(ProviderReader read) async {
-  var transcribe = false;
+/// Returns the saved id (null when nothing was saved), whether a
+/// transcription was queued, and whether the caller must ask who was in it.
+Future<({String? id, bool transcribing, bool askPeople})> stopRecordingAndTranscribe(
+  ProviderReader read, {
+  bool canAskPeople = false,
+}) async {
+  var auto = false;
+  var consent = false;
+  var askPref = true;
   try {
     final prefs = await SharedPreferences.getInstance();
-    transcribe = (prefs.getBool(PrefKeys.autoTranscribe) ?? false) && await hasDataUseConsent();
+    auto = prefs.getBool(PrefKeys.autoTranscribe) ?? false;
+    askPref = prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true;
+    consent = auto && await hasDataUseConsent();
   } catch (_) {}
+  var people = 0;
+  if (canAskPeople && auto && consent && askPref) {
+    try {
+      people = await read(voiceRepositoryProvider).countPeople();
+    } catch (_) {}
+  }
+  final ask = shouldAskWhoWasSpeaking(
+    autoTranscribe: auto,
+    consent: consent,
+    askPref: askPref,
+    people: people,
+    canAsk: canAskPeople,
+  );
+  final transcribe = auto && consent && !ask;
   const handoff = 'stop-auto-transcribe';
   if (transcribe) await BackgroundWorkKeeper.begin(handoff, 'Preparing transcription…');
   try {
@@ -38,7 +68,7 @@ Future<({String? id, bool transcribing})> stopRecordingAndTranscribe(ProviderRea
     if (id != null && transcribe) {
       await read(backgroundTranscriptionProvider.notifier).startTranscription(id);
     }
-    return (id: id, transcribing: id != null && transcribe);
+    return (id: id, transcribing: id != null && transcribe, askPeople: id != null && ask);
   } finally {
     if (transcribe) await BackgroundWorkKeeper.end(handoff);
   }

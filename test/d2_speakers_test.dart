@@ -92,26 +92,27 @@ void main() {
       expect(c2['B']!.spans.single.start, closeTo(4.9, 1e-9));
     });
 
-    test('clips to 10 s, concatenates short turns, skips < 2 s and Unknown', () {
+    test('clips to 9.5 s, concatenates short turns, skips < 2 s and Unknown', () {
+      expect(ReferenceExtractor.maxSeconds, 9.5, reason: 'OpenAI refuses an m4a of exactly 10.0 s');
       final plans = ReferenceExtractor.plan(synthetic([
-        ('A', 0, 14), // long → 0–10
+        ('A', 0, 14), // long → 0–9.5
         ('C', 20, 21), ('C', 22, 22.8), ('C', 30, 30.5), // 2.3 s in pieces
         ('D', 40, 41.5), // 1.5 s total → skipped
         ('Unknown', 50, 60),
       ]));
-      expect(plans['A']!.spans, [const ClipSpan(0, 10)]);
+      expect(plans['A']!.spans, [const ClipSpan(0, 9.5)]);
       expect(plans['C']!.spans.length, 3);
       expect(plans['C']!.totalSeconds, closeTo(2.3, 1e-9));
       expect(plans.containsKey('D'), isFalse);
       expect(plans.containsKey('Unknown'), isFalse);
     });
 
-    test('concatenation stops at 10 s', () {
+    test('concatenation stops at 9.5 s', () {
       final plans = ReferenceExtractor.plan(synthetic([
         for (var i = 0; i < 12; i++) ('A', i * 3.0, i * 3.0 + 1.5),
       ]));
-      expect(plans['A']!.totalSeconds, closeTo(10, 1e-9));
-      expect(plans['A']!.spans.length, 7); // 6 × 1.5 + 1.0
+      expect(plans['A']!.totalSeconds, closeTo(9.5, 1e-9));
+      expect(plans['A']!.spans.length, 7); // 6 × 1.5 + 0.5
     });
   });
 

@@ -199,10 +199,12 @@ class TranscribeCta extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
+    // Name the provider once: "Deepgram Nova-3", not "Deepgram · Deepgram Nova-3".
+    final model = modelLabel.startsWith(providerLabel) ? modelLabel : '$providerLabel · $modelLabel';
     return _StateCard(
       icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
       title: 'Not transcribed yet',
-      body: 'Turn the audio into text with $providerLabel · $modelLabel'
+      body: 'Turn the audio into text with $model'
           '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
       action: HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
       titleStyle: t.barTitle,

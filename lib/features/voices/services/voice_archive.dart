@@ -1,0 +1,469 @@
+// Voice profiles in a zip: the "Export" / "Import" file of Settings › Voice
+// profiles, and the voices part of a full backup (manifest v5).
+//
+// voices.json:
+// {"kind":"holo-voices","schemaVersion":1,"createdAt":"…","people":[{"id":"…",
+//  "name":"Sarah","color":2,"clips":[{"id":"…","file":"voices/Sarah/1.m4a",
+//  "source":"recording","recordingId":"…","recordingTitle":"Weekly product sync",
+//  "fileName":null,"startMs":754000,"durationMs":8400}]}]}
+// plus each clip's audio at its "file" path. Folder names are the people's
+// sanitized names, made unique. The "file" path is only ever used to find the
+// zip entry; files are written to holo's own paths, never to a name from the zip.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive_io.dart';
+import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/utils/filename_sanitizer.dart';
+import '../models/voice_models.dart';
+import 'voice_clip_store.dart';
+import 'voice_repository.dart';
+
+/// What a picked zip is.
+enum VoiceFileKind { voices, fullBackup, other }
+
+/// What to do with a person from the file whose name is already saved.
+enum VoiceNameClash {
+  /// Saved beside the one here, as "Sarah 2".
+  keepBoth,
+
+  /// The one here keeps their name and colour; their clips are swapped for
+  /// the file's.
+  replace,
+
+  /// Not imported.
+  skip,
+}
+
+class VoiceArchiveClip {
+  const VoiceArchiveClip({
+    this.id,
+    required this.file,
+    required this.source,
+    this.recordingId,
+    this.recordingTitle,
+    this.fileName,
+    this.startMs,
+    required this.durationMs,
+  });
+
+  /// The clip's id on the phone it came from (kept by a backup restore).
+  final String? id;
+
+  /// The zip entry with the audio ("voices/Sarah/1.m4a").
+  final String file;
+  final VoiceClipSource source;
+
+  /// The recording it was cut from (kept by a backup restore only).
+  final String? recordingId;
+  final String? recordingTitle;
+
+  /// The imported audio file's name (source "file").
+  final String? fileName;
+  final int? startMs;
+  final int durationMs;
+
+  /// `ProfileClip.sourceTitle`: the recording's title or the file's name.
+  String? get sourceTitle => recordingTitle ?? fileName;
+}
+
+class VoiceArchivePerson {
+  const VoiceArchivePerson({required this.archiveId, required this.name, required this.color, required this.clips});
+
+  /// The person's id on the phone the file came from.
+  final String archiveId;
+  final String name;
+  final int color;
+  final List<VoiceArchiveClip> clips;
+
+  int get totalMs => clips.fold(0, (n, c) => n + c.durationMs);
+}
+
+class VoiceArchiveContents {
+  const VoiceArchiveContents({required this.zipPath, required this.people});
+
+  final String zipPath;
+  final List<VoiceArchivePerson> people;
+}
+
+class VoiceImportResult {
+  const VoiceImportResult({required this.names, required this.undo});
+
+  /// The names the imported people have now ("Sarah 2"), replaced ones
+  /// included, skipped ones not.
+  final List<String> names;
+
+  /// Removes the imported people and gives replaced people their old clips.
+  final Future<void> Function() undo;
+}
+
+/// [VoiceArchive.read] refused the file; [kind] says what it is instead
+/// (a full backup, or something else).
+class VoiceArchiveException implements Exception {
+  const VoiceArchiveException(this.kind);
+
+  final VoiceFileKind kind;
+
+  @override
+  String toString() => kind == VoiceFileKind.fullBackup ? 'This is a full backup' : 'Not a voice profiles file';
+}
+
+class VoiceArchive {
+  VoiceArchive(this.repo);
+
+  final VoiceProfileRepository repo;
+
+  static const kind = 'holo-voices';
+  static const schemaVersion = 1;
+  static const jsonEntry = 'voices.json';
+  static const _backupManifest = 'backup_manifest.json';
+  static const _folder = 'voices';
+  static const _uuid = Uuid();
+
+  /// Clip audio is 64 kbps AAC (VoiceAudio): 8 bytes per ms.
+  static const _bytesPerMs = 8;
+  static const _clipOverhead = 1024, _personOverhead = 512, _fileOverhead = 1024;
+
+  // ---- Export ----
+
+  /// Writes [profileIds]' people (in that order; deleted ones left out) to
+  /// `<cache>/holo_voices_YYYY-MM-DD.zip` and returns its path. A clip whose
+  /// file is gone is left out.
+  Future<String> exportPeople(List<String> profileIds) async {
+    final people = await repo.getPeopleByIds(profileIds);
+    final cache = await getTemporaryDirectory();
+    final path = p.join(cache.path, 'holo_voices_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.zip');
+    final old = File(path);
+    if (await old.exists()) await old.delete();
+    final output = OutputFileStream(path);
+    final zip = ZipFileEncoder()..createWithStream(output);
+    try {
+      await _addPeople(zip, people, repo.store);
+      await zip.close();
+    } catch (_) {
+      await output.close();
+      final partial = File(path);
+      if (await partial.exists()) await partial.delete();
+      rethrow;
+    }
+    return path;
+  }
+
+  /// About how big the export of [people] will be ("about 218 KB"), from
+  /// the clips' lengths.
+  static int exportBytes(List<VoicePerson> people) => people.fold(
+        _fileOverhead,
+        (n, person) =>
+            n +
+            _personOverhead +
+            person.clips.fold<int>(0, (m, c) => m + c.durationMs * _bytesPerMs + _clipOverhead),
+      );
+
+  /// The voices part of a full backup: voices.json and every clip, for
+  /// everyone saved (an empty list when nobody is).
+  static Future<void> addToBackup(ZipFileEncoder zip, AppDatabase db) async {
+    final repo = VoiceProfileRepository(db);
+    await _addPeople(zip, await repo.getPeople(), repo.store);
+  }
+
+  static Future<void> _addPeople(ZipFileEncoder zip, List<VoicePerson> people, VoiceClipStore store) async {
+    final usedFolders = <String>{};
+    final entries = <Map<String, Object?>>[];
+    for (final person in people) {
+      final folder = _uniqueFolder(person.name, usedFolders);
+      final clips = <Map<String, Object?>>[];
+      var n = 0;
+      for (final c in person.clips) {
+        final audio = File(await store.absolute(c.fileName));
+        if (!await audio.exists()) continue;
+        final file = '$_folder/$folder/${++n}.m4a';
+        _addFromDisk(zip, audio, file);
+        clips.add({
+          'id': c.id,
+          'file': file,
+          'source': c.source.name,
+          'recordingId': c.recordingId,
+          'recordingTitle': c.source == VoiceClipSource.file ? null : c.sourceTitle,
+          'fileName': c.source == VoiceClipSource.file ? c.sourceTitle : null,
+          'startMs': c.sourceStartMs,
+          'durationMs': c.durationMs,
+        });
+      }
+      entries.add({'id': person.id, 'name': person.name, 'color': person.profile.colorIndex, 'clips': clips});
+    }
+    final json = utf8.encode(const JsonEncoder.withIndent('  ').convert({
+      'kind': kind,
+      'schemaVersion': schemaVersion,
+      'createdAt': DateTime.now().toIso8601String(),
+      'people': entries,
+    }));
+    zip.addArchiveFile(ArchiveFile(jsonEntry, json.length, json));
+  }
+
+  /// The person's sanitized name, "_1", "_2"… when taken (case ignored:
+  /// "Sarah" and "sarah" are one folder on some storage).
+  static String _uniqueFolder(String name, Set<String> used) {
+    var base = sanitizeFilename(name);
+    if (base.replaceAll('.', '').isEmpty) base = 'person';
+    var folder = base;
+    for (var n = 1; used.contains(folder.toLowerCase()); n++) {
+      folder = '${base}_$n';
+    }
+    used.add(folder.toLowerCase());
+    return folder;
+  }
+
+  /// Audio is stored, not deflated (already compressed).
+  static void _addFromDisk(ZipFileEncoder zip, File file, String name) {
+    final input = InputFileStream(file.path);
+    try {
+      zip.addArchiveFile(ArchiveFile.stream(name, input)..compression = CompressionType.none);
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  // ---- Reading ----
+
+  /// What [zipPath] is. A full backup is checked first (it carries
+  /// voices.json too); a file that isn't a zip is [VoiceFileKind.other].
+  static Future<VoiceFileKind> detect(String zipPath) async {
+    if (!await File(zipPath).exists()) return VoiceFileKind.other;
+    InputFileStream? input;
+    try {
+      input = InputFileStream(zipPath);
+      final archive = ZipDecoder().decodeStream(input);
+      if (archive.findFile(_backupManifest) != null) return VoiceFileKind.fullBackup;
+      return _decodeJson(archive) == null ? VoiceFileKind.other : VoiceFileKind.voices;
+    } catch (_) {
+      return VoiceFileKind.other;
+    } finally {
+      await input?.close();
+    }
+  }
+
+  /// The people in a voice profiles file. Throws [VoiceArchiveException]
+  /// with the file's kind when it isn't one.
+  Future<VoiceArchiveContents> read(String zipPath) async {
+    final found = await detect(zipPath);
+    if (found != VoiceFileKind.voices) throw VoiceArchiveException(found);
+    final input = InputFileStream(zipPath);
+    try {
+      final json = _decodeJson(ZipDecoder().decodeStream(input));
+      if (json == null) throw const VoiceArchiveException(VoiceFileKind.other);
+      return VoiceArchiveContents(zipPath: zipPath, people: _people(json));
+    } finally {
+      await input.close();
+    }
+  }
+
+  /// voices.json when it is a holo voices file, else null.
+  static Map<String, dynamic>? _decodeJson(Archive archive) {
+    final entry = archive.findFile(jsonEntry);
+    if (entry == null) return null;
+    try {
+      final data = jsonDecode(utf8.decode(entry.content));
+      if (data is Map<String, dynamic> && data['kind'] == kind) return data;
+    } catch (_) {}
+    return null;
+  }
+
+  /// The people in voices.json; broken entries are left out.
+  static List<VoiceArchivePerson> _people(Map<String, dynamic> json) {
+    final people = <VoiceArchivePerson>[];
+    final list = json['people'];
+    if (list is! List) return people;
+    for (final raw in list) {
+      if (raw is! Map) continue;
+      final id = raw['id'], name = raw['name'];
+      if (id is! String || name is! String || name.trim().isEmpty) continue;
+      final clips = <VoiceArchiveClip>[];
+      final rawClips = raw['clips'];
+      if (rawClips is List) {
+        for (final c in rawClips) {
+          if (c is! Map) continue;
+          final file = c['file'], ms = c['durationMs'];
+          if (file is! String || ms is! int) continue;
+          final source = VoiceClipSource.values.where((s) => s.name == c['source']).firstOrNull ?? VoiceClipSource.file;
+          clips.add(VoiceArchiveClip(
+            id: c['id'] is String ? c['id'] as String : null,
+            file: file,
+            source: source,
+            recordingId: c['recordingId'] is String ? c['recordingId'] as String : null,
+            recordingTitle: c['recordingTitle'] is String ? c['recordingTitle'] as String : null,
+            fileName: c['fileName'] is String ? c['fileName'] as String : null,
+            startMs: c['startMs'] is int ? c['startMs'] as int : null,
+            durationMs: ms,
+          ));
+        }
+      }
+      final color = raw['color'];
+      people.add(VoiceArchivePerson(
+        archiveId: id,
+        name: name.trim(),
+        color: color is int ? color % VoiceProfileRepository.colorCount : 0,
+        clips: clips,
+      ));
+    }
+    return people;
+  }
+
+  // ---- Import ----
+
+  /// Adds the people of [c] whose archive id is in [archiveIds]. A name
+  /// already saved follows [clashes] (keep both when it has no entry).
+  /// Nobody who isn't in the file is changed. A clip whose audio is missing
+  /// from the zip is left out.
+  Future<VoiceImportResult> importPeople(
+    VoiceArchiveContents c, {
+    required Set<String> archiveIds,
+    required Map<String, VoiceNameClash> clashes,
+  }) async {
+    final chosen = [for (final person in c.people) if (archiveIds.contains(person.archiveId)) person];
+    if (chosen.isEmpty) return VoiceImportResult(names: const [], undo: () async {});
+
+    final names = <String>[];
+    final undos = <Future<void> Function()>[];
+    final work = await Directory((await getTemporaryDirectory()).path).createTemp('voice_import_');
+    final input = InputFileStream(c.zipPath);
+    try {
+      final archive = ZipDecoder().decodeStream(input);
+      for (final person in chosen) {
+        var name = person.name;
+        final here = await _savedNamed(name);
+        final clash = here == null ? null : (clashes[person.archiveId] ?? VoiceNameClash.keepBoth);
+        if (clash == VoiceNameClash.skip) continue;
+
+        final clips = <({VoiceArchiveClip clip, String path})>[];
+        for (final clip in person.clips) {
+          final entry = archive.findFile(clip.file);
+          if (entry == null || !entry.isFile) continue;
+          final path = p.join(work.path, '${_uuid.v4()}.m4a');
+          await _writeEntry(entry, path);
+          clips.add((clip: clip, path: path));
+        }
+
+        if (clash == VoiceNameClash.replace) {
+          final removed = await repo.removeClips([for (final old in here!.clips) old.id]);
+          final added = <String>[];
+          for (final x in clips) {
+            final row = await repo.addClip(
+              here.id,
+              audioPath: x.path,
+              durationMs: x.clip.durationMs,
+              source: x.clip.source,
+              sourceTitle: x.clip.sourceTitle,
+              sourceStartMs: x.clip.startMs,
+            );
+            added.add(row.id);
+          }
+          names.add(here.name);
+          undos.add(() async {
+            await repo.removeClips(added);
+            await removed.undo();
+          });
+          continue;
+        }
+
+        if (clash == VoiceNameClash.keepBoth) name = await repo.freeName(name);
+        final id = _uuid.v4();
+        await repo.insertPersonWithClips(
+          id: id,
+          name: name,
+          colorIndex: person.color,
+          clips: [
+            for (final x in clips)
+              (
+                id: null,
+                audioPath: x.path,
+                durationMs: x.clip.durationMs,
+                source: x.clip.source,
+                recordingId: null,
+                sourceTitle: x.clip.sourceTitle,
+                sourceStartMs: x.clip.startMs,
+              ),
+          ],
+        );
+        names.add(name);
+        undos.add(() async {
+          await repo.deletePerson(id);
+        });
+      }
+    } finally {
+      await input.close();
+      try {
+        await work.delete(recursive: true);
+      } catch (_) {}
+    }
+
+    return VoiceImportResult(
+      names: names,
+      undo: () async {
+        for (final undo in undos.reversed) {
+          await undo();
+        }
+      },
+    );
+  }
+
+  /// The saved person called [name] (case and outer spaces ignored), or null.
+  Future<VoicePerson?> _savedNamed(String name) async {
+    final key = name.trim().toLowerCase();
+    return (await repo.getPeople()).where((x) => x.name.trim().toLowerCase() == key).firstOrNull;
+  }
+
+  // ---- Full backup restore ----
+
+  /// After a full backup's database is written: removes every saved person
+  /// and clip file, then adds the backup's people with the SAME ids (a
+  /// recording's last pick and a transcript's matches point at them). A
+  /// backup without voices.json (v4 and older) leaves nobody.
+  static Future<void> replaceAllFromBackup(Archive archive, AppDatabase db) async {
+    final repo = VoiceProfileRepository(db);
+    await repo.deleteAll();
+    final json = _decodeJson(archive);
+    if (json == null) return;
+    final seenPeople = <String>{}, seenClips = <String>{};
+    for (final person in _people(json)) {
+      if (!seenPeople.add(person.archiveId)) continue;
+      final clips = <VoiceClipInput>[];
+      for (final clip in person.clips) {
+        final entry = archive.findFile(clip.file);
+        if (entry == null || !entry.isFile) continue;
+        // Written straight to its place in the store (adopt is then a no-op).
+        var clipId = clip.id ?? _uuid.v4();
+        if (!seenClips.add(clipId)) seenClips.add(clipId = _uuid.v4());
+        final path = await repo.store.absolute(VoiceClipStore.fileNameFor(person.archiveId, clipId));
+        await File(path).parent.create(recursive: true);
+        await _writeEntry(entry, path);
+        clips.add((
+          id: clipId,
+          audioPath: path,
+          durationMs: clip.durationMs,
+          source: clip.source,
+          recordingId: clip.recordingId,
+          sourceTitle: clip.sourceTitle,
+          sourceStartMs: clip.startMs,
+        ));
+      }
+      await repo.insertPersonWithClips(id: person.archiveId, name: person.name, colorIndex: person.color, clips: clips);
+    }
+  }
+
+  /// Streams one zip entry to [path] (rewound first, as in BackupService).
+  static Future<void> _writeEntry(ArchiveFile entry, String path) async {
+    entry.rawContent?.getStream(decompress: false).reset();
+    final out = OutputFileStream(path);
+    try {
+      entry.writeContent(out);
+    } finally {
+      await out.close();
+    }
+  }
+}

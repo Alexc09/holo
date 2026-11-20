@@ -122,9 +122,23 @@ void main() {
         tester.state<ScrollableState>(list).position.jumpTo(0);
         await tester.pump();
         var checked = 0;
+        var greyed = 0;
         for (final m in models) {
           final name = find.text(m.displayName);
           if (name.evaluate().isEmpty) continue;
+          if (find.ancestor(of: name.first, matching: find.byType(HoloPressable)).evaluate().isEmpty) {
+            // A "Needs a key" row (not a button): its Add key stays on screen.
+            final add = find.descendant(
+              of: find.ancestor(of: name.first, matching: find.byType(Row)).first,
+              matching: find.text('Add key'),
+            );
+            if (add.evaluate().isEmpty) continue;
+            final r = tester.getRect(add);
+            if (r.bottom > screenH || r.top < 0) continue;
+            expect(r.right, lessThanOrEqualTo(320), reason: '${m.id} Add key $r');
+            greyed++;
+            continue;
+          }
           final row = tester.getRect(_row(m.displayName));
           if (row.bottom > screenH || row.top < 0) continue; // scrolled out of view
           final est = find.descendant(of: _row(m.displayName), matching: find.text(await _expected(tester, h, m)));
@@ -136,6 +150,7 @@ void main() {
           checked++;
         }
         expect(checked, greaterThan(0));
+        expect(checked + greyed, greaterThan(1));
         expect(tester.takeException(), isNull);
       });
     });

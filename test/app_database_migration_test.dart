@@ -164,6 +164,14 @@ void seedV7(dynamic raw) {
   raw.execute('PRAGMA user_version = 7');
 }
 
+/// A v8 database as holo 1.1.3–1.1.6 shipped it: v7 plus `looked_in`, at
+/// `user_version = 8`.
+void seedV8(dynamic raw) {
+  seedV7(raw);
+  raw.execute('ALTER TABLE library_messages ADD COLUMN looked_in INTEGER NULL');
+  raw.execute('PRAGMA user_version = 8');
+}
+
 const _tables = [
   'recordings',
   'transcripts',
@@ -173,6 +181,8 @@ const _tables = [
   'recording_tags',
   'library_threads',
   'library_messages',
+  'voice_profiles',
+  'voice_profile_clips',
 ];
 
 Future<List<String>> columnsOf(AppDatabase db, String table) async {
@@ -204,9 +214,9 @@ void main() {
     await fresh.close();
   });
 
-  test('v4 → v8 bumps user_version and ends with the same schema as a fresh install', () async {
+  test('v4 → v9 bumps user_version and ends with the same schema as a fresh install', () async {
     final version = await migrated.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), 9);
 
     for (final table in _tables) {
       expect(await columnsOf(migrated, table), await columnsOf(fresh, table), reason: 'columns of $table');
@@ -305,11 +315,11 @@ void main() {
     expect(msg3.stopped, isTrue);
   });
 
-  test('v5 → v8 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
+  test('v5 → v9 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
     final db5 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV5));
     addTearDown(db5.close);
     final version = await db5.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), 9);
     for (final table in _tables) {
       expect(await columnsOf(db5, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db5, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -325,11 +335,11 @@ void main() {
     expect((await db5.getTranscriptForRecording('rec-1'))!.speakerLinks, '{"v":1}');
   });
 
-  test('v6 → v8 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
+  test('v6 → v9 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
     final db6 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV6));
     addTearDown(db6.close);
     final version = await db6.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), 9);
     for (final table in _tables) {
       expect(await columnsOf(db6, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db6, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -350,11 +360,11 @@ void main() {
     expect((await db6.getLibraryMessages()).single.lookedIn, isNull);
   });
 
-  test('v7 → v8 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
+  test('v7 → v9 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
     final db7 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV7));
     addTearDown(db7.close);
     final version = await db7.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), 9);
     for (final table in _tables) {
       expect(await columnsOf(db7, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db7, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -366,5 +376,34 @@ void main() {
     await db7.insertLibraryMessage(LibraryMessagesCompanion.insert(
         id: 'lm-3', threadId: 'th-1', role: 'assistant', content: 'Again.', model: 'gpt-6-luna', lookedIn: const Value(3)));
     expect((await db7.getLibraryMessages()).last.lookedIn, 3);
+  });
+
+  test('v8 → v9 (holo 1.1.6 → voice profiles) adds the voice tables and columns; old data stays', () async {
+    final db8 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV8));
+    addTearDown(db8.close);
+    final version = await db8.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 9);
+    for (final table in _tables) {
+      expect(await columnsOf(db8, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db8, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    expect(await indexesOf(db8, 'voice_profile_clips'), ['idx_voice_profile_clips_profile_id']);
+    final rec = (await db8.getRecording('rec-1'))!;
+    expect(rec.title, 'Team sync');
+    expect(rec.voicePick, isNull);
+    final tr = (await db8.getTranscriptForRecording('rec-1'))!;
+    expect(tr.voiceMatches, isNull);
+    expect((await db8.getLibraryMessages()).map((m) => m.content), ['Budget?', 'It is fine.']);
+
+    await db8.setVoicePick('rec-1', ['p1', 'p2']);
+    expect((await db8.getRecording('rec-1'))!.voicePick, '["p1","p2"]');
+    await db8.saveVoiceMatches('tr-1', '{"v":1}');
+    expect((await db8.getTranscriptForRecording('rec-1'))!.voiceMatches, '{"v":1}');
+    await db8.into(db8.voiceProfiles).insert(VoiceProfilesCompanion.insert(id: 'p1', name: 'Sarah'));
+    await db8.into(db8.voiceProfileClips).insert(VoiceProfileClipsCompanion.insert(
+        id: 'c1', profileId: 'p1', fileName: 'p1/c1.m4a', durationMs: 8400, source: VoiceClipSource.recording));
+    final clip = await db8.select(db8.voiceProfileClips).getSingle();
+    expect(clip.source, VoiceClipSource.recording);
+    expect(clip.orderIndex, 0);
   });
 }

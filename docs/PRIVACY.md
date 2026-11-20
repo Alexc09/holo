@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 20 November 2026_
+_Last updated: 21 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -11,12 +11,13 @@ holo records your conversations and, with an AI provider you set up, turns them 
 
 - **No server.** holo has no server and no account to sign up for. The people who make holo never receive your recordings, transcripts, keys or anything else, unless you email them yourself (for example to report an AI reply).
 - **Nothing tracks you.** No analytics, no crash reporting, no tracking and no ads.
-- **Your data stays on your phone.** Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on this phone.
+- **Your data stays on your phone.** Recordings, transcripts, summaries, chats, tags, folders, voice profiles and settings are stored only on this phone.
 - **You choose what is sent.** When you use an AI feature, holo sends what that feature needs straight from your phone to the AI provider you set up, using your own API key.
 
 ## What holo keeps on your phone
 
 - **Recordings**: audio files in holo’s private storage, which other apps can’t read. If you pick a different recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.
+- **Voice profiles**: the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only to your chosen AI provider when a transcription uses them. A voice can identify someone, so save only people who agree.
 - **Transcripts, summaries, chats, tags and folders**: in a local database in holo’s private storage.
 - **Settings, prompts and recent searches**: in holo’s private storage.
 - **A cost log**: one line per AI request with the task, the model, its size (tokens or minutes) and the cost. It holds none of your content. Settings › API usage & costs is built from it.
@@ -40,6 +41,7 @@ holo sends something only when you use a feature, and only to providers you’ve
 Everything holo sends travels over encrypted HTTPS connections.
 
 - **Audio, for transcripts**: goes to OpenAI, Google Gemini, Meta or Deepgram, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
+- **Voice clips, for naming speakers**: if you pick people from your voice profiles before a transcription (or when holo asks who was speaking), their saved clips go only to the same transcription provider, with every part of the recording that’s sent, so it can tell who is who. With Google Gemini, each part also goes a second time, with the clips (labelled Person 1, Person 2…, never by name), to Gemini 3.8 Flash under the same key, which says who is speaking. OpenAI gets one clip of each person, for up to 4 people. With nobody picked, no clips are sent.
 - **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS Bedrock. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. Your question, your prompt and your list of allowed tags go with it.
 - **OpenAI-compatible custom models**: if you add one in Settings › Custom models, the transcript text, questions and prompts of the summaries, chats and tags that use it go to the https:// address you entered. That can be any service (Groq, Together, Fireworks, Mistral, DeepSeek and others) or your own server. holo doesn’t know who runs it: what you send is handled under that provider’s own terms and privacy policy.
 - **Asking across recordings**: the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks (up to 5; all of them when the scope is small). The one-line gists are written during the tagging or summarizing requests that already read each transcript, so nothing extra is sent for them; only if you tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.
@@ -70,9 +72,11 @@ Where holo can limit it, it does. For Gemini transcripts, holo asks Google not t
 
 Backups and exports go only where you send them: a folder you pick in the system file picker, or an app you pick in the share sheet. holo never uploads them anywhere.
 
-A backup holds your recordings, transcripts, summaries, chats and settings, but no API keys. It isn’t encrypted, so keep it somewhere safe.
+A backup holds your recordings, transcripts, summaries, chats, settings and every voice profile, but no API keys. It isn’t encrypted, so keep it somewhere safe. Restoring one replaces every voice profile on this phone with the backup’s.
 
-Audio files and backups you import are read only from the file you choose.
+Export in Settings › Voice profiles puts the people you pick, with their voice clips, in one file. A voice can identify someone, so share it only with people you trust.
+
+Audio files, backups and voice profile files you import are read only from the file you choose.
 
 ## Notifications and widgets
 
@@ -91,6 +95,7 @@ One library holo uses also declares permission to start when your phone restarts
 ## Deleting your data
 
 - Delete a recording in holo to remove its audio, transcript, summary, chat and tags from your phone. The cost log keeps its lines, with no content, so your spending totals stay right.
+- Delete a person or a clip in Settings › Voice profiles to remove it. Its audio is kept hidden for at least an hour so Undo can bring it back, then erased the next time holo uses its voice clips. Clips are copies, so deleting the recording a clip came from doesn’t delete the clip.
 - To remove everything, clear holo’s storage in Android settings, or uninstall holo.
 - Recordings saved to a folder you picked, and backups or exports you saved or shared, stay where they are. Delete those yourself.
 - What a provider already received is kept or deleted under its own policy. Your account with it may let you delete it.

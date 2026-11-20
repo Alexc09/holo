@@ -23,6 +23,8 @@ import '../../../core/widgets/spring_sheet.dart';
 import '../../../core/widgets/toast_host.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/record_dock.dart' show RecordPillFace;
+import '../../transcription/services/background_transcription_manager.dart';
+import '../../voices/widgets/who_is_in.dart' show showWhoWasSpeakingSheet;
 import '../providers/recorder_sheet_provider.dart';
 import '../providers/recording_provider.dart';
 import '../services/headless_recording_controller.dart';
@@ -82,6 +84,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
 
   /// Stop / Discard / back / an outside stop is under way.
   bool _closing = false;
+
+  /// Completes when the sheet's route is gone, so "Who was speaking?" isn't
+  /// pushed under its closing pop.
+  final Completer<void> _gone = Completer<void>();
 
   /// The Discard dialog is up: its scrim replaces the sheet's (no double dim).
   bool _confirming = false;
@@ -158,6 +164,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     _level.dispose();
     _ghost.dispose();
     _sheet.dispose();
+    if (!_gone.isCompleted) _gone.complete();
     final open = _openCtl;
     // The whole ProviderScope may be going away with this route (app exit).
     scheduleMicrotask(() {
@@ -264,9 +271,11 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     String? id;
     Object? error;
     var transcribing = false;
+    var askPeople = false;
     try {
       // The same stop as the widget and the notification (auto-transcribe).
-      (:id, :transcribing) = await stopRecordingAndTranscribe(container.read);
+      // Only this Stop can ask "Who was speaking?" first.
+      (:id, :transcribing, :askPeople) = await stopRecordingAndTranscribe(container.read, canAskPeople: true);
     } catch (e) {
       error = e;
     }
@@ -298,6 +307,18 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       kind: ToastKind.success,
       action: ToastAction('Open', () => router.push(HoloRoutes.transcript(savedId))),
     );
+    if (askPeople) {
+      // "Who was speaking?" on the root navigator (the sheet is gone); it
+      // starts the transcription itself. No navigator: transcribe with nobody,
+      // so Auto-transcribe still runs.
+      await _gone.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+      final nav = router.routerDelegate.navigatorKey.currentContext;
+      if (nav != null && nav.mounted) {
+        unawaited(showWhoWasSpeakingSheet(nav, recordingId: savedId));
+      } else {
+        unawaited(container.read(backgroundTranscriptionProvider.notifier).startTranscription(savedId));
+      }
+    }
   }
 
   Future<void> _discard() async {

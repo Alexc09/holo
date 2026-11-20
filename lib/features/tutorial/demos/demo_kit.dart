@@ -840,11 +840,15 @@ class _RenderDemoToastGrow extends RenderProxyBox {
 /// sits in the tray's scroll view and takes what room is left (the slot must
 /// bound the height).
 class DemoTray extends StatelessWidget {
-  const DemoTray({super.key, required this.title, required this.body, this.content = 1, this.scrolls = false});
+  const DemoTray({super.key, required this.title, required this.body, this.content = 1, this.scrolls = false, this.back = 0});
   final String title;
   final Widget body;
   final double content;
   final bool scrolls;
+
+  /// The back arrow's opacity: 0 on a first step, 1 on a later one (the
+  /// tray fades it in as it moves on).
+  final double back;
 
   /// Finds the tray's ✕ for [DemoFind].
   static bool isClose(Widget w) => w is HoloRoundButton && w.icon == HoloIcons.close;
@@ -867,7 +871,7 @@ class DemoTray extends StatelessWidget {
               // The first step: back is there but hidden.
               back: ExcludeSemantics(
                 child: Opacity(
-                  opacity: 0,
+                  opacity: back.clamp(0.0, 1.0),
                   child: HoloRoundButton(icon: HoloIcons.back, semanticLabel: 'Back', iconColor: h.text, onTap: null),
                 ),
               ),
