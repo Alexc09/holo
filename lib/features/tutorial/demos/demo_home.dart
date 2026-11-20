@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/toast_host.dart' show ToastAnchor;
 import '../../home/widgets/folder_chip_rail.dart';
 import '../../home/widgets/home_formatting.dart';
 import '../../home/widgets/home_greeting.dart';
@@ -31,6 +32,10 @@ typedef DemoHomeRow = (Recording, Transcript?);
 
 /// The Record dock's height: the 56 dp pill with 12 dp above, 20 below.
 const double demoDockHeight = HoloSpace.s3 + 56 + HoloSpace.s5;
+
+/// Where a toast's bottom edge rests on Home: [ToastAnchor.dockGap] above
+/// the Record pill's top, as the host places it.
+const double demoHomeToastBottom = demoDockHeight - HoloSpace.s3 + ToastAnchor.dockGap;
 
 class DemoHome extends StatefulWidget {
   const DemoHome({

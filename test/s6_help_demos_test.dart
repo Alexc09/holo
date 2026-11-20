@@ -97,6 +97,7 @@ void main() {
         HelpTrick.swipeDelete: 'Swipe a row left: Delete with dust and Undo, no confirm (D34/D35)',
         HelpTrick.recordingTabs: 'Summary / Transcript / Chat tabs',
         HelpTrick.tapLine: 'Tap a transcript line to play from there',
+        HelpTrick.speedSlider: 'Hold the player\'s speed chip for the speed slider; slide to any speed',
         HelpTrick.moreMenu: 'The recording page ⋮ menu (D37)',
         HelpTrick.speakerPreview: 'Hold a speaker name for 5 s of their voice (D24)',
         HelpTrick.renameMerge: 'Rename speakers; the same name offers a merge (D23)',

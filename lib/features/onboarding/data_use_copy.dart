@@ -14,7 +14,7 @@ const List<DataUseBullet> dataUseBullets = [
     HoloIcons.mic,
     [
       ('Audio', true),
-      (' goes to OpenAI, Gemini or Meta only when you transcribe, to turn speech into text. With Auto-transcribe on, '
+      (' goes to OpenAI, Gemini, Meta or Deepgram only when you transcribe, to turn speech into text. With Auto-transcribe on, '
           'each new recording is uploaded by itself as soon as you stop.', false),
     ]
   ),

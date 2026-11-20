@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/api/deepgram_client.dart';
 import '../../../core/api/meta_client.dart';
 import '../../../core/api/gemini_client.dart';
 import '../../../core/api/openai_client.dart';
@@ -210,6 +211,8 @@ String describeTranscriptionError(Object error, {required String providerLabel})
       return '$providerLabel is busy right now. Try again in a minute.';
     }
     if (code == 413) return 'This recording is too large to upload.';
+    // Deepgram: "Project does not have enough credits".
+    if (code == 402) return 'Your $providerLabel account is out of credit. Add credit, then retry.';
     // A retired or unknown model: a 404 from the transcription request
     // itself (Gemini's interactions), or an error that names the model
     // (OpenAI's model_not_found, "The model `x` does not exist").
@@ -573,6 +576,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
       final TranscriptionClient client = switch (apiProvider) {
         ApiProvider.meta => MetaClient(apiKey: key),
+        ApiProvider.deepgram => DeepgramClient(apiKey: key),
         ApiProvider.gemini => GeminiClient(
             apiKey: key,
             transcriptionModel: model,

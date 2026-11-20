@@ -87,6 +87,7 @@ class DemoRecordingTop extends StatelessWidget {
     this.cost = 0.23,
     this.cardKey,
     this.playing = false,
+    this.speed = 1,
     this.panel,
   });
 
@@ -95,6 +96,9 @@ class DemoRecordingTop extends StatelessWidget {
   final double cost;
   final GlobalKey? cardKey;
   final bool playing;
+
+  /// The speed chip's speed.
+  final double speed;
 
   /// The open tab's panel under the tabs (default: the Summary tab).
   final Widget? panel;
@@ -116,7 +120,7 @@ class DemoRecordingTop extends StatelessWidget {
             playing: playing,
             position: position,
             duration: DemoWeeklySync.duration,
-            speed: 1,
+            speed: speed,
             onToggle: () {},
             onSeek: (_) {},
             onSkip: (_) {},

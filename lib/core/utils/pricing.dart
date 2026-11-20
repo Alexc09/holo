@@ -44,6 +44,9 @@ class ApiPricing {
     AppConstants.transcriptionModelDiarize: 0.006,
     // Meta charges $3.00 per 1000 audio-minutes.
     AppConstants.transcriptionModelMuse: 0.003,
+    // Deepgram Nova-3 Multilingual, pay as you go; speaker labels included
+    // for recorded audio. Verified 2026-11-20 on deepgram.com/pricing.
+    AppConstants.transcriptionModelDeepgram: 0.0052,
     // Gemini 3.5 Transcribe bills tokens: 25 audio tokens/s at $2.00 per 1M
     // in, ≈ 175 text tokens/min at $12.00 per 1M out → $0.0051 per minute
     // (Google's own estimate: ~$0.005/min). Verified 2026-11-07 on
@@ -62,6 +65,8 @@ class ApiPricing {
     AppConstants.geminiHydrogen: (1.50, 7.50),
     AppConstants.geminiFlash: (0.75, 3.75),
     AppConstants.geminiFlashLite: (0.30, 2.50),
+    // Text rate; audio input is $0.50 (holo sends it text only). 2026-11-16.
+    AppConstants.geminiFlashLite31: (0.25, 1.50),
   };
 
   /// Announced price changes: from the start of [from] (UTC) on, a request to
@@ -82,14 +87,13 @@ class ApiPricing {
   // OpenRouter built-ins (per 1M tokens). OpenRouter sets these and they
   // move. Custom OpenRouter models get theirs filled in the custom-model
   // tray from GET /api/v1/models (OpenRouterClient.fetchModelPricing).
-  // Verified 2026-11-07 against GET openrouter.ai/api/v1/models; DeepSeek
-  // snapshot and Muse Ember 2026-11-13. The last two are retired built-ins
+  // Verified 2026-11-16 against GET openrouter.ai/api/v1/models. The last two are retired built-ins
   // (AppConstants.retiredModels), kept for a request still on them.
   static const Map<String, (double input, double output)> openrouterPricing = {
     AppConstants.openRouterMistralLarge: (0.70, 2.10),
-    AppConstants.openRouterDeepSeek: (0.038, 0.50),
+    AppConstants.openRouterDeepSeek: (0.15, 0.60),
     AppConstants.openRouterMuseEmber: (0.10, 0.50),
-    'deepseek/deepseek-v4.1-flash': (0.30, 1.20),
+    'deepseek/deepseek-v4.1-flash': (0.14, 0.42),
     'meta-llama/llama-4-maverick': (0.35, 1.00),
   };
 
@@ -127,8 +131,8 @@ class ApiPricing {
   // Regional (non-global) endpoints carry a ~10% premium over these.
   // Verified 2026-11-06 against AWS pricing data.
   static const Map<String, (double input, double output)> bedrockPricing = {
-    // [unverified] Fable 5.2 on Bedrock, assumed the same as Anthropic's own
-    // rate. 5.1 is retired, kept for a request still on it.
+    // Fable 5.2 verified 2026-11-16 against the AWS Price List API
+    // (ap-southeast-1, global). 5.1 is retired, kept for a request still on it.
     AppConstants.bedrockFable: (8.00, 40.00),
     'global.anthropic.claude-fable-5-1': (10.00, 50.00),
     'global.anthropic.claude-opus-5-5': (4.00, 20.00),
@@ -213,7 +217,7 @@ class ApiPricing {
     return (inputTokens * inputRate / 1000000) + (outputTokens * outputRate / 1000000);
   }
 
-  /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta' /
+  /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta' / 'deepgram' /
   /// 'openai_compatible')
   /// of a model holo knows: built-ins by their price table or model list,
   /// custom models by the provider they were saved with. Null for anything
@@ -232,6 +236,7 @@ class ApiPricing {
     final custom = CustomModelStore.providerOf(modelId);
     if (custom != null) return custom;
     if (modelId == AppConstants.transcriptionModelMuse) return 'meta';
+    if (modelId == AppConstants.transcriptionModelDeepgram) return 'deepgram';
     for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels]) {
       if (m.id == modelId) return m.provider;
     }

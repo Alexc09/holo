@@ -1,5 +1,5 @@
-// Live end-to-end checks of the real API clients against Meta, OpenAI,
-// AWS Bedrock (Claude Haiku 5.5) and Anthropic direct (Claude Haiku 5.5),
+// Live end-to-end checks of the real API clients against Meta, Deepgram,
+// OpenAI, AWS Bedrock (Claude Haiku 5.5) and Anthropic direct (Claude Haiku 5.5),
 // with the keys in the project's .env (gitignored). Opt-in, like `screens`:
 //   flutter test --no-pub --tags live --dart-define=HOLO_LIVE=1 test/live
 // Without HOLO_LIVE, or without .env / a key, every test skips.
@@ -8,6 +8,7 @@
 // and as the WAV that MetaClient.prepareUpload produces (prepareUpload itself
 // runs FFmpegKit, a device plugin, so the same ffmpeg command is run on a
 // computer instead). Override the path with --dart-define=HOLO_LIVE_WAV=/path.wav.
+// Deepgram gets the m4a next to the WAV (meeting.m4a), as the app uploads it.
 @Tags(['live'])
 library;
 
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/anthropic_client.dart';
 import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/deepgram_client.dart';
 import 'package:holo/core/api/meta_client.dart';
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
@@ -71,6 +73,8 @@ Map<String, String> _readEnv() {
 
 final _env = _readEnv();
 final _metaKey = _env['META_API_KEY'] ?? '';
+// Sent only to api.deepgram.com, by DeepgramClient / KeyVerifier.
+final _deepgramKey = _env['DEEPGRAM_API_KEY'] ?? '';
 final _openaiKey = _env['OPENAI_API_KEY'] ?? '';
 final _bedrockKey = _env['AWS_BEDROCK_API_KEY'] ?? '';
 // Sent only to api.anthropic.com, by AnthropicClient / KeyVerifier.
@@ -79,12 +83,13 @@ final _anthropicKey = _env['CLAUDE_API_KEY'] ?? '';
 /// Strips anything key-shaped before text reaches the test output.
 String _redact(Object? o) {
   var s = '$o';
-  for (final k in [_metaKey, _openaiKey, _bedrockKey, _anthropicKey]) {
+  for (final k in [_metaKey, _deepgramKey, _openaiKey, _bedrockKey, _anthropicKey]) {
     if (k.length >= 8) s = s.replaceAll(k, '<redacted>');
   }
   return s
       .replaceAll(RegExp(r'sk-[A-Za-z0-9_\-]{6,}'), 'sk-<redacted>')
       .replaceAll(RegExp(r'Bearer\s+\S+'), 'Bearer <redacted>')
+      .replaceAll(RegExp(r'Token\s+\S+'), 'Token <redacted>')
       .replaceAll(RegExp(r'[A-Za-z0-9_\-]{40,}'), '<redacted>');
 }
 
@@ -121,10 +126,12 @@ Future<T> _api<T>(String what, Future<T> Function() body) async {
 /// Exact dollars, plus what the app's UI shows for that amount.
 String _usd(double c) => '\$${c.toStringAsFixed(6)} (app shows ${ApiPricing.formatCost(c)})';
 
-String? _skipFor({bool meta = false, bool openai = false, bool bedrock = false, bool anthropic = false}) {
+String? _skipFor(
+    {bool meta = false, bool deepgram = false, bool openai = false, bool bedrock = false, bool anthropic = false}) {
   if (!_enabled) return 'live API tests are opt-in: --dart-define=HOLO_LIVE=1';
   if (_env.isEmpty) return 'no .env in the project root';
   if (meta && _metaKey.isEmpty) return 'META_API_KEY missing from .env';
+  if (deepgram && _deepgramKey.isEmpty) return 'DEEPGRAM_API_KEY missing from .env';
   if (openai && _openaiKey.isEmpty) return 'OPENAI_API_KEY missing from .env';
   if (bedrock && _bedrockKey.isEmpty) return 'AWS_BEDROCK_API_KEY missing from .env';
   if (anthropic && _anthropicKey.isEmpty) return 'CLAUDE_API_KEY missing from .env';
@@ -223,6 +230,41 @@ void main() {
     _log('expected words found: $hits');
     expect(hits.length, greaterThanOrEqualTo(4), reason: 'found only $hits in: ${result.fullText}');
   }, skip: _skipFor(meta: true), timeout: timeout);
+
+  test('(a2) Deepgram Nova-3 transcribes the meeting clip with speakers', () async {
+    final m4a = File('${File(wavPath).parent.path}/meeting.m4a');
+    final clip = m4a.existsSync() ? m4a : File(wavPath);
+    if (!clip.existsSync()) {
+      markTestSkipped('clip not found: ${clip.path}');
+      return;
+    }
+    const model = AppConstants.transcriptionModelDeepgram;
+    expect(ApiPricing.getProvider(model), 'deepgram');
+    final client = DeepgramClient(apiKey: _deepgramKey);
+    final prepared = await client.prepareUpload(clip.path);
+    final sw = Stopwatch()..start();
+    final result = await _api('Deepgram transcribe', () => client.transcribe(prepared.path));
+    sw.stop();
+
+    final text = result.fullText.toLowerCase();
+    final speakers = result.segments.map((s) => s.speaker).toSet();
+    final seconds = result.segments.isEmpty ? 0 : result.segments.last.end.ceil();
+    final cost = ApiPricing.calculateTranscriptionCost(seconds, model: model);
+    totalCost += cost;
+
+    _say('(a2) ${clip.path.split('/').last}: ${sw.elapsedMilliseconds} ms, ${result.fullText.length} chars, '
+        '${result.segments.length} turns, speakers $speakers');
+    for (final s in result.segments) {
+      _say('    [${s.speaker} ${s.start.toStringAsFixed(1)}-${s.end.toStringAsFixed(1)}s] ${s.text}');
+    }
+    _say('(a2) cost: ~${seconds}s x \$${ApiPricing.transcriptionPricing[model]}/min = ${_usd(cost)}');
+
+    expect(result.segments, isNotEmpty);
+    expect(speakers.length, greaterThanOrEqualTo(2), reason: 'expected two voices, got $speakers');
+    const expected = ['launch', 'pricing', 'seattle', 'supplier', 'friday', 'march'];
+    final hits = expected.where(text.contains).toList();
+    expect(hits.length, greaterThanOrEqualTo(4), reason: 'found only $hits in: ${result.fullText}');
+  }, skip: _skipFor(deepgram: true), timeout: timeout);
 
   test('(b) gpt-6-luna summary parses into a StructuredSummary', () async {
     final t = transcriptOrScript();
@@ -348,6 +390,19 @@ void main() {
   }, skip: _skipFor(openai: true), timeout: timeout);
 
   group('(e) KeyVerifier', () {
+    test('accepts the Deepgram key', () async {
+      final r = await KeyVerifier().verify(ApiProvider.deepgram, _deepgramKey);
+      _say('(e) Deepgram: ${r.status.name} HTTP ${r.statusCode} "${r.message}"'
+          '${r.serverMessage == null ? '' : ' server: ${r.serverMessage}'}');
+      expect(r.status, KeyCheckStatus.ok);
+    }, skip: _skipFor(deepgram: true), timeout: timeout);
+
+    test('rejects a made-up Deepgram key', () async {
+      final r = await KeyVerifier().verify(ApiProvider.deepgram, 'holo-live-not-a-real-deepgram-key-0000');
+      _say('(e) Deepgram bad key: ${r.status.name} HTTP ${r.statusCode}');
+      expect(r.status, KeyCheckStatus.invalid);
+    }, skip: _skipFor(deepgram: true), timeout: timeout);
+
     test('accepts the Meta key', () async {
       final r = await KeyVerifier().verify(ApiProvider.meta, _metaKey);
       _say('(e) Meta: ${r.status.name} HTTP ${r.statusCode} "${r.message}"'

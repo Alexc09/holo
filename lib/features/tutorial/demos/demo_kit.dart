@@ -18,10 +18,12 @@ import 'package:flutter/rendering.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/full_screen_overlay.dart' show HoloRoundButton;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_screen_background.dart';
-import '../../../core/widgets/toast_host.dart' show ToastFace;
+import '../../../core/widgets/morphing_tray.dart' show MorphingTray, MorphingTrayHeader, MorphingTrayPanel;
+import '../../../core/widgets/toast_host.dart' show ToastFace, ToastMotion, ToastOriginClipper;
 
 // ---------------------------------------------------------------------------
 // Clock
@@ -613,17 +615,28 @@ class DemoFingerLayer extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Shared stand-ins
 
-/// The app's toast at rest ([ToastFace]: the host's capsule and body), with
-/// the host's plain entrance: [t] 0 → 1 fades it in and lifts it 16 dp. The
-/// host's queue, timer and swipe are not here. [kind] defaults to what the
-/// app infers from the message ([inferToastKind]); [undo] adds the Undo pill
-/// whose ring drains with [ring]; [action] adds an action pill ("Open").
+/// The app's toast ([ToastFace]: the host's capsule and body), coming in at
+/// [inAt] and leaving from [outAt] (ms on [clock]: its time ran out, or Undo
+/// or its action was tapped), moving as the host moves it ([ToastMotion]):
+/// - with an [origin] (Home's Record pill, which every toast on Home grows
+///   out of): a sliver at the pill's top edge grows into the capsule on the
+///   originIn spring while its content fades in and un-blurs (340 ms, from
+///   18 %); it leaves back into the pill (originOut, the content first, the
+///   capsule fading over the last 40 % of 240 ms).
+/// - without (any other page): it fades in (160 ms) and rises 16 dp from
+///   .96 on the toastIn spring while its content un-blurs (280 ms); it leaves
+///   with a 180 ms fade, dropping 8 dp.
+/// The host's queue, timer and swipe are not here. [kind] defaults to what
+/// the app infers from the message ([inferToastKind]); [undo] adds the Undo
+/// pill whose ring drains with [ring]; [action] adds an action pill ("Open").
 class DemoToast extends StatelessWidget {
   const DemoToast({
     super.key,
     required this.message,
-    required this.t,
-    @Deprecated('The icon follows kind, as in the app') this.icon,
+    required this.clock,
+    required this.inAt,
+    this.outAt = double.infinity,
+    this.origin,
     this.undo = false,
     this.sub,
     this.kind,
@@ -633,41 +646,252 @@ class DemoToast extends StatelessWidget {
 
   final String message;
   final String? sub;
-  final HoloIcons? icon;
   final bool undo;
   final ToastKind? kind;
   final String? action;
   final double ring;
-  final double t;
+  final DemoClock clock;
+  final double inAt;
+  final double outAt;
+  final GlobalKey? origin;
+
+  /// [spring]'s progress (0 → 1) [elapsed] ms after it started.
+  static double _spring(HoloSpring spring, double elapsed) {
+    final d = SpringCurve.recommendedDuration(spring);
+    return SpringCurve(spring, d).transform((elapsed / d.inMilliseconds).clamp(0.0, 1.0));
+  }
+
+  static double _ms(Duration d) => d.inMilliseconds.toDouble();
 
   @override
   Widget build(BuildContext context) {
-    if (t <= 0) return const SizedBox.shrink();
+    final ms = clock.ms;
+    if (ms < inAt) return const SizedBox.shrink();
+    final out = ms - outAt; // ≥ 0 once it is leaving
+    Widget face(double content, {required bool fromOrigin}) {
+      final c = ToastMotion.content(content, origin: fromOrigin);
+      return ToastFace(
+        ring: ring,
+        contentBlur: ToastMotion.maxBlur * (1 - c),
+        contentOpacity: fromOrigin ? c : 1,
+        toast: HoloToast(
+          id: 0,
+          contentId: 0,
+          message: message,
+          sub: sub,
+          kind: kind ?? inferToastKind(message),
+          duration: Duration.zero,
+          undo: undo ? () {} : null,
+          action: action == null ? null : ToastAction(action!, () {}),
+        ),
+      );
+    }
+
+    final pill = origin;
+    if (pill != null) {
+      final double o, content, fade;
+      if (out < 0) {
+        o = _spring(ToastMotion.originIn, ms - inAt);
+        content = ((ms - inAt) / _ms(ToastMotion.originContent)).clamp(0.0, 1.0);
+        fade = 1;
+      } else {
+        final back = _ms(SpringCurve.recommendedDuration(ToastMotion.originOut));
+        if (out >= math.max(back, _ms(ToastMotion.originFadeOut))) return const SizedBox.shrink();
+        o = 1 - _spring(ToastMotion.originOut, out);
+        content = 1 - HoloMotion.out.transform((out / _ms(ToastMotion.originContentOut)).clamp(0.0, 1.0));
+        fade = 1 - ToastMotion.originFadeOutCurve.transform((out / _ms(ToastMotion.originFadeOut)).clamp(0.0, 1.0));
+      }
+      return _DemoToastGrow(
+        origin: pill,
+        o: o,
+        opacity: (fade * ToastMotion.seedFade(o)).clamp(0.0, 1.0),
+        child: face(content, fromOrigin: true),
+      );
+    }
+
+    final double e, content, fade, drop;
+    if (out < 0) {
+      e = _spring(HoloMotion.toastIn, ms - inAt);
+      content = ((ms - inAt) / _ms(ToastMotion.plainContent)).clamp(0.0, 1.0);
+      fade = HoloMotion.out.transform(((ms - inAt) / _ms(HoloMotion.xs)).clamp(0.0, 1.0));
+      drop = 0;
+    } else {
+      if (out >= _ms(HoloMotion.toastExit)) return const SizedBox.shrink();
+      e = 1;
+      content = 1;
+      drop = HoloMotion.out.transform(out / _ms(HoloMotion.toastExit));
+      fade = 1 - drop;
+    }
+    if (fade <= 0) return const SizedBox.shrink();
     return Opacity(
-      opacity: t.clamp(0.0, 1.0),
+      opacity: fade.clamp(0.0, 1.0),
       child: Transform.translate(
-        offset: Offset(0, 16 * (1 - t)),
-        child: ToastFace(
-          ring: ring,
-          toast: HoloToast(
-            id: 0,
-            contentId: 0,
-            message: message,
-            sub: sub,
-            kind: kind ?? inferToastKind(message),
-            duration: Duration.zero,
-            undo: undo ? () {} : null,
-            action: action == null ? null : ToastAction(action!, () {}),
-          ),
+        offset: Offset(0, ToastMotion.rise * (1 - e) + ToastMotion.drop * drop),
+        child: Transform.scale(
+          scale: ToastMotion.plainScale + (1 - ToastMotion.plainScale) * e,
+          alignment: Alignment.bottomCenter,
+          child: face(content, fromOrigin: false),
         ),
       ),
     );
   }
 }
 
-/// Bottom-centred slot for a [DemoToast].
+/// Paints a toast growing out of [origin] as the host does: shifted from the
+/// sliver at the origin's edge toward its place, clipped from the sliver's
+/// size to the capsule ([ToastOriginClipper]), at [opacity]. The origin is
+/// measured at paint time in the toast's own coordinates, so the scaled
+/// phone doesn't skew it.
+class _DemoToastGrow extends SingleChildRenderObjectWidget {
+  const _DemoToastGrow({required this.origin, required this.o, required this.opacity, required super.child});
+  final GlobalKey origin;
+  final double o;
+  final double opacity;
+
+  @override
+  _RenderDemoToastGrow createRenderObject(BuildContext context) => _RenderDemoToastGrow(origin, o, opacity);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderDemoToastGrow r) => r
+    ..origin = origin
+    ..o = o
+    ..opacity = opacity;
+}
+
+class _RenderDemoToastGrow extends RenderProxyBox {
+  _RenderDemoToastGrow(this._origin, this._o, this._opacity);
+
+  GlobalKey _origin;
+  set origin(GlobalKey v) {
+    if (v == _origin) return;
+    _origin = v;
+    markNeedsPaint();
+  }
+
+  double _o;
+  set o(double v) {
+    if (v == _o) return;
+    _o = v;
+    markNeedsPaint();
+  }
+
+  double _opacity;
+  set opacity(double v) {
+    if (v == _opacity) return;
+    _opacity = v;
+    markNeedsPaint();
+  }
+
+  final _clip = LayerHandle<ClipPathLayer>();
+  final _fade = LayerHandle<OpacityLayer>();
+
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    final alpha = (_opacity * 255).round();
+    if (c == null || alpha <= 0) {
+      _clip.layer = null;
+      _fade.layer = null;
+      return;
+    }
+    final box = _origin.currentContext?.findRenderObject();
+    var shift = Offset.zero;
+    Path? path;
+    if (_o < 0.999 && box is RenderBox && box.attached && box.hasSize) {
+      final rect = MatrixUtils.transformRect(box.getTransformTo(this), Offset.zero & box.size);
+      final (delta, seed) = ToastMotion.seed(rect, Offset.zero & size);
+      shift = delta * (1 - _o);
+      path = ToastOriginClipper(seed, _o).getClip(size);
+    }
+    _fade.layer = context.pushOpacity(offset + shift, alpha, (context, offset) {
+      if (path == null) {
+        _clip.layer = null;
+        context.paintChild(c, offset);
+        return;
+      }
+      _clip.layer = context.pushClipPath(
+        needsCompositing,
+        offset,
+        Offset.zero & size,
+        path,
+        (context, offset) => context.paintChild(c, offset),
+        oldLayer: _clip.layer,
+      );
+    }, oldLayer: _fade.layer);
+  }
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    _fade.layer = null;
+    super.dispose();
+  }
+}
+
+/// MorphingTray's first step, from the tray's own pieces: the glass panel
+/// ([MorphingTrayPanel]), the header ([MorphingTrayHeader]: the grab handle,
+/// the hidden back button, the centred [title], ✕) and the body padding
+/// ([MorphingTray.bodyPadding]). The tray itself is a route, so the demos
+/// can't show it; this is what it paints. [content] fades the content in as
+/// GrowFrom does while the tray grows out of a control. [scrolls]: the body
+/// sits in the tray's scroll view and takes what room is left (the slot must
+/// bound the height).
+class DemoTray extends StatelessWidget {
+  const DemoTray({super.key, required this.title, required this.body, this.content = 1, this.scrolls = false});
+  final String title;
+  final Widget body;
+  final double content;
+  final bool scrolls;
+
+  /// Finds the tray's ✕ for [DemoFind].
+  static bool isClose(Widget w) => w is HoloRoundButton && w.icon == HoloIcons.close;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    Widget padded = Padding(padding: MorphingTray.bodyPadding(), child: body);
+    if (scrolls) {
+      padded = Flexible(child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: padded));
+    }
+    return MorphingTrayPanel(
+      child: Opacity(
+        opacity: content.clamp(0.0, 1.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MorphingTrayHeader(
+              // The first step: back is there but hidden.
+              back: ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0,
+                  child: HoloRoundButton(icon: HoloIcons.back, semanticLabel: 'Back', iconColor: h.text, onTap: null),
+                ),
+              ),
+              title: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: h.textStyles.barTitle.copyWith(height: 1.3),
+              ),
+              onClose: () {},
+            ),
+            padded,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom-centred slot for a [DemoToast]: by default where the host rests a
+/// toast with nothing to sit above (24 dp up).
 class DemoToastSlot extends StatelessWidget {
-  const DemoToastSlot({super.key, required this.child, this.bottom = 16});
+  const DemoToastSlot({super.key, required this.child, this.bottom = HoloSpace.s6});
   final Widget child;
   final double bottom;
 

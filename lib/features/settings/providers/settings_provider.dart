@@ -17,6 +17,7 @@ class SettingsState {
   final String openaiApiKey;
   final String bedrockApiKey;
   final String metaApiKey;
+  final String deepgramApiKey;
   final String geminiApiKey;
   final String openrouterApiKey;
   final String anthropicApiKey;
@@ -108,6 +109,7 @@ class SettingsState {
     this.openaiApiKey = '',
     this.bedrockApiKey = '',
     this.metaApiKey = '',
+    this.deepgramApiKey = '',
     this.geminiApiKey = '',
     this.openrouterApiKey = '',
     this.anthropicApiKey = '',
@@ -138,6 +140,7 @@ class SettingsState {
         ApiProvider.openrouter => openrouterApiKey,
         ApiProvider.bedrock => bedrockApiKey,
         ApiProvider.meta => metaApiKey,
+        ApiProvider.deepgram => deepgramApiKey,
         // Per base URL: [apiKeyForModel].
         ApiProvider.openaiCompatible => '',
       };
@@ -155,6 +158,7 @@ class SettingsState {
         openrouter: openrouterApiKey,
         bedrock: bedrockApiKey,
         meta: metaApiKey,
+        deepgram: deepgramApiKey,
         bedrockRegion: bedrockRegion,
       );
 
@@ -162,6 +166,7 @@ class SettingsState {
     String? openaiApiKey,
     String? bedrockApiKey,
     String? metaApiKey,
+    String? deepgramApiKey,
     String? geminiApiKey,
     String? openrouterApiKey,
     String? anthropicApiKey,
@@ -187,6 +192,7 @@ class SettingsState {
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
       bedrockApiKey: bedrockApiKey ?? this.bedrockApiKey,
       metaApiKey: metaApiKey ?? this.metaApiKey,
+      deepgramApiKey: deepgramApiKey ?? this.deepgramApiKey,
       geminiApiKey: geminiApiKey ?? this.geminiApiKey,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       anthropicApiKey: anthropicApiKey ?? this.anthropicApiKey,
@@ -224,6 +230,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
   static const _keyOpenaiApiKey = 'openai_api_key';
   static const _keyBedrockApiKey = 'bedrock_api_key';
   static const _keyMetaApiKey = 'meta_api_key';
+  static const _keyDeepgramApiKey = 'deepgram_api_key';
   static const _keyGeminiApiKey = 'gemini_api_key';
   static const _keyOpenrouterApiKey = 'openrouter_api_key';
   static const _keyAnthropicApiKey = 'anthropic_api_key';
@@ -260,6 +267,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     String bedrockKey = await secureStorage.read(key: _keyBedrockApiKey) ?? '';
     // No SharedPreferences migration for Meta: the key never lived there.
     final metaKey = await secureStorage.read(key: _keyMetaApiKey) ?? '';
+    final deepgramKey = await secureStorage.read(key: _keyDeepgramApiKey) ?? '';
     final geminiKey = await secureStorage.read(key: _keyGeminiApiKey) ?? '';
     final openrouterKey = await secureStorage.read(key: _keyOpenrouterApiKey) ?? '';
     final anthropicKey = await secureStorage.read(key: _keyAnthropicApiKey) ?? '';
@@ -352,6 +360,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       openaiApiKey: openaiKey,
       bedrockApiKey: bedrockKey,
       metaApiKey: metaKey,
+      deepgramApiKey: deepgramKey,
       geminiApiKey: geminiKey,
       openrouterApiKey: openrouterKey,
       anthropicApiKey: anthropicKey,
@@ -386,6 +395,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     if (key == _keyOpenaiApiKey ||
         key == _keyBedrockApiKey ||
         key == _keyMetaApiKey ||
+        key == _keyDeepgramApiKey ||
         key == _keyGeminiApiKey ||
         key == _keyOpenrouterApiKey ||
         key == _keyAnthropicApiKey) {
@@ -399,6 +409,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       _keyOpenaiApiKey => current.copyWith(openaiApiKey: value),
       _keyBedrockApiKey => current.copyWith(bedrockApiKey: value),
       _keyMetaApiKey => current.copyWith(metaApiKey: value),
+      _keyDeepgramApiKey => current.copyWith(deepgramApiKey: value),
       _keyGeminiApiKey => current.copyWith(geminiApiKey: value),
       _keyOpenrouterApiKey => current.copyWith(openrouterApiKey: value),
       _keyAnthropicApiKey => current.copyWith(anthropicApiKey: value),
@@ -576,6 +587,7 @@ Future<Map<String, String?>> loadApiKeysSecure() async {
     'openai_api_key': await secureStorage.read(key: 'openai_api_key') ?? '',
     'bedrock_api_key': await secureStorage.read(key: 'bedrock_api_key') ?? '',
     'meta_api_key': await secureStorage.read(key: 'meta_api_key') ?? '',
+    'deepgram_api_key': await secureStorage.read(key: 'deepgram_api_key') ?? '',
     'gemini_api_key': await secureStorage.read(key: 'gemini_api_key') ?? '',
     'openrouter_api_key': await secureStorage.read(key: 'openrouter_api_key') ?? '',
     'anthropic_api_key': await secureStorage.read(key: 'anthropic_api_key') ?? '',
@@ -594,6 +606,7 @@ Future<ProviderKeys> loadProviderKeys() async {
     openrouter: keys['openrouter_api_key'],
     bedrock: keys['bedrock_api_key'],
     meta: keys['meta_api_key'],
+    deepgram: keys['deepgram_api_key'],
     bedrockRegion: keys[PrefKeys.bedrockRegion],
   );
 }

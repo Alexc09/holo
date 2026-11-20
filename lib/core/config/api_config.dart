@@ -24,6 +24,13 @@ class ApiConfig {
   // chunk takes long enough server-side that the generic limit is not enough.
   static const metaTranscribeReceiveTimeout = Duration(minutes: 20);
 
+  // Deepgram (pre-recorded /v1/listen, header `Authorization: Token <key>`).
+  static const deepgramBaseUrl = 'https://api.deepgram.com';
+  static const deepgramConnectTimeout = Duration(seconds: 30);
+  // Deepgram ends a request that takes over 10 minutes to process with a 504
+  // (docs: pre-recorded "Limits"), so waiting longer than that is pointless.
+  static const deepgramTranscribeReceiveTimeout = Duration(minutes: 12);
+
   // Google Gemini (REST, bring-your-own-key, header x-goog-api-key)
   static const geminiBaseUrl = 'https://generativelanguage.googleapis.com';
   static const geminiConnectTimeout = Duration(seconds: 30);

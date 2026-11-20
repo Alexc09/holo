@@ -75,6 +75,7 @@ HoloIcons _glyph(ApiProvider p) => switch (p) {
       ApiProvider.openrouter => HoloIcons.share,
       ApiProvider.bedrock => HoloIcons.cpu,
       ApiProvider.meta => HoloIcons.captions,
+      ApiProvider.deepgram => HoloIcons.waveform,
       ApiProvider.openaiCompatible => HoloIcons.sliders,
     };
 

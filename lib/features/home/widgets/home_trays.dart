@@ -205,11 +205,50 @@ class _MoveStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final h = context.holo;
-    final type = h.textStyles;
     final folders = ref.watch(folderProvider).folders;
-    final counts = ref.watch(visibleFolderCountsProvider);
     final tray = MorphingTray.of(context);
+    return MoveFolderList(
+      folders: folders,
+      counts: ref.watch(visibleFolderCountsProvider),
+      here: {for (final f in folders) if (recordings.every((r) => r.folder == f)) f},
+      onPick: tray.close,
+      onNewFolder: () => tray.go(TrayStep(
+        id: 'newFolder',
+        title: 'New folder',
+        builder: (ctx) => _NewFolderStep(
+          primaryLabel: 'Create and move',
+          onCreated: (name) => MorphingTray.of(ctx).close(name),
+        ),
+      )),
+    );
+  }
+}
+
+/// The Move tray's body: a row per folder (its count; "Already here" on the
+/// one every recording is in), "New folder…", and the drag hint. The tray
+/// shows it, and so does the Help demo, so both look the same. [rowKeys] key
+/// the folder rows (the demo's finger).
+class MoveFolderList extends StatelessWidget {
+  const MoveFolderList({
+    super.key,
+    required this.folders,
+    required this.counts,
+    required this.here,
+    required this.onPick,
+    required this.onNewFolder,
+    this.rowKeys = const {},
+  });
+
+  final List<String> folders;
+  final Map<String, int> counts;
+  final Set<String> here;
+  final ValueChanged<String> onPick;
+  final VoidCallback onNewFolder;
+  final Map<String, Key> rowKeys;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.holo.textStyles;
     return Padding(
       padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s1, HoloSpace.s3, HoloSpace.s3),
       child: Column(
@@ -217,26 +256,20 @@ class _MoveStep extends ConsumerWidget {
         children: [
           for (var i = 0; i < folders.length; i++)
             _OptRow(
+              key: rowKeys[folders[i]],
               icon: HoloIcons.folder,
               label: folders[i],
-              help: recordings.every((r) => r.folder == folders[i]) ? 'Already here' : null,
+              help: here.contains(folders[i]) ? 'Already here' : null,
               trailing: '${counts[folders[i]] ?? 0}',
               semanticValue: '${i + 1} of ${folders.length + 1}',
-              onTap: () => tray.close(folders[i]),
+              onTap: () => onPick(folders[i]),
             ),
           _OptRow(
             icon: HoloIcons.folderPlus,
             label: 'New folder…',
             chevron: true,
             semanticValue: '${folders.length + 1} of ${folders.length + 1}',
-            onTap: () => tray.go(TrayStep(
-              id: 'newFolder',
-              title: 'New folder',
-              builder: (ctx) => _NewFolderStep(
-                primaryLabel: 'Create and move',
-                onCreated: (name) => MorphingTray.of(ctx).close(name),
-              ),
-            )),
+            onTap: onNewFolder,
           ),
           const SizedBox(height: HoloSpace.s1),
           Text(
@@ -253,6 +286,7 @@ class _MoveStep extends ConsumerWidget {
 
 class _OptRow extends StatelessWidget {
   const _OptRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,

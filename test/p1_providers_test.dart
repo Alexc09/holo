@@ -1064,15 +1064,15 @@ void main() {
 
     test('enum: ids, labels, storage keys, jobs', () {
       expect(ApiProvider.values.map((p) => p.id),
-          ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'openai_compatible']);
+          ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'deepgram', 'openai_compatible']);
       // OpenAI-compatible keys live with each custom model, not in API keys.
-      expect(ApiProvider.keyed.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta']);
+      expect(ApiProvider.keyed.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'deepgram']);
       expect(ApiProvider.gemini.secureStorageKey, 'gemini_api_key');
       expect(ApiProvider.openrouter.secureStorageKey, 'openrouter_api_key');
       expect(ApiProvider.openai.secureStorageKey, 'openai_api_key');
       expect(ApiProvider.gemini.label, 'Gemini');
       expect(ApiProvider.gemini.longLabel, 'Google Gemini');
-      expect(ApiProvider.speechProviders, [ApiProvider.openai, ApiProvider.gemini, ApiProvider.meta]);
+      expect(ApiProvider.speechProviders, [ApiProvider.openai, ApiProvider.gemini, ApiProvider.meta, ApiProvider.deepgram]);
       expect(ApiProvider.textProviders,
           [ApiProvider.openai, ApiProvider.anthropic, ApiProvider.gemini, ApiProvider.openrouter, ApiProvider.bedrock]);
       expect(ApiProvider.fromId('openrouter'), ApiProvider.openrouter);
@@ -1300,7 +1300,7 @@ void main() {
       expect(richSelectPriceLines(bedrock.displayName, modelPrice(bedrock))!.head, endsWith(' · Bedrock'));
       final stt = AppConstants.transcriptionModels.firstWhere((m) => m.provider == 'gemini');
       expect(richSelectPriceLines(stt.displayName, modelPrice(stt))!.rate.first, contains('per minute of audio'));
-      expect(kModelGroups, ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Custom models']);
+      expect(kModelGroups, ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Deepgram', 'Custom models']);
     });
   });
 

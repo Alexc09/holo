@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 15 November 2026_
+_Last updated: 20 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -39,13 +39,13 @@ holo sends something only when you use a feature, and only to providers you’ve
 
 Everything holo sends travels over encrypted HTTPS connections.
 
-- **Audio, for transcripts**: goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
+- **Audio, for transcripts**: goes to OpenAI, Google Gemini, Meta or Deepgram, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
 - **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS Bedrock. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. Your question, your prompt and your list of allowed tags go with it.
 - **OpenAI-compatible custom models**: if you add one in Settings › Custom models, the transcript text, questions and prompts of the summaries, chats and tags that use it go to the https:// address you entered. That can be any service (Groq, Together, Fireworks, Mistral, DeepSeek and others) or your own server. holo doesn’t know who runs it: what you send is handled under that provider’s own terms and privacy policy.
 - **Asking across recordings**: the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks (up to 5; all of them when the scope is small). The one-line gists are written during the tagging or summarizing requests that already read each transcript, so nothing extra is sent for them; only if you tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.
 - **Sent on its own after a transcript**: auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the parts of a long recording.
 
-Meta only ever gets audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only ever get text. OpenRouter passes your request on to the company that runs the model you picked.
+Meta and Deepgram only ever get audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only ever get text. OpenRouter passes your request on to the company that runs the model you picked.
 
 Each provider handles what you send under its own privacy policy and the terms of your account with it.
 
@@ -54,6 +54,7 @@ Each provider handles what you send under its own privacy policy and the terms o
 - **OpenAI** (audio and text, api.openai.com): https://openai.com/policies/privacy-policy
 - **Google Gemini** (audio and text, generativelanguage.googleapis.com): https://policies.google.com/privacy
 - **Meta** (audio, api.meta.ai): https://www.facebook.com/privacy/policy/
+- **Deepgram** (audio, api.deepgram.com): https://deepgram.com/privacy
 - **Anthropic** (text, api.anthropic.com): https://www.anthropic.com/legal/privacy
 - **OpenRouter** (text, openrouter.ai): https://openrouter.ai/privacy
 - **AWS Bedrock** (text, in the AWS region you choose): https://aws.amazon.com/privacy/
@@ -63,7 +64,7 @@ Each provider handles what you send under its own privacy policy and the terms o
 
 holo can’t decide what a provider keeps. That’s set by the provider’s policy and your account settings with it.
 
-Where holo can limit it, it does. For Gemini transcripts, holo asks Google not to store the request, and deletes the uploaded audio right after the transcript comes back. Google would otherwise keep uploads for 48 hours.
+Where holo can limit it, it does. For Gemini transcripts, holo asks Google not to store the request, and deletes the uploaded audio right after the transcript comes back. Google would otherwise keep uploads for 48 hours. For Deepgram transcripts, holo asks Deepgram not to keep the audio for training its models.
 
 ## Backups and exports
 

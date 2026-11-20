@@ -25,12 +25,12 @@
 // (with its ChatModelChip), the menu's rows (RichMenuRow, built from
 // modelSelectItems with the chip's own per-question estimate),
 // RichPriceBubble with richSelectPriceLines, OutsetShadow, PlayerCardView
-// with CostLink, TagChips, SummaryTab, CostBreakdown, HoloPanelSurface,
-// HoloGrabHandle, HoloRoundButton. Stand-ins: the menu card around the rows
+// with CostLink, TagChips, SummaryTab, CostBreakdown in the tray's own chrome
+// (DemoTray: MorphingTrayPanel, MorphingTrayHeader, its body padding).
+// Stand-ins: the menu card around the rows
 // (rich_select's private `_RichMenu`, which only lives inside its popup
 // route: same card, title, group labels, list padding, centring and snap),
-// the tray chrome around CostBreakdown (MorphingTray is a route; same panel,
-// header and body padding), the grow-from-origin paint (DemoGrow: GrowFrom measures
+// the grow-from-origin paint (DemoGrow: GrowFrom measures
 // in global coordinates, which the scaled phone would skew), and the cut from scene 1 to scene 2 (a cross-fade: in the
 // app you'd scroll back up to the player).
 
@@ -45,9 +45,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
-import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle, HoloPanelSurface, HoloRoundButton;
 import '../../../core/widgets/grow_from.dart';
-import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../chat/screens/chat_screen.dart' show ChatBar;
 import '../../chat/widgets/chat_composer.dart' show ChatModelChip;
@@ -180,7 +178,7 @@ class _StageState extends State<_Stage> with TickerProviderStateMixin {
     } else {
       grow = 1 - t.span(_T.xClose, _T.xClose + 240, HoloMotion.out);
     }
-    final trayScrim = trayOpen ? t.span(_T.costOpen, _T.costOpen + 220) : 1 - t.span(_T.xClose, _T.xClose + 160, const FlippedCurve(HoloMotion.out));
+    final trayScrim = trayOpen ? t.span(_T.costOpen, _T.costOpen + 220) : 1 - t.span(_T.xClose, _T.xClose + 160);
     final trayShown = t.within(_T.costOpen, _T.xClose + 240);
 
     final composerTop = screen.height - HoloSpace.s3 - _composerH;
@@ -287,7 +285,13 @@ class _StageState extends State<_Stage> with TickerProviderStateMixin {
                   t: grow,
                   radius: HoloRadius.tray,
                   originRadiusMax: 20,
-                  child: _CostTray(key: _trayKey, content: GrowFrom.contentOpacity(grow)),
+                  child: DemoTray(
+                    key: _trayKey,
+                    title: 'Cost for this recording',
+                    content: GrowFrom.contentOpacity(grow),
+                    scrolls: true,
+                    body: CostBreakdown(byOperation: _byOperation, onSeeAll: () {}),
+                  ),
                 ),
               ),
             ),
@@ -363,8 +367,8 @@ class _StageState extends State<_Stage> with TickerProviderStateMixin {
                 ),
                 // The tray's ✕.
                 FingerMove(
-                  from: DemoFind(_trayKey, (w) => w is HoloRoundButton, nudge: const Offset(-30, 90)),
-                  to: DemoFind(_trayKey, (w) => w is HoloRoundButton),
+                  from: DemoFind(_trayKey, DemoTray.isClose, nudge: const Offset(-30, 90)),
+                  to: DemoFind(_trayKey, DemoTray.isClose),
                   inA: 8000,
                   moveA: 8100,
                   moveB: 8500,
@@ -520,68 +524,3 @@ class _ChatModelMenuState extends State<_ChatModelMenu> {
   }
 }
 
-/// MorphingTray's chrome for one step: the glass panel (r32, its shadow), the
-/// grab handle, the header row (hidden back, centred title, ✕) and the
-/// scrolling body (20 / 4 / 20 / 20), around the real [CostBreakdown].
-class _CostTray extends StatelessWidget {
-  const _CostTray({super.key, required this.content});
-
-  /// GrowFrom.contentOpacity of the grow.
-  final double content;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    return HoloPanelSurface(
-      borderRadius: BorderRadius.circular(HoloRadius.tray),
-      fill: h.solidGlass ? h.background : h.glass.fillStrong,
-      blurSigma: h.solidGlass ? 0 : h.glass.blurStrong,
-      shadow: [
-        if (h.isDark)
-          HoloTheme.cssShadow(0, 28, 56, -16, h.palette.shadowInk.withValues(alpha: .7))
-        else
-          HoloTheme.cssShadow(0, 24, 48, -16, h.text.withValues(alpha: .3)),
-        ...h.glass.shadow,
-      ],
-      child: Opacity(
-        opacity: content,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const HoloGrabHandle(top: 10),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HoloSpace.s2, HoloSpace.s1, HoloSpace.s2, HoloSpace.s1),
-              child: Row(
-                children: [
-                  const SizedBox(width: HoloSpace.touchTarget),
-                  const SizedBox(width: HoloSpace.s1),
-                  Expanded(
-                    child: Text(
-                      'Cost for this recording',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: h.textStyles.barTitle.copyWith(height: 1.3),
-                    ),
-                  ),
-                  const SizedBox(width: HoloSpace.s1),
-                  HoloRoundButton(icon: HoloIcons.close, semanticLabel: 'Close', iconColor: h.textMuted, onTap: () {}),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s1, HoloSpace.s5, HoloSpace.s5),
-                  child: CostBreakdown(byOperation: _byOperation, onSeeAll: () {}),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

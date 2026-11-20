@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kDebugMode;
 
@@ -11,6 +12,7 @@ import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import 'recording_player.dart';
+import 'speed_slider.dart';
 import 'waveform_scrubber.dart';
 
 /// The toast when Play can't open the audio (a missing or unreadable file:
@@ -61,6 +63,7 @@ class PlayerCard extends StatelessWidget {
           onSeek: (d) => player.seekTo(d),
           onSkip: player.skip,
           onSpeed: player.cycleSpeed,
+          onSpeedSet: player.setSpeed,
           cost: cost,
           costUnknown: costUnknown,
           onCost: onCost,
@@ -82,6 +85,7 @@ class PlayerCardView extends StatelessWidget {
     required this.onSeek,
     required this.onSkip,
     required this.onSpeed,
+    this.onSpeedSet,
     this.cost,
     this.costUnknown = false,
     this.onCost,
@@ -98,6 +102,9 @@ class PlayerCardView extends StatelessWidget {
   /// Seconds to move by (−10 / +10).
   final ValueChanged<int> onSkip;
   final VoidCallback onSpeed;
+
+  /// The speed slider's pick (hold the speed chip); null: no slider.
+  final ValueChanged<double>? onSpeedSet;
   final double? cost;
   final bool costUnknown;
   final void Function(BuildContext origin)? onCost;
@@ -165,7 +172,7 @@ class PlayerCardView extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: _SpeedChip(speed: speed, onTap: onSpeed),
+                        child: _SpeedChip(speed: speed, onTap: onSpeed, onSet: onSpeedSet),
                       ),
                     ),
                   ),
@@ -327,21 +334,49 @@ class CostLink extends StatelessWidget {
   }
 }
 
-class _SpeedChip extends StatelessWidget {
-  const _SpeedChip({required this.speed, required this.onTap});
+/// Tap: the next speed of the cycle. Hold: the speed slider ([SpeedSlider]);
+/// still holding, slide up or down to set it.
+class _SpeedChip extends StatefulWidget {
+  const _SpeedChip({required this.speed, required this.onTap, this.onSet});
   final double speed;
   final VoidCallback onTap;
+  final ValueChanged<double>? onSet;
 
-  String get _label {
-    final s = speed == speed.roundToDouble() ? speed.toInt().toString() : speed.toString();
-    return '$s×';
+  @override
+  State<_SpeedChip> createState() => _SpeedChipState();
+}
+
+class _SpeedChipState extends State<_SpeedChip> {
+  SpeedSlider? _slider;
+
+  String get _label => SpeedScale.label(widget.speed);
+
+  void _open([Offset? finger]) {
+    final set = widget.onSet;
+    final box = context.findRenderObject() as RenderBox?;
+    if (set == null || box == null || !box.hasSize) return;
+    _slider = SpeedSlider.show(
+      context,
+      anchor: MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size),
+      speed: widget.speed,
+      onChanged: set,
+      finger: finger,
+    );
+  }
+
+  @override
+  void dispose() {
+    // The page went (Back): the slider goes with it.
+    if (_slider?.isOpen ?? false) _slider!.dismiss();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
-    return HoloPressable(
-      onTap: onTap,
+    final slider = widget.onSet != null;
+    Widget chip = HoloPressable(
+      onTap: widget.onTap,
       semanticLabel: 'Playback speed $_label. Tap to change',
       focusRadius: HoloRadius.pill,
       child: Container(
@@ -354,6 +389,32 @@ class _SpeedChip extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(_label, style: HoloType.tabular(holo.textStyles.chip.copyWith(fontWeight: FontWeight.w600))),
       ),
+    );
+    if (!slider) return chip;
+    chip = RawGestureDetector(
+      gestures: <Type, GestureRecognizerFactory>{
+        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(duration: SpeedSliderSpec.holdDelay, debugOwner: this),
+          (r) {
+            r.onLongPressStart = (d) => _open(d.globalPosition);
+            r.onLongPressMoveUpdate = (d) => _slider?.slideBy(d.offsetFromOrigin.dy);
+            r.onLongPressEnd = (_) => _slider?.release();
+          },
+        ),
+      },
+      child: chip,
+    );
+    // A screen reader's long press opens it to stay (no idle close): the
+    // slider inside steps to the next speed.
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Playback speed $_label',
+      hint: 'Tap to change. Press and hold for a speed slider',
+      onTap: widget.onTap,
+      onLongPress: _open,
+      excludeSemantics: true,
+      child: chip,
     );
   }
 }

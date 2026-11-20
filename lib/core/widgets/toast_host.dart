@@ -64,6 +64,10 @@ class ToastAnchor extends StatefulWidget {
 
   final Widget child;
 
+  /// Gap above the default origin (Home's Record pill): the toast
+  /// bottom (safe + 92) minus the pill's top (safe + 66).
+  static const double dockGap = 26;
+
   /// The default origin toasts grow out of (Home's Record pill).
   final bool origin;
 
@@ -154,9 +158,7 @@ class _ToastHostState extends ConsumerState<ToastHost> {
   bool _held = false;
   double _anchorLift = 0;
 
-  /// Gap above the default origin (Home's Record pill): the toast
-  /// bottom (safe + 92) minus the pill's top (safe + 66).
-  static const double _dockGap = 26;
+  static const double _dockGap = ToastAnchor.dockGap;
   bool _overSolid = false;
   bool _placementScheduled = false;
 
@@ -651,8 +653,8 @@ class _ToastCard extends StatefulWidget {
 
 class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
   static const _radius = BorderRadius.all(Radius.circular(22));
-  static const _originIn = HoloSpring(0.42, 0.12);
-  static const _originOut = HoloSpring(0.26);
+  static const _originIn = ToastMotion.originIn;
+  static const _originOut = ToastMotion.originOut;
   static const _fling = HoloSpring(0.3);
   static const _widthSpring = HoloSpring(0.38, 0.1);
 
@@ -770,7 +772,7 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
         ..set(0)
         ..to(1, spring: _originIn);
       _fade.value = 1;
-      _content.duration = const Duration(milliseconds: 340);
+      _content.duration = ToastMotion.originContent;
       _content.forward(from: 0);
     } else {
       _mode = _EnterMode.plain;
@@ -778,15 +780,12 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
         ..set(0)
         ..to(1, spring: HoloMotion.toastIn);
       _fade.animateTo(1, duration: HoloMotion.xs, curve: HoloMotion.out);
-      _content.duration = const Duration(milliseconds: 280);
+      _content.duration = ToastMotion.plainContent;
       _content.forward(from: 0);
     }
     setState(() {});
     _syncTimer();
   }
-
-  /// Height of the sliver the capsule grows from at its origin's edge.
-  static const double _seedHeight = 12;
 
   /// Measures the origin relative to this capsule's resting box.
   bool _measureOrigin() {
@@ -796,10 +795,9 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
     // Grow out of the origin's edge that faces the toast (the Record pill's
     // top), as a thin sliver just outside it, never on top of it: starting
     // over the pill hid its dot and label for ~80 ms (Q2 #14).
-    final below = origin.center.dy > me.center.dy;
-    final seed = Offset(origin.center.dx, below ? origin.top - _seedHeight / 2 : origin.bottom + _seedHeight / 2);
-    _originDelta = seed - me.center;
-    _originSize = Size(math.min(origin.width, me.width), _seedHeight);
+    final (delta, seedSize) = ToastMotion.seed(origin, me);
+    _originDelta = delta;
+    _originSize = seedSize;
     return true;
   }
 
@@ -845,9 +843,9 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
       // Back into the origin: clip + translate on a short spring, content first.
       _mode = _EnterMode.origin;
       _o.to(0, spring: _originOut);
-      _content.animateTo(0, duration: const Duration(milliseconds: 100), curve: HoloMotion.out);
+      _content.animateTo(0, duration: ToastMotion.originContentOut, curve: HoloMotion.out);
       _fade
-          .animateTo(0, duration: const Duration(milliseconds: 240), curve: const Interval(0.6, 1, curve: HoloMotion.out))
+          .animateTo(0, duration: ToastMotion.originFadeOut, curve: ToastMotion.originFadeOutCurve)
           .whenCompleteOrCancel(_finish);
       return;
     }
@@ -990,11 +988,9 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
               child: body,
               builder: (context, child) {
                 final raw = _content.value;
-                final c = _mode == _EnterMode.origin
-                    ? const Interval(0.18, 1, curve: HoloMotion.out).transform(raw)
-                    : HoloMotion.out.transform(raw);
+                final c = ToastMotion.content(raw, origin: _mode == _EnterMode.origin);
                 var w = child!;
-                final sigma = _reduce ? 0.0 : 6 * (1 - c);
+                final sigma = _reduce ? 0.0 : ToastMotion.maxBlur * (1 - c);
                 if (sigma > 0.05) w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: w);
                 if (_mode == _EnterMode.origin && c < 1) w = Opacity(opacity: c.clamp(0.0, 1.0), child: w);
                 return w;
@@ -1040,19 +1036,19 @@ class _ToastCardState extends State<_ToastCard> with TickerProviderStateMixin {
           final o = _mode == _EnterMode.origin ? _o.value : 1.0;
           // From its origin the sliver fades in over the first quarter, so it
           // never starts as a hard dark band.
-          final seedFade = _mode == _EnterMode.origin ? (o / 0.25).clamp(0.0, 1.0) : 1.0;
+          final seedFade = _mode == _EnterMode.origin ? ToastMotion.seedFade(o) : 1.0;
           final opacity =
               (_mode == _EnterMode.pending ? 0.0 : _fade.value * _dragOpacity.value * seedFade).clamp(0.0, 1.0);
           final dx = _x.value + _originDelta.dx * (1 - o);
-          final dy = _y.value + _dy.value + 8 * _drop.value + 16 * (1 - e) + _originDelta.dy * (1 - o);
+          final dy = _y.value + _dy.value + ToastMotion.drop * _drop.value + ToastMotion.rise * (1 - e) + _originDelta.dy * (1 - o);
 
           var w = child!;
           if (_mode == _EnterMode.origin && o < 0.999) {
-            w = ClipPath(clipper: _OriginClipper(_originSize, o), child: w);
+            w = ClipPath(clipper: ToastOriginClipper(_originSize, o), child: w);
           }
           if (opacity < 1) w = Opacity(opacity: opacity, child: w);
           if (_mode == _EnterMode.plain && (e - 1).abs() > 0.0005) {
-            w = Transform.scale(scale: 0.96 + 0.04 * e, alignment: Alignment.bottomCenter, child: w);
+            w = Transform.scale(scale: ToastMotion.plainScale + (1 - ToastMotion.plainScale) * e, alignment: Alignment.bottomCenter, child: w);
           }
           if ((_s.value - 1).abs() > 0.0005) {
             w = Transform.scale(scale: _s.value, alignment: Alignment.topCenter, child: w);
@@ -1082,30 +1078,88 @@ Widget _toastSurface(HoloTheme holo, ToastKind kind, {required bool solid, Widge
       ),
     );
 
+/// A toast's way in and out, in one place: the host moves its toasts with
+/// it, and so do the Help demos, so both look the same.
+abstract final class ToastMotion {
+  /// Growing out of its origin (Home's Record pill, or the given control),
+  /// and back into it.
+  static const originIn = HoloSpring(0.42, 0.12);
+  static const originOut = HoloSpring(0.26);
+
+  /// Height of the sliver the capsule grows from at its origin's edge.
+  static const double seedHeight = 12;
+
+  /// The content's un-blur on the way in (and its fade, from an origin).
+  static const plainContent = Duration(milliseconds: 280);
+  static const originContent = Duration(milliseconds: 340);
+
+  /// Back into the origin: the content goes first, then the capsule fades
+  /// over the last 40 % of 240 ms.
+  static const originContentOut = Duration(milliseconds: 100);
+  static const originFadeOut = Duration(milliseconds: 240);
+  static const originFadeOutCurve = Interval(0.6, 1, curve: HoloMotion.out);
+
+  /// Plain way in: rises [rise] dp and scales up from [plainScale]
+  /// (bottom-centred); out: fades and drops [drop] dp (HoloMotion.toastExit).
+  static const double rise = 16;
+  static const double plainScale = 0.96;
+  static const double drop = 8;
+
+  /// The content's blur at the start of the way in.
+  static const double maxBlur = 6;
+
+  /// The content's progress (0 → 1) from its controller's raw value.
+  static double content(double raw, {required bool origin}) =>
+      origin ? const Interval(0.18, 1, curve: HoloMotion.out).transform(raw) : HoloMotion.out.transform(raw);
+
+  /// The sliver the capsule ([me]) grows from: its offset from the
+  /// capsule's centre and its size, just outside the [origin]'s edge that
+  /// faces the capsule (the Record pill's top), never on top of it:
+  /// starting over the pill hid its dot and label for ~80 ms (Q2 #14).
+  static (Offset, Size) seed(Rect origin, Rect me) {
+    final below = origin.center.dy > me.center.dy;
+    final seed = Offset(origin.center.dx, below ? origin.top - seedHeight / 2 : origin.bottom + seedHeight / 2);
+    return (seed - me.center, Size(math.min(origin.width, me.width), seedHeight));
+  }
+
+  /// From an origin, the sliver fades in over the first quarter of the grow,
+  /// so it never starts as a hard dark band.
+  static double seedFade(double o) => (o / 0.25).clamp(0.0, 1.0);
+}
+
 /// One toast at rest, drawn as the host draws it (the capsule and its body:
 /// icon tile, message, sub, Undo with its ring or the action pill), without
 /// the host's queue, timer or motion. For the Help demos; [ring] is the Undo
 /// time left (1 → 0).
 class ToastFace extends StatelessWidget {
-  const ToastFace({super.key, required this.toast, this.ring = 1});
+  const ToastFace({super.key, required this.toast, this.ring = 1, this.contentBlur = 0, this.contentOpacity = 1});
 
   final HoloToast toast;
   final double ring;
 
+  /// Blurs the content (not the capsule), as a toast does while it comes in.
+  final double contentBlur;
+
+  /// Fades the content (not the capsule), as a toast growing out of its
+  /// origin does.
+  final double contentOpacity;
+
   @override
-  Widget build(BuildContext context) => _toastSurface(
-        context.holo,
-        toast.kind,
-        solid: toast.solid,
-        child: _ToastBody(
-          toast: toast,
-          ring: AlwaysStoppedAnimation(ring.clamp(0.0, 1.0)),
-          reduce: context.reduceMotion,
-          onButtonDown: () {},
-          onUndo: () {},
-          onAction: () {},
-        ),
-      );
+  Widget build(BuildContext context) {
+    Widget body = _ToastBody(
+      toast: toast,
+      ring: AlwaysStoppedAnimation(ring.clamp(0.0, 1.0)),
+      reduce: context.reduceMotion,
+      onButtonDown: () {},
+      onUndo: () {},
+      onAction: () {},
+    );
+    if (contentBlur > 0.05) {
+      body = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: contentBlur, sigmaY: contentBlur), child: body);
+    }
+    if (contentOpacity < 1) body = Opacity(opacity: contentOpacity.clamp(0.0, 1.0), child: body);
+    return _toastSurface(context.holo, toast.kind, solid: toast.solid, child: body);
+  }
 }
 
 Color _toneOf(HoloTheme holo, ToastKind kind) => switch (kind) {
@@ -1116,8 +1170,8 @@ Color _toneOf(HoloTheme holo, ToastKind kind) => switch (kind) {
     };
 
 /// Clip from the origin's size (centred, round) to the capsule (radius 22).
-class _OriginClipper extends CustomClipper<Path> {
-  _OriginClipper(this.origin, this.t);
+class ToastOriginClipper extends CustomClipper<Path> {
+  ToastOriginClipper(this.origin, this.t);
   final Size origin;
   final double t;
 
@@ -1133,7 +1187,7 @@ class _OriginClipper extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(_OriginClipper old) => old.t != t || old.origin != origin;
+  bool shouldReclip(ToastOriginClipper old) => old.t != t || old.origin != origin;
 }
 
 /// Replace in place: the old body slides 10 dp up and fades (160 ms), the new

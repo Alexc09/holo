@@ -501,7 +501,7 @@ void main() {
 
     test('job lists follow the design', () {
       // Gemini first since 1.1.2 (OpenAI's transcription ends Feb 2027).
-      expect(voiceProviders, [ApiProvider.gemini, ApiProvider.openai, ApiProvider.meta]);
+      expect(voiceProviders, [ApiProvider.gemini, ApiProvider.openai, ApiProvider.meta, ApiProvider.deepgram]);
       expect(textProviders, [
         ApiProvider.openai,
         ApiProvider.anthropic,

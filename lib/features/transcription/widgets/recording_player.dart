@@ -130,10 +130,21 @@ class RecordingPlayer extends ChangeNotifier implements PreviewPlayer {
     }
   }
 
-  Future<void> cycleSpeed() {
-    final i = speeds.indexOf(_speed);
-    return _player.setSpeed(speeds[(i + 1) % speeds.length]);
+  Future<void> cycleSpeed() => _player.setSpeed(nextInCycle(_speed));
+
+  /// The tap on the speed chip: the next of [speeds] above [speed] (from a
+  /// slider speed such as 1.35×, the next one up: 1.5×), after 2× back to 0.5×.
+  static double nextInCycle(double speed) {
+    final now = SpeedScale.round(speed);
+    for (final s in speeds) {
+      if (s > now) return s;
+    }
+    return speeds.first;
   }
+
+  /// The speed slider (hold the speed chip): any [SpeedScale] speed, at once,
+  /// also while it plays.
+  Future<void> setSpeed(double speed) => _player.setSpeed(SpeedScale.quantize(speed));
 
   @override
   void dispose() {
@@ -143,5 +154,60 @@ class RecordingPlayer extends ChangeNotifier implements PreviewPlayer {
     _player.dispose();
     position.dispose();
     super.dispose();
+  }
+}
+
+/// The speeds the slider offers (hold the speed chip): [values], every
+/// [step] from [min] to [max] plus the tap cycle's 0.75× and 1.25×, pulled
+/// onto the tap cycle's speeds ([RecordingPlayer.speeds]) within [magnet].
+abstract final class SpeedScale {
+  /// The slowest that really plays slower: ExoPlayer (media3 1.4.1, under
+  /// just_audio 0.9.46) clamps anything below 0.1× to 0.1×
+  /// (`DefaultAudioSink.MIN_PLAYBACK_SPEED`).
+  static const double min = 0.1;
+  static const double max = 3.0;
+  static const double step = 0.1;
+  static const double magnet = 0.05;
+
+  /// Every speed the slider stops at, slowest first: 0.1, 0.2, … 0.7, 0.75,
+  /// 0.8, … 1.2, 1.25, 1.3, … 3.
+  static final List<double> values = [
+    for (var i = 1; i <= 30; i++) i / 10,
+    0.75,
+    1.25,
+  ]..sort();
+
+  /// To the hundredth: 0.7500000000000001 → 0.75.
+  static double round(double v) => (v * 100).round() / 100;
+
+  /// The nearest of [values].
+  static double quantize(double v) {
+    var best = values.first;
+    for (final s in values) {
+      if ((v - s).abs() < (v - best).abs()) best = s;
+    }
+    return best;
+  }
+
+  /// The next of [values] above [v] (dir 1) or below it (dir −1); the end
+  /// itself at either end (a screen reader's increase / decrease).
+  static double next(double v, int dir) {
+    final i = values.indexOf(quantize(v));
+    return values[(i + dir).clamp(0, values.length - 1)];
+  }
+
+  /// A finger's raw speed: a tap-cycle speed when within [magnet] of one,
+  /// else [quantize]d.
+  static double snap(double raw) {
+    for (final s in RecordingPlayer.speeds) {
+      if ((raw - s).abs() < magnet) return s;
+    }
+    return quantize(raw);
+  }
+
+  /// "1×", "1.5×", "1.3×", "0.75×", "0.1×".
+  static String label(double v) {
+    final s = round(v).toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    return '$s×';
   }
 }

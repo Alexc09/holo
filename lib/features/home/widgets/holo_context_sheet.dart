@@ -42,7 +42,7 @@ Future<void> showHoloContextSheet(
   final nav = Navigator.of(context);
   final l10n = MaterialLocalizations.of(context);
   return nav.push<void>(_ContextSheetRoute<void>(
-    builder: (ctx) => _ContextSheet(title: title, items: items, body: body),
+    builder: (ctx) => HoloContextSheetCard(title: title, items: items, body: body),
     capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
     backgroundColor: Colors.transparent,
     modalBarrierColor: context.holo.scrimStrong,
@@ -100,12 +100,19 @@ class _SheetCurve extends Curve {
   double transformInternal(double t) => (status() == AnimationStatus.reverse ? reverse : forward).transform(t);
 }
 
-class _ContextSheet extends StatelessWidget {
-  const _ContextSheet({required this.title, required this.items, required this.body});
+/// The sheet [showHoloContextSheet] shows: the glass card, its grab handle,
+/// title and rows. Public so the Help demo shows the same card.
+class HoloContextSheetCard extends StatelessWidget {
+  const HoloContextSheetCard({super.key, required this.title, required this.items, this.body, this.rowWrap});
 
   final String? title;
   final List<ContextSheetItem> items;
   final Widget? body;
+
+  /// Wraps row [index] (the Help demo keys a row and shows its press).
+  final Widget Function(int index, Widget row)? rowWrap;
+
+  static Widget _asIs(int _, Widget row) => row;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +159,7 @@ class _ContextSheet extends StatelessWidget {
                       children: [
                         ?body,
                         for (var i = 0; i < items.length; i++)
-                          _ContextRow(item: items[i], index: i, count: items.length),
+                          (rowWrap ?? _asIs)(i, _ContextRow(item: items[i], index: i, count: items.length)),
                       ],
                     ),
                   ),

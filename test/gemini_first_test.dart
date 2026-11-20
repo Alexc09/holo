@@ -29,7 +29,7 @@ void main() {
   group('defaults', () {
     test('Gemini is the default and listed first; OpenAI is marked "Ends Feb 2027"', () {
       expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
-      expect(AppConstants.transcriptionModels.map((m) => m.provider).toList(), ['gemini', 'openai', 'meta']);
+      expect(AppConstants.transcriptionModels.map((m) => m.provider).toList(), ['gemini', 'openai', 'meta', 'deepgram']);
       final openai = AppConstants.transcriptionModels.firstWhere((m) => m.provider == 'openai');
       expect(openai.notice, 'Ends Feb 2027');
       expect(AppConstants.transcriptionModels.where((m) => m.notice != null), [openai]);
@@ -37,6 +37,7 @@ void main() {
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.openai), AppConstants.transcriptionModelDiarize);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.gemini), AppConstants.transcriptionModelGemini);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.meta), AppConstants.transcriptionModelMuse);
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.deepgram), AppConstants.transcriptionModelDeepgram);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.anthropic), AppConstants.transcriptionModelGemini);
       // Text: Gemini 3.5 Flash-Lite for new installs; OpenAI's pick is still Luna.
       for (final id in [AppConstants.defaultChatModel, AppConstants.defaultSummaryModel, AppConstants.defaultTagModel]) {
@@ -46,9 +47,9 @@ void main() {
       expect(AppConstants.defaultTextModelFor(ApiProvider.gemini), AppConstants.geminiFlashLite);
     });
 
-    test('the speech menu lists Gemini · OpenAI · Meta; text menus keep their order', () {
+    test('the speech menu lists Gemini · OpenAI · Meta · Deepgram; text menus keep their order', () {
       final speech = modelSelectItems(AppConstants.transcriptionModels, groups: kSpeechModelGroups);
-      expect(speech.map((i) => i.group).toList(), ['Gemini', 'OpenAI', 'Meta']);
+      expect(speech.map((i) => i.group).toList(), ['Gemini', 'OpenAI', 'Meta', 'Deepgram']);
       final text = modelSelectItems(AppConstants.availableModels);
       expect(text.first.group, 'OpenAI');
     });
@@ -65,6 +66,7 @@ void main() {
         'gemini': gemini.strengthLabel,
         'openai': 'Needs a key · Ends Feb 2027 · ${openai.strengthLabel}',
         'meta': 'Needs a key · Cheapest · quick drafts',
+        'deepgram': 'Needs a key · Handles mixed languages',
       });
     });
   });

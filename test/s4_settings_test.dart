@@ -362,7 +362,7 @@ void main() {
       await tester.pumpWidget(_app(const SettingsScreen(), db: db, textScale: 2));
       await _settle(tester);
       expect(tester.takeException(), isNull);
-      expect(find.text('0 of 6 providers connected'), findsOneWidget);
+      expect(find.text('0 of 7 providers connected'), findsOneWidget);
       await _teardown(tester, db);
     });
 
@@ -399,8 +399,8 @@ void main() {
       expect(find.text('Add a key to start'), findsOneWidget);
       await tester.pumpWidget(_app(const ApiKeysPage(), db: db));
       await _settle(tester);
-      expect(find.text('Add key'), findsNWidgets(6));
-      for (final name in ['OpenAI', 'Anthropic', 'Google Gemini', 'OpenRouter', 'AWS Bedrock', 'Meta']) {
+      expect(find.text('Add key'), findsNWidgets(7));
+      for (final name in ['OpenAI', 'Anthropic', 'Google Gemini', 'OpenRouter', 'AWS Bedrock', 'Meta', 'Deepgram']) {
         expect(find.text(name), findsOneWidget);
       }
       expect(find.text('Not added · hundreds of models with one key'), findsOneWidget);

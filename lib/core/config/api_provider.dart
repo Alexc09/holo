@@ -110,6 +110,25 @@ enum ApiProvider {
         'Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.',
     keyForms: [('', 12)],
   ),
+  deepgram(
+    'deepgram',
+    'Deepgram',
+    longLabel: 'Deepgram',
+    speech: true,
+    text: false,
+    keyLabel: 'Deepgram API key',
+    keyPlaceholder: 'Paste key',
+    keyHelp: 'Optional. For Deepgram Nova-3. Get a key at console.deepgram.com.',
+    keyWhere: 'Create one at console.deepgram.com → API Keys.',
+    keyUrl: 'https://console.deepgram.com',
+    keyNoneHint: 'Not added · Deepgram Nova-3',
+    keyRejectedMessage:
+        'Deepgram didn’t accept this key. Create a new one at console.deepgram.com and paste it here.',
+    // Deepgram documents no key shape, so this is only a hint:
+    // `GET /v1/projects` decides.
+    keyForms: [('', 12)],
+    keyFormatStrict: false,
+  ),
 
   /// Custom models at any OpenAI-compatible address (Groq, Together, a
   /// self-hosted server…). Text only. The key belongs to the model's base

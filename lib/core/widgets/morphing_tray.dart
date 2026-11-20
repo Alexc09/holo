@@ -93,6 +93,10 @@ abstract final class MorphingTray {
   /// The gap between the tray and the keyboard (or the gesture inset).
   static const double keyboardGap = HoloSpace.s4;
 
+  /// Around a step's body; with a footer the footer carries the bottom padding.
+  static EdgeInsets bodyPadding({bool footer = false}) =>
+      EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s1, HoloSpace.s5, footer ? 0 : HoloSpace.s5);
+
   /// Opens a tray on [step]. Completes with the value passed to
   /// `close(result)` (null when dismissed).
   ///
@@ -408,18 +412,8 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
   }
 
   Widget _animatedTray(HoloTheme h, bool rm) {
-    final tray = HoloPanelSurface(
+    final tray = MorphingTrayPanel(
       key: _trayKey,
-      borderRadius: BorderRadius.circular(HoloRadius.tray),
-      fill: h.solidGlass ? h.background : h.glass.fillStrong,
-      blurSigma: h.solidGlass ? 0 : h.glass.blurStrong,
-      shadow: [
-        if (h.isDark)
-          HoloTheme.cssShadow(0, 28, 56, -16, h.palette.shadowInk.withValues(alpha: .7))
-        else
-          HoloTheme.cssShadow(0, 24, 48, -16, h.text.withValues(alpha: .3)),
-        ...h.glass.shadow,
-      ],
       child: Semantics(
         scopesRoute: true,
         namesRoute: true,
@@ -481,44 +475,27 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
       onVerticalDragUpdate: (d) => _dragUpdate(d.delta.dy),
       onVerticalDragEnd: (d) => _dragEnd(d.velocity.pixelsPerSecond.dy),
       onVerticalDragCancel: () => _dragEnd(0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HoloGrabHandle(top: 10, active: _dragging),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(HoloSpace.s2, HoloSpace.s1, HoloSpace.s2, HoloSpace.s1),
-            child: Row(
-              children: [
-                AnimatedOpacity(
-                  opacity: showBack ? 1 : 0,
-                  duration: HoloMotion.xs,
-                  curve: HoloMotion.out,
-                  child: IgnorePointer(
-                    ignoring: !showBack,
-                    child: ExcludeSemantics(
-                      excluding: !showBack,
-                      child: HoloRoundButton(
-                        icon: HoloIcons.back,
-                        semanticLabel: 'Back',
-                        iconColor: h.text,
-                        onTap: showBack ? back : null,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: HoloSpace.s1),
-                Expanded(child: _title(h, rm)),
-                const SizedBox(width: HoloSpace.s1),
-                HoloRoundButton(
-                  icon: HoloIcons.close,
-                  semanticLabel: 'Close',
-                  iconColor: h.textMuted,
-                  onTap: () => _close(),
-                ),
-              ],
+      child: MorphingTrayHeader(
+        dragging: _dragging,
+        back: AnimatedOpacity(
+          opacity: showBack ? 1 : 0,
+          duration: HoloMotion.xs,
+          curve: HoloMotion.out,
+          child: IgnorePointer(
+            ignoring: !showBack,
+            child: ExcludeSemantics(
+              excluding: !showBack,
+              child: HoloRoundButton(
+                icon: HoloIcons.back,
+                semanticLabel: 'Back',
+                iconColor: h.text,
+                onTap: showBack ? back : null,
+              ),
             ),
           ),
-        ],
+        ),
+        title: _title(h, rm),
+        onClose: () => _close(),
       ),
     );
   }
@@ -625,13 +602,7 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
       child: KeyedSubtree(
         key: ValueKey<Object>(_step.id),
         child: Padding(
-          // With a footer the footer carries the bottom padding.
-          padding: EdgeInsets.fromLTRB(
-            HoloSpace.s5,
-            HoloSpace.s1,
-            HoloSpace.s5,
-            _step.footer == null ? HoloSpace.s5 : 0,
-          ),
+          padding: MorphingTray.bodyPadding(footer: _step.footer != null),
           child: Builder(builder: _step.builder),
         ),
       ),
@@ -652,6 +623,73 @@ class _TrayPageState extends State<_TrayPage> with TickerProviderStateMixin impl
           child: switcher,
         ),
       ),
+    );
+  }
+}
+
+/// The tray's glass panel: radius 32, the strong glass fill and blur (the
+/// background under Reduce transparency) and its shadow. The tray paints its
+/// steps in it, and so does the Help demo, so both look the same.
+class MorphingTrayPanel extends StatelessWidget {
+  const MorphingTrayPanel({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    return HoloPanelSurface(
+      borderRadius: BorderRadius.circular(HoloRadius.tray),
+      fill: h.solidGlass ? h.background : h.glass.fillStrong,
+      blurSigma: h.solidGlass ? 0 : h.glass.blurStrong,
+      shadow: [
+        if (h.isDark)
+          HoloTheme.cssShadow(0, 28, 56, -16, h.palette.shadowInk.withValues(alpha: .7))
+        else
+          HoloTheme.cssShadow(0, 24, 48, -16, h.text.withValues(alpha: .3)),
+        ...h.glass.shadow,
+      ],
+      child: child,
+    );
+  }
+}
+
+/// The tray's header: the grab handle over a row with the [back] slot, the
+/// centred [title] and ✕. The slot keeps its width when back is hidden, so
+/// the title stays centred.
+class MorphingTrayHeader extends StatelessWidget {
+  const MorphingTrayHeader({super.key, required this.back, required this.title, required this.onClose, this.dragging = false});
+  final Widget back;
+  final Widget title;
+  final VoidCallback onClose;
+
+  /// The handle darkens while the tray is dragged.
+  final bool dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HoloGrabHandle(top: 10, active: dragging),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(HoloSpace.s2, HoloSpace.s1, HoloSpace.s2, HoloSpace.s1),
+          child: Row(
+            children: [
+              back,
+              const SizedBox(width: HoloSpace.s1),
+              Expanded(child: title),
+              const SizedBox(width: HoloSpace.s1),
+              HoloRoundButton(
+                icon: HoloIcons.close,
+                semanticLabel: 'Close',
+                iconColor: h.textMuted,
+                onTap: onClose,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

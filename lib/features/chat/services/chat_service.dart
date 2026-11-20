@@ -200,6 +200,7 @@ class ChatService {
         return _billedAs(model, _compatible(model, key).chatCompletion(messages, model: model, systemPrompt: prompt));
       case ApiProvider.openai:
       case ApiProvider.meta:
+      case ApiProvider.deepgram:
         return _billedAs(model, OpenAIClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
     }
   }
@@ -236,6 +237,7 @@ class ChatService {
       case ApiProvider.anthropic:
       case ApiProvider.gemini:
       case ApiProvider.meta:
+      case ApiProvider.deepgram:
         throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}');
     }
   }
@@ -318,6 +320,7 @@ class ChatService {
         );
       case ApiProvider.openai:
       case ApiProvider.meta:
+      case ApiProvider.deepgram:
         return OpenAIClient(apiKey: key).chatCompletionStream(
           messages,
           model: model,

@@ -187,7 +187,6 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     // Cleared until Undo: the empty state instead of the messages.
     final empty = t.within(_T.cleared, _T.undo);
     final dialog = t.ms < _T.clear ? t.span(_T.newChat, _T.newChat + 220) : 1 - t.span(_T.clear, _T.clear + 160);
-    final toastT = t.within(_T.toast, _T.undo + 120) ? (t.ms < _T.undo ? t.span(_T.toast, _T.toast + 320) : 1 - t.span(_T.undo, _T.undo + 120)) : 0.0;
     // The messages rise back in after Undo.
     final rise = t.ms >= _T.undo + 40 ? t.span(_T.undo + 40, _T.undo + 340) : 1.0;
 
@@ -262,7 +261,9 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
               message: 'Chat cleared',
               kind: ToastKind.delete,
               undo: true,
-              t: toastT,
+              clock: t,
+              inAt: _T.toast,
+              outAt: _T.undo,
               // The Undo ring drains over the toast's 5 s.
               ring: 1 - t.span(_T.toast, _T.toast + 5000, Curves.linear),
             ),

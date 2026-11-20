@@ -3,14 +3,19 @@
 // Undo. As Home does it (HomeScreen with RowQuickMenu and RowSwipe; D33–D35,
 // checked against the emulator):
 //
-// - Act 1, slide to pick: holding a row 400 ms opens its menu next to the
-//   row (above it when it fits, 8 dp away, centred on the finger) with a
-//   fade and a 6 dp rise from .96 (180 ms); the row turns `surface`. Still
-//   holding, the finger slides up over Delete, Share and Tags (each tints as
-//   it's under the finger) and lets go on Move to folder: the menu fades
-//   (120 ms), then the Move tray grows out of the row over the strong scrim
-//   (spring .4 / .08). A tap on Work shrinks it back into the row (240 ms)
-//   and "Moved 1 recording to Work" comes up with Undo.
+// - Act 1, slide to pick (rebuilt 2026-11-16 from a screen recording of
+//   holo 1.1.5 on the emulator): holding a row 400 ms opens its menu right
+//   above the finger (8 dp above the row, centred on the finger, over the
+//   folder chips) with a fade and a 6 dp rise from .96 (180 ms); the row
+//   turns `surface`. Still holding, the finger slides up over Delete, Share
+//   and Tags (each tints as it's under the finger) and lets go on Move to
+//   folder: the menu fades (120 ms), then the "Move 1 recording" tray grows
+//   out of the row over the strong scrim (spring .4 / .08), its content
+//   fading in from 16 % of the way. The folders and counts come from the
+//   rows (Default 2 with "Already here", Work 2, Ideas 0). A tap on Work
+//   shrinks it back into the row (240 ms) and "Moved 1 recording to Work"
+//   comes in with Undo as the app's does there (DemoToast, the host's own
+//   ToastMotion: plain, since the closing tray still anchors toasts).
 // - Act 2, swipe right: the row follows the finger over the flat accent
 //   block (icon, then label); past 40 % the block deepens one step (120 ms).
 //   Let go there and the row springs home (RowSwipeSpec.spring) while the
@@ -26,20 +31,20 @@
 //
 // Real widgets: Home ([DemoHome]: HomeTopBar, HomeGreeting, FolderChipRail
 // with "+ New folder", ListHeader, RecordingListTile rows, the Record pill),
-// QuickMenuCard (the menu itself), RowSwipeFrame + SwipeActionLayer (the
-// swiped rows and their blocks), DustPainter + DustField (the dust),
-// HoloPanelSurface, HoloGrabHandle, HoloRoundButton and TrayButton (the
-// trays' chrome and buttons), the toast ([DemoToast]). Stand-ins, from the
-// same tokens and geometry: the menu's placement and motion
-// (`_QuickMenuPlacement` lays it out in global coordinates in the app's
-// overlay), the trays' bodies (home_trays' `_MoveStep` / `_RenameStep` are
-// private and need a live MorphingTray and the folder providers: same rows,
-// padding and copy), the rename field (drawn focused with the title
-// selected; a real TextField would autofocus) and the grow paint
-// ([DemoGrow]). No keyboard: on a phone the rename tray rides 16 dp above
-// it; the stage has no room for both. Shown: the lower part of the phone,
-// a little smaller ([DemoPhone.view]), so the menu above the third row and
-// the trays at the bottom both fit.
+// QuickMenuCard (the menu itself), the Move tray's own body (MoveFolderList)
+// in the tray's own chrome (MorphingTrayPanel, MorphingTrayHeader,
+// MorphingTray.bodyPadding), RowSwipeFrame + SwipeActionLayer (the swiped
+// rows and their blocks), DustPainter + DustField (the dust), TrayButton,
+// the toast face ([DemoToast]). Stand-ins, from the same tokens and
+// geometry: the menu's placement and motion (`_QuickMenuPlacement` lays it
+// out in global coordinates in the app's overlay), the rename body
+// (home_trays' `_RenameStep` owns a live TextField: same rows, padding and
+// copy, drawn focused with the title selected), the tray's grow paint
+// ([DemoGrow]) and its slot (16 dp in; no gesture inset here). No keyboard:
+// on a phone the rename tray rides 16 dp above it; the stage has no room for
+// both. Shown: the phone from the week line down, a little smaller
+// ([DemoPhone.view]), so the menu above the third row and the trays at the
+// bottom both fit.
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -51,12 +56,10 @@ import 'package:flutter/scheduler.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/dust_dissolve.dart';
-import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle, HoloPanelSurface, HoloRoundButton;
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/grow_from.dart' show GrowFrom;
-import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart' show MorphingTray;
-import '../../home/widgets/home_trays.dart' show TrayButton;
+import '../../home/widgets/home_trays.dart' show MoveFolderList, TrayButton;
 import '../../home/widgets/recording_list_tile.dart';
 import '../../home/widgets/row_quick_menu.dart';
 import '../../home/widgets/row_swipe.dart';
@@ -132,6 +135,7 @@ class _StageState extends State<_Stage> {
   final _work = GlobalKey();
   final _cancel = GlobalKey();
   final _toastKey = GlobalKey();
+  final _pill = GlobalKey();
   final _dustKey = GlobalKey();
 
   // The dust: a snapshot of the slid-off red bar, taken the frame after it
@@ -141,22 +145,25 @@ class _StageState extends State<_Stage> {
   bool _capturing = false;
 
   static final _rows = <DemoHomeRow>[
-    (demoRecording('h1', 'Weekly sync', minutes: 32), demoTranscript('h1', 'Launch moves to May 12 so QA gets a full week.')),
+    (demoRecording('h1', 'Weekly sync', folder: 'Work', minutes: 32), demoTranscript('h1', 'Launch moves to May 12 so QA gets a full week.')),
     (demoRecording('h2', 'Call with Sam', minutes: 9, hour: 8), demoTranscript('h2', 'Sam can start the design review on Monday.')),
     (demoRecording('h3', 'Lecture: memory', minutes: 47, daysAgo: 1), demoTranscript('h3', 'Sleep moves new memories into long-term storage.')),
-    (demoRecording('h4', 'Design review', minutes: 25, daysAgo: 2, hour: 14), demoTranscript('h4', 'The new onboarding ships behind a flag first.')),
+    (demoRecording('h4', 'Design review', folder: 'Work', minutes: 25, daysAgo: 2, hour: 14), demoTranscript('h4', 'The new onboarding ships behind a flag first.')),
   ];
 
   static const _folders = ['Default', 'Work', 'Ideas'];
 
+  /// The Move tray's counts, from the rows (Default 2, Work 2, Ideas 0).
+  static final _counts = {for (final f in _folders) f: _rows.where((r) => r.$1.folder == f).length};
+
   /// The stage shows the phone from [_top] down to its bottom.
-  static const double _view = 520;
+  static const double _view = 560;
   static double get _top => DemoPhone.screen.height - _view;
   static double get _s => DemoPhone.scaleFor(_view);
 
-  /// Where the finger holds the row: 30 % of the way from the centre to the
-  /// end edge (the menu centres on it).
-  static const double _holdX = .3;
+  /// Where the finger holds the row: 10 % of the way from the centre to the
+  /// end edge (the menu centres on it, so it opens right above the finger).
+  static const double _holdX = .1;
 
   /// How far each swipe drags the row before letting go (past the lock:
   /// 40 % of 384 = 154 dp).
@@ -197,7 +204,7 @@ class _StageState extends State<_Stage> {
   /// Its scrim: HoloMotion.s in, .xs out.
   double _scrim(DemoClock t, double open, double close) => t.ms < close
       ? t.span(open, open + HoloMotion.s.inMilliseconds)
-      : 1 - t.span(close, close + HoloMotion.xs.inMilliseconds, const FlippedCurve(HoloMotion.out));
+      : 1 - t.span(close, close + HoloMotion.xs.inMilliseconds);
 
   /// A swipe's distance (dp) at [ms]: dragged to [_swipeTo] over [a]..[b],
   /// held to [up], then sprung to [to].
@@ -253,7 +260,6 @@ class _StageState extends State<_Stage> {
     final grow1 = _grow(t, _T.tray1, _T.workUp);
     final scrim1 = _scrim(t, _T.tray1, _T.workUp);
     final tray1On = t.within(_T.tray1, _T.workUp + 260);
-    final movedToast = t.pulse(_T.moved, _T.moved + 300, _T.movedOut - 300, _T.movedOut);
 
     // --- Act 2 ---------------------------------------------------------------
     double d2(double ms) => _swiped(ms, _T.drag2A, _T.drag2B, _T.release2, 0);
@@ -269,7 +275,6 @@ class _StageState extends State<_Stage> {
     // the row (AnimatedSize, HoloMotion.m), which takes the dust with it, and
     // shows the toast.
     final gap = dustA + HoloMotion.dustMax.inMilliseconds * DustDissolve.frontEnd * DustDissolve.gapAt;
-    final deletedToast = t.ms < _T.undoUp ? t.span(gap + 16, gap + 316) : 1 - t.span(_T.undoUp, _T.undoUp + HoloMotion.xs.inMilliseconds);
     final mirror = !rtl; // went off to the left: the dust sweeps leftward
     if (t.ms < _T.release3 || t.ms > _T.undoUp) _dropDust();
     final dusting = t.within(dustA, gap) && !t.still;
@@ -290,6 +295,7 @@ class _StageState extends State<_Stage> {
       rows: _rows,
       folders: _folders,
       rowKeys: _rowKeys,
+      pillKey: _pill,
       rowWrap: (i, id, row) {
         switch (id) {
           case 'h3':
@@ -372,28 +378,44 @@ class _StageState extends State<_Stage> {
             origin: _rowKeys['h3']!,
             grow: grow1,
             closing: t.ms >= _T.workUp,
-            child: _Tray(title: 'Move 1 recording', content: GrowFrom.contentOpacity(grow1), body: _MoveBody(workKey: _work)),
+            child: DemoTray(
+              title: 'Move 1 recording',
+              content: GrowFrom.contentOpacity(grow1),
+              body: MoveFolderList(
+                folders: _folders,
+                counts: _counts,
+                here: {_rows[2].$1.folder},
+                onPick: (_) {},
+                onNewFolder: () {},
+                rowKeys: {'Work': _work},
+              ),
+            ),
           ),
         if (tray2On && !t.still)
           _TraySlot(
             origin: _rowKeys['h2']!,
             grow: grow2,
             closing: t.ms >= _T.cancelUp,
-            child: _Tray(title: 'Rename recording', content: GrowFrom.contentOpacity(grow2), body: _RenameBody(title: _rows[1].$1.title, cancelKey: _cancel)),
+            child: DemoTray(title: 'Rename recording', content: GrowFrom.contentOpacity(grow2), body: _RenameBody(title: _rows[1].$1.title, cancelKey: _cancel)),
           ),
-        // Toasts sit above the Record pill.
+        // Toasts sit above the Record pill. Deleted grows out of it (Home's
+        // default toast origin) and goes back into it; Moved comes in plainly
+        // (fade, rise, un-blur), as in the app: the closing tray is still a
+        // solid toast anchor when it shows, so it has no origin.
         Positioned(
           left: HoloSpace.s4,
           right: HoloSpace.s4,
-          bottom: demoDockHeight - HoloSpace.s3 + HoloSpace.s2,
+          bottom: demoHomeToastBottom,
           child: Center(
-            child: movedToast > 0
+            child: t.ms < _T.in2
                 ? DemoToast(
                     message: 'Moved 1 recording to Work',
                     kind: ToastKind.success,
                     undo: true,
                     ring: 1 - t.span(_T.moved, _T.moved + 5000, Curves.linear),
-                    t: movedToast,
+                    clock: t,
+                    inAt: _T.moved,
+                    outAt: _T.movedOut,
                   )
                 : KeyedSubtree(
                     key: _toastKey,
@@ -402,7 +424,10 @@ class _StageState extends State<_Stage> {
                       kind: ToastKind.delete,
                       undo: true,
                       ring: 1 - t.span(gap, gap + 5000, Curves.linear),
-                      t: deletedToast,
+                      clock: t,
+                      inAt: gap + 16,
+                      outAt: _T.undoUp,
+                      origin: _pill,
                     ),
                   ),
           ),
@@ -552,137 +577,6 @@ class _TraySlot extends StatelessWidget {
           ),
         ),
       );
-}
-
-/// MorphingTray's chrome for one step: the glass panel (r32, its shadow),
-/// the grab handle, the header row (hidden back, centred title, ✕) and the
-/// body padding (20 / 4 / 20 / 20).
-class _Tray extends StatelessWidget {
-  const _Tray({required this.title, required this.content, required this.body});
-  final String title;
-
-  /// GrowFrom.contentOpacity of the grow.
-  final double content;
-  final Widget body;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    return HoloPanelSurface(
-      borderRadius: BorderRadius.circular(HoloRadius.tray),
-      fill: h.solidGlass ? h.background : h.glass.fillStrong,
-      blurSigma: h.solidGlass ? 0 : h.glass.blurStrong,
-      shadow: [
-        if (h.isDark)
-          HoloTheme.cssShadow(0, 28, 56, -16, h.palette.shadowInk.withValues(alpha: .7))
-        else
-          HoloTheme.cssShadow(0, 24, 48, -16, h.text.withValues(alpha: .3)),
-        ...h.glass.shadow,
-      ],
-      child: Opacity(
-        opacity: content.clamp(0.0, 1.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const HoloGrabHandle(top: 10),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HoloSpace.s2, HoloSpace.s1, HoloSpace.s2, HoloSpace.s1),
-              child: Row(
-                children: [
-                  const SizedBox(width: HoloSpace.touchTarget),
-                  const SizedBox(width: HoloSpace.s1),
-                  Expanded(
-                    child: Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: h.textStyles.barTitle.copyWith(height: 1.3),
-                    ),
-                  ),
-                  const SizedBox(width: HoloSpace.s1),
-                  HoloRoundButton(icon: HoloIcons.close, semanticLabel: 'Close', iconColor: h.textMuted, onTap: () {}),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HoloSpace.s5, HoloSpace.s1, HoloSpace.s5, HoloSpace.s5),
-              child: body,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// home_trays `_MoveStep` for one recording in Default: the folders (the one
-/// it's in says "Already here"), "New folder…", and the hint.
-class _MoveBody extends StatelessWidget {
-  const _MoveBody({required this.workKey});
-  final GlobalKey workKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.holo.textStyles;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s1, HoloSpace.s3, HoloSpace.s3),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _OptRow(icon: HoloIcons.folder, label: 'Default', help: 'Already here', trailing: '4'),
-          _OptRow(key: workKey, icon: HoloIcons.folder, label: 'Work', trailing: '0'),
-          const _OptRow(icon: HoloIcons.folder, label: 'Ideas', trailing: '0'),
-          const _OptRow(icon: HoloIcons.folderPlus, label: 'New folder…', chevron: true),
-          const SizedBox(height: HoloSpace.s1),
-          Text(
-            'Or select recordings on Home and drag them onto a folder.',
-            style: type.caption.copyWith(fontWeight: FontWeight.w400),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// home_trays `_OptRow`: 52 dp, icon 20, label 15, help caption, count.
-class _OptRow extends StatelessWidget {
-  const _OptRow({super.key, required this.icon, required this.label, this.help, this.trailing, this.chevron = false});
-  final HoloIcons icon;
-  final String label;
-  final String? help;
-  final String? trailing;
-  final bool chevron;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final type = h.textStyles;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
-      child: Row(
-        children: [
-          HoloIcon(icon, size: 20, color: h.textMuted),
-          const SizedBox(width: HoloSpace.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: type.body.copyWith(fontSize: 15)),
-                if (help != null) Text(help!, style: type.caption.copyWith(fontWeight: FontWeight.w400)),
-              ],
-            ),
-          ),
-          if (trailing != null) Text(trailing!, style: HoloType.tabular(type.meta)),
-          if (chevron) HoloIcon(HoloIcons.chevRight, size: 20, color: h.textSubtle),
-        ],
-      ),
-    );
-  }
 }
 
 /// home_trays `_RenameStep` in `_trayBody`: "Title" over the field (focused,

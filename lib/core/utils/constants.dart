@@ -190,8 +190,16 @@ class AppConstants {
       id: geminiFlashLite,
       displayName: 'Gemini 3.5 Flash-Lite',
       provider: 'gemini',
-      strength: 'Cheapest · great for tags',
+      strength: 'Low cost · great for tags',
       creature: ModelCreature.hummingbird,
+    ),
+    AIModel(
+      id: geminiFlashLite31,
+      displayName: 'Gemini 3.1 Flash-Lite',
+      provider: 'gemini',
+      strength: 'Cheapest · older model',
+      creature: ModelCreature.hummingbird,
+      notice: geminiFlashLite31Notice,
     ),
     AIModel(
       id: openRouterMistralLarge,
@@ -204,7 +212,7 @@ class AppConstants {
       id: openRouterDeepSeek,
       displayName: 'DeepSeek V4.1 Flash',
       provider: 'openrouter',
-      strength: 'Cheapest · careful reasoning',
+      strength: 'Low cost · careful reasoning',
       creature: ModelCreature.owl,
     ),
     AIModel(
@@ -254,6 +262,13 @@ class AppConstants {
   static const String geminiHydrogen = 'gemini-4-hydrogen';
   static const String geminiFlash = 'gemini-3.8-flash';
   static const String geminiFlashLite = 'gemini-3.5-flash-lite';
+
+  /// Older and cheaper than 3.5 Flash-Lite. Added 2026-11-16 (verified on
+  /// aistudio.google.com/docs/models, /docs/pricing and /docs/deprecations).
+  /// Google's earliest shutdown date is 2027-05-07 (replacement: 3.5
+  /// Flash-Lite); when it goes, remap it in [replacementModelId].
+  static const String geminiFlashLite31 = 'gemini-3.1-flash-lite';
+  static const String geminiFlashLite31Notice = 'Ends May 2027';
 
   // OpenRouter ids are `maker/model`; prices are OpenRouter's. Verified
   // 2026-11-07 against GET openrouter.ai/api/v1/models (the design's
@@ -314,7 +329,11 @@ class AppConstants {
         ApiProvider.openai => openAiTextModel,
         ApiProvider.openrouter => openRouterDeepSeek,
         ApiProvider.bedrock => 'global.anthropic.claude-haiku-5-5',
-        ApiProvider.gemini || ApiProvider.meta || ApiProvider.openaiCompatible => geminiFlashLite,
+        ApiProvider.gemini ||
+        ApiProvider.meta ||
+        ApiProvider.deepgram ||
+        ApiProvider.openaiCompatible =>
+          geminiFlashLite,
       };
 
   /// Default tag model for [p]; the same cheapest tier.
@@ -325,6 +344,7 @@ class AppConstants {
   static String defaultTranscriptionModelFor(ApiProvider p) => switch (p) {
         ApiProvider.openai => transcriptionModelDiarize,
         ApiProvider.meta => transcriptionModelMuse,
+        ApiProvider.deepgram => transcriptionModelDeepgram,
         ApiProvider.gemini ||
         ApiProvider.anthropic ||
         ApiProvider.openrouter ||
@@ -365,6 +385,13 @@ class AppConstants {
   static const String transcriptionModelDiarize = 'gpt-4o-transcribe-diarize';
   static const String transcriptionModelMuse = 'muse-voice-transcribe-1.0';
 
+  /// Deepgram Nova-3 with `language=multi`: one model for 55 languages that
+  /// also follows a switch of language mid-recording. holo's own id (stored
+  /// in prefs and usage logs, so it must never change); the request sends
+  /// `model=nova-3&language=multi` (DeepgramClient). Not the bare `nova-3`, so
+  /// a custom model saved under that id can't take its routing.
+  static const String transcriptionModelDeepgram = 'deepgram-nova-3-multi';
+
   /// Google's dedicated speech-to-text model (Interactions API only):
   /// automatic language detection, speaker diarization, word timestamps.
   static const String transcriptionModelGemini = 'gemini-3.5-transcribe';
@@ -398,6 +425,13 @@ class AppConstants {
       displayName: 'Muse Voice Transcribe 1.0',
       provider: 'meta',
       strength: 'Cheapest · quick drafts',
+      creature: ModelCreature.parrot,
+    ),
+    AIModel(
+      id: transcriptionModelDeepgram,
+      displayName: 'Deepgram Nova-3',
+      provider: 'deepgram',
+      strength: 'Handles mixed languages',
       creature: ModelCreature.parrot,
     ),
   ];

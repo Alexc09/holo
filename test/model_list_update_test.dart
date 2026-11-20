@@ -86,7 +86,8 @@ void main() {
         ('gemini-4-argon', 'Gemini 4 Argon', 'Best for long meetings'),
         ('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Balanced · everyday summaries'),
         ('gemini-3.8-flash', 'Gemini 3.8 Flash', 'Fast and low cost'),
-        ('gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Cheapest · great for tags'),
+        ('gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Low cost · great for tags'),
+        ('gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite', 'Cheapest · older model'),
       ]);
       expect(ApiPricing.chatRates('gemini-4-carbon'), (2.00, 10.00));
       expect(ApiPricing.chatRates('gemini-4-hydrogen'), (1.50, 7.50));
@@ -95,13 +96,24 @@ void main() {
       expect(items.map((i) => i.sub).first, 'Strongest Gemini · deep reasoning');
     });
 
-    test('OpenRouter: Mistral Large 4, the dated DeepSeek snapshot (default) and Meta Muse Ember', () {
+    test('Gemini 3.1 Flash-Lite: \$0.25 / \$1.50, "Ends May 2027", defaults unchanged', () {
+      final m = _of('gemini').firstWhere((m) => m.id == AppConstants.geminiFlashLite31);
+      expect((m.creature, m.notice), (ModelCreature.hummingbird, 'Ends May 2027'));
+      expect(ApiPricing.chatRates('gemini-3.1-flash-lite'), (0.25, 1.50));
+      expect(ApiPricing.calculateChatCost('gemini-3.1-flash-lite', 1000000, 1000000), closeTo(1.75, 1e-9));
+      expect(ApiPricing.knownProvider('gemini-3.1-flash-lite'), 'gemini');
+      expect(modelSelectItems([m]).single.sub, 'Ends May 2027 · Cheapest · older model');
+      expect(AppConstants.defaultChatModel, AppConstants.geminiFlashLite);
+      expect(AppConstants.defaultTextModelFor(ApiProvider.gemini), AppConstants.geminiFlashLite);
+    });
+
+    test('OpenRouter:Mistral Large 4, the dated DeepSeek snapshot (default) and Meta Muse Ember', () {
       expect([for (final m in _of('openrouter')) (m.id, m.displayName)], [
         ('mistralai/mistral-large-4-0', 'Mistral Large 4'),
         ('deepseek/deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash'),
         ('meta/muse-ember', 'Meta Muse Ember'),
       ]);
-      expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.038, 0.50));
+      expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.15, 0.60));
       expect(ApiPricing.chatRates('meta/muse-ember'), (0.10, 0.50));
       expect(AppConstants.defaultTextModelFor(ApiProvider.openrouter), 'deepseek/deepseek-v4.1-flash-1017');
       expect(ApiPricing.knownProvider('meta/muse-ember'), 'openrouter');
@@ -113,6 +125,7 @@ void main() {
         ('Gemini 3.5 Transcribe', 'Low cost', '\$0.31/hr'),
         ('GPT-4o Transcribe', 'Ends Feb 2027 · Most accurate', '\$0.36/hr'),
         ('Muse Voice Transcribe 1.0', 'Cheapest · quick drafts', '\$0.18/hr'),
+        ('Deepgram Nova-3', 'Handles mixed languages', '\$0.31/hr'),
       ]);
       expect(ApiPricing.transcriptionPricing.keys, isNot(contains('gpt-transcribe')));
       // Defaults are unchanged.

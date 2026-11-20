@@ -7,7 +7,7 @@
 
 import 'dart:async';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,6 +97,8 @@ class _Harness {
       databaseProvider.overrideWithValue(db),
       usageDashboardProvider.overrideWith((ref, p) => dash[p]!.future),
       recordedTimeProvider.overrideWith((ref, p) => rec[p]!.future),
+      // The fixtures are dated _today; the screen's window comes from the clock.
+      clockProvider.overrideWithValue(() => _today),
     ],
     child: MaterialApp(
       theme: _theme,
@@ -158,7 +160,7 @@ void main() {
     final h = _Harness();
     await tester.runAsync(() async {
       await h.db.insertUsageLog(
-        UsageLogsCompanion.insert(operationType: 'transcription', model: 'gpt-4o-transcribe', provider: 'openai', costUsd: 3.2),
+        UsageLogsCompanion.insert(operationType: 'transcription', model: 'gpt-4o-transcribe', provider: 'openai', costUsd: 3.2, createdAt: Value(DateTime(_today.year, _today.month, _today.day, 9))),
       );
     });
     h.open(UsagePeriod.days7);
@@ -175,6 +177,8 @@ void main() {
     final old = find.text(_hero[UsagePeriod.days7]!);
 
     await _tapTab(tester, '30 days');
+    // The tab row sits below the card now that the page has requests; scroll back up to the numbers.
+    tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
     await tester.pump(const Duration(milliseconds: 100));
     // Loading: no skeleton, no spinner, old numbers at full strength.
     expect(find.byType(SkeletonGroup), findsNothing);

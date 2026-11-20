@@ -51,7 +51,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final rows = tester.widgetList<RichMenuRow<AIModel>>(find.byType(RichMenuRow<AIModel>)).toList();
-      expect(rows, hasLength(3));
+      expect(rows, hasLength(4));
       for (final r in rows) {
         await tester.ensureVisible(find.byWidget(r));
         await tester.pump();

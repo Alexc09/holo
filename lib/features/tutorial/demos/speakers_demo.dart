@@ -24,8 +24,9 @@
 // Real widgets: the page chrome, SpeakerChip (with VoicePlayingDot) in
 // SpeakerChipRow, TranscriptToolsRow, EditableSegmentTile lines, ConfirmDialog
 // with the app's copy (embedded and centred, not pushed as a route), the
-// tray's HoloPanelSurface, HoloGrabHandle, HoloRoundButton and
-// HoloPrimaryButton, and the app's toast face (DemoToast). Stand-ins: the
+// tray's own chrome (DemoTray: MorphingTrayPanel, MorphingTrayHeader, its
+// body padding), HoloPrimaryButton, and the app's toast (DemoToast, moving
+// as the host moves it). Stand-ins: the
 // rename field (the real one is an autofocused TextField inside a
 // MorphingTray route; this draws its focused look and the typing) and no
 // keyboard (on a phone the tray rides above it; the short stage has no room
@@ -38,7 +39,6 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
-import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle, HoloPanelSurface, HoloRoundButton;
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/holo_icon.dart';
 import '../../transcription/services/voice_preview.dart';
@@ -168,12 +168,12 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     final trayY = t.ms < renameUp ? 1 - t.span(_chipTap + 120, _chipTap + 640, _trayIn) : t.span(renameUp, renameUp + 400, _trayOut);
     final trayScrim = t.ms < renameUp
         ? t.span(_chipTap + 120, _chipTap + 120 + HoloMotion.s.inMilliseconds)
-        : 1 - t.span(renameUp, renameUp + HoloMotion.xs.inMilliseconds, const FlippedCurve(HoloMotion.out));
+        : 1 - t.span(renameUp, renameUp + HoloMotion.xs.inMilliseconds);
     // The dialog and its scrim: in over HoloMotion.s, out over .xs.
     final mergeUp = _mergeTap + 120;
     final dialog = t.ms < mergeUp
         ? t.span(_dialogIn, _dialogIn + HoloMotion.s.inMilliseconds)
-        : 1 - t.span(mergeUp, mergeUp + HoloMotion.xs.inMilliseconds, const FlippedCurve(HoloMotion.out));
+        : 1 - t.span(mergeUp, mergeUp + HoloMotion.xs.inMilliseconds);
 
     // The field: "B" selected as the tray opens, then "Ben" typed over it.
     final selected = t.ms < _typeA;
@@ -214,7 +214,9 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 child: DemoToast(
                   message: 'Playing ${TranscriptContext.displayName(_lines[0])} · ${(_clipMs / 1000).round().clamp(1, 5)} s',
                   kind: ToastKind.success,
-                  t: t.pulse(_holdB + 50, _holdB + 350, _holdB + 3300, _holdB + 3600),
+                  clock: t,
+                  inAt: _holdB + 50,
+                  outAt: _holdB + 3300,
                 ),
               ),
               _Scrim(color: h.scrimStrong, t: trayScrim),
@@ -259,7 +261,9 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   kind: ToastKind.success,
                   undo: true,
                   ring: 1 - t.span(_mergedAt + 100, _mergedAt + 5100, Curves.linear),
-                  t: t.pulse(_mergedAt + 50, _mergedAt + 350, _resetA - 200, _resetA),
+                  clock: t,
+                  inAt: _mergedAt + 50,
+                  outAt: _resetA - 200,
                 ),
               ),
             ],
@@ -327,11 +331,11 @@ class _Scrim extends StatelessWidget {
   }
 }
 
-/// Stand-in for showSpeakerRenameTray: the MorphingTray panel (grab handle,
-/// "Rename speaker", ✕) around its _TextStep (focused field, help line,
-/// Rename). The field is drawn, not a TextField: [text], all [selected] or
-/// with the caret after it, at the app's input theme (56 dp, 16 inside,
-/// 1.5 accent border when focused).
+/// showSpeakerRenameTray's _TextStep (focused field, help line, Rename),
+/// inside the tray's own chrome ([DemoTray], "Rename speaker"). The field is
+/// drawn, not a TextField: [text], all [selected] or with the caret after
+/// it, at the app's input theme (56 dp, 16 inside, 1.5 accent border when
+/// focused).
 class _RenameTray extends StatelessWidget {
   const _RenameTray({required this.text, required this.selected, required this.renameKey});
   final String text;
@@ -342,77 +346,41 @@ class _RenameTray extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final type = h.textStyles;
-    return HoloPanelSurface(
-      borderRadius: BorderRadius.circular(HoloRadius.tray),
-      fill: h.solidGlass ? h.background : h.glass.fillStrong,
-      blurSigma: h.solidGlass ? 0 : h.glass.blurStrong,
-      shadow: [
-        if (h.isDark)
-          HoloTheme.cssShadow(0, 28, 56, -16, h.palette.shadowInk.withValues(alpha: .7))
-        else
-          HoloTheme.cssShadow(0, 24, 48, -16, h.text.withValues(alpha: .3)),
-        ...h.glass.shadow,
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const HoloGrabHandle(top: 10),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(HoloSpace.s2, HoloSpace.s1, HoloSpace.s2, HoloSpace.s1),
-            child: Row(
-              children: [
-                const SizedBox(width: 44),
-                const SizedBox(width: HoloSpace.s1),
-                Expanded(
-                  child: Text(
-                    'Rename speaker',
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.barTitle.copyWith(height: 1.3),
+    return DemoTray(
+      title: 'Rename speaker',
+      body: Padding(
+        // _TextStep's own padding, inside the tray body's.
+        padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
+              decoration: BoxDecoration(
+                color: h.surface,
+                borderRadius: BorderRadius.circular(HoloRadius.control),
+                border: Border.all(color: h.accentText, width: 1.5),
+              ),
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    color: selected ? h.highlight : null,
+                    child: Text(text, style: type.body),
                   ),
-                ),
-                const SizedBox(width: HoloSpace.s1),
-                HoloRoundButton(icon: HoloIcons.close, semanticLabel: 'Close', iconColor: h.textMuted, onTap: () {}),
-              ],
+                  if (!selected) Container(width: 2, height: 22, margin: const EdgeInsetsDirectional.only(start: 1), color: h.accentText),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            // The tray body's padding around _TextStep's own.
-            padding: const EdgeInsets.fromLTRB(HoloSpace.s5 * 2, HoloSpace.s1, HoloSpace.s5 * 2, HoloSpace.s5 * 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  height: 56,
-                  padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
-                  decoration: BoxDecoration(
-                    color: h.surface,
-                    borderRadius: BorderRadius.circular(HoloRadius.control),
-                    border: Border.all(color: h.accentText, width: 1.5),
-                  ),
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        color: selected ? h.highlight : null,
-                        child: Text(text, style: type.body),
-                      ),
-                      if (!selected) Container(width: 2, height: 22, margin: const EdgeInsetsDirectional.only(start: 1), color: h.accentText),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: HoloSpace.s2),
-                Text('Used everywhere in this recording.', style: type.caption),
-                const SizedBox(height: HoloSpace.s4),
-                KeyedSubtree(key: renameKey, child: HoloPrimaryButton(label: 'Rename', expand: true, onTap: () {})),
-              ],
-            ),
-          ),
-        ],
+            const SizedBox(height: HoloSpace.s2),
+            Text('Used everywhere in this recording.', style: type.caption),
+            const SizedBox(height: HoloSpace.s4),
+            KeyedSubtree(key: renameKey, child: HoloPrimaryButton(label: 'Rename', expand: true, onTap: () {})),
+          ],
+        ),
       ),
     );
   }

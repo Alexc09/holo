@@ -66,6 +66,8 @@ class KeyCheckResult {
 ///   works: it is saved with a note (QA: a Nova-only account couldn't save).
 /// - Meta: half a second of silent WAV to Muse. Meta bills whole seconds
 ///   rounded down, so this costs nothing.
+/// - Deepgram: `GET /v1/projects` (free; every console key's role, even the
+///   lowest, "member", may read its project).
 class KeyVerifier {
   final Dio _dio;
 
@@ -118,6 +120,7 @@ class KeyVerifier {
       ApiProvider.bedrock => await _verifyBedrock(
           trimmed, (region == null || region.isEmpty) ? ApiConfig.defaultBedrockRegion : region),
       ApiProvider.meta => await _verifyMeta(trimmed),
+      ApiProvider.deepgram => await _verifyDeepgram(trimmed),
       // Checked per model with "Test connection" in the custom-model tray.
       ApiProvider.openaiCompatible => KeyCheckResult(
           provider: provider,
@@ -230,6 +233,16 @@ class KeyVerifier {
         okStatuses: const {400, 422},
       );
 
+  Future<KeyCheckResult> _verifyDeepgram(String key) => _run(
+        ApiProvider.deepgram,
+        () => _dio.get(
+          '${ApiConfig.deepgramBaseUrl}/v1/projects',
+          options: Options(headers: {'Authorization': 'Token $key'}),
+        ),
+        ok: 'Key works. Connected to Deepgram.',
+        invalid: ApiProvider.deepgram.keyRejectedMessage,
+      );
+
   Future<KeyCheckResult> _run(
     ApiProvider provider,
     Future<Response<dynamic>> Function() request, {
@@ -330,13 +343,13 @@ class KeyVerifier {
     return null;
   }
 
-  /// Error text from an OpenAI / Anthropic / Google / OpenRouter / AWS / Meta error body,
+  /// Error text from an OpenAI / Anthropic / Google / OpenRouter / AWS / Meta / Deepgram error body,
   /// whichever shape.
   @visibleForTesting
   static String? serverMessageOf(DioException e) {
     final data = e.response?.data;
     String? fromMap(Map m) {
-      for (final k in ['message', 'Message', 'errorMessage']) {
+      for (final k in ['message', 'Message', 'errorMessage', 'err_msg']) {
         final v = m[k];
         if (v is String && v.trim().isNotEmpty) return v.trim();
       }

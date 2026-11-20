@@ -1,5 +1,6 @@
 // Help demo: inside a recording, tap Transcript, then tap a line to play
-// from it (D26 "Summary, Transcript, Chat" and "Tap a line").
+// from it (D26 "Summary, Transcript, Chat" and "Tap a line"), then hold the
+// player's speed chip and slide to 1.7× (speed_demo.dart, cross-faded in).
 //
 // The stage shows the top of the phone (DemoPhone window 0–435 dp) on the
 // recording page scrolled past its header (see recording_page_demo.dart):
@@ -27,17 +28,19 @@ import '../../transcription/widgets/transcript_tab.dart' show segmentIndexAt;
 import '../../transcription/widgets/transcript_states.dart' show orderedSpeakerColors;
 import 'demo_kit.dart';
 import 'recording_page_demo.dart';
+import 'speed_demo.dart';
 
 class RecordingTabsDemo extends StatelessWidget {
   const RecordingTabsDemo({super.key, this.active = true});
   final bool active;
 
   static const semantics =
-      'Animation: a finger taps the Transcript tab, then taps the second line. That line lights up and plays from there.';
+      'Animation: a finger taps the Transcript tab, then taps the second line. That line lights up and plays from there. '
+      'Then it holds the speed chip on the player, a speed slider opens beside it, and the finger slides up to 1.7× and lets go.';
 
   @override
   Widget build(BuildContext context) => DemoLoop(
-        period: const Duration(milliseconds: 8400),
+        period: const Duration(milliseconds: 10400),
         keyFrame: 3700,
         active: active,
         semanticsLabel: semantics,
@@ -84,7 +87,8 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   // Timeline (ms).
   static const _tabUp = 1220.0; // the Transcript tap lifts
   static const _lineUp = 3220.0; // the line tap lifts
-  static const _reset = 7600.0; // back to the start
+  static const _toSpeed = 5000.0, _back = 10000.0; // the speed scene's cross-fades (300 ms)
+  static const _reset = 9600.0; // back to the start (under the speed scene)
 
   @override
   void dispose() {
@@ -168,7 +172,8 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
           );
 
     final tab = _transcriptTab(context);
-    return Stack(
+    final speed = t.pulse(_toSpeed, _toSpeed + 300, _back, _back + 300);
+    final tabs = Stack(
       children: [
         // The phone's top: the bar, the mini-player, the tabs and the lines.
         DemoPhone(
@@ -210,6 +215,16 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
               ),
             ],
           ),
+        ),
+      ],
+    );
+    return Stack(
+      children: [
+        if (speed < 1) Opacity(opacity: 1 - speed, child: tabs),
+        // Kept laid out under the tabs scene (it measures the speed chip).
+        Opacity(
+          opacity: speed,
+          child: DemoSpeedScene(clock: t, from: Duration(milliseconds: _lines[1].startMs), playFrom: _lineUp),
         ),
       ],
     );

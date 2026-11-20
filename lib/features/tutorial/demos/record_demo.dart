@@ -133,7 +133,6 @@ class _StageState extends State<_Stage> with TickerProviderStateMixin {
     final sink = closing ? 72 * HoloMotion.out.transform(close) : 0.0;
 
     final seconds = !opened ? 0 : ((t.ms - _open) / 1000).floor().clamp(0, 3);
-    final toast = t.pulse(_stopAt + 300, _stopAt + 520, 7500, 7750);
     final reset = t.ms >= 8250;
     final fade = 1 - t.pulse(7900, 8250, 8250, 8600);
 
@@ -185,18 +184,22 @@ class _StageState extends State<_Stage> with TickerProviderStateMixin {
             to: pillRect,
             closing: true,
           ),
-        // Toasts sit above the Record pill.
+        // Toasts sit above the Record pill and grow out of it: this one
+        // once the ghost has landed in the pill (300 ms after Stop & save).
         Positioned(
           left: HoloSpace.s4,
           right: HoloSpace.s4,
-          bottom: demoDockHeight - HoloSpace.s3 + HoloSpace.s2,
+          bottom: demoHomeToastBottom,
           child: Center(
             child: DemoToast(
               message: recorderSavedMessage(_folder, transcribing: false),
               kind: ToastKind.success,
               action: 'Open',
               ring: 1 - t.span(_stopAt + 300, 7600, Curves.linear),
-              t: toast,
+              clock: t,
+              inAt: _stopAt + 300,
+              outAt: 7500,
+              origin: _pill,
             ),
           ),
         ),

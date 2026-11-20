@@ -2115,13 +2115,13 @@ class RichSelectGroupHeading extends StatelessWidget {
 
 /// Group headings in menu order (short provider names, shown upper-case):
 /// text menus show OpenAI · Anthropic ·
-/// Gemini · OpenRouter · Bedrock · Custom models, speech menus OpenAI · Gemini · Meta
+/// Gemini · OpenRouter · Bedrock · Custom models, speech menus OpenAI · Gemini · Meta · Deepgram
 /// (one order serves both).
-const List<String> kModelGroups = ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Custom models'];
+const List<String> kModelGroups = ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Deepgram', 'Custom models'];
 
 /// Group order of the speech-to-text menu: Gemini first (the default since
 /// 1.1.2; OpenAI's transcription models end in Feb 2027).
-const List<String> kSpeechModelGroups = ['Gemini', 'OpenAI', 'Meta', 'Custom models'];
+const List<String> kSpeechModelGroups = ['Gemini', 'OpenAI', 'Meta', 'Deepgram', 'Custom models'];
 
 /// A model's line under its name in a menu: its strength ("Fastest · great
 /// for tags"), led by "Needs a key" when its provider has no saved key (the

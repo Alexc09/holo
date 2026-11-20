@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 15 November 2026';
+const privacyPolicyUpdated = 'Last updated: 20 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -87,7 +87,7 @@ const privacyPolicySections = <PolicySection>[
         'It goes straight from your phone to the provider. There is no holo server in between.'),
     PolicyLine('Everything holo sends travels over encrypted HTTPS connections.'),
     PolicyLine.bullet(
-      ': goes to OpenAI, Google Gemini or Meta, whichever transcription model you choose. If you turn on '
+      ': goes to OpenAI, Google Gemini, Meta or Deepgram, whichever transcription model you choose. If you turn on '
       'Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, '
       'holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers '
       'keep their labels across a long recording.',
@@ -119,7 +119,7 @@ const privacyPolicySections = <PolicySection>[
       'parts of a long recording.',
       lead: 'Sent on its own after a transcript',
     ),
-    PolicyLine('Meta only ever gets audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only '
+    PolicyLine('Meta and Deepgram only ever get audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only '
         'ever get text. OpenRouter passes your request on to the company that runs the model you picked.'),
     PolicyLine('Each provider handles what you send under its own privacy policy and the terms of your account '
         'with it.'),
@@ -129,6 +129,7 @@ const privacyPolicySections = <PolicySection>[
     PolicyLine.bullet(' (audio and text, generativelanguage.googleapis.com): https://policies.google.com/privacy',
         lead: 'Google Gemini'),
     PolicyLine.bullet(' (audio, api.meta.ai): https://www.facebook.com/privacy/policy/', lead: 'Meta'),
+    PolicyLine.bullet(' (audio, api.deepgram.com): https://deepgram.com/privacy', lead: 'Deepgram'),
     PolicyLine.bullet(' (text, api.anthropic.com): https://www.anthropic.com/legal/privacy', lead: 'Anthropic'),
     PolicyLine.bullet(' (text, openrouter.ai): https://openrouter.ai/privacy', lead: 'OpenRouter'),
     PolicyLine.bullet(' (text, in the AWS region you choose): https://aws.amazon.com/privacy/', lead: 'AWS Bedrock'),
@@ -140,7 +141,8 @@ const privacyPolicySections = <PolicySection>[
         'settings with it.'),
     PolicyLine('Where holo can limit it, it does. For Gemini transcripts, holo asks Google not to store the request, '
         'and deletes the uploaded audio right after the transcript comes back. Google would otherwise keep '
-        'uploads for 48 hours.'),
+        'uploads for 48 hours. For Deepgram transcripts, holo asks Deepgram not to keep the audio for training its '
+        'models.'),
   ]),
   PolicySection('Backups and exports', [
     PolicyLine('Backups and exports go only where you send them: a folder you pick in the system file picker, or '

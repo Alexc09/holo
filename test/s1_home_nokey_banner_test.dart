@@ -38,6 +38,7 @@ SettingsState _withKeys(Set<ApiProvider> keys) => SettingsState(
       openrouterApiKey: keys.contains(ApiProvider.openrouter) ? 'sk-or-v1-test-0004' : '',
       bedrockApiKey: keys.contains(ApiProvider.bedrock) ? 'bedrock-test-0005' : '',
       metaApiKey: keys.contains(ApiProvider.meta) ? 'meta-test-0006' : '',
+      deepgramApiKey: keys.contains(ApiProvider.deepgram) ? 'deepgram-test-0007' : '',
     );
 
 Future<_FakeSettings> _pump(WidgetTester tester, Set<ApiProvider> keys, {bool hasRecordings = true}) async {
@@ -73,7 +74,7 @@ void main() {
   tearDown(KeyHealth.resetForTest);
 
   test('speech-capable providers come from the provider metadata', () {
-    expect(ApiProvider.speechProviders, [ApiProvider.openai, ApiProvider.gemini, ApiProvider.meta]);
+    expect(ApiProvider.speechProviders, [ApiProvider.openai, ApiProvider.gemini, ApiProvider.meta, ApiProvider.deepgram]);
   });
 
   group('shows', () {

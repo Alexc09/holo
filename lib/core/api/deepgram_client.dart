@@ -1,0 +1,227 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/services/key_health.dart';
+
+/// Deepgram Nova-3 (pre-recorded `POST /v1/listen`) with speaker labels.
+///
+/// The audio goes as the raw request body (no multipart, no conversion:
+/// Deepgram reads m4a and the other import formats as they are). Turns come
+/// from `results.utterances`, one speaker each.
+class DeepgramClient implements TranscriptionClient {
+  final Dio _dio;
+  final String _apiKey;
+
+  /// Shared per API key so repeated calls reuse keep-alive connections (same
+  /// as [MetaClient]).
+  static final _dioByKey = <String, Dio>{};
+
+  DeepgramClient({required String apiKey})
+      : _dio = _dioFor(apiKey),
+        _apiKey = apiKey;
+
+  static Dio _dioFor(String apiKey) => _dioByKey.putIfAbsent(
+        apiKey,
+        () => Dio(BaseOptions(
+          baseUrl: ApiConfig.deepgramBaseUrl,
+          headers: {'Authorization': 'Token $apiKey'},
+          connectTimeout: ApiConfig.deepgramConnectTimeout,
+          receiveTimeout: ApiConfig.deepgramTranscribeReceiveTimeout,
+        )),
+      );
+
+  /// Sent with every request. `language=multi` is required: without it
+  /// Deepgram assumes English. `diarize_model` turns speaker labels on by
+  /// itself (the old `diarize=true` is deprecated, and a request that sets
+  /// both is rejected). No `keyterm` (a paid add-on). `mip_opt_out` keeps the
+  /// audio out of Deepgram's Model Improvement Program, so it's kept only
+  /// while the request runs (user, 2026-11-20; no price change on pay as you
+  /// go per Deepgram's 2026-03-05 changelog).
+  static const Map<String, String> queryParameters = {
+    'model': 'nova-3',
+    'language': 'multi',
+    'diarize_model': 'latest',
+    'smart_format': 'true',
+    'punctuate': 'true',
+    'utterances': 'true',
+    'mip_opt_out': 'true',
+  };
+
+  /// Content-Type for the raw body, from the file's extension. Deepgram also
+  /// detects the format from the bytes; it only must not be JSON.
+  static String contentTypeFor(String path) => switch (p.extension(path).toLowerCase()) {
+        '.m4a' || '.mp4' => 'audio/mp4',
+        '.aac' => 'audio/aac',
+        '.mp3' => 'audio/mpeg',
+        '.wav' => 'audio/wav',
+        '.ogg' || '.oga' || '.opus' => 'audio/ogg',
+        '.flac' => 'audio/flac',
+        '.webm' => 'audio/webm',
+        _ => 'audio/mp4',
+      };
+
+  @override
+  Future<TranscriptionResult> transcribe(
+    String filePath, {
+    void Function(double progress)? onUploadProgress,
+  }) async {
+    try {
+      final file = File(filePath);
+      final length = await file.length();
+
+      // Only whole-percent changes are reported: onSendProgress fires per
+      // socket write and each call rebuilds UI through Riverpod.
+      var lastPercent = -1;
+      final response = await _dio.post(
+        '/v1/listen',
+        queryParameters: queryParameters,
+        data: file.openRead(),
+        options: Options(headers: {
+          Headers.contentTypeHeader: contentTypeFor(filePath),
+          Headers.contentLengthHeader: length,
+        }),
+        onSendProgress: onUploadProgress != null
+            ? (sent, total) {
+                if (total <= 0) return;
+                final percent = (sent * 100) ~/ total;
+                if (percent == lastPercent) return;
+                lastPercent = percent;
+                onUploadProgress(sent / total);
+              }
+            : null,
+      );
+
+      final result = parseResponse(response.data as Map<String, dynamic>);
+      unawaited(KeyHealth.reportSuccess(ApiProvider.deepgram));
+      return result;
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
+  /// A `/v1/listen` answer → holo's turns: one segment per utterance, speaker
+  /// 0 → "A", 1 → "B" (the letters the other providers use). Without
+  /// utterances (no speech, or none returned) the whole transcript is one
+  /// "Unknown" segment.
+  @visibleForTesting
+  static TranscriptionResult parseResponse(Map<String, dynamic> data) {
+    final results = data['results'] as Map<String, dynamic>? ?? const {};
+    final channels = results['channels'] as List? ?? const [];
+    final alternatives =
+        channels.isEmpty ? const [] : (channels.first as Map)['alternatives'] as List? ?? const [];
+    final fullText = alternatives.isEmpty
+        ? ''
+        : ((alternatives.first as Map)['transcript'] as String? ?? '').trim();
+
+    final segments = <TranscriptionSegment>[];
+    for (final u in results['utterances'] as List? ?? const []) {
+      final text = ((u as Map)['transcript'] as String? ?? '').trim();
+      if (text.isEmpty) continue;
+      final speaker = u['speaker'];
+      segments.add(TranscriptionSegment(
+        speaker: speaker is num ? _letter(speaker.toInt()) : 'Unknown',
+        start: ((u['start'] as num?) ?? 0).toDouble(),
+        end: ((u['end'] as num?) ?? 0).toDouble(),
+        text: text,
+      ));
+    }
+    if (segments.isEmpty && fullText.isNotEmpty) {
+      final metadata = data['metadata'] as Map<String, dynamic>? ?? const {};
+      segments.add(TranscriptionSegment(
+        speaker: 'Unknown',
+        start: 0,
+        end: ((metadata['duration'] as num?) ?? 0).toDouble(),
+        text: fullText,
+      ));
+    }
+    return TranscriptionResult(
+      fullText: fullText.isNotEmpty ? fullText : segments.map((s) => s.text).join(' '),
+      segments: segments,
+    );
+  }
+
+  /// 0 → A … 25 → Z, 26 → AA …
+  static String _letter(int i) {
+    var n = i < 0 ? 0 : i;
+    var out = '';
+    do {
+      out = String.fromCharCode(65 + n % 26) + out;
+      n = n ~/ 26 - 1;
+    } while (n >= 0);
+    return out;
+  }
+
+  @override
+  Future<PreparedAudio> prepareUpload(String sourcePath) async => PreparedAudio(sourcePath);
+
+  // Deepgram's limits are 2 GB per file and 10 minutes of processing per
+  // request. 30-minute parts stay far inside both (about 30 MB of recorded
+  // m4a) and mean fewer cuts where speakers must be matched up again.
+  @override
+  int get maxChunkSeconds => 1800;
+
+  // Pay as you go allows 50 concurrent diarized pre-recorded requests per
+  // project; the app's own maximum (15) stays well inside it.
+  @override
+  int get maxConcurrentRequests => 15;
+
+  // Far below Deepgram's 2 GB: a big imported WAV is cut into parts a phone
+  // can upload (and retry) in reasonable time.
+  @override
+  int get maxUploadBytes => 100 * 1024 * 1024;
+
+  TranscriptionException _handleDioError(DioException e) {
+    final statusCode = e.response?.statusCode;
+    final retryable = statusCode == null
+        ? e.type != DioExceptionType.cancel
+        : statusCode == 408 || statusCode == 429 || statusCode >= 500;
+    final message = _errorMessage(e);
+
+    // 401 = a bad key or one without permission. A 403 is "no access to the
+    // requested model", which says nothing about the key itself.
+    if (statusCode == 401) {
+      unawaited(KeyHealth.reportRejected(
+        ApiProvider.deepgram,
+        statusCode: statusCode,
+        serverMessage: message,
+        apiKey: _apiKey,
+      ));
+    }
+
+    return TranscriptionException(
+      message,
+      statusCode: statusCode,
+      isRetryable: retryable,
+      retryAfter: _retryAfter(e.response),
+    );
+  }
+
+  /// Deepgram errors come as `{"err_code", "err_msg"}` (most) or
+  /// `{"category", "message", "details"}`; fall back to the raw text.
+  String _errorMessage(DioException e) {
+    final data = e.response?.data;
+    if (data is Map) {
+      for (final k in ['err_msg', 'message', 'details']) {
+        final v = data[k];
+        if (v is String && v.trim().isNotEmpty) return v.trim();
+      }
+    }
+    if (data is String && data.trim().isNotEmpty) {
+      final text = data.trim();
+      return text.length > 200 ? '${text.substring(0, 200)}...' : text;
+    }
+    return e.message ?? 'Network error';
+  }
+
+  Duration? _retryAfter(Response? response) {
+    final header = response?.headers.value('retry-after');
+    final seconds = header == null ? null : int.tryParse(header.trim());
+    return seconds == null ? null : Duration(seconds: seconds);
+  }
+}

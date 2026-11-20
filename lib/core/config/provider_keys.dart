@@ -11,6 +11,7 @@ class ProviderKeys {
   final String? openrouter;
   final String? bedrock;
   final String? meta;
+  final String? deepgram;
 
   /// null → `ApiConfig.defaultBedrockRegion`.
   final String? bedrockRegion;
@@ -22,6 +23,7 @@ class ProviderKeys {
     this.openrouter,
     this.bedrock,
     this.meta,
+    this.deepgram,
     this.bedrockRegion,
   });
 
@@ -36,6 +38,7 @@ class ProviderKeys {
       ApiProvider.openrouter => openrouter,
       ApiProvider.bedrock => bedrock,
       ApiProvider.meta => meta,
+      ApiProvider.deepgram => deepgram,
       // One key per base URL, not per provider: see [forModel].
       ApiProvider.openaiCompatible => null,
     };
@@ -62,6 +65,7 @@ class ProviderKeys {
         openrouter: openrouter,
         bedrock: this[ApiProvider.bedrock] ?? bedrock,
         meta: meta,
+        deepgram: deepgram,
         bedrockRegion: (this.bedrockRegion?.isNotEmpty ?? false) ? this.bedrockRegion : bedrockRegion,
       );
 }

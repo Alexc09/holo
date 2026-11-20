@@ -55,11 +55,11 @@
 // LibraryScope's coverage, readParts and hints), HoloIconButton,
 // HoloTextButton, HoloIcon, SmallEmptyState, UserBubble, AiAnswer
 // (CitationMarker, SourcesList), ChatComposer (model chip, send/stop),
-// GlassSurface, HoloGrabHandle and the toast ([DemoToast]). Stand-ins for
+// the Tag sheet (HoloContextSheetCard, the route's own card and rows) and
+// the toast ([DemoToast]). Stand-ins for
 // library_chat_screen's private parts: the top bar, the select bar, the
 // coverage line, the pinned read bar, the Past questions entry, header and
-// rows; holo_context_sheet's sheet and rows (a route in the app); the page
-// change; the list's stick-to-the-end scroll (laid out from the clock, no
+// rows; the page change; the list's stick-to-the-end scroll (laid out from the clock, no
 // ScrollController); the rise-in and the typing. The chips' drag moves only
 // search's own chip row (its ScrollPosition), never the Help page.
 
@@ -71,8 +71,6 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
-import '../../../core/widgets/full_screen_overlay.dart' show HoloGrabHandle;
-import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/holo_icon.dart';
 import '../../chat/services/library_ask.dart';
@@ -81,6 +79,7 @@ import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/citation_layout.dart';
 import '../../chat/widgets/library_scope_chips.dart';
 import '../../home/widgets/home_empty_state.dart' show SmallEmptyState;
+import '../../home/widgets/holo_context_sheet.dart' show ContextSheetItem, HoloContextSheetCard;
 import '../../home/widgets/home_formatting.dart' show SearchHit, formatDay, plural;
 import '../../home/widgets/home_search.dart' show HomeSearchResults, SearchFilters;
 import '../../home/widgets/home_top_bar.dart' show HomeSearchBar;
@@ -151,6 +150,11 @@ const _folders = ['Default', 'Work', 'Personal'];
 
 /// As the Tag ▾ list gives them (by name).
 const _tagCounts = {'budget': 3, 'clients': 6, 'hiring': 5, 'roadmap': 4, 'travel': 2};
+
+/// The budget row's place in the Tag sheet (after "Any tag").
+final _budgetIndex = 1 + _tagCounts.keys.toList().indexOf('budget');
+
+void _noop() {}
 
 const _answer =
     'You agreed to keep the Q4 budget at \$40,000 and move \$5,000 from travel to hiring.\n'
@@ -576,20 +580,31 @@ class _Search extends StatelessWidget {
             bottom: 0,
             child: FractionalTranslation(
               translation: Offset(0, 1 - tagSheet),
-              child: _Sheet(
+              // The app's sheet (home_search `_pickTag`'s rows);
+              // the budget row is keyed for the finger and pressed by it
+              // (HoloPressable's row press, 1 → .985).
+              child: HoloContextSheetCard(
                 title: 'Tag',
-                rows: [
-                  _SheetRow(icon: HoloIcons.tag, label: 'Any tag', selected: !picked),
+                items: [
+                  ContextSheetItem(icon: HoloIcons.tag, label: 'Any tag', selected: !picked, onTap: _noop),
                   for (final e in _tagCounts.entries)
-                    _SheetRow(
-                      key: e.key == 'budget' ? budgetRow : null,
+                    ContextSheetItem(
                       icon: HoloIcons.tag,
                       label: e.key,
                       sub: plural(e.value, 'recording'),
                       selected: picked && e.key == 'budget',
-                      press: e.key == 'budget' && t.within(_T.budgetDown, _T.budgetUp + 120) ? 1 : 0,
+                      onTap: _noop,
                     ),
                 ],
+                rowWrap: (i, row) => i != _budgetIndex
+                    ? row
+                    : KeyedSubtree(
+                        key: budgetRow,
+                        child: Transform.scale(
+                          scale: t.within(_T.budgetDown, _T.budgetUp + 120) ? HoloMotionFixes.rowPressScale : 1,
+                          child: row,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -667,7 +682,6 @@ class _Ask extends StatelessWidget {
             Expanded(child: _Clean(past: _pastRows(asked: asked).length, pastKey: pastKey)),
           ];
 
-    final toast = deleted ? t.span(_T.deleteUp, _T.deleteUp + 320) : 0.0;
 
     return Stack(
       children: [
@@ -698,12 +712,12 @@ class _Ask extends StatelessWidget {
         ),
         // The toast host: 24 dp above the bottom (no composer to sit above).
         DemoToastSlot(
-          bottom: HoloSpace.s6,
           child: DemoToast(
             message: 'Deleted ${plural(2, 'question')}',
             kind: ToastKind.delete,
             undo: true,
-            t: toast,
+            clock: t,
+            inAt: _T.deleteUp,
             // The Undo ring drains over the toast's 5 s.
             ring: 1 - t.span(_T.deleteUp, _T.deleteUp + 5000, Curves.linear),
           ),
@@ -1184,99 +1198,4 @@ class _StickToEnd extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_StickToEnd oldDelegate) => false;
-}
-
-/// holo_context_sheet's `_ContextSheet`: a glass card 8 dp from the sides
-/// and the bottom, r28, the grab handle, the small uppercase title, then
-/// the rows.
-class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, required this.rows});
-  final String title;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(HoloSpace.s2, 0, HoloSpace.s2, HoloSpace.s2),
-      child: GlassSurface(
-        strong: true,
-        borderRadius: BorderRadius.circular(28),
-        shadow: h.shadowFloating,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(HoloSpace.s2, 0, HoloSpace.s2, HoloSpace.s2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const HoloGrabHandle(top: HoloSpace.s3),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s3, HoloSpace.s3, HoloSpace.s1),
-                child: Text(
-                  title.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: h.textStyles.sectionLabel.copyWith(letterSpacing: 12 * .06),
-                ),
-              ),
-              ...rows,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// holo_context_sheet's `_ContextRow`: icon · label (+ sub) · ✓, 55 dp;
-/// [press] is its row press (1 → .985).
-class _SheetRow extends StatelessWidget {
-  const _SheetRow({super.key, required this.icon, required this.label, this.sub, this.selected = false, this.press = 0});
-  final HoloIcons icon;
-  final String label;
-  final String? sub;
-  final bool selected;
-  final double press;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final type = h.textStyles;
-    return Transform.scale(
-      scale: 1 - (1 - HoloMotionFixes.rowPressScale) * press,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 55),
-        padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
-        decoration: BoxDecoration(color: selected ? h.accentSoft : null, borderRadius: BorderRadius.circular(14)),
-        child: Row(
-          children: [
-            HoloIcon(icon, size: 20, color: h.textMuted),
-            const SizedBox(width: HoloSpace.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.secondary.copyWith(color: h.text, fontWeight: FontWeight.w500),
-                  ),
-                  if (sub != null)
-                    Text(
-                      sub!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(fontWeight: FontWeight.w400),
-                    ),
-                ],
-              ),
-            ),
-            if (selected) ...[const SizedBox(width: HoloSpace.s2), HoloIcon(HoloIcons.check, size: 20, color: h.accentText)],
-          ],
-        ),
-      ),
-    );
-  }
 }
