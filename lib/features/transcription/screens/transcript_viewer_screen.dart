@@ -314,6 +314,18 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     _bars = waveformBars(r.id);
   }
 
+  ({String? json, String? text, StructuredSummary? parsed})? _summaryCache;
+
+  /// The stored summary, parsed once per stored value instead of on every
+  /// build (E5).
+  StructuredSummary? _summaryOf(Transcript tr) {
+    final c = _summaryCache;
+    if (c != null && c.json == tr.summaryJson && c.text == tr.summary) return c.parsed;
+    final parsed = SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    _summaryCache = (json: tr.summaryJson, text: tr.summary, parsed: parsed);
+    return parsed;
+  }
+
   /// D-R8 (B): Summary when there is one, else Transcript. Runs after the
   /// frame: changing the controller notifies listeners that call setState.
   void _decideInitialTab(TranscriptData? data, Transcript? live) {
@@ -321,7 +333,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     _tabDecided = true;
     final tr = live ?? data?.transcript;
     final hasSummary = tr != null &&
-        (SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary)?.isEmpty == false);
+        (_summaryOf(tr)?.isEmpty == false);
     final index = (hasSummary ? RecordingTab.summary : RecordingTab.transcript).index;
     if (_tabs.index == index) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -805,7 +817,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   }
 
   void _copySummary(Transcript? tr) {
-    final s = tr == null ? null : SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    final s = tr == null ? null : _summaryOf(tr);
     if (s == null || s.isEmpty) return;
     Clipboard.setData(ClipboardData(text: s.toPlainText()));
     _toast('Summary copied');
@@ -844,7 +856,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   void _showMore(Recording r, TranscriptData? data, Transcript? live, TranscriptionStatus status, bool summarizing,
       Map<String, double> cost, int chatMessages, BuildContext origin) {
     final tr = live ?? data?.transcript;
-    final summary = tr == null ? null : SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    final summary = tr == null ? null : _summaryOf(tr);
     final costUnknown = ref.read(recordingUnknownCostProvider(widget.recordingId)).valueOrNull ?? const <String>{};
     RecordingMoreMenu.show(
       context,
@@ -944,7 +956,15 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final hasTranscript = data != null;
     final isTranscribing = status.state == TranscriptionState.transcribing || status.state == TranscriptionState.importing;
     final summarizing = (summaryTask != null && !summaryTask.isComplete) || live?.summaryStatus == SummaryStatus.running;
-    final chatState = hasTranscript ? ref.watch(chatViewModelProvider(widget.recordingId)).valueOrNull : null;
+    // Only the chat fields this page shows: a streamed answer chunk changes
+    // none of them, so it rebuilds the chat alone, not the page and every
+    // opened tab (E5). The chat tab watches the whole state itself.
+    final chatState = hasTranscript
+        ? ref.watch(chatViewModelProvider(widget.recordingId).select((a) {
+            final s = a.valueOrNull;
+            return s == null ? null : (messages: s.messages.length, isSending: s.isSending, model: s.selectedModel);
+          }))
+        : null;
     final showComposer = isChat && hasTranscript;
     _focusComposerForAsk(showComposer);
     final composerHeight = showComposer ? _composerHeight + HoloSpace.s3 : 0.0;
@@ -952,7 +972,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final listPadding = EdgeInsets.only(top: topChrome + _headerHeight + _tabsHeight, bottom: bottomChrome + HoloSpace.s4);
 
     final tr = live ?? data?.transcript;
-    final summaryStruct = tr == null ? null : SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    final summaryStruct = tr == null ? null : _summaryOf(tr);
     final hasSummary = summaryStruct != null && !summaryStruct.isEmpty;
 
     final transcriptionModel = settings?.defaultTranscriptionModel ?? AppConstants.transcriptionModels.first.id;
@@ -1188,7 +1208,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                                 onTap: recording == null
                                     ? null
                                     : () => _showMore(recording, data, live, status, summarizing, cost,
-                                        chatState?.messages.length ?? 0, ctx),
+                                        chatState?.messages ?? 0, ctx),
                               ),
                             ),
                           ],
@@ -1254,7 +1274,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                           focusNode: _composerFocus,
                           initialText: _ask,
                           transcriptChars: data.transcript.fullText.length,
-                          model: chatState?.selectedModel,
+                          model: chatState?.model,
                           onModelChanged: (m) => ref.read(chatViewModelProvider(widget.recordingId).notifier).selectModel(m),
                           onSend: (text) async {
                             setState(() => _ask = null);
