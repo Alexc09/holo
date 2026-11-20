@@ -85,7 +85,7 @@ class SettingsScreen extends ConsumerWidget {
           SettingsPage.prompts => 'Summary and tagging instructions',
           SettingsPage.voices =>
             people > 0 ? '${plural(people, 'person', 'people')} · voices stay on this phone' : 'Name speakers by their voice',
-          SettingsPage.storage => 'Recordings folder, backup and restore',
+          SettingsPage.storage => 'Recordings folder, quality, backup and restore',
           SettingsPage.about => 'Data use, privacy policy, licenses',
         };
 
