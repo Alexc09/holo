@@ -1,17 +1,79 @@
 import 'dart:async';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/config/pref_keys.dart';
+
+/// Settings › Storage & backup › "Recording quality", read when a recording
+/// starts. Existing files are never re-encoded. [id] is the saved value.
+enum RecordingQuality {
+  /// Mono, 64 kbps AAC: about 28 MB an hour (the default since E9).
+  standard('standard', numChannels: 1, bitRate: 64000),
+
+  /// Stereo, 128 kbps AAC: about 56 MB an hour (every recording before E9).
+  high('high', numChannels: 2, bitRate: 128000);
+
+  const RecordingQuality(this.id, {required this.numChannels, required this.bitRate});
+
+  final String id;
+  final int numChannels;
+  final int bitRate;
+
+  static const fallback = RecordingQuality.standard;
+
+  /// [fallback] for null or an unknown id.
+  static RecordingQuality fromId(String? id) =>
+      values.firstWhere((q) => q.id == id, orElse: () => fallback);
+
+  /// AAC-LC at 44.1 kHz for both: only channels and bitrate differ.
+  RecordConfig get config => RecordConfig(
+        encoder: AudioEncoder.aacLc,
+        sampleRate: 44100,
+        numChannels: numChannels,
+        bitRate: bitRate,
+      );
+}
 
 class AudioRecorderService {
+  /// [createRecorder] is a test seam; the app uses the plugin's recorder.
+  AudioRecorderService({AudioRecorder Function()? createRecorder})
+      : _createRecorder = createRecorder ?? AudioRecorder.new {
+    _amplitudeController = StreamController<double>.broadcast(
+      onListen: _syncAmplitudePolling,
+      onCancel: _syncAmplitudePolling,
+    );
+  }
+
+  final AudioRecorder Function() _createRecorder;
   AudioRecorder? _recorder;
-  final StreamController<double> _amplitudeController =
-      StreamController<double>.broadcast();
-  StreamSubscription? _amplitudeSubscription;
+  late final StreamController<double> _amplitudeController;
+
+  /// Asks the recorder for the mic level every 100 ms, only while someone
+  /// listens to [amplitudeStream] (the recorder sheet) and a recording is
+  /// running and not paused. The plugin's own `onAmplitudeChanged` stream is
+  /// single-subscription, so it can't be dropped when the sheet closes and
+  /// listened to again when it reopens.
+  Timer? _amplitudeTimer;
+  bool _recording = false;
+  bool _paused = false;
+  bool _sampling = false;
   double _smoothed = 0.0;
+
+  static const amplitudeInterval = Duration(milliseconds: 100);
 
   Stream<double> get amplitudeStream => _amplitudeController.stream;
 
+  /// Whether the mic level is being polled right now (tests).
+  bool get isPollingAmplitude => _amplitudeTimer != null;
+
   Future<bool> hasPermission() async {
-    return await (_recorder ??= AudioRecorder()).hasPermission();
+    return await (_recorder ??= _createRecorder()).hasPermission();
+  }
+
+  /// The saved "Recording quality" ([RecordingQuality.fallback] when unset).
+  static Future<RecordingQuality> savedQuality() async {
+    final prefs = await SharedPreferences.getInstance();
+    return RecordingQuality.fromId(prefs.getString(PrefKeys.recordingQuality));
   }
 
   Future<void> start(String path) async {
@@ -21,47 +83,69 @@ class AudioRecorderService {
     await _disposeRecorder();
 
     _smoothed = 0.0;
-    final recorder = AudioRecorder();
+    final quality = await savedQuality();
+    final recorder = _createRecorder();
     _recorder = recorder;
 
-    await recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        sampleRate: 44100,
-        bitRate: 128000,
-      ),
-      path: path,
-    );
+    await recorder.start(quality.config, path: path);
 
-    _amplitudeSubscription = recorder
-        .onAmplitudeChanged(const Duration(milliseconds: 100))
-        .listen((amp) {
-      final normalized = _normalizeAmplitude(amp.current);
-      if (!_amplitudeController.isClosed) {
-        _amplitudeController.add(normalized);
-      }
-    });
+    _recording = true;
+    _paused = false;
+    _syncAmplitudePolling();
   }
 
   Future<void> pause() async {
+    _paused = true;
+    _syncAmplitudePolling();
     await _recorder?.pause();
   }
 
   Future<void> resume() async {
     await _recorder?.resume();
+    _paused = false;
+    _syncAmplitudePolling();
   }
 
   Future<String?> stop() async {
-    await _amplitudeSubscription?.cancel();
-    _amplitudeSubscription = null;
+    _recording = false;
+    _syncAmplitudePolling();
     final path = await _recorder?.stop();
     await _disposeRecorder();
     return path;
   }
 
+  void _syncAmplitudePolling() {
+    final want = _recording && !_paused && _amplitudeController.hasListener;
+    if (!want) {
+      _amplitudeTimer?.cancel();
+      _amplitudeTimer = null;
+    } else {
+      _amplitudeTimer ??= Timer.periodic(amplitudeInterval, (_) => _sampleAmplitude());
+    }
+  }
+
+  Future<void> _sampleAmplitude() async {
+    final recorder = _recorder;
+    // One platform call at a time; a slow answer skips a tick.
+    if (recorder == null || _sampling) return;
+    _sampling = true;
+    try {
+      final amp = await recorder.getAmplitude();
+      if (_amplitudeTimer == null || !identical(recorder, _recorder)) return;
+      final normalized = _normalizeAmplitude(amp.current);
+      if (!_amplitudeController.isClosed) {
+        _amplitudeController.add(normalized);
+      }
+    } catch (_) {
+      // A level read that fails just skips this sample.
+    } finally {
+      _sampling = false;
+    }
+  }
+
   Future<void> _disposeRecorder() async {
-    await _amplitudeSubscription?.cancel();
-    _amplitudeSubscription = null;
+    _recording = false;
+    _syncAmplitudePolling();
     await _recorder?.dispose();
     _recorder = null;
   }

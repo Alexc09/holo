@@ -21,6 +21,11 @@ class PrefKeys {
   static const storageFolder = 'storage_folder';
   static const maxConcurrentChunks = 'max_concurrent_chunks';
 
+  /// String, `RecordingQuality.id`: 'standard' (mono 64 kbps, the default
+  /// when unset) or 'high' (stereo 128 kbps). Settings › Storage & backup;
+  /// read when a recording starts. Exported.
+  static const recordingQuality = 'recording_quality';
+
   // Home organization
   static const customFolders = 'custom_folders';
   static const folderOrder = 'folder_order';

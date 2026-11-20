@@ -232,6 +232,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.storage, 'Backup', 'In Settings › Storage & backup, export everything to one file. API keys are never included. If some audio can’t be read, holo leaves it out and says how many.'),
       HelpTip(HoloIcons.download, 'Restore', 'Restore waits until recording and transcribing are done. On older Android, long-press the backup file, then tap Open.'),
       HelpTip(HoloIcons.folder, 'Recordings folder', 'In Settings › Storage & backup, pick a folder for new recordings, like one in Download. If holo can’t save there, it says why and keeps them in its own storage.'),
+      HelpTip(HoloIcons.mic, 'Recording quality', 'Settings › Storage & backup › Recording quality: Standard saves mono audio, about 28 MB per hour. High saves stereo at twice the size. Only new recordings change.'),
     ],
   ),
 ];

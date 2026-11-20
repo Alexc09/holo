@@ -15,6 +15,7 @@ import '../../../core/services/document_picker.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../home/services/recording_rename.dart';
+import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
 import '../../voices/services/voice_archive.dart';
 import 'transcript_json.dart';
 import '../../../core/services/recordings_folder.dart';
@@ -459,6 +460,8 @@ class BackupService {
     'summary_language',
     // Voice profiles (v9): ask who was in a recording when it stops.
     'ask_who_was_speaking',
+    // Storage & backup › Recording quality (E9): 'standard' / 'high'.
+    'recording_quality',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -487,6 +490,7 @@ class BackupService {
         'folder_last_used': '{}', // JSON map folder → last-used time, pairs with custom_folders
         'summary_language': '',
         'ask_who_was_speaking': true,
+        'recording_quality': RecordingQuality.fallback.id,
       };
 
   static const _settingsFileVersion = 1;
@@ -615,6 +619,11 @@ class BackupService {
                   : AppConstants.defaultTagModel,
         );
       }
+
+      // Only a quality holo knows is written: anything else (a later
+      // build's id, a wrong type that would break the String read) keeps
+      // what this phone has, Standard when it has none.
+      if (key == 'recording_quality' && !RecordingQuality.values.any((q) => q.id == value)) continue;
 
       if (value is bool) {
         await prefs.setBool(key, value);

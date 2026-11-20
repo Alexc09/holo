@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
+import '../../recording/services/audio_recorder_service.dart';
 
 const secureStorage = FlutterSecureStorage(
   aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -50,6 +51,10 @@ class SettingsState {
   /// Models & defaults › "Ask who was speaking" (voice profiles): after a
   /// stop with Auto-transcribe on, ask who was in it. Default on.
   final bool askWhoWasSpeaking;
+
+  /// Storage & backup › "Recording quality" for new recordings: Standard
+  /// (mono 64 kbps, the default) or High (stereo 128 kbps).
+  final RecordingQuality recordingQuality;
 
   /// Structured default (D-R1): the Summary tab renders overview / key points /
   /// decisions / action items. The app appends its JSON output contract after
@@ -135,6 +140,7 @@ class SettingsState {
     this.autoSummary = false,
     this.summaryLanguage = '',
     this.askWhoWasSpeaking = true,
+    this.recordingQuality = RecordingQuality.fallback,
   });
 
   /// The saved key for [p], '' when none.
@@ -193,6 +199,7 @@ class SettingsState {
     bool? autoSummary,
     String? summaryLanguage,
     bool? askWhoWasSpeaking,
+    RecordingQuality? recordingQuality,
   }) {
     return SettingsState(
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -220,6 +227,7 @@ class SettingsState {
       autoSummary: autoSummary ?? this.autoSummary,
       summaryLanguage: summaryLanguage ?? this.summaryLanguage,
       askWhoWasSpeaking: askWhoWasSpeaking ?? this.askWhoWasSpeaking,
+      recordingQuality: recordingQuality ?? this.recordingQuality,
     );
   }
 }
@@ -396,6 +404,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       autoSummary: prefs.getBool(_keyAutoSummary) ?? false,
       summaryLanguage: prefs.getString(PrefKeys.summaryLanguage) ?? '',
       askWhoWasSpeaking: prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true,
+      // Unset or unknown: Standard.
+      recordingQuality: RecordingQuality.fromId(prefs.getString(PrefKeys.recordingQuality)),
     );
   }
 
@@ -577,6 +587,14 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setBool(PrefKeys.askWhoWasSpeaking, value);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(askWhoWasSpeaking: value));
+  }
+
+  /// Used from the next recording that starts.
+  Future<void> setRecordingQuality(RecordingQuality quality) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(PrefKeys.recordingQuality, quality.id);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(recordingQuality: quality));
   }
 
   Future<void> toggleAutoSummary() async {

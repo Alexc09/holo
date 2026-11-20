@@ -1,8 +1,8 @@
 // Settings › Storage & backup: space used (holo's audio + database against
-// the phone's free space, D2), the recordings folder, FULL BACKUP (.zip with
-// recordings, transcripts, summaries, voice profiles and settings, D-S5, D1)
-// and SETTINGS ONLY (.json, never API keys). Backup logic is D1's (read-only
-// here).
+// the phone's free space, D2), the recordings folder, recording quality (E9),
+// FULL BACKUP (.zip with recordings, transcripts, summaries, voice profiles
+// and settings, D-S5, D1) and SETTINGS ONLY (.json, never API keys). Backup
+// logic is D1's (read-only here).
 
 import 'dart:async';
 
@@ -24,11 +24,13 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../../core/widgets/segmented_control.dart';
 import '../../backup/providers/backup_provider.dart';
 import '../../backup/services/backup_service.dart';
 import '../../backup/widgets/backup_progress_dialog.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/providers/sort_order_provider.dart';
+import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
 import '../../library/services/folder_service.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
@@ -68,6 +70,24 @@ const folderUnusableSub = 'Android didn’t let holo save audio there. Pick anot
 /// Android 10 and older, storage access refused ([storageDeniedTitle]).
 const folderStorageDeniedSub = 'Allow it when Android asks. Until then, recordings stay in holo’s own storage.';
 const backupStorageDeniedSub = 'Allow it when Android asks, or use Share instead.';
+
+/// Under "Recording quality" (E9). 64 kbps × 3600 s ÷ 8 = 28.8 MB of audio
+/// plus ~0.6 MB of MP4 frame tables an hour = 29.4 × 10⁶ bytes, which
+/// [holoBytes] (the "audio …" size above) shows as 28 MB; 128 kbps:
+/// 58.2 × 10⁶ bytes = 56 MB.
+const recordingQualityHelp =
+    'Standard saves mono audio, about 28 MB per hour. High saves stereo, about 56 MB per hour. Only new recordings '
+    'change.';
+
+String recordingQualityLabel(RecordingQuality q) => switch (q) {
+      RecordingQuality.standard => 'Standard',
+      RecordingQuality.high => 'High',
+    };
+
+String _recordingQualitySpoken(RecordingQuality q) => switch (q) {
+      RecordingQuality.standard => 'Standard, mono, about 28 MB per hour',
+      RecordingQuality.high => 'High, stereo, about 56 MB per hour',
+    };
 
 class StoragePage extends ConsumerStatefulWidget {
   const StoragePage({super.key});
@@ -459,6 +479,29 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                 kind: HoloButtonKind.tonal,
                 semanticLabel: 'Change recordings folder',
                 onTap: _changeFolder,
+              ),
+            ],
+          ),
+        ),
+        SettingsPanel(
+          bottom: HoloSpace.s5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Recording quality', style: strong),
+              const SizedBox(height: 2),
+              Text(recordingQualityHelp, style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400)),
+              const SizedBox(height: HoloSpace.s3),
+              SegmentedControl<RecordingQuality>(
+                key: const ValueKey('recording-quality'),
+                semanticLabel: 'Recording quality',
+                expand: true,
+                value: s?.recordingQuality ?? RecordingQuality.fallback,
+                onChanged: s == null ? null : (q) => ref.read(settingsProvider.notifier).setRecordingQuality(q),
+                segments: [
+                  for (final q in RecordingQuality.values)
+                    Segment(value: q, label: recordingQualityLabel(q), semanticLabel: _recordingQualitySpoken(q)),
+                ],
               ),
             ],
           ),
