@@ -502,8 +502,6 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     var requeued = false;
     var providerLabel = 'OpenAI';
     Timer? easeTimer;
-    var lastSavedPercent = -1;
-    var lastSavedAt = DateTime.fromMillisecondsSinceEpoch(0);
     // Voice profiles: the lead-in / reference clips live here for the run.
     Directory? voiceDir;
     VoiceLeadIn? leadIn;
@@ -520,15 +518,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     void setFraction(double value) {
       if (value <= task.fraction) return;
       task.fraction = math.min(value, 0.99);
-      // Persist at most every 2 s, and only on whole-percent changes; the
-      // in-memory task is the live source, the row is for other readers and
-      // restarts.
-      final now = DateTime.now();
-      if (task.percent != lastSavedPercent && now.difference(lastSavedAt).inSeconds >= 2) {
-        lastSavedPercent = task.percent;
-        lastSavedAt = now;
-        unawaited(db.updateJobProgress(recording.id, task.fraction).catchError((_) {}));
-      }
+      // Not persisted: the in-memory task is the live source, and a job from
+      // a dead process is failed by the start-up recovery.
     }
 
     // Stops this job between requests: data use withdrawn
@@ -1136,6 +1127,23 @@ class TranscriptionStatus {
     this.queuePosition,
     this.elapsed,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TranscriptionStatus &&
+          other.state == state &&
+          other.progress == progress &&
+          other.error == error &&
+          other.errorAt == errorAt &&
+          other.phaseLabel == phaseLabel &&
+          other.wait == wait &&
+          other.queuePosition == queuePosition &&
+          other.elapsed == elapsed;
+
+  @override
+  int get hashCode =>
+      Object.hash(state, progress, error, errorAt, phaseLabel, wait, queuePosition, elapsed);
 
   /// Waiting behind other jobs: show a clock + "Next in line", no progress bar.
   bool get isQueued => wait == TranscriptionWait.inLine;
