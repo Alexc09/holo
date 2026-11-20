@@ -841,10 +841,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       return true;
     }).toList();
     if (filter.tags.isNotEmpty) {
+      final tagsBy = ref.watch(tagsByRecordingProvider).valueOrNull;
       visible = visible.where((r) {
-        final tags = ref.watch(tagsForRecordingProvider(r.recording.id)).valueOrNull;
-        if (tags == null) return false;
-        final have = tags.map((t) => t.tag).toSet();
+        if (tagsBy == null) return false;
+        final have = (tagsBy[r.recording.id] ?? const <String>[]).toSet();
         return filter.tags.every(have.contains);
       }).toList();
     }

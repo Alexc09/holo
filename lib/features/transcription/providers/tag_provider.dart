@@ -7,6 +7,13 @@ final tagsForRecordingProvider = StreamProvider.family<List<RecordingTag>, Strin
   return db.watchTagsForRecording(recordingId);
 });
 
+/// recordingId → its tags, every recording in one live query (search and
+/// the Home tag filter). A recording with no tags is missing.
+final tagsByRecordingProvider = StreamProvider<Map<String, List<String>>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.watchTagsByRecording();
+});
+
 final allDistinctTagsProvider = StreamProvider<List<String>>((ref) {
   final db = ref.watch(databaseProvider);
   return db.watchAllDistinctTags();

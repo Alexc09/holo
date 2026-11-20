@@ -824,6 +824,18 @@ class AppDatabase extends _$AppDatabase {
     return out;
   }
 
+  /// recordingId → its tags in the order they were added, live, in one
+  /// query (search and the Home tag filter; a recording with no tags is
+  /// missing).
+  Stream<Map<String, List<String>>> watchTagsByRecording() =>
+      (select(recordingTags)..orderBy([(t) => OrderingTerm.asc(t.id)])).watch().map((rows) {
+        final out = <String, List<String>>{};
+        for (final t in rows) {
+          out.putIfAbsent(t.recordingId, () => []).add(t.tag);
+        }
+        return out;
+      });
+
   /// Recording ids whose transcript has a line said by [speakerLabel].
   Future<Set<String>> getRecordingIdsWithSpeaker(String speakerLabel) async {
     final query = selectOnly(transcriptSegments, distinct: true).join([

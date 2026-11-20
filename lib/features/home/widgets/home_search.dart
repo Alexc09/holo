@@ -273,13 +273,12 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
     setState(() => _speakerIn = (speaker, ids));
   }
 
-  List<Recording> get _filtered => widget.recordings.where((r) {
+  /// The recordings the filters let through. [tagsBy]: every recording's
+  /// tags, null while they load (then a tag filter lets none through).
+  List<Recording> _filtered(Map<String, List<String>>? tagsBy) => widget.recordings.where((r) {
     if (_filters.folder != null && r.folder != _filters.folder) return false;
     if (_filters.tag != null) {
-      // watch, not read: read alone leaves an unwatched stream loading
-      // (null), which filtered every recording out. Only called from build.
-      final tags = ref.watch(tagsForRecordingProvider(r.id)).valueOrNull;
-      if (tags == null || !tags.any((t) => t.tag == _filters.tag)) return false;
+      if (tagsBy == null || !(tagsBy[r.id] ?? const []).contains(_filters.tag)) return false;
     }
     return true;
   }).toList();
@@ -372,13 +371,14 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
   Widget build(BuildContext context) {
     final q = widget.query.trim();
     final browsing = q.isEmpty && !_filters.active;
+    // watch, not read: read alone leaves an unwatched stream loading (null),
+    // which filtered every recording out.
+    final tagsBy = browsing ? null : ref.watch(tagsByRecordingProvider).valueOrNull;
+    final filtered = browsing ? widget.recordings : _filtered(tagsBy);
     final tagsFor = browsing
         ? const <String, List<String>>{}
         : <String, List<String>>{
-            for (final r in _filtered)
-              r.id: (ref.watch(tagsForRecordingProvider(r.id)).valueOrNull ?? const <RecordingTag>[])
-                  .map((t) => t.tag)
-                  .toList(),
+            for (final r in filtered) r.id: tagsBy?[r.id] ?? const <String>[],
           };
     final speakerIn = _speakerIn?.$1 == _filters.speaker ? _speakerIn?.$2 : null;
     final hits = browsing
@@ -386,12 +386,12 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
         : q.isEmpty
             // Filters alone: every recording they let through, in list order.
             ? [
-                for (final r in _filtered)
+                for (final r in filtered)
                   if (_filters.speaker == null || (speakerIn?.contains(r.id) ?? false))
                     SearchHit(recording: r, inTitle: false, lines: const [], bullets: const []),
               ]
             : rankSearchHits(
-                recordings: _filtered,
+                recordings: filtered,
                 query: q,
                 linesByRecording: _loadedFor == q ? _lines : const {},
                 summaryLinesByRecording: _loadedFor == q ? _summaryLines : const {},
@@ -418,7 +418,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
     bool inWindow(Recording r) => since == null || !r.createdAt.isBefore(since);
     final justTarget = askHoloTarget(
       [for (final h in hits) if (inWindow(h.recording)) h],
-      _filters.speaker != null ? const [] : [for (final r in _filtered) if (inWindow(r)) r],
+      _filters.speaker != null ? const [] : [for (final r in filtered) if (inWindow(r)) r],
       readable: readable,
     );
     final askedAcross = ref.watch(_libraryQuestionCountProvider).valueOrNull ?? 0;

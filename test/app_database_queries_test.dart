@@ -209,6 +209,27 @@ void main() {
     expect(await db.getTagCountsForRecordings({}), isEmpty);
   });
 
+  test('watchTagsByRecording: every recording\'s tags in one live query, same order as per recording', () async {
+    await db.insertRecording(rec('a'));
+    await db.insertRecording(rec('b'));
+    await db.insertRecording(rec('c'));
+    await db.insertTagsForRecording('b', ['zeta']);
+    await db.insertTagsForRecording('a', ['meeting', 'budget']);
+    await db.insertTagsForRecording('b', ['alpha']);
+
+    final stream = db.watchTagsByRecording();
+    final all = await stream.first;
+    expect(all, {'a': ['meeting', 'budget'], 'b': ['zeta', 'alpha']}, reason: 'c has no tags: missing');
+    for (final id in ['a', 'b', 'c']) {
+      final one = (await db.watchTagsForRecording(id).first).map((t) => t.tag).toList();
+      expect(all[id] ?? const <String>[], one, reason: 'the map gives what the per-recording query gave');
+    }
+
+    final next = stream.skip(1).first;
+    await db.insertTagsForRecording('c', ['new']);
+    expect((await next)['c'], ['new'], reason: 'a new tag reaches the map');
+  });
+
   test('cost totals by operation / provider / range and recent activity', () async {
     final now = DateTime.now();
     await db.insertRecording(rec('a'));
