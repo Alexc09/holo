@@ -209,17 +209,16 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
     final db = ref.read(databaseProvider);
     final results = await Future.wait([
       db.searchSegments(q.toLowerCase(), speakerLabel: _filters.speaker),
-      db.searchSummaries(q.toLowerCase()),
+      db.searchSummaryTexts(q.toLowerCase()),
     ]);
     if (!mounted || widget.query.trim() != q) return;
     final segments = results[0] as List<TranscriptSegment>;
-    final summaryIds = results[1] as Set<String>;
+    final summaries = results[1] as Map<String, ({String? summaryJson, String? summary})>;
     // The matching summary lines (overview, points, decisions, actions).
     final ql = q.toLowerCase();
     final summaryLines = <String, List<String>>{};
-    for (final rid in summaryIds) {
-      final t = await db.getTranscriptForRecording(rid);
-      final s = t == null ? null : SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
+    for (final MapEntry(key: rid, value: t) in summaries.entries) {
+      final s = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
       if (s == null) continue;
       // Plain text, one overview line at a time: snippets never show the
       // model's markdown ("…**", "# Overview"; Q3 #5).
@@ -231,20 +230,14 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       if (matching.isNotEmpty) summaryLines[rid] = matching;
     }
     final transcriptIds = segments.map((s) => s.transcriptId).toSet();
-    final titles = await db.getRecordingTitlesForTranscripts(transcriptIds);
-    // titles: transcriptId → title; we need transcriptId → recordingId.
-    final byTranscript = <String, String>{};
-    // Speaker colours follow first appearance in the WHOLE transcript (F1),
-    // so the hits need each transcript's full speaker sequence.
-    final speakerOrder = <String, Map<String, int>>{};
-    for (final tid in transcriptIds) {
-      if (!titles.containsKey(tid)) continue;
-      final t = await (db.select(db.transcripts)..where((x) => x.id.equals(tid))).getSingleOrNull();
-      if (t == null) continue;
-      byTranscript[tid] = t.recordingId;
-      final all = await db.getSegments(tid);
-      speakerOrder[t.recordingId] = HoloTheme.speakerOrder(all.map((s) => s.speakerId));
-    }
+    // transcriptId → recordingId; orphans (recording gone) are left out.
+    final byTranscript = await db.getRecordingIdsForTranscripts(transcriptIds);
+    // Speaker colours follow first appearance in the WHOLE transcript (F1).
+    final firstSeen = await db.getSpeakerOrderForTranscripts(byTranscript.keys.toSet());
+    final speakerOrder = <String, Map<String, int>>{
+      for (final MapEntry(key: tid, value: rid) in byTranscript.entries)
+        rid: HoloTheme.speakerOrder(firstSeen[tid] ?? const []),
+    };
     if (!mounted || widget.query.trim() != q) return;
     final lines = <String, List<TranscriptSegment>>{};
     for (final s in segments) {
@@ -262,13 +255,7 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
 
   /// "Said by" with nothing typed: which recordings [speaker] speaks in.
   Future<void> _loadSpeakerIn(String speaker) async {
-    final db = ref.read(databaseProvider);
-    final segments = await db.searchSegments('', speakerLabel: speaker);
-    final ids = <String>{};
-    for (final tid in segments.map((s) => s.transcriptId).toSet()) {
-      final t = await (db.select(db.transcripts)..where((x) => x.id.equals(tid))).getSingleOrNull();
-      if (t != null) ids.add(t.recordingId);
-    }
+    final ids = await ref.read(databaseProvider).getRecordingIdsWithSpeaker(speaker);
     if (!mounted || widget.query.trim().isNotEmpty || _filters.speaker != speaker) return;
     setState(() => _speakerIn = (speaker, ids));
   }

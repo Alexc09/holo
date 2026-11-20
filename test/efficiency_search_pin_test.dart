@@ -229,7 +229,34 @@ void main() {
     await search(tester, 'the');
     // ignore: avoid_print
     print('E-pin reads for "the": ${counter.selects} selects, ${counter.rows} rows');
-    expect(counter.selects, greaterThan(0));
+    // Before E4: 12 selects (2 per matching transcript, 1 per summary hit).
+    expect(counter.selects, lessThanOrEqualTo(5));
+    await finish(tester);
+  });
+
+  testWidgets('a search costs the same few reads in a library of 40 recordings', (tester) async {
+    await tester.runAsync(() async {
+      for (var i = 0; i < 40; i++) {
+        await seedRecording(db, 'b$i', title: 'Call $i', transcribed: true, createdAt: DateTime(2026, 10, 1).add(Duration(hours: i)));
+        await seedTranscript(db, 'b$i', id: 'tb$i', summary: 'the plan $i', lines: [
+          for (var j = 0; j < 20; j++) ('s${j % 3}', 'P${j % 3}', j * 1000, j * 1000 + 900, j.isEven ? 'the line $j' : 'more $j'),
+        ]);
+      }
+      recordings = await db.getAllRecordings();
+    });
+    await search(tester, '');
+    counter.reset();
+    await search(tester, 'the');
+    // ignore: avoid_print
+    print('E-pin reads for "the" over 40 recordings: ${counter.selects} selects, ${counter.rows} rows');
+    // Before E4: 2 per matching transcript + 1 per summary hit: 124 selects,
+    // 1360 rows (every line of every matching transcript, full transcripts).
+    expect(counter.selects, lessThanOrEqualTo(5));
+    expect(counter.rows, lessThanOrEqualTo(600), reason: '400 matching lines + 40 summaries + 160 small rows');
+    final r = tester.widget<HomeSearchResults>(find.byType(HomeSearchResults));
+    expect(r.hits.length, 40);
+    expect(r.hits.every((h) => h.lines.length == 10 && h.bullets.length == 1), isTrue);
+    expect(r.speakerOrder['b7'], {'s0': 0, 's1': 1, 's2': 2});
     await finish(tester);
   });
 }

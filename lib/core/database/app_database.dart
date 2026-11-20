@@ -637,20 +637,36 @@ class AppDatabase extends _$AppDatabase {
   Stream<Transcript?> watchTranscriptForRecording(String recordingId) =>
       (select(transcripts)..where((t) => t.recordingId.equals(recordingId))).watchSingleOrNull();
 
-  /// Maps each transcript id to its owning recording's title, in a single
+  /// Maps each transcript id to its owning recording's id, in a single
   /// joined query. Only includes transcripts whose recording still exists
   /// (inner join filters orphans).
-  Future<Map<String, String>> getRecordingTitlesForTranscripts(Set<String> transcriptIds) async {
+  Future<Map<String, String>> getRecordingIdsForTranscripts(Set<String> transcriptIds) async {
     if (transcriptIds.isEmpty) return {};
-    final query = select(transcripts).join([
+    final query = selectOnly(transcripts).join([
       innerJoin(recordings, recordings.id.equalsExp(transcripts.recordingId)),
-    ])..where(transcripts.id.isIn(transcriptIds));
+    ])
+      ..addColumns([transcripts.id, recordings.id])
+      ..where(transcripts.id.isIn(transcriptIds));
     final rows = await query.get();
-    final map = <String, String>{};
-    for (final row in rows) {
-      map[row.readTable(transcripts).id] = row.readTable(recordings).title;
+    return {for (final row in rows) row.read(transcripts.id)!: row.read(recordings.id)!};
+  }
+
+  /// transcriptId → its speaker ids in order of first appearance (the
+  /// speaker colour order), for [transcriptIds], in one grouped query.
+  Future<Map<String, List<String>>> getSpeakerOrderForTranscripts(Set<String> transcriptIds) async {
+    if (transcriptIds.isEmpty) return {};
+    final first = transcriptSegments.orderIndex.min();
+    final firstId = transcriptSegments.id.min();
+    final query = selectOnly(transcriptSegments)
+      ..addColumns([transcriptSegments.transcriptId, transcriptSegments.speakerId, first, firstId])
+      ..where(transcriptSegments.transcriptId.isIn(transcriptIds))
+      ..groupBy([transcriptSegments.transcriptId, transcriptSegments.speakerId])
+      ..orderBy([OrderingTerm.asc(first), OrderingTerm.asc(firstId)]);
+    final out = <String, List<String>>{};
+    for (final r in await query.get()) {
+      out.putIfAbsent(r.read(transcriptSegments.transcriptId)!, () => []).add(r.read(transcriptSegments.speakerId)!);
     }
-    return map;
+    return out;
   }
 
   Future<Set<String>> searchTranscripts(String query) async {
@@ -660,14 +676,19 @@ class AppDatabase extends _$AppDatabase {
     return results.map((t) => t.recordingId).toSet();
   }
 
-  /// Recording ids whose summary (plain text or structured JSON) contains
-  /// [query]. Case-insensitive for ASCII, like SQLite's LIKE.
-  Future<Set<String>> searchSummaries(String query) async {
+  /// recordingId → stored summary (`summaryJson`, `summary`) of each
+  /// recording whose summary (plain text or structured JSON) contains
+  /// [query], in one query that reads only those columns. Case-insensitive
+  /// for ASCII, like SQLite's LIKE.
+  Future<Map<String, ({String? summaryJson, String? summary})>> searchSummaryTexts(String query) async {
     final pattern = '%$query%';
-    final results = await (select(transcripts)
-          ..where((t) => t.summary.like(pattern) | t.summaryJson.like(pattern)))
-        .get();
-    return results.map((t) => t.recordingId).toSet();
+    final q = selectOnly(transcripts)
+      ..addColumns([transcripts.recordingId, transcripts.summaryJson, transcripts.summary])
+      ..where(transcripts.summary.like(pattern) | transcripts.summaryJson.like(pattern));
+    return {
+      for (final r in await q.get())
+        r.read(transcripts.recordingId)!: (summaryJson: r.read(transcripts.summaryJson), summary: r.read(transcripts.summary)),
+    };
   }
 
   /// Segments whose text contains [query]; with [speakerLabel] only lines said

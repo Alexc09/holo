@@ -266,15 +266,37 @@ void main() {
       TranscriptSegmentsCompanion.insert(transcriptId: 'tb', speakerId: 's0', speakerLabel: 'Grace', startMs: 0, endMs: 1, segmentText: 'hire two people', orderIndex: 0),
     ]);
 
-    expect(await db.searchSummaries('budget'), {'a'});
-    expect(await db.searchSummaries('hiring'), {'b'});
-    expect(await db.searchSummaries('zzz'), isEmpty);
+    expect((await db.searchSummaryTexts('budget')).keys.toSet(), {'a'});
+    expect((await db.searchSummaryTexts('hiring'))['b'], (summaryJson: '{"overview":"Hiring plan"}', summary: null));
+    expect(await db.searchSummaryTexts('zzz'), isEmpty);
     expect((await db.searchSegments('budget')).length, 2);
     expect((await db.searchSegments('budget', speakerLabel: 'Ben')).single.speakerLabel, 'Ben');
     expect((await db.searchSegments('', speakerLabel: 'Grace')).single.segmentText, 'hire two people');
     expect(await db.getDistinctSpeakerLabels(), ['Ben', 'Emma', 'Grace']);
     expect(await db.getSpeakerLabelsForRecording('a'), ['Emma', 'Ben']);
     expect(await db.getSpeakerLabelsForRecording('nope'), isEmpty);
+  });
+
+  test('search helpers: recording per transcript (orphans dropped) and speaker order by first line', () async {
+    await db.insertRecording(rec('a', transcribed: true));
+    await db.insertRecording(rec('b', transcribed: true));
+    await db.insertTranscript(const TranscriptsCompanion(id: Value('ta'), recordingId: Value('a'), fullText: Value('x')));
+    await db.insertTranscript(const TranscriptsCompanion(id: Value('tb'), recordingId: Value('b'), fullText: Value('x')));
+    await db.insertTranscript(const TranscriptsCompanion(id: Value('tz'), recordingId: Value('gone'), fullText: Value('x')));
+    TranscriptSegmentsCompanion seg(String tid, String speaker, int order) => TranscriptSegmentsCompanion.insert(
+        transcriptId: tid, speakerId: speaker, speakerLabel: speaker, startMs: 0, endMs: 1, segmentText: 'x', orderIndex: order);
+    // Written out of order: first appearance follows orderIndex, not rowid.
+    await db.insertSegments([seg('ta', 's1', 3), seg('ta', 's2', 1), seg('ta', 's1', 2), seg('ta', 's3', 5), seg('tb', 's9', 0), seg('tz', 's1', 0)]);
+
+    expect(await db.getRecordingIdsForTranscripts({'ta', 'tb', 'tz'}), {'ta': 'a', 'tb': 'b'});
+    expect(await db.getRecordingIdsForTranscripts({}), isEmpty);
+    final order = await db.getSpeakerOrderForTranscripts({'ta', 'tb'});
+    expect(order, {'ta': ['s2', 's1', 's3'], 'tb': ['s9']});
+    for (final tid in ['ta', 'tb']) {
+      expect(order[tid], (await db.getSegments(tid)).map((s) => s.speakerId).toSet().toList(),
+          reason: 'same order as walking every line');
+    }
+    expect(await db.getSpeakerOrderForTranscripts({}), isEmpty);
   });
 
   test('chat stats and updateChatMessage', () async {
