@@ -20,8 +20,7 @@ class WidgetDataService {
   }
 
   Future<void> syncRecentRecordings() async {
-    final recordings = await _db.getAllRecordings();
-    final recent = recordings.take(5).toList();
+    final recent = await _db.getRecentRecordings(5);
 
     final jsonList = recent.map((r) => <String, dynamic>{
       'id': r.id,
