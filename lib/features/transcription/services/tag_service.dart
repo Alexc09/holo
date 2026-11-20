@@ -69,9 +69,6 @@ class TagService {
     String transcriptText, {
     required String model,
     ProviderKeys? keys,
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
@@ -132,9 +129,6 @@ class TagService {
       [],
       model: model,
       keys: keys,
-      openaiKey: openaiKey,
-      bedrockApiKey: bedrockApiKey,
-      bedrockRegion: bedrockRegion,
     );
 
     final reply = parseTagReply(result.text, allowedTags: allowAiSuggestedTags ? null : allowedTags);
@@ -152,9 +146,6 @@ class TagService {
     String transcriptText, {
     required String model,
     ProviderKeys? keys,
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
     List<String>? allowedTags,
     String? customPrompt,
     bool allowAiSuggestedTags = false,
@@ -164,9 +155,6 @@ class TagService {
       transcriptText,
       model: model,
       keys: keys,
-      openaiKey: openaiKey,
-      bedrockApiKey: bedrockApiKey,
-      bedrockRegion: bedrockRegion,
       allowedTags: allowedTags,
       customPrompt: customPrompt,
       allowAiSuggestedTags: allowAiSuggestedTags,

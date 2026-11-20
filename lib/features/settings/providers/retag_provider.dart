@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:holo/core/config/custom_models.dart';
-import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
@@ -96,10 +95,9 @@ class RetagNotifier extends StateNotifier<RetagState> {
     }
 
     final keys = await loadApiKeysSecure();
+    // The same saved keys the check below reads (settings in memory can lag).
+    final providerKeys = await loadProviderKeys();
     final model = settings.defaultTagModel;
-    final openaiKey = keys['openai_api_key'] ?? '';
-    final bedrockApiKey = keys['bedrock_api_key'] ?? '';
-    final bedrockRegion = keys[PrefKeys.bedrockRegion];
 
     // A tag model holo no longer knows is never sent anywhere; any of the
     // six providers: refuse up front when its key is missing.
@@ -135,10 +133,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
           final result = await tagService.generateTags(
             rec.text,
             model: model,
-            keys: settings.providerKeys,
-            openaiKey: openaiKey,
-            bedrockApiKey: bedrockApiKey,
-            bedrockRegion: bedrockRegion,
+            keys: providerKeys,
             allowedTags: configuredTags.isNotEmpty ? configuredTags : null,
             customPrompt: settings.effectiveTagPrompt,
             allowAiSuggestedTags: allowAiSuggested,

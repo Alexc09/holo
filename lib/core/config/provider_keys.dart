@@ -55,19 +55,6 @@ class ProviderKeys {
 
   /// Whether [forModel] has a key.
   bool hasForModel(String model, ApiProvider provider) => forModel(model, provider) != null;
-
-  /// This bundle with the legacy per-key parameters filled in where this
-  /// bundle has nothing (old call sites still pass `openaiKey:` etc.).
-  ProviderKeys merge({String? openai, String? bedrock, String? bedrockRegion}) => ProviderKeys(
-        openai: this[ApiProvider.openai] ?? openai,
-        anthropic: anthropic,
-        gemini: gemini,
-        openrouter: openrouter,
-        bedrock: this[ApiProvider.bedrock] ?? bedrock,
-        meta: meta,
-        deepgram: deepgram,
-        bedrockRegion: (this.bedrockRegion?.isNotEmpty ?? false) ? this.bedrockRegion : bedrockRegion,
-      );
 }
 
 /// Thrown by the AI services when the model's provider has no saved key.

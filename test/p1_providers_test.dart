@@ -1185,9 +1185,8 @@ void main() {
       expect(error, isA<MissingKeyException>());
       expect((error as MissingKeyException).provider, ApiProvider.gemini);
       expect(describeAiError(error), 'No API key');
-      // Legacy parameters still reach OpenAI/Bedrock.
       expect(
-        () => ChatService().sendMessageStream('q', '', [], model: 'gpt-6-luna', bedrockApiKey: 'b'),
+        () => ChatService().sendMessageStream('q', '', [], model: 'gpt-6-luna', keys: const ProviderKeys(bedrock: 'b')),
         throwsA(isA<MissingKeyException>()),
       );
     });
@@ -1221,15 +1220,10 @@ void main() {
       expect(auth, ['Bearer ${keys.openai}', keys.gemini, 'Bearer ${keys.openrouter}']);
     });
 
-    test('ProviderKeys: empty strings count as missing; merge keeps the bundle', () {
+    test('ProviderKeys: empty strings count as missing', () {
       const k = ProviderKeys(openai: '', gemini: 'g');
       expect(k.has(ApiProvider.openai), isFalse);
       expect(k[ApiProvider.gemini], 'g');
-      final m = k.merge(openai: 'legacy', bedrock: 'b', bedrockRegion: 'us-east-1');
-      expect(m[ApiProvider.openai], 'legacy');
-      expect(m[ApiProvider.bedrock], 'b');
-      expect(m[ApiProvider.gemini], 'g');
-      expect(m.bedrockRegion, 'us-east-1');
     });
   });
 

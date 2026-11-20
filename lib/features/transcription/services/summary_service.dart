@@ -781,9 +781,6 @@ class SummaryService {
     List<String> speakers = const [],
     List<String> unnamedSpeakers = const [],
     ProviderKeys? keys,
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
     String? language,
   }) async {
     final message = SummaryPromptBuilder.build(
@@ -799,9 +796,6 @@ class SummaryService {
       [],
       model: model,
       keys: keys,
-      openaiKey: openaiKey,
-      bedrockApiKey: bedrockApiKey,
-      bedrockRegion: bedrockRegion,
     );
     final parsed = SummaryParser.parse(result.text);
     if (parsed == null) {
@@ -823,9 +817,6 @@ class SummaryService {
           [],
           model: model,
           keys: keys,
-          openaiKey: openaiKey,
-          bedrockApiKey: bedrockApiKey,
-          bedrockRegion: bedrockRegion,
         );
         if (inputTokens > 0) inputTokens += fix.inputTokens;
         if (outputTokens > 0) outputTokens += fix.outputTokens;

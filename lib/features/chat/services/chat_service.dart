@@ -143,18 +143,11 @@ class ChatService {
   Future<void> testCompatible(String baseUrl, String apiKey, String model) =>
       OpenAICompatibleClient(baseUrl: baseUrl, apiKey: apiKey).testConnection(model);
 
-  /// [keys] with the legacy per-key parameters folded in, and the key the
-  /// model needs — or [MissingKeyException] when it isn't saved, or
+  /// [keys] (none when null) and the key the model needs — or
+  /// [MissingKeyException] when it isn't saved, or
   /// [ModelNotAvailableException] when holo doesn't know the model.
-  static (ApiProvider, String, ProviderKeys) _route(
-    String model,
-    ProviderKeys? keys, {
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
-  }) {
-    final merged = (keys ?? ProviderKeys.none)
-        .merge(openai: openaiKey, bedrock: bedrockApiKey, bedrockRegion: bedrockRegion);
+  static (ApiProvider, String, ProviderKeys) _route(String model, ProviderKeys? keys) {
+    final merged = keys ?? ProviderKeys.none;
     final provider = providerOf(model);
     if (provider == null) throw ModelNotAvailableException(model);
     final key = merged.forModel(model, provider);
@@ -162,18 +155,13 @@ class ChatService {
     return (provider, key, merged);
   }
 
-  /// One answer. Pass [keys] (`settings.providerKeys` / `loadProviderKeys()`);
-  /// the `openaiKey` / `bedrockApiKey` / `bedrockRegion` parameters are the
-  /// pre-Gemini form and still work for those two providers.
+  /// One answer. Pass [keys] (`settings.providerKeys` / `loadProviderKeys()`).
   Future<ChatReply> sendMessage(
     String message,
     String transcriptContext,
     List<Map<String, String>> history, {
     required String model,
     ProviderKeys? keys,
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
     String? summary,
     bool citations = false,
   }) async {
@@ -184,8 +172,7 @@ class ChatService {
       {'role': 'user', 'content': message},
     ];
 
-    final (provider, key, merged) = _route(model, keys,
-        openaiKey: openaiKey, bedrockApiKey: bedrockApiKey, bedrockRegion: bedrockRegion);
+    final (provider, key, merged) = _route(model, keys);
     switch (provider) {
       case ApiProvider.bedrock:
         final client = BedrockClient(apiKey: key, region: merged.bedrockRegion ?? ApiConfig.defaultBedrockRegion);
@@ -261,9 +248,6 @@ class ChatService {
     List<Map<String, String>> history, {
     required String model,
     ProviderKeys? keys,
-    String? openaiKey,
-    String? bedrockApiKey,
-    String? bedrockRegion,
     String? summary,
     bool citations = false,
     String? system,
@@ -277,8 +261,7 @@ class ChatService {
       {'role': 'user', 'content': message},
     ];
 
-    final (provider, key, merged) = _route(model, keys,
-        openaiKey: openaiKey, bedrockApiKey: bedrockApiKey, bedrockRegion: bedrockRegion);
+    final (provider, key, merged) = _route(model, keys);
     switch (provider) {
       case ApiProvider.bedrock:
         return _streamBedrock(
