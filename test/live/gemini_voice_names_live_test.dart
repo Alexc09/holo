@@ -10,6 +10,10 @@
 // Needs GEMINI_API_KEY in .env. Writes qa/voice-mech/out/live_dart_names.json.
 // Every run also scores the label-only vote (VoiceNameVote.labelsFor, as
 // before look-alike labels were split per segment) on the same answers.
+// Fresh (E8 proof, ~$0.1, no cache): add --dart-define=HOLO_LIVE_FRESH=1 to
+// run GeminiVoiceNamesClient.flash exactly as the app builds it and count the
+// Files API calls (one upload, one delete per piece; both models get the same
+// file). Writes qa/voice-mech/out/live_dart_names_fresh.json.
 //
 // Long piece (c8_ami_long: ~20 min of AMI ES2002b as ONE piece, profiles from
 // ES2002a, about $0.2 a mode), separately opt-in:
@@ -27,6 +31,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/gemini_client.dart';
@@ -38,6 +43,7 @@ import 'package:holo/features/voices/services/voice_labels.dart';
 
 const _enabled = String.fromEnvironment('HOLO_LIVE') != '';
 const _longModes = String.fromEnvironment('HOLO_LIVE_LONG');
+const _fresh = String.fromEnvironment('HOLO_LIVE_FRESH') != '';
 const _cases = ['c1_2p_mf', 'c3_similar_ff', 'c4_absent_pick', 'c6_ami_meeting'];
 const _data = 'qa/voice-mech/data';
 
@@ -300,6 +306,72 @@ Map<String, double> _scoreLabelOnly(
 
 String _rwu(Map<String, double> s) => '${s['right']} / ${s['wrong']} / ${s['unnamed']}';
 
+/// One case through [GeminiVoiceNamesClient.flash] as the app builds it, no
+/// cache, counting the Files API calls on [gemini]'s connection.
+Future<void> _freshCase(
+  String name,
+  Map<String, dynamic> c,
+  List<VoiceNamesPerson> people,
+  GeminiClient gemini,
+  Map<String, Object> results,
+  void Function(double usd) addSpend,
+) async {
+  var starts = 0;
+  final deletes = <String>[], fileUris = <String, String>{};
+  final counter = InterceptorsWrapper(
+    onRequest: (o, h) {
+      final data = o.data;
+      if (o.method == 'POST' && o.uri.path == '/upload/v1beta/files' && o.uri.query.isEmpty) starts++;
+      if (o.method == 'DELETE') deletes.add(o.uri.path);
+      if (data is Map && o.uri.path.endsWith('/interactions')) fileUris['transcribe'] = '${data['input'][0]['uri']}';
+      if (data is Map && o.uri.path.endsWith(':generateContent')) {
+        final parts = data['contents'][0]['parts'] as List;
+        fileUris['flash'] = '${parts.firstWhere((x) => x is Map && x['file_data'] != null)['file_data']['file_uri']}';
+      }
+      h.next(o);
+    },
+  );
+  gemini.dio.interceptors.add(counter);
+  final client = GeminiVoiceNamesClient.flash(gemini, people);
+  final TranscriptionResult r;
+  try {
+    r = await client.transcribe('$_data/$name/recording.m4a');
+  } catch (e) {
+    fail('Gemini refused: ${_redact(e)}');
+  } finally {
+    gemini.dio.interceptors.remove(counter);
+  }
+  final transcribeUsd = ApiPricing.calculateTranscriptionCost(
+    (c['duration'] as num).ceil(),
+    model: gemini.transcriptionModel,
+  );
+  final flashUsd = client.namesCostUsd;
+  addSpend(transcribeUsd + flashUsd);
+  final byId = {for (final p in people) VoiceLabels.person(p.profileId): p.name};
+  final s = _scoreWords(c, r.segments, (label) => byId[label]);
+  final sameFile = fileUris['transcribe'] != null && fileUris['transcribe'] == fileUris['flash'];
+  results[name] = {
+    ...s,
+    'upload_starts': starts,
+    'deletes': deletes.length,
+    'same_file': sameFile,
+    'flash_failed': client.namesFailures,
+    'flash_tokens': [client.namesInputTokens, client.namesOutputTokens],
+    'flash_usd': flashUsd,
+    'transcribe_usd': transcribeUsd,
+  };
+  // ignore: avoid_print
+  print(
+    '$name FRESH words right / wrong / unnamed ${_rwu(s)} (aligned ${s['aligned_pct']}%) uploads $starts '
+    'deletes ${deletes.length} same file $sameFile flash ${client.namesInputTokens}/${client.namesOutputTokens} tok '
+    'cost \$${(transcribeUsd + flashUsd).toStringAsFixed(4)}',
+  );
+  expect(client.namesFailures, 0, reason: 'the Flash request was answered');
+  expect(starts, 1, reason: 'the piece is uploaded once');
+  expect(deletes, hasLength(1), reason: 'and deleted once');
+  expect(sameFile, isTrue, reason: 'both models read the same file');
+}
+
 void main() {
   final skip = !_enabled
       ? 'live: pass --dart-define=HOLO_LIVE=1'
@@ -315,7 +387,7 @@ void main() {
     if (skip != null || results.isEmpty) return;
     results['spend_usd'] = spend;
     File(
-      'qa/voice-mech/out/live_dart_names.json',
+      'qa/voice-mech/out/live_dart_names${_fresh ? '_fresh' : ''}.json',
     ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(results));
     // ignore: avoid_print
     print('total spend ≈ \$${spend.toStringAsFixed(4)}');
@@ -343,6 +415,10 @@ void main() {
               ),
         ];
         final gemini = GeminiClient(apiKey: _key);
+        if (_fresh) {
+          await _freshCase(name, c, people, gemini, results, (usd) => spend += usd);
+          return;
+        }
         Directory(_cache).createSync(recursive: true);
         // Cached like the long case: the client as the app builds it, its two
         // requests answered from the cache when there.

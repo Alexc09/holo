@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals, visibleForTesting;
 
@@ -46,7 +48,8 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   GeminiVoiceNamesClient(this.inner, this.people, {required this.askNames, this.namesModel = AppConstants.geminiFlash});
 
   /// Production: the general-model request goes through [gemini] (same key,
-  /// same stop) with [people]'s clips sent inline and the piece uploaded.
+  /// same stop) with [people]'s clips sent inline and the piece by the same
+  /// Files API upload as the speech request ([GeminiClient.holdUpload]).
   factory GeminiVoiceNamesClient.flash(
     GeminiClient gemini,
     List<VoiceNamesPerson> people, {
@@ -84,13 +87,26 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
 
   @override
   Future<TranscriptionResult> transcribe(String filePath, {void Function(double progress)? onUploadProgress}) async {
+    // On Gemini both requests use one upload of the piece, deleted once
+    // both are done (and this hold, which covers the names request until it
+    // has joined the upload).
+    final g = inner;
+    final release = g is GeminiClient ? g.holdUpload(filePath) : null;
     // Both requests at once; the names one never throws.
     final names = _pending[filePath] ??= _names(filePath);
-    final raw = await inner.transcribe(filePath, onUploadProgress: onUploadProgress);
+    final TranscriptionResult raw;
+    try {
+      raw = await inner.transcribe(filePath, onUploadProgress: onUploadProgress);
+    } catch (_) {
+      // The names request may still be using the upload (a retry reuses it).
+      if (release != null) unawaited(names.then((_) => release()));
+      rethrow;
+    }
     final answer = await names;
+    await release?.call();
     _pending.remove(filePath);
     if (answer == null) return raw;
-    final speakers = VoiceNameVote.speakersFor(raw.segments, answer.turns, {
+    final speakers = await VoiceNameVote.speakersInBackground(raw.segments, answer.turns, {
       for (final (i, p) in people.indexed) labelFor(i): p.profileId,
     });
     if (listEquals(speakers, [for (final s in raw.segments) s.speaker])) return raw;
@@ -327,6 +343,24 @@ class VoiceNameVote {
           final l => _segmentPerson(v.bySegment[i]) ?? l,
         },
     ];
+  }
+
+  /// [speakersFor] on another isolate, so the alignment (about 50 ms for a
+  /// 20-minute piece on a Mac, more on a phone) doesn't hold up the UI. Only
+  /// plain strings go in and out; the result is the same.
+  static Future<List<String>> speakersInBackground(
+    List<TranscriptionSegment> segments,
+    List<NamedTurn> named,
+    Map<String, String> people,
+  ) {
+    final plain = [for (final s in segments) (speaker: s.speaker, text: s.text)];
+    return Isolate.run(
+      () => speakersFor(
+        [for (final s in plain) TranscriptionSegment(speaker: s.speaker, start: 0, end: 0, text: s.text)],
+        named,
+        people,
+      ),
+    );
   }
 
   /// `vp:<id>` for the person holding ≥ [share] of a segment's [votes]

@@ -509,25 +509,19 @@ class GeminiClient implements TranscriptionClient {
     void Function(double progress)? onUploadProgress,
   }) async {
     final mimeType = mimeTypeFor(filePath);
+    // Joined before the first await, so a [holdUpload] on this piece (the
+    // voice-names request) shares this upload.
+    final upload = _joinUpload(filePath);
     try {
-      final file = await uploadFile(filePath, mimeType, onUploadProgress: onUploadProgress);
-      try {
-        final active = await waitUntilActive(file);
-        final body = buildTranscribeBody(fileUri: active.uri, mimeType: mimeType, model: transcriptionModel);
-        final json = await _interact(body);
-        final status = json['status'] as String?;
-        if (status == 'failed' || status == 'cancelled') {
-          throw TranscriptionException('Gemini could not transcribe this audio ($status)', isRetryable: true);
-        }
-        unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
-        return parseTranscript(json, breaks: turnBreaks);
-      } finally {
-        // Google keeps uploads for 48 h; the recording should not outlive the
-        // request. Best effort: a failed delete must not fail the chunk.
-        try {
-          await deleteFile(file.name);
-        } catch (_) {}
+      final active = await _activeUpload(filePath, mimeType, upload, onUploadProgress);
+      final body = buildTranscribeBody(fileUri: active.uri, mimeType: mimeType, model: transcriptionModel);
+      final json = await _interact(body);
+      final status = json['status'] as String?;
+      if (status == 'failed' || status == 'cancelled') {
+        throw TranscriptionException('Gemini could not transcribe this audio ($status)', isRetryable: true);
       }
+      unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
+      return parseTranscript(json, breaks: turnBreaks);
     } on DioException catch (e) {
       final error = _handleDioError(e);
       final status = e.response?.statusCode;
@@ -550,6 +544,10 @@ class GeminiClient implements TranscriptionClient {
                     ? TranscriptionFailure.modelGone
                     : null,
       );
+    } finally {
+      // Google keeps uploads for 48 h; the recording should not outlive the
+      // requests on it (deleted when the last one is done).
+      await _leaveUpload(filePath, upload);
     }
   }
 
@@ -606,19 +604,72 @@ class GeminiClient implements TranscriptionClient {
 
   /// Uploads [filePath] with the Files API, waits until it is ACTIVE, runs
   /// [use] with its `uri` and mime type (for a `file_data` part), then
-  /// deletes it (best effort, like [transcribe]).
+  /// deletes it (best effort, like [transcribe]). Shares the upload with a
+  /// [transcribe] of the same file in flight ([holdUpload]).
   Future<T> withUploadedFile<T>(String filePath, Future<T> Function(String uri, String mimeType) use) async {
     await stop?.throwIfStopped();
     final mimeType = mimeTypeFor(filePath);
-    final file = await uploadFile(filePath, mimeType);
+    final upload = _joinUpload(filePath);
     try {
-      final active = await waitUntilActive(file);
+      final active = await _activeUpload(filePath, mimeType, upload, null);
       return await use(active.uri, mimeType);
     } finally {
-      try {
-        await deleteFile(file.name);
-      } catch (_) {}
+      await _leaveUpload(filePath, upload);
     }
+  }
+
+  /// Uploads in use, per file path: [transcribe] and [withUploadedFile] on
+  /// the same file while another is still using it (or [holdUpload] holds
+  /// it) reuse its upload instead of sending the audio again.
+  final _uploads = <String, _SharedUpload>{};
+
+  /// Keeps [filePath]'s upload shared until the returned function is called:
+  /// every [transcribe] / [withUploadedFile] of that file meanwhile uses one
+  /// upload (made by the first of them, polled until ACTIVE once), which is
+  /// deleted when the last of them and the hold are done; the returned
+  /// future completes after that delete. An upload or ACTIVE wait that
+  /// failed is shared too, until all of them let go. Calling it again does
+  /// nothing.
+  Future<void> Function() holdUpload(String filePath) {
+    final upload = _joinUpload(filePath);
+    var released = false;
+    return () async {
+      if (released) return;
+      released = true;
+      await _leaveUpload(filePath, upload);
+    };
+  }
+
+  _SharedUpload _joinUpload(String filePath) => _uploads.putIfAbsent(filePath, _SharedUpload.new)..users += 1;
+
+  /// [upload]'s ACTIVE file, uploading it first if no one has yet.
+  /// [onUploadProgress] follows the bytes when this call uploads; a caller
+  /// joining an upload already under way hears 1.0 once it is sent.
+  Future<GeminiFile> _activeUpload(
+    String filePath,
+    String mimeType,
+    _SharedUpload upload,
+    void Function(double progress)? onUploadProgress,
+  ) {
+    final uploaded = upload.uploaded;
+    if (uploaded == null) {
+      final file = upload.uploaded = uploadFile(filePath, mimeType, onUploadProgress: onUploadProgress);
+      return upload.active = file.then(waitUntilActive);
+    }
+    if (onUploadProgress != null) unawaited(uploaded.then((_) => onUploadProgress(1.0), onError: (_) {}));
+    return upload.active!;
+  }
+
+  /// One user of [upload] is done; the last one deletes the file (best
+  /// effort: a failed delete must not fail the chunk).
+  Future<void> _leaveUpload(String filePath, _SharedUpload upload) async {
+    if (--upload.users > 0) return;
+    if (identical(_uploads[filePath], upload)) _uploads.remove(filePath);
+    final uploaded = upload.uploaded;
+    if (uploaded == null) return;
+    try {
+      await deleteFile((await uploaded).name);
+    } catch (_) {}
   }
 
   /// Files API resumable upload in one shot: `start` (which answers with the
@@ -820,4 +871,13 @@ class GeminiClient implements TranscriptionClient {
     }
     return data is String && _perDay.hasMatch(data);
   }
+}
+
+/// One file's upload shared by the requests on it ([GeminiClient.holdUpload]).
+class _SharedUpload {
+  /// Requests (and holds) using it; the last one out deletes the file.
+  int users = 0;
+
+  /// The upload, started by the first request; then ACTIVE.
+  Future<GeminiFile>? uploaded, active;
 }

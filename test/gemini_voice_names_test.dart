@@ -75,6 +75,29 @@ void main() {
   const people = {'Person 1': 's1', 'Person 2': 'd1'};
 
   group('VoiceNameVote', () {
+    test('E12: the vote off the UI isolate gives exactly the in-place result', () async {
+      // ~3,000 words over 4 labels, a look-alike label, pinned and junk
+      // labels, and a named transcript with ~8% of the words changed.
+      final words = ['the', 'budget', 'venue', 'friday', 'we', 'can', 'ok', 'hotel', 'invite', 'deposit', '我', '们'];
+      final labels = ['A', 'B', 'C', 'D', VoiceLabels.person('x9'), 'Unknown'];
+      final who = ['Person 1', 'Person 2', 'Unknown 1', 'Person 1'];
+      final segments = <TranscriptionSegment>[];
+      final named = <NamedTurn>[];
+      var n = 0;
+      for (var i = 0; i < 300; i++) {
+        final text = [for (var k = 0; k < 10; k++) words[(i * 7 + k * k + n++) % words.length]].join(' ');
+        segments.add(seg(labels[i % labels.length], text, i.toDouble()));
+        final changed = [
+          for (final (k, w) in text.split(' ').indexed) (i + k) % 12 == 0 ? 'changed' : w,
+        ].join(' ');
+        named.add(turn(i % 6 == 2 ? who[(i ~/ 6) % 2] : who[i % 4], changed));
+      }
+      final inPlace = VoiceNameVote.speakersFor(segments, named, people);
+      expect(inPlace.toSet().length, greaterThan(2), reason: 'the input names some labels');
+      expect(await VoiceNameVote.speakersInBackground(segments, named, people), inPlace);
+      expect(await VoiceNameVote.speakersInBackground(const [], const [], people), isEmpty);
+    });
+
     test('tokens: lower case, no apostrophes, CJK per character', () {
       expect(VoiceNameVote.tokens("Don't STOP, Sarah's 2 cats."), ['dont', 'stop', 'sarahs', '2', 'cats']);
       expect(VoiceNameVote.tokens('我们 meet 明天'), ['我', '们', 'meet', '明', '天']);
