@@ -4,23 +4,20 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
 
-class BedrockException implements Exception {
-  final int? statusCode;
-  final String message;
-
-  /// True for transient failures worth retrying: timeouts, dropped
-  /// connections, throttling (429), ModelNotReady (424) and server errors (5xx).
-  final bool isRetryable;
-
+class BedrockException extends AiProviderException {
   /// What to check after a 401/403. Kept out of [message] so
   /// `describeAiError` classifies on the service's own text only (the hint
   /// says "API key", "Settings" and "region").
   final String? hint;
 
-  BedrockException(this.message, {this.statusCode, this.isRetryable = false, this.hint});
+  /// [isRetryable]: timeouts, dropped connections, throttling (429),
+  /// ModelNotReady (424) and server errors (5xx).
+  BedrockException(super.message, {super.statusCode, super.isRetryable, this.hint})
+      : super(provider: ApiProvider.bedrock);
 
   @override
   String toString() => 'BedrockException($statusCode): $message${hint == null ? '' : ' $hint'}';
@@ -123,11 +120,12 @@ class BedrockClient {
 
   /// Call sites construct a fresh client per request. Nothing in the base
   /// options depends on the key or region (auth is a per-request header and
-  /// URLs are absolute), so one Dio and its keep-alive HttpClient serve all.
-  static final _sharedDio = Dio(BaseOptions(
+  /// URLs are absolute), so one Dio and its keep-alive HttpClient serve all
+  /// (no base URL or key in its [AiHttp] entry).
+  static final _sharedDio = AiHttp.dio(
     connectTimeout: ApiConfig.bedrockConnectTimeout,
     receiveTimeout: ApiConfig.bedrockReceiveTimeout,
-  ));
+  );
 
   /// Converse `stopReason` for a Claude refusal (HTTP 200).
   static const _refusal = 'refusal';
@@ -151,48 +149,40 @@ class BedrockClient {
 
     // Retries transient failures (timeouts, dropped connections,
     // 408/424/429/5xx) with exponential backoff. Anything else rethrows.
-    var attempt = 0;
-    while (true) {
-      attempt++;
-      try {
-        final response = await _dio.post(
-          url,
-          data: body,
-          options: Options(headers: _headers()),
-        );
+    return withRetry(() async {
+      final response = await _dio.post(
+        url,
+        data: body,
+        options: Options(headers: _headers()),
+      );
 
-        final data = response.data as Map<String, dynamic>;
-        // Claude refusals arrive as HTTP 200; without this the refusal text
-        // would be saved as a summary / tags.
-        if (data['stopReason'] == _refusal) throw BedrockException(refusalMessage);
-        final output = data['output'] as Map<String, dynamic>;
-        final message = output['message'] as Map<String, dynamic>;
-        final content = message['content'] as List;
-        if (content.isEmpty) {
-          throw BedrockException('No content in response');
-        }
-        // Adaptive thinking can put a `reasoningContent` block first, and a
-        // response may carry more than one text block; keep the text ones.
-        final texts = content
-            .map((block) => block is Map ? block['text'] : null)
-            .whereType<String>()
-            .toList();
-        if (texts.isEmpty) {
-          throw BedrockException('No text content in response');
-        }
-        final usage = data['usage'] as Map<String, dynamic>?;
-        unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
-        return (
-          text: texts.join(),
-          inputTokens: (usage?['inputTokens'] as num?)?.toInt() ?? 0,
-          outputTokens: (usage?['outputTokens'] as num?)?.toInt() ?? 0,
-        );
-      } on DioException catch (e) {
-        final error = _handleDioError(e);
-        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
-        await Future.delayed(ApiConfig.chatRetryDelay(attempt));
+      final data = response.data as Map<String, dynamic>;
+      // Claude refusals arrive as HTTP 200; without this the refusal text
+      // would be saved as a summary / tags.
+      if (data['stopReason'] == _refusal) throw BedrockException(refusalMessage);
+      final output = data['output'] as Map<String, dynamic>;
+      final message = output['message'] as Map<String, dynamic>;
+      final content = message['content'] as List;
+      if (content.isEmpty) {
+        throw BedrockException('No content in response');
       }
-    }
+      // Adaptive thinking can put a `reasoningContent` block first, and a
+      // response may carry more than one text block; keep the text ones.
+      final texts = content
+          .map((block) => block is Map ? block['text'] : null)
+          .whereType<String>()
+          .toList();
+      if (texts.isEmpty) {
+        throw BedrockException('No text content in response');
+      }
+      final usage = data['usage'] as Map<String, dynamic>?;
+      unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
+      return (
+        text: texts.join(),
+        inputTokens: (usage?['inputTokens'] as num?)?.toInt() ?? 0,
+        outputTokens: (usage?['outputTokens'] as num?)?.toInt() ?? 0,
+      );
+    }, onError: _handleDioError);
   }
 
   /// Streams text deltas from `converse-stream`. Token usage arrives in the
@@ -306,23 +296,9 @@ class BedrockClient {
   Future<BedrockException> _handleDioErrorAsync(DioException e) async {
     final data = e.response?.data;
     if (data is ResponseBody) {
-      return _buildException(e, await _drainErrorBody(data));
+      return _buildException(e, _messageFromBody(await readErrorBody(data)));
     }
     return _handleDioError(e);
-  }
-
-  /// Collects an unread error stream into a message. Never throws and never
-  /// blocks for long: an already-consumed or stalled stream yields null so the
-  /// caller falls back to the error-type header / status.
-  static Future<String?> _drainErrorBody(ResponseBody body) async {
-    try {
-      final bytes = await body.stream
-          .fold<BytesBuilder>(BytesBuilder(copy: false), (builder, chunk) => builder..add(chunk))
-          .timeout(const Duration(seconds: 3));
-      return _messageFromBody(utf8.decode(bytes.takeBytes(), allowMalformed: true));
-    } catch (_) {
-      return null;
-    }
   }
 
   /// AWS error bodies are usually JSON, but a 403 from the edge can be HTML or
@@ -384,9 +360,7 @@ class BedrockClient {
     }
 
     // 424 is Bedrock's ModelNotReadyException, which clears on its own.
-    final retryable = statusCode == null
-        ? e.type != DioExceptionType.cancel
-        : statusCode == 408 || statusCode == 424 || statusCode == 429 || statusCode >= 500;
+    final retryable = isRetryableStatus(statusCode, e.type, const {424});
 
     return BedrockException(message, statusCode: statusCode, isRetryable: retryable, hint: hint);
   }

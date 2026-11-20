@@ -4,24 +4,21 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/ai_http.dart' as ai_http show isRetryableStatus;
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/pricing.dart';
 
-class AnthropicException implements Exception {
-  final int? statusCode;
-  final String message;
-
+class AnthropicException extends AiProviderException {
   /// The API's `error.type` (`rate_limit_error`, `overloaded_error`, …), or
   /// `refusal` for a declined request.
   final String? type;
 
-  /// True for transient failures worth retrying: timeouts, dropped
-  /// connections, 408/409, rate limits (429), server errors and 529
-  /// "overloaded".
-  final bool isRetryable;
-
-  AnthropicException(this.message, {this.statusCode, this.type, this.isRetryable = false});
+  /// [isRetryable]: timeouts, dropped connections, 408/409, rate limits
+  /// (429), server errors and 529 "overloaded".
+  AnthropicException(super.message, {super.statusCode, this.type, super.isRetryable})
+      : super(provider: ApiProvider.anthropic);
 
   @override
   String toString() => 'AnthropicException($statusCode): $message';
@@ -59,17 +56,12 @@ class AnthropicClient {
   static const maxTokens = 16000;
   static const streamMaxTokens = 64000;
 
-  /// Shared per API key so repeated calls reuse keep-alive connections.
-  static final _dioByKey = <String, Dio>{};
-
+  /// Shared per API key ([AiHttp]) so repeated calls reuse keep-alive
+  /// connections.
   AnthropicClient({required String apiKey})
-      : _dio = _dioFor(apiKey),
-        _apiKey = apiKey;
-
-  static Dio _dioFor(String apiKey) => _dioByKey.putIfAbsent(
-        apiKey,
-        () => Dio(BaseOptions(
+      : _dio = AiHttp.dio(
           baseUrl: ApiConfig.anthropicBaseUrl,
+          apiKey: apiKey,
           headers: {
             'x-api-key': apiKey,
             'anthropic-version': ApiConfig.anthropicVersion,
@@ -77,8 +69,8 @@ class AnthropicClient {
           },
           connectTimeout: ApiConfig.anthropicConnectTimeout,
           receiveTimeout: ApiConfig.anthropicReceiveTimeout,
-        )),
-      );
+        ),
+        _apiKey = apiKey;
 
   @visibleForTesting
   Dio get dio => _dio;
@@ -157,34 +149,26 @@ class AnthropicClient {
     String? systemPrompt,
   }) async {
     final body = buildBody(messages, model: model, systemPrompt: systemPrompt);
-    var attempt = 0;
-    while (true) {
-      attempt++;
-      try {
-        final response = await _dio.post<Map<String, dynamic>>(
-          ApiConfig.anthropicMessagesPath,
-          data: body,
-          options: Options(headers: headersFor(model)),
-        );
-        unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
-        final json = response.data ?? const <String, dynamic>{};
-        final refusal = refusalOf(json['stop_reason'] as String?, json['stop_details']);
-        if (refusal != null) throw refusal;
-        final text = textOf(json);
-        if (text.trim().isEmpty) throw AnthropicException('Claude returned no answer');
-        final (input, output) = usageOf(json['usage'] as Map<String, dynamic>?);
-        return (
-          text: text,
-          inputTokens: input,
-          outputTokens: output,
-          billedModel: ApiPricing.billingModel(model, json['model'] as String?),
-        );
-      } on DioException catch (e) {
-        final error = await _handleDioError(e);
-        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
-        await Future.delayed(ApiConfig.chatRetryDelay(attempt));
-      }
-    }
+    return withRetry(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiConfig.anthropicMessagesPath,
+        data: body,
+        options: Options(headers: headersFor(model)),
+      );
+      unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
+      final json = response.data ?? const <String, dynamic>{};
+      final refusal = refusalOf(json['stop_reason'] as String?, json['stop_details']);
+      if (refusal != null) throw refusal;
+      final text = textOf(json);
+      if (text.trim().isEmpty) throw AnthropicException('Claude returned no answer');
+      final (input, output) = usageOf(json['usage'] as Map<String, dynamic>?);
+      return (
+        text: text,
+        inputTokens: input,
+        outputTokens: output,
+        billedModel: ApiPricing.billingModel(model, json['model'] as String?),
+      );
+    }, onError: _handleDioError);
   }
 
   /// Streams text deltas (SSE). Usage is reported once through [onUsage]
@@ -238,7 +222,7 @@ class AnthropicClient {
   Future<AnthropicException> _handleDioError(DioException e) async {
     final statusCode = e.response?.statusCode;
     var data = e.response?.data;
-    if (data is ResponseBody) data = await _drain(data);
+    if (data is ResponseBody) data = await readErrorBody(data);
     if (data is String) {
       try {
         data = jsonDecode(data);
@@ -277,19 +261,8 @@ class AnthropicClient {
 
   /// 408/409/429/5xx (incl. 529 overloaded) and network failures; never a
   /// cancelled request.
-  static bool isRetryableStatus(int? statusCode, [DioExceptionType? type]) => statusCode == null
-      ? type != DioExceptionType.cancel
-      : statusCode == 408 || statusCode == 409 || statusCode == 429 || statusCode >= 500;
-
-  /// An unread streaming error body as text. Never throws or blocks long.
-  static Future<String?> _drain(ResponseBody body) async {
-    try {
-      final chunks = await body.stream.toList().timeout(const Duration(seconds: 3));
-      return utf8.decode(chunks.expand((c) => c).toList(), allowMalformed: true);
-    } catch (_) {
-      return null;
-    }
-  }
+  static bool isRetryableStatus(int? statusCode, [DioExceptionType? type]) =>
+      ai_http.isRetryableStatus(statusCode, type, const {409});
 }
 
 /// Incremental parser for the Messages API's server-sent events. Feed it

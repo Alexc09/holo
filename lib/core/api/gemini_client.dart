@@ -6,20 +6,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
+import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 
-class GeminiException implements Exception {
-  final int? statusCode;
-  final String message;
-
-  /// True for transient failures worth retrying: timeouts, dropped
-  /// connections, rate limits (429) and server errors (5xx, 503 "overloaded").
-  final bool isRetryable;
-
-  GeminiException(this.message, {this.statusCode, this.isRetryable = false});
+class GeminiException extends AiProviderException {
+  /// [isRetryable]: timeouts, dropped connections, rate limits (429) and
+  /// server errors (5xx, 503 "overloaded").
+  GeminiException(super.message, {super.statusCode, super.isRetryable}) : super(provider: ApiProvider.gemini);
 
   @override
   String toString() => 'GeminiException($statusCode): $message';
@@ -88,10 +84,8 @@ class GeminiClient implements TranscriptionClient {
   /// across the cut (see [parseTranscript]).
   final List<double> turnBreaks;
 
-  /// Shared per API key so repeated calls reuse keep-alive connections (same
-  /// as [OpenAIClient]).
-  static final _dioByKey = <String, Dio>{};
-
+  /// The Dio is shared per API key ([AiHttp]) so repeated calls reuse
+  /// keep-alive connections.
   GeminiClient({
     required String apiKey,
     this.transcriptionModel = AppConstants.transcriptionModelGemini,
@@ -100,21 +94,17 @@ class GeminiClient implements TranscriptionClient {
     this.onRateLimitWait,
     this.stop,
     this.turnBreaks = const [],
-  })  : _dio = _dioFor(apiKey),
-        _apiKey = apiKey;
-
-  static Dio _dioFor(String apiKey) => _dioByKey.putIfAbsent(
-        apiKey,
-        () => Dio(BaseOptions(
+  })  : _dio = AiHttp.dio(
           baseUrl: ApiConfig.geminiBaseUrl,
+          apiKey: apiKey,
           headers: {
             'x-goog-api-key': apiKey,
             'Content-Type': 'application/json',
           },
           connectTimeout: ApiConfig.geminiConnectTimeout,
           receiveTimeout: ApiConfig.geminiReceiveTimeout,
-        )),
-      );
+        ),
+        _apiKey = apiKey;
 
   @visibleForTesting
   Dio get dio => _dio;
@@ -431,11 +421,8 @@ class GeminiClient implements TranscriptionClient {
   }
 
   Future<({String text, int inputTokens, int outputTokens})> _generate(Map<String, dynamic> body, String model,
-      {Duration? receiveTimeout}) async {
-    var attempt = 0;
-    while (true) {
-      attempt++;
-      try {
+      {Duration? receiveTimeout}) =>
+      withRetry(() async {
         final response = await _dio.post<Map<String, dynamic>>(
           ApiConfig.geminiGenerateUrl(model),
           data: body,
@@ -447,13 +434,7 @@ class GeminiClient implements TranscriptionClient {
         final (input, output) = usageOf(json);
         unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
         return (text: textOf(json), inputTokens: input, outputTokens: output);
-      } on DioException catch (e) {
-        final error = _handleDioError(e);
-        if (!error.isRetryable || attempt >= ApiConfig.chatMaxAttempts) throw error;
-        await Future.delayed(ApiConfig.chatRetryDelay(attempt));
-      }
-    }
-  }
+      }, onError: _handleDioError);
 
   Stream<String> generateContentStream(
     List<Map<String, String>> messages, {
@@ -778,9 +759,7 @@ class GeminiClient implements TranscriptionClient {
       message = e.message ?? 'Network error';
     }
 
-    final retryable = statusCode == null
-        ? e.type != DioExceptionType.cancel
-        : statusCode == 408 || statusCode == 429 || statusCode >= 500;
+    final retryable = isRetryableStatus(statusCode, e.type);
 
     // Google answers a bad key with 400 INVALID_ARGUMENT "API key not valid",
     // a disabled/forbidden one with 403. Both mark the key rejected.
@@ -808,9 +787,8 @@ class GeminiClient implements TranscriptionClient {
   @visibleForTesting
   static Duration? retryDelayOf(Response? response) {
     if (response?.statusCode == 429 && isDailyQuota(response?.data)) return null;
-    final header = response?.headers.value('retry-after');
-    final seconds = header == null ? null : int.tryParse(header.trim());
-    if (seconds != null) return Duration(seconds: seconds < 1 ? 1 : seconds);
+    final header = retryAfterOf(response);
+    if (header != null) return header < const Duration(seconds: 1) ? const Duration(seconds: 1) : header;
     if (response?.statusCode != 429) return null;
     final data = response?.data;
     final error = data is Map ? data['error'] : null;

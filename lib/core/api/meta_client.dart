@@ -8,6 +8,7 @@ import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -21,25 +22,19 @@ class MetaClient implements TranscriptionClient {
   final Dio _dio;
   final String _apiKey;
 
-  /// Shared per API key so repeated calls reuse keep-alive connections rather
-  /// than paying a TLS handshake each time (same as [OpenAIClient]).
-  static final _dioByKey = <String, Dio>{};
-
+  /// The Dio is shared per API key ([AiHttp]) so repeated calls reuse
+  /// keep-alive connections rather than paying a TLS handshake each time.
   MetaClient({required String apiKey})
-      : _dio = _dioFor(apiKey),
-        _apiKey = apiKey;
-
-  static Dio _dioFor(String apiKey) => _dioByKey.putIfAbsent(
-        apiKey,
-        () => Dio(BaseOptions(
+      : _dio = AiHttp.dio(
           baseUrl: ApiConfig.metaBaseUrl,
+          apiKey: apiKey,
           headers: {
             'Authorization': 'Bearer $apiKey',
           },
           connectTimeout: ApiConfig.metaConnectTimeout,
           receiveTimeout: ApiConfig.metaTranscribeReceiveTimeout,
-        )),
-      );
+        ),
+        _apiKey = apiKey;
 
   @override
   Future<TranscriptionResult> transcribe(
@@ -146,9 +141,7 @@ class MetaClient implements TranscriptionClient {
 
   TranscriptionException _handleDioError(DioException e) {
     final statusCode = e.response?.statusCode;
-    final retryable = statusCode == null
-        ? e.type != DioExceptionType.cancel
-        : statusCode == 408 || statusCode == 429 || statusCode >= 500;
+    final retryable = isRetryableStatus(statusCode, e.type);
     final message = _errorMessage(e);
 
     // 401/403 marks the key as rejected (Home banner, Settings "Rejected").
@@ -163,7 +156,7 @@ class MetaClient implements TranscriptionClient {
       message,
       statusCode: statusCode,
       isRetryable: retryable,
-      retryAfter: _retryAfter(e.response),
+      retryAfter: retryAfterOf(e.response),
     );
   }
 
@@ -183,11 +176,5 @@ class MetaClient implements TranscriptionClient {
       return text.length > 200 ? '${text.substring(0, 200)}...' : text;
     }
     return e.message ?? 'Network error';
-  }
-
-  Duration? _retryAfter(Response? response) {
-    final header = response?.headers.value('retry-after');
-    final seconds = header == null ? null : int.tryParse(header.trim());
-    return seconds == null ? null : Duration(seconds: seconds);
   }
 }
