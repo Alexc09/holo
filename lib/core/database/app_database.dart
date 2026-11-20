@@ -227,6 +227,31 @@ class RecordingWithTranscript {
   final Recording recording;
   final Transcript? transcript;
   const RecordingWithTranscript(this.recording, this.transcript);
+}
+
+/// The few transcript fields a Home row reads (summary state, the overview
+/// line, Share's summary); no full text, prompt or speaker data.
+class TranscriptBrief {
+  final String? summary;
+  final String? summaryJson;
+  final SummaryStatus summaryStatus;
+  final String? gist;
+  const TranscriptBrief({this.summary, this.summaryJson, this.summaryStatus = SummaryStatus.idle, this.gist});
+
+  /// The brief of a full row (Help demos, tests).
+  TranscriptBrief.of(Transcript t)
+      : summary = t.summary,
+        summaryJson = t.summaryJson,
+        summaryStatus = t.summaryStatus,
+        gist = t.gist;
+}
+
+/// A recording with its transcript's [TranscriptBrief] (null when not
+/// transcribed): Home's rows, the smart lists and their counts.
+class RecordingRow {
+  final Recording recording;
+  final TranscriptBrief? transcript;
+  const RecordingRow(this.recording, this.transcript);
 
   bool get hasSummary =>
       transcript != null &&
@@ -286,7 +311,7 @@ class LibraryCounts {
     }
   }
 
-  static LibraryCounts from(List<RecordingWithTranscript> rows, {DateTime? now}) {
+  static LibraryCounts from(List<RecordingRow> rows, {DateTime? now}) {
     final weekStart = (now ?? DateTime.now()).subtract(const Duration(days: 7));
     var needsSummary = 0, inProgress = 0, failed = 0, notTranscribed = 0, thisWeek = 0, summaryFailed = 0;
     for (final r in rows) {
@@ -930,14 +955,29 @@ class AppDatabase extends _$AppDatabase {
       });
 
   // Recording + transcript (Library smart lists, Home overview line)
-  Stream<List<RecordingWithTranscript>> watchRecordingsWithTranscript() {
+
+  /// Every recording with its transcript's [TranscriptBrief], newest first,
+  /// live. Reads only the brief's columns, never the transcript text.
+  Stream<List<RecordingRow>> watchRecordingRows() {
     final query = select(recordings).join([
-      leftOuterJoin(transcripts, transcripts.recordingId.equalsExp(recordings.id)),
+      leftOuterJoin(transcripts, transcripts.recordingId.equalsExp(recordings.id), useColumns: false),
     ])
+      ..addColumns([transcripts.id, transcripts.summary, transcripts.summaryJson, transcripts.summaryStatus, transcripts.gist])
       ..orderBy([OrderingTerm.desc(recordings.createdAt)]);
-    return query.watch().map((rows) => rows
-        .map((row) => RecordingWithTranscript(row.readTable(recordings), row.readTableOrNull(transcripts)))
-        .toList());
+    return query.watch().map((rows) => [
+          for (final row in rows)
+            RecordingRow(
+              row.readTable(recordings),
+              row.read(transcripts.id) == null
+                  ? null
+                  : TranscriptBrief(
+                      summary: row.read(transcripts.summary),
+                      summaryJson: row.read(transcripts.summaryJson),
+                      summaryStatus: row.readWithConverter<SummaryStatus, String>(transcripts.summaryStatus)!,
+                      gist: row.read(transcripts.gist),
+                    ),
+            ),
+        ]);
   }
 
   /// Every recording with its transcript (if any), newest first.
@@ -950,16 +990,37 @@ class AppDatabase extends _$AppDatabase {
     return rows.map((row) => RecordingWithTranscript(row.readTable(recordings), row.readTableOrNull(transcripts))).toList();
   }
 
-  Stream<LibraryCounts> watchLibraryCounts() =>
-      watchRecordingsWithTranscript().map((rows) => LibraryCounts.from(rows));
+  /// What Dart's `String.trim` removes, for SQL's TRIM (which by default
+  /// removes only spaces).
+  static const _whitespace = '\u0009\u000A\u000B\u000C\u000D\u0020\u0085\u00A0\u1680'
+      '\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A'
+      '\u2028\u2029\u202F\u205F\u3000\uFEFF';
 
-  Stream<List<Recording>> watchSmartList(SmartList list) => watchRecordingsWithTranscript().map((rows) {
-        final weekStart = DateTime.now().subtract(const Duration(days: 7));
-        return [
-          for (final r in rows)
-            if (r.matches(list, weekStart: weekStart)) r.recording,
-        ];
-      });
+  /// The recordings whose transcript has words (`fullText.trim()` not
+  /// empty: what Ask can read), newest first, each with its transcript's
+  /// length in characters. Reads the lengths, never the text.
+  Future<List<({Recording recording, int chars})>> getRecordingsWithText() async {
+    final chars = transcripts.fullText.length;
+    final query = select(recordings).join([
+      innerJoin(transcripts, transcripts.recordingId.equalsExp(recordings.id), useColumns: false),
+    ])
+      ..addColumns([chars])
+      ..where(FunctionCallExpression<String>('TRIM', [transcripts.fullText, const Variable(_whitespace)]).equals('').not())
+      ..orderBy([OrderingTerm.desc(recordings.createdAt)]);
+    return [for (final row in await query.get()) (recording: row.readTable(recordings), chars: row.read(chars) ?? 0)];
+  }
+
+  /// How many recordings have a transcript with any text (spaces count):
+  /// Re-tag all's count.
+  Future<int> countTranscriptsWithText() async {
+    final n = transcripts.id.count();
+    final query = selectOnly(transcripts).join([
+      innerJoin(recordings, recordings.id.equalsExp(transcripts.recordingId), useColumns: false),
+    ])
+      ..addColumns([n])
+      ..where(transcripts.fullText.equals('').not());
+    return (await query.getSingle()).read(n) ?? 0;
+  }
 
   /// folder → number of recordings in it. Folders with no recordings are not
   /// listed; merge with the `custom_folders` pref for those.

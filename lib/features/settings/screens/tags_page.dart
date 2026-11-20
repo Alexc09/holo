@@ -101,8 +101,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       showHoloToast(context, noTagsAllowedMessage.$1, kind: ToastKind.error, sub: noTagsAllowedMessage.$2);
       return;
     }
-    final rows = await ref.read(databaseProvider).watchRecordingsWithTranscript().first;
-    final count = rows.where((r) => (r.transcript?.fullText ?? '').isNotEmpty).length;
+    final count = await ref.read(databaseProvider).countTranscriptsWithText();
     if (!mounted) return;
     if (count == 0) {
       showHoloToast(context, 'Nothing to re-tag yet', kind: ToastKind.info, sub: 'Transcribe a recording first');

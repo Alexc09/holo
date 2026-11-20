@@ -728,7 +728,7 @@ void main() {
       await run(tester, () async {
         final h = await pumpHome(tester);
         var i = 0;
-        while (tileOf(tester, i).transcript == null || !tileOf(tester, i).recording.isTranscribed) {
+        while (tileOf(tester, i).brief == null || !tileOf(tester, i).recording.isTranscribed) {
           i++;
         }
         final title = titleOf(tester, i);

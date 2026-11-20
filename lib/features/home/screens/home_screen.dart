@@ -120,7 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   bool _routeVisible = true;
   bool _durationRepairDone = false;
   Animation<double>? _secondary;
-  List<RecordingWithTranscript> _rows = const [];
+  List<RecordingRow> _rows = const [];
 
   bool get _selectionMode => _selecting;
 
@@ -325,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   // selection (D33, D35: no drag-to-folder outside select mode)
   // ---------------------------------------------------------------------------
 
-  RowHoldCallbacks _holdFor(RecordingWithTranscript row) => RowHoldCallbacks(
+  RowHoldCallbacks _holdFor(RecordingRow row) => RowHoldCallbacks(
         onStart: (pos) => _holdStart(row, pos),
         onMove: (pos) {
           if (_menuHold) {
@@ -358,7 +358,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         },
       );
 
-  void _holdStart(RecordingWithTranscript row, Offset pos) {
+  void _holdStart(RecordingRow row, Offset pos) {
     _menuHold = false;
     if (_searching) return;
     final id = row.recording.id;
@@ -403,13 +403,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     );
   }
 
-  Widget _ghostFor(RecordingWithTranscript row, int count, double width) {
+  Widget _ghostFor(RecordingRow row, int count, double width) {
     final h = context.holo;
     return SizedBox(
       width: width,
       child: Stack(
         children: [
-          RecordingListTile(recording: row.recording, transcript: row.transcript, frozen: true, showDivider: false),
+          RecordingListTile(recording: row.recording, brief: row.transcript, frozen: true, showDivider: false),
           if (count > 1)
             Positioned(
               right: HoloSpace.s3,
@@ -537,7 +537,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   }
 
   /// Swipe right / quick menu / TalkBack: the rename tray, title selected.
-  void _renameRow(RecordingWithTranscript row) =>
+  void _renameRow(RecordingRow row) =>
       showRenameRecordingTray(context, ref, row.recording, origin: _rowKeys[row.recording.id]?.currentContext);
 
   // ---------------------------------------------------------------------------
@@ -808,7 +808,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       if (r != null) _selectAllInFolder(r.folder);
     });
 
-    final all = rowsAsync.valueOrNull ?? const <RecordingWithTranscript>[];
+    final all = rowsAsync.valueOrNull ?? const <RecordingRow>[];
     _rows = all;
     // Swiped-away rows waiting for their Undo toast: out of the counts.
     var shownCounts = folderCounts;
@@ -1136,14 +1136,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     );
   }
 
-  Widget _rowsSliver(List<RecordingWithTranscript> rows) {
+  Widget _rowsSliver(List<RecordingRow> rows) {
     return SliverList.builder(
       itemCount: rows.length,
       itemBuilder: (context, i) => _buildRow(rows[i], first: i == 0),
     );
   }
 
-  Widget _buildRow(RecordingWithTranscript row, {required bool first}) {
+  Widget _buildRow(RecordingRow row, {required bool first}) {
     final id = row.recording.id;
     final key = _rowKeys.putIfAbsent(id, () => GlobalKey());
     final dust = _dust.putIfAbsent(id, DustDissolveController.new);
@@ -1158,7 +1158,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     Widget tile = RecordingListTile(
       key: key,
       recording: row.recording,
-      transcript: row.transcript,
+      brief: row.transcript,
       selectionMode: _selectionMode,
       isSelected: _selectedIds.contains(id),
       showDivider: !first,

@@ -47,8 +47,8 @@ import 'chat_screen.dart' show NotAnswered;
 /// estimate: the whole scope, capped where holo starts picking recordings.
 final _scopeCharsProvider = FutureProvider.autoDispose.family<int, String>((ref, encoded) async {
   final db = ref.watch(databaseProvider);
-  final scoped = await resolveLibraryScope(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
-  final chars = scoped.fold<int>(0, (s, r) => s + r.transcript.fullText.length);
+  final scoped = await resolveLibraryScopeIds(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
+  final chars = scoped.fold<int>(0, (s, r) => s + r.chars);
   return math.min(chars, LibraryAsk.readAllUnderTokens * 4);
 });
 
@@ -59,7 +59,7 @@ final _scopeCountProvider = FutureProvider.autoDispose.family<int, String>((ref,
   ref.watch(recordingsWithTranscriptProvider);
   ref.watch(tagCountsProvider);
   final db = ref.watch(databaseProvider);
-  final scoped = await resolveLibraryScope(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
+  final scoped = await resolveLibraryScopeIds(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
   return scoped.length;
 });
 
@@ -176,7 +176,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
       return keep('No ${provider.label} key yet', 'Add one in Settings › API keys, then tap Send.',
           ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys))));
     }
-    final scoped = await resolveLibraryScope(ref.read(databaseProvider), chat.scope, now: ref.read(clockProvider)());
+    final scoped = await resolveLibraryScopeIds(ref.read(databaseProvider), chat.scope, now: ref.read(clockProvider)());
     // The line under the chips says why, and Send stays off.
     if (scoped.isEmpty) return keep();
     if (!await ref.read(connectivitySourceProvider).isOnline()) {

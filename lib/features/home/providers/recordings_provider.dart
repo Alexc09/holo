@@ -65,12 +65,9 @@ final weekStatsProvider = Provider<WeekStats>((ref) {
 // Library page: smart lists, folder + tag counts
 // ---------------------------------------------------------------------------
 
-final libraryCountsProvider = StreamProvider<LibraryCounts>((ref) {
-  return ref.watch(databaseProvider).watchLibraryCounts();
-});
-
-final smartListProvider = StreamProvider.family<List<Recording>, SmartList>((ref, list) {
-  return ref.watch(databaseProvider).watchSmartList(list);
+/// The smart lists' counts, from Home's rows (no query of their own).
+final libraryCountsProvider = Provider<AsyncValue<LibraryCounts>>((ref) {
+  return ref.watch(recordingsWithTranscriptProvider).whenData(LibraryCounts.from);
 });
 
 /// folder → recording count (folders with ≥ 1 recording only).
@@ -83,10 +80,11 @@ final tagCountsProvider = StreamProvider<Map<String, int>>((ref) {
   return ref.watch(databaseProvider).watchTagCounts();
 });
 
-/// Recording + its transcript (null when not transcribed); for rows that need
-/// summary state or the "overview" line without a per-row lookup.
-final recordingsWithTranscriptProvider = StreamProvider<List<RecordingWithTranscript>>((ref) {
-  return ref.watch(databaseProvider).watchRecordingsWithTranscript();
+/// Recording + its transcript's [TranscriptBrief] (null when not
+/// transcribed); for rows that need summary state or the "overview" line
+/// without a per-row lookup. Never reads the transcript text.
+final recordingsWithTranscriptProvider = StreamProvider<List<RecordingRow>>((ref) {
+  return ref.watch(databaseProvider).watchRecordingRows();
 });
 
 /// "N questions · $x so far" for one recording's chat.

@@ -20,7 +20,7 @@ Future<String?> transcriptText(WidgetRef ref, String recordingId) async {
       .join('\n\n');
 }
 
-String? summaryText(Transcript? t) {
+String? summaryText(TranscriptBrief? t) {
   if (t == null) return null;
   final s = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
   if (s == null || s.isEmpty) return null;
@@ -30,7 +30,7 @@ String? summaryText(Transcript? t) {
 /// Quick-menu Share: the transcript
 /// and summary as text through the system share sheet. Not transcribed yet:
 /// the audio file instead (QA B1).
-Future<void> shareRecordingAsText(BuildContext context, WidgetRef ref, Recording recording, Transcript? transcript) async {
+Future<void> shareRecordingAsText(BuildContext context, WidgetRef ref, Recording recording, TranscriptBrief? transcript) async {
   final text = await transcriptText(ref, recording.id);
   if (!context.mounted) return;
   if (text == null) {

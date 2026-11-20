@@ -40,6 +40,7 @@ class RecordingListTile extends ConsumerWidget {
     super.key,
     required this.recording,
     this.transcript,
+    this.brief,
     this.selectionMode = false,
     this.isSelected = false,
     this.highlight,
@@ -52,8 +53,12 @@ class RecordingListTile extends ConsumerWidget {
   });
 
   final Recording recording;
-  /// Transcript row, for the summary state and the overview line.
+  /// Transcript row, for the summary state and the overview line (Help
+  /// demos pass the full row).
   final Transcript? transcript;
+
+  /// The same from Home's light rows; wins over [transcript].
+  final TranscriptBrief? brief;
   final bool selectionMode;
   final bool isSelected;
   /// Search words to mark in the title.
@@ -79,14 +84,15 @@ class RecordingListTile extends ConsumerWidget {
     final hasKey = ref.watch(hasAnyKeyProvider);
     final failed = status.state == TranscriptionState.failed;
     final showRetry = failed && !selectionMode && onRetry != null;
+    final t = brief ?? (transcript == null ? null : TranscriptBrief.of(transcript!));
 
     final line = _StatusLine(
       recording: recording,
-      transcript: transcript,
+      transcript: t,
       status: status,
       hasKey: hasKey,
     );
-    final progress = _progressFor(status, transcript);
+    final progress = _progressFor(status, t);
 
     Widget content = Padding(
       padding: EdgeInsets.fromLTRB(
@@ -223,7 +229,7 @@ class RecordingListTile extends ConsumerWidget {
     );
   }
 
-  static Widget? _progressFor(TranscriptionStatus status, Transcript? transcript) {
+  static Widget? _progressFor(TranscriptionStatus status, TranscriptBrief? transcript) {
     // Waiting jobs (in line / no connection) have nothing to measure: no hairline.
     if (status.isQueued || status.isWaitingForNetwork) return null;
     switch (status.state) {
@@ -291,7 +297,7 @@ class _StatusLine extends StatelessWidget {
   });
 
   final Recording recording;
-  final Transcript? transcript;
+  final TranscriptBrief? transcript;
   final TranscriptionStatus status;
   final bool hasKey;
 
@@ -318,7 +324,7 @@ class _StatusLine extends StatelessWidget {
 
   /// The row's text: the gist when there is one (1.1.3, the line "Ask
   /// across recordings" reads first), else the summary's first line.
-  static String? _overview(Transcript? t) {
+  static String? _overview(TranscriptBrief? t) {
     if (t == null) return null;
     final gist = t.gist?.trim() ?? '';
     if (gist.isNotEmpty) return gist;

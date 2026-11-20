@@ -177,19 +177,24 @@ void main() {
     await db.markJobFailed('failed', 'boom');
     await db.insertRecording(rec('raw', at: now.subtract(const Duration(days: 8))));
 
-    final counts = await db.watchLibraryCounts().first;
+    final rows = await db.watchRecordingRows().first;
+    final counts = LibraryCounts.from(rows);
     expect(counts.needsSummary, 1);
     expect(counts.inProgress, 2);
     expect(counts.failed, 1);
     expect(counts.notTranscribed, 1);
     expect(counts.thisWeek, 4);
 
-    expect((await db.watchSmartList(SmartList.needsSummary).first).map((r) => r.id), ['needs']);
-    expect((await db.watchSmartList(SmartList.inProgress).first).map((r) => r.id).toSet(), {'running', 'summarizing'});
-    expect((await db.watchSmartList(SmartList.failed).first).map((r) => r.id), ['failed']);
-    expect((await db.watchSmartList(SmartList.notTranscribed).first).map((r) => r.id), ['raw']);
+    final weekStart = now.subtract(const Duration(days: 7));
+    List<String> list(SmartList l) => [for (final r in rows) if (r.matches(l, weekStart: weekStart)) r.recording.id];
+    expect(list(SmartList.needsSummary), ['needs']);
+    expect(list(SmartList.inProgress).toSet(), {'running', 'summarizing'});
+    expect(list(SmartList.failed), ['failed']);
+    expect(list(SmartList.notTranscribed), ['raw']);
+    for (final l in SmartList.values) {
+      expect(counts.countOf(l), list(l).length, reason: '$l: the count matches the list');
+    }
 
-    final rows = await db.watchRecordingsWithTranscript().first;
     expect(rows.length, 6);
     expect(rows.firstWhere((r) => r.recording.id == 'done').hasSummary, isTrue);
     expect(rows.firstWhere((r) => r.recording.id == 'raw').transcript, isNull);
@@ -404,7 +409,7 @@ void main() {
     expect(await db.getCostTotalsByProvider(), isEmpty);
     expect((await db.getAudioStorageTotals()).audioBytes, 0);
     expect(await db.watchFolderCounts().first, isEmpty);
-    final counts = await db.watchLibraryCounts().first;
+    final counts = LibraryCounts.from(await db.watchRecordingRows().first);
     expect(counts.needsSummary + counts.inProgress + counts.failed + counts.notTranscribed + counts.thisWeek, 0);
   });
 }

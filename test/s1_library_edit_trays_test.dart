@@ -69,8 +69,8 @@ class _Folders extends FolderNotifier {
 List<Override> _overrides({List<String> folders = _folders}) => [
       folderProvider.overrideWith(() => _Folders(folders)),
       visibleFolderCountsProvider.overrideWithValue(_counts),
-      libraryCountsProvider.overrideWith(
-        (ref) => Stream.value(const LibraryCounts(needsSummary: 2, inProgress: 1, notTranscribed: 1, thisWeek: 4)),
+      libraryCountsProvider.overrideWithValue(
+        const AsyncData(LibraryCounts(needsSummary: 2, inProgress: 1, notTranscribed: 1, thisWeek: 4)),
       ),
       tagCountsProvider.overrideWith((ref) => Stream.value(const {'customer': 3, 'design': 2, 'budget': 1})),
       recordingsProvider.overrideWith((ref) => Stream.value(const <Recording>[])),

@@ -279,7 +279,7 @@ void main() {
   });
 
   test('old rows show up correctly in the smart lists', () async {
-    final counts = await migrated.watchLibraryCounts().first;
+    final counts = LibraryCounts.from(await migrated.watchRecordingRows().first);
     expect(counts.needsSummary, 0); // rec-1 has a plain-text summary
     expect(counts.inProgress, 0);
     expect(counts.failed, 0);

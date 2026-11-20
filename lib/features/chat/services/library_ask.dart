@@ -216,6 +216,29 @@ class ScopedRecording {
 /// no transcript text has nothing to read and is never counted.
 Future<List<ScopedRecording>> resolveLibraryScope(AppDatabase db, LibraryScope scope, {DateTime? now}) async {
   final rows = await db.getRecordingsWithTranscript();
+  final keep = await _scopeFilter(db, scope, now);
+  return [
+    for (final r in rows)
+      if (r.transcript != null && r.transcript!.fullText.trim().isNotEmpty)
+        if (keep(r.recording)) ScopedRecording(r.recording, r.transcript!),
+  ];
+}
+
+/// [resolveLibraryScope] without the text: each recording's id and its
+/// transcript's length in characters (the Ask screen's counts and
+/// estimate). Same recordings, same order.
+Future<List<({String id, int chars})>> resolveLibraryScopeIds(AppDatabase db, LibraryScope scope, {DateTime? now}) async {
+  final rows = await db.getRecordingsWithText();
+  final keep = await _scopeFilter(db, scope, now);
+  return [
+    for (final r in rows)
+      if (keep(r.recording)) (id: r.recording.id, chars: r.chars),
+  ];
+}
+
+/// Whether a transcribed recording is in [scope]: its window, folder, tag
+/// and speaker.
+Future<bool Function(Recording)> _scopeFilter(AppDatabase db, LibraryScope scope, DateTime? now) async {
   final clock = now ?? DateTime.now();
   final Set<String>? withTag = scope.kind == LibraryScopeKind.filters && scope.tag != null
       ? (await db.getRecordingsByTag(scope.tag!)).toSet()
@@ -224,21 +247,18 @@ Future<List<ScopedRecording>> resolveLibraryScope(AppDatabase db, LibraryScope s
       ? await db.getRecordingIdsWithSpeaker(scope.speaker!)
       : null;
   final from = scope.since(clock);
-  return [
-    for (final r in rows)
-      if (r.transcript != null && r.transcript!.fullText.trim().isNotEmpty)
-        if (from == null || !r.recording.createdAt.isBefore(from))
-          if (scope.kind != LibraryScopeKind.filters || scope.folder == null || r.recording.folder == scope.folder)
-            if (withTag == null || withTag.contains(r.recording.id))
-              if (withSpeaker == null || withSpeaker.contains(r.recording.id)) ScopedRecording(r.recording, r.transcript!),
-  ];
+  return (r) =>
+      (from == null || !r.createdAt.isBefore(from)) &&
+      (scope.kind != LibraryScopeKind.filters || scope.folder == null || r.folder == scope.folder) &&
+      (withTag == null || withTag.contains(r.id)) &&
+      (withSpeaker == null || withSpeaker.contains(r.id));
 }
 
 /// Every tag in use → how many recordings of [base] Ask would read carry
 /// it (the Ask screen's Tag ▾ list, so its counts match the line under the
 /// chips). Tags with none in [base] count 0.
 Future<Map<String, int>> libraryTagCounts(AppDatabase db, LibraryScope base, {DateTime? now}) async {
-  final inScope = {for (final r in await resolveLibraryScope(db, base, now: now)) r.recording.id};
+  final inScope = {for (final r in await resolveLibraryScopeIds(db, base, now: now)) r.id};
   final rows = await db.select(db.recordingTags).get();
   final ids = <String, Set<String>>{};
   for (final t in rows) {
