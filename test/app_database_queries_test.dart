@@ -200,6 +200,16 @@ void main() {
     expect(rows.firstWhere((r) => r.recording.id == 'raw').transcript, isNull);
   });
 
+  test('getRecentRecordings: the newest few, as getAllRecordings orders them', () async {
+    final now = DateTime.now();
+    for (var i = 0; i < 7; i++) {
+      await db.insertRecording(rec('r$i', at: now.subtract(Duration(hours: (i * 5) % 7))));
+    }
+    final all = (await db.getAllRecordings()).map((r) => r.id).toList();
+    expect((await db.getRecentRecordings(5)).map((r) => r.id), all.take(5));
+    expect(await db.getRecentRecordings(20), hasLength(7));
+  });
+
   test('folder and tag counts', () async {
     await db.insertRecording(rec('a', folder: 'Work'));
     await db.insertRecording(rec('b', folder: 'Work'));

@@ -479,6 +479,14 @@ class AppDatabase extends _$AppDatabase {
   Future<List<Recording>> getAllRecordings() =>
       (select(recordings)..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
 
+  /// The [limit] newest recordings, newest first (the recent-recordings
+  /// widget).
+  Future<List<Recording>> getRecentRecordings(int limit) =>
+      (select(recordings)
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+            ..limit(limit))
+          .get();
+
   Stream<List<Recording>> watchAllRecordings() =>
       (select(recordings)..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
 
