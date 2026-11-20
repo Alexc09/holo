@@ -1,19 +1,13 @@
-import 'package:holo/core/api/anthropic_client.dart';
-import 'package:holo/core/api/bedrock_client.dart';
-import 'package:holo/core/api/gemini_client.dart';
-import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
-import 'package:holo/core/api/openrouter_client.dart';
-import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/api/provider_registry.dart';
+import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_provider.dart';
-import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
-import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/utils/script_hint.dart';
 
 /// One non-streamed answer. [billedModel] is the model to price and log it
 /// under: the requested one, or (Anthropic) the fallback model that answered.
-typedef ChatReply = ({String text, int inputTokens, int outputTokens, String billedModel});
+typedef ChatReply = TextReply;
 
 /// Pulls `[#12]`-style citations out of a chat answer. The transcript the
 /// model sees carries one handle per line (`[#12 3:59] Ben: …`, see
@@ -109,32 +103,13 @@ class ChatService {
     return b.toString();
   }
 
-  /// The provider a model id routes to (built-ins and custom models by
-  /// `ApiPricing.knownProvider`; a known `anthropic.` id is Bedrock). Null
-  /// for an id holo doesn't know (a deleted custom model): it is never sent,
-  /// least of all to a provider the user didn't choose.
-  static ApiProvider? providerOf(String model) {
-    final known = ApiProvider.fromId(ApiPricing.knownProvider(model));
-    if (known == null) return null;
-    // An OpenAI-compatible model goes to its own address, whatever its id.
-    if (known == ApiProvider.openaiCompatible) return known;
-    return model.contains('anthropic.') ? ApiProvider.bedrock : known;
-  }
+  /// The provider a model id routes to; null for an id holo doesn't know
+  /// (it is never sent). See [ProviderRegistry.providerOf].
+  static ApiProvider? providerOf(String model) => ProviderRegistry.providerOf(model);
 
   /// Whether [keys] hold the key a request to [model] needs (its provider's,
   /// or an OpenAI-compatible model's own). False for an unknown model.
-  static bool hasKeyFor(String model, ProviderKeys keys) {
-    final p = providerOf(model);
-    return p != null && keys.hasForModel(model, p);
-  }
-
-  /// The client for the OpenAI-compatible custom model [model], at the base
-  /// URL it was saved with.
-  static OpenAICompatibleClient _compatible(String model, String key) {
-    final baseUrl = CustomModelStore.byId(model)?.baseUrl;
-    if (baseUrl == null) throw ModelNotAvailableException(model);
-    return OpenAICompatibleClient(baseUrl: baseUrl, apiKey: key);
-  }
+  static bool hasKeyFor(String model, ProviderKeys keys) => ProviderRegistry.hasKeyFor(model, keys);
 
   /// "Test connection" in the custom-model tray: one tiny request to [model]
   /// at [baseUrl] with [apiKey] (the model isn't saved yet). Throws the
@@ -143,19 +118,10 @@ class ChatService {
   Future<void> testCompatible(String baseUrl, String apiKey, String model) =>
       OpenAICompatibleClient(baseUrl: baseUrl, apiKey: apiKey).testConnection(model);
 
-  /// [keys] (none when null) and the key the model needs — or
-  /// [MissingKeyException] when it isn't saved, or
-  /// [ModelNotAvailableException] when holo doesn't know the model.
-  static (ApiProvider, String, ProviderKeys) _route(String model, ProviderKeys? keys) {
-    final merged = keys ?? ProviderKeys.none;
-    final provider = providerOf(model);
-    if (provider == null) throw ModelNotAvailableException(model);
-    final key = merged.forModel(model, provider);
-    if (key == null) throw MissingKeyException.forModel(model, provider);
-    return (provider, key, merged);
-  }
-
   /// One answer. Pass [keys] (`settings.providerKeys` / `loadProviderKeys()`).
+  /// Throws [MissingKeyException] when the model's key isn't saved and
+  /// [ModelNotAvailableException] when holo doesn't know the model (see
+  /// [ProviderRegistry.text]).
   Future<ChatReply> sendMessage(
     String message,
     String transcriptContext,
@@ -172,24 +138,7 @@ class ChatService {
       {'role': 'user', 'content': message},
     ];
 
-    final (provider, key, merged) = _route(model, keys);
-    switch (provider) {
-      case ApiProvider.bedrock:
-        final client = BedrockClient(apiKey: key, region: merged.bedrockRegion ?? ApiConfig.defaultBedrockRegion);
-        return _billedAs(model, client.invokeModel(model, messages, systemPrompt: prompt));
-      case ApiProvider.anthropic:
-        return AnthropicClient(apiKey: key).createMessage(messages, model: model, systemPrompt: prompt);
-      case ApiProvider.gemini:
-        return _billedAs(model, GeminiClient(apiKey: key).generateContent(messages, model: model, systemPrompt: prompt));
-      case ApiProvider.openrouter:
-        return _billedAs(model, OpenRouterClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
-      case ApiProvider.openaiCompatible:
-        return _billedAs(model, _compatible(model, key).chatCompletion(messages, model: model, systemPrompt: prompt));
-      case ApiProvider.openai:
-      case ApiProvider.meta:
-      case ApiProvider.deepgram:
-        return _billedAs(model, OpenAIClient(apiKey: key).chatCompletion(messages, model: model, systemPrompt: prompt));
-    }
+    return ProviderRegistry.text(model, keys).complete(TextRequest(model: model, system: prompt, messages: messages));
   }
 
   /// Output cap for [checkModel]. Not tiny: an always-thinking model (Opus
@@ -205,43 +154,25 @@ class ChatService {
   /// provider's key isn't saved, else whatever the client throws. Not logged
   /// in usage.
   Future<void> checkModel(String model, ApiProvider provider, ProviderKeys keys) async {
-    final key = keys[provider];
-    if (key == null) throw MissingKeyException(provider);
-    final prompt = systemPrompt('');
-    const messages = [
-      {'role': 'user', 'content': 'Reply with OK'},
-    ];
-    switch (provider) {
-      case ApiProvider.bedrock:
-        await BedrockClient(apiKey: key, region: keys.bedrockRegion ?? ApiConfig.defaultBedrockRegion)
-            .invokeModel(model, messages, systemPrompt: prompt, maxTokens: checkMaxTokens);
-      case ApiProvider.openrouter:
-        await OpenRouterClient(apiKey: key)
-            .chatCompletion(messages, model: model, systemPrompt: prompt, maxTokens: checkMaxTokens);
-      case ApiProvider.openaiCompatible:
-        throw ArgumentError('OpenAI-compatible models are checked with testCompatible');
-      case ApiProvider.openai:
-      case ApiProvider.anthropic:
-      case ApiProvider.gemini:
-      case ApiProvider.meta:
-      case ApiProvider.deepgram:
-        throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}');
-    }
+    final client = ProviderRegistry.textOn(provider, keys);
+    await client.complete(TextRequest(
+      model: model,
+      system: systemPrompt(''),
+      messages: const [
+        {'role': 'user', 'content': 'Reply with OK'},
+      ],
+      maxTokens: checkMaxTokens,
+    ));
   }
 
-  static Future<ChatReply> _billedAs(
-    String model,
-    Future<({String text, int inputTokens, int outputTokens})> reply,
-  ) async {
-    final r = await reply;
-    return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens, billedModel: model);
-  }
-
-  /// Streams one answer. [onUsage] gets the token counts once at the end;
-  /// [onBilledModel] the model to price them under, when it differs from
-  /// [model] (Anthropic, after a server-side fallback answered). [system]
-  /// replaces the whole system prompt (Ask across recordings builds its own);
-  /// [transcriptContext], [summary] and [citations] are then unused.
+  /// Streams one answer. [onUsage] gets the token counts (each time the
+  /// provider reports them; the last call holds the totals);
+  /// [onBilledModel] the model to price them under, from a provider whose
+  /// server may answer with another model (Anthropic, after a server-side
+  /// fallback). [system] replaces the whole system prompt (Ask across
+  /// recordings builds its own); [transcriptContext], [summary] and
+  /// [citations] are then unused. A missing key or unknown model throws
+  /// from this call itself, before any stream exists.
   Stream<String> sendMessageStream(
     String message,
     String transcriptContext,
@@ -261,103 +192,16 @@ class ChatService {
       {'role': 'user', 'content': message},
     ];
 
-    final (provider, key, merged) = _route(model, keys);
-    switch (provider) {
-      case ApiProvider.bedrock:
-        return _streamBedrock(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          apiKey: key,
-          region: merged.bedrockRegion ?? ApiConfig.defaultBedrockRegion,
-          onUsage: onUsage,
-        );
-      case ApiProvider.anthropic:
-        return AnthropicClient(apiKey: key).createMessageStream(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          onUsage: onUsage,
-          onBilledModel: onBilledModel,
-        );
-      case ApiProvider.gemini:
-        return GeminiClient(apiKey: key).generateContentStream(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          onUsage: onUsage,
-        );
-      case ApiProvider.openrouter:
-        return OpenRouterClient(apiKey: key).chatCompletionStream(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          onUsage: onUsage,
-        );
-      case ApiProvider.openaiCompatible:
-        return _compatible(model, key).chatCompletionStream(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          onUsage: onUsage,
-        );
-      case ApiProvider.openai:
-      case ApiProvider.meta:
-      case ApiProvider.deepgram:
-        return OpenAIClient(apiKey: key).chatCompletionStream(
-          messages,
-          model: model,
-          systemPrompt: prompt,
-          onUsage: onUsage,
-        );
-    }
-  }
-
-  Stream<String> _streamBedrock(
-    List<Map<String, String>> messages, {
-    required String model,
-    required String systemPrompt,
-    required String apiKey,
-    required String region,
-    void Function(int inputTokens, int outputTokens)? onUsage,
-  }) async* {
-    final client = BedrockClient(apiKey: apiKey, region: region);
-
-    var yieldedText = false;
-    try {
-      await for (final text in client.invokeModelStream(
-        model,
-        messages,
-        systemPrompt: systemPrompt,
-        onUsage: onUsage,
-      )) {
-        yieldedText = true;
-        yield text;
-      }
-      return;
-    } catch (_) {
-      // Once text has reached the UI, restarting would duplicate output.
-      // Before that, the non-streaming endpoint (which retries) is a safe
-      // fallback.
-      if (yieldedText) rethrow;
-    }
-
-    // Fallback: non-streaming Converse, then simulate streaming by yielding
-    // words incrementally for smooth UX.
-    final result = await client.invokeModel(
-      model,
-      messages,
-      systemPrompt: systemPrompt,
+    final client = ProviderRegistry.text(model, keys);
+    final reportsServedModel = client.capabilities.servedModelFallback;
+    return client.stream(
+      TextRequest(model: model, system: prompt, messages: messages),
+      onUsage: onUsage == null && onBilledModel == null
+          ? null
+          : (usage) {
+              if (reportsServedModel) onBilledModel?.call(usage.billedModel);
+              onUsage?.call(usage.inputTokens, usage.outputTokens);
+            },
     );
-    onUsage?.call(result.inputTokens, result.outputTokens);
-
-    // Yield in word-sized chunks for visual streaming effect
-    final words = result.text.split(' ');
-    for (int i = 0; i < words.length; i++) {
-      yield i == 0 ? words[i] : ' ${words[i]}';
-      if (i % 5 == 4) {
-        await Future.delayed(const Duration(milliseconds: 10));
-      }
-    }
   }
 }

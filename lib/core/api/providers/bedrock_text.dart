@@ -1,0 +1,67 @@
+import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/text_model_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/api_provider.dart';
+
+/// AWS Bedrock Converse in [region] (null: `ApiConfig.defaultBedrockRegion`).
+class BedrockText implements TextModelClient {
+  BedrockText(String apiKey, {String? region})
+      : client = BedrockClient(apiKey: apiKey, region: region ?? ApiConfig.defaultBedrockRegion);
+
+  final BedrockClient client;
+
+  /// BedrockClient's own output cap, used when the request names none.
+  static const _defaultMaxTokens = 4096;
+
+  @override
+  ApiProvider get provider => ApiProvider.bedrock;
+
+  @override
+  TextCapabilities get capabilities => const TextCapabilities();
+
+  @override
+  Future<TextReply> complete(TextRequest r) async {
+    final reply = await client.invokeModel(r.model, r.messages,
+        systemPrompt: r.system, maxTokens: r.maxTokens ?? _defaultMaxTokens);
+    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model);
+  }
+
+  /// `converse-stream`; if it fails before the first piece, the
+  /// non-streaming Converse (which retries) answers instead, yielded word by
+  /// word. After the first piece a failure is rethrown: restarting would
+  /// repeat text already shown.
+  @override
+  Stream<String> stream(TextRequest r, {void Function(TextReply usage)? onUsage}) async* {
+    void report(int input, int output) =>
+        onUsage?.call((text: '', inputTokens: input, outputTokens: output, billedModel: r.model));
+
+    var yieldedText = false;
+    try {
+      await for (final text in client.invokeModelStream(
+        r.model,
+        r.messages,
+        systemPrompt: r.system,
+        maxTokens: r.maxTokens ?? _defaultMaxTokens,
+        onUsage: onUsage == null ? null : report,
+      )) {
+        yieldedText = true;
+        yield text;
+      }
+      return;
+    } catch (_) {
+      if (yieldedText) rethrow;
+    }
+
+    final result = await complete(r);
+    report(result.inputTokens, result.outputTokens);
+
+    // Word-sized pieces, so the answer still appears to stream.
+    final words = result.text.split(' ');
+    for (int i = 0; i < words.length; i++) {
+      yield i == 0 ? words[i] : ' ${words[i]}';
+      if (i % 5 == 4) {
+        await Future.delayed(const Duration(milliseconds: 10));
+      }
+    }
+  }
+}

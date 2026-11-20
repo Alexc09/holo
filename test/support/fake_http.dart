@@ -46,10 +46,13 @@ class FakeReply {
 }
 
 class FakeRequestLog {
-  FakeRequestLog(this.method, this.uri, this.body);
+  FakeRequestLog(this.method, this.uri, this.body, {this.headers = const {}});
   final String method;
   final Uri uri;
   final String body;
+
+  /// The request headers, names lower-cased.
+  final Map<String, String> headers;
   Map<String, dynamic> get json => jsonDecode(body) as Map<String, dynamic>;
 }
 
@@ -134,7 +137,9 @@ class _Request implements HttpClientRequest {
 
   @override
   Future<HttpClientResponse> close() async {
-    final log = FakeRequestLog(method, uri, utf8.decode(_body, allowMalformed: true));
+    final sent = <String, String>{};
+    headers.forEach((name, values) => sent[name] = values.join(', '));
+    final log = FakeRequestLog(method, uri, utf8.decode(_body, allowMalformed: true), headers: sent);
     _owner.requests.add(log);
     final reply = await _owner.handler(log);
     return _Response(reply);

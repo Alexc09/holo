@@ -1,13 +1,16 @@
 // Live end-to-end checks of the real API clients against Meta, Deepgram,
-// OpenAI, AWS Bedrock (Claude Haiku 5.5) and Anthropic direct (Claude Haiku 5.5),
-// with the keys in the project's .env (gitignored). Opt-in, like `screens`:
-//   flutter test --no-pub --tags live --dart-define=HOLO_LIVE=1 test/live
-// Without HOLO_LIVE, or without .env / a key, every test skips.
+// Gemini (the default text model), OpenAI, OpenRouter, an OpenAI-compatible
+// custom model (Groq), AWS Bedrock (Claude Haiku 5.5) and Anthropic direct
+// (Claude Haiku 5.5), with the keys in the project's .env (gitignored).
+// Opt-in, like `screens`:
+//   flutter test --no-pub --tags live --dart-define=HOLO_LIVE=1 test/live/live_providers_test.dart
+// Without HOLO_LIVE, or without .env / a key, the tests skip. A few cents.
 //
-// Audio: a ~38 s two-voice `say` meeting, stored as the m4a the app records
-// and as the WAV that MetaClient.prepareUpload produces (prepareUpload itself
-// runs FFmpegKit, a device plugin, so the same ffmpeg command is run on a
-// computer instead). Override the path with --dart-define=HOLO_LIVE_WAV=/path.wav.
+// Audio: a ~38 s two-voice meeting made with macOS `say` and `ffmpeg` on the
+// first run ($TMPDIR/holo-live/), stored as the m4a the app records and as
+// the WAV that MetaClient.prepareUpload produces (prepareUpload itself runs
+// FFmpegKit, a device plugin, so the same ffmpeg command is run on the
+// computer instead). Override with --dart-define=HOLO_LIVE_WAV=/path.wav.
 // Deepgram gets the m4a next to the WAV (meeting.m4a), as the app uploads it.
 @Tags(['live'])
 library;
@@ -24,6 +27,7 @@ import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_verifier.dart';
@@ -79,17 +83,22 @@ final _openaiKey = _env['OPENAI_API_KEY'] ?? '';
 final _bedrockKey = _env['AWS_BEDROCK_API_KEY'] ?? '';
 // Sent only to api.anthropic.com, by AnthropicClient / KeyVerifier.
 final _anthropicKey = _env['CLAUDE_API_KEY'] ?? '';
+final _geminiKey = _env['GEMINI_API_KEY'] ?? '';
+final _openrouterKey = _env['OPENROUTER_API_KEY'] ?? '';
+// Sent only to api.groq.com, as an OpenAI-compatible custom model's key.
+final _groqKey = _env['GROQ_API_KEY'] ?? '';
 
 /// Strips anything key-shaped before text reaches the test output.
 String _redact(Object? o) {
   var s = '$o';
-  for (final k in [_metaKey, _deepgramKey, _openaiKey, _bedrockKey, _anthropicKey]) {
+  for (final k in [_metaKey, _deepgramKey, _openaiKey, _bedrockKey, _anthropicKey, _geminiKey, _openrouterKey, _groqKey]) {
     if (k.length >= 8) s = s.replaceAll(k, '<redacted>');
   }
   return s
       .replaceAll(RegExp(r'sk-[A-Za-z0-9_\-]{6,}'), 'sk-<redacted>')
       .replaceAll(RegExp(r'Bearer\s+\S+'), 'Bearer <redacted>')
       .replaceAll(RegExp(r'Token\s+\S+'), 'Token <redacted>')
+      .replaceAll(RegExp(r'AIza[A-Za-z0-9_\-]{10,}'), 'AIza<redacted>')
       .replaceAll(RegExp(r'[A-Za-z0-9_\-]{40,}'), '<redacted>');
 }
 
@@ -126,8 +135,16 @@ Future<T> _api<T>(String what, Future<T> Function() body) async {
 /// Exact dollars, plus what the app's UI shows for that amount.
 String _usd(double c) => '\$${c.toStringAsFixed(6)} (app shows ${ApiPricing.formatCost(c)})';
 
-String? _skipFor(
-    {bool meta = false, bool deepgram = false, bool openai = false, bool bedrock = false, bool anthropic = false}) {
+String? _skipFor({
+  bool meta = false,
+  bool deepgram = false,
+  bool openai = false,
+  bool bedrock = false,
+  bool anthropic = false,
+  bool gemini = false,
+  bool openrouter = false,
+  bool groq = false,
+}) {
   if (!_enabled) return 'live API tests are opt-in: --dart-define=HOLO_LIVE=1';
   if (_env.isEmpty) return 'no .env in the project root';
   if (meta && _metaKey.isEmpty) return 'META_API_KEY missing from .env';
@@ -135,7 +152,41 @@ String? _skipFor(
   if (openai && _openaiKey.isEmpty) return 'OPENAI_API_KEY missing from .env';
   if (bedrock && _bedrockKey.isEmpty) return 'AWS_BEDROCK_API_KEY missing from .env';
   if (anthropic && _anthropicKey.isEmpty) return 'CLAUDE_API_KEY missing from .env';
+  if (gemini && _geminiKey.isEmpty) return 'GEMINI_API_KEY missing from .env';
+  if (openrouter && _openrouterKey.isEmpty) return 'OPENROUTER_API_KEY missing from .env';
+  if (groq && _groqKey.isEmpty) return 'GROQ_API_KEY missing from .env';
   return null;
+}
+
+Future<void> _run(String exe, List<String> args) async {
+  final r = await Process.run(exe, args);
+  if (r.exitCode != 0) throw StateError('$exe failed: ${r.stderr}');
+}
+
+/// Makes the meeting clip from [_script] when it isn't there yet: one `say`
+/// file per turn (Samantha for A, Daniel for B), joined into meeting.m4a
+/// (AAC mono 64 kbps, as the app records) and meeting.wav (MetaClient's
+/// prepareUpload command: mono 24 kHz 16-bit PCM).
+Future<void> _makeClip(String wavPath) async {
+  final wav = File(wavPath);
+  final m4a = File('${wav.parent.path}/meeting.m4a');
+  if (wav.existsSync() && m4a.existsSync()) return;
+  final dir = wav.parent..createSync(recursive: true);
+  final turns = <String>[];
+  for (final (i, (speaker, text)) in _script.indexed) {
+    final aiff = '${dir.path}/turn_$i.aiff';
+    await _run('say', ['-v', speaker == 'A' ? 'Samantha' : 'Daniel', '-o', aiff, text]);
+    turns.add(aiff);
+  }
+  final filter = '${[for (var i = 0; i < turns.length; i++) '[$i:a]'].join()}concat=n=${turns.length}:v=0:a=1[out]';
+  await _run('ffmpeg', [
+    '-y', '-loglevel', 'error', for (final t in turns) ...['-i', t], //
+    '-filter_complex', filter, '-map', '[out]', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', m4a.path,
+  ]);
+  await _run('ffmpeg', ['-y', '-loglevel', 'error', '-i', m4a.path, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', wav.path]);
+  for (final t in turns) {
+    File(t).deleteSync();
+  }
 }
 
 /// Same mapping as TranscriptionService._saveToDatabase; ids stand in for
@@ -155,7 +206,9 @@ List<TranscriptSegment> _toSegments(List<TranscriptionSegment> segs) => [
     ];
 
 void main() {
-  const luna = 'gpt-6-luna';
+  const luna = AppConstants.openAiTextModel;
+  // The app's default for summaries, chat and tags.
+  const flashLite = AppConstants.geminiFlashLite;
   const meta = AppConstants.transcriptionModelMuse;
   final wavPath = _wavOverride.isNotEmpty ? _wavOverride : _defaultWav;
   const timeout = Timeout(Duration(minutes: 4));
@@ -165,11 +218,12 @@ void main() {
   String? summaryPlain;
   var totalCost = 0.0;
 
-  setUpAll(() {
+  setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     // Real sockets: make sure no test binding's 400-everything HttpClient is
     // installed.
     HttpOverrides.global = null;
+    if (_skipFor() == null && _wavOverride.isEmpty) await _makeClip(wavPath);
   });
 
   tearDownAll(() {
@@ -190,9 +244,11 @@ void main() {
   }
 
   test('model choices are the expected defaults', () {
-    expect(AppConstants.defaultSummaryModel, luna);
-    expect(AppConstants.defaultChatModel, luna);
-    expect(AppConstants.defaultTagModel, luna);
+    expect(AppConstants.defaultSummaryModel, flashLite);
+    expect(AppConstants.defaultChatModel, flashLite);
+    expect(AppConstants.defaultTagModel, flashLite);
+    expect(ApiPricing.getProvider(flashLite), 'gemini');
+    expect(ChatService.providerOf(flashLite), ApiProvider.gemini);
     expect(ApiPricing.getProvider(luna), 'openai');
     expect(ApiPricing.getProvider(meta), 'meta');
   }, skip: _skipFor());
@@ -266,7 +322,7 @@ void main() {
     expect(hits.length, greaterThanOrEqualTo(4), reason: 'found only $hits in: ${result.fullText}');
   }, skip: _skipFor(deepgram: true), timeout: timeout);
 
-  test('(b) gpt-6-luna summary parses into a StructuredSummary', () async {
+  test('(b) the default summary model (Gemini 3.5 Flash Lite) parses into a StructuredSummary', () async {
     final t = transcriptOrScript();
     final segments = _toSegments(t.segments);
     // Exactly what BackgroundSummaryManager sends (Standard preset).
@@ -283,12 +339,12 @@ void main() {
         model: AppConstants.defaultSummaryModel,
         template: template,
         speakers: TranscriptContext.speakers(segments),
-        keys: ProviderKeys(openai: _openaiKey),
+        keys: ProviderKeys(gemini: _geminiKey),
       ),
     );
     sw.stop();
     final s = result.summary;
-    final cost = ApiPricing.calculateChatCost(luna, result.inputTokens, result.outputTokens);
+    final cost = ApiPricing.calculateChatCost(flashLite, result.inputTokens, result.outputTokens);
     totalCost += cost;
     summaryPlain = s.toPlainText();
 
@@ -308,7 +364,7 @@ void main() {
     expect(result.outputTokens, greaterThan(0));
     // Round-trips through what the database stores.
     expect(SummaryParser.fromStored(summaryJson: s.toJsonString()), s);
-  }, skip: _skipFor(openai: true), timeout: timeout);
+  }, skip: _skipFor(gemini: true), timeout: timeout);
 
   test('(c) chat answers from the transcript with citations', () async {
     final t = transcriptOrScript();
@@ -328,7 +384,7 @@ void main() {
             context,
             const [],
             model: AppConstants.defaultChatModel,
-            keys: ProviderKeys(openai: _openaiKey),
+            keys: ProviderKeys(gemini: _geminiKey),
             summary: summaryPlain,
             citations: !citable.isEmpty,
             onUsage: (i, o) {
@@ -343,7 +399,7 @@ void main() {
     final sourceIds = [
       for (final h in parsed.handles) ?citable.segmentIdFor(h),
     ];
-    final cost = ApiPricing.calculateChatCost(luna, usageIn ?? 0, usageOut ?? 0);
+    final cost = ApiPricing.calculateChatCost(flashLite, usageIn ?? 0, usageOut ?? 0);
     totalCost += cost;
 
     _say('(c) ${sw.elapsedMilliseconds} ms. Q: $question');
@@ -358,9 +414,9 @@ void main() {
     expect(answer, contains('march'));
     expect(parsed.handles, isNotEmpty, reason: 'no citations in: $raw');
     expect(sourceIds.length, parsed.handles.length, reason: 'a cited handle does not exist');
-    expect(usageIn, greaterThan(0), reason: 'stream usage (include_usage) not reported');
+    expect(usageIn, greaterThan(0), reason: 'stream usage (usageMetadata) not reported');
     expect(usageOut, greaterThan(0));
-  }, skip: _skipFor(openai: true), timeout: timeout);
+  }, skip: _skipFor(gemini: true), timeout: timeout);
 
   test('(d) tags are generated', () async {
     final t = transcriptOrScript();
@@ -372,22 +428,22 @@ void main() {
       () => TagService().suggestTags(
         t.fullText,
         model: settings.defaultTagModel,
-        keys: ProviderKeys(openai: _openaiKey),
+        keys: ProviderKeys(gemini: _geminiKey),
         allowedTags: settings.configuredTags.isNotEmpty ? settings.configuredTags : null,
         customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: settings.allowAiSuggestedTags,
       ),
     );
     sw.stop();
-    final cost = ApiPricing.calculateChatCost(luna, result.inputTokens, result.outputTokens);
+    final cost = ApiPricing.calculateChatCost(flashLite, result.inputTokens, result.outputTokens);
     totalCost += cost;
     _say('(d) ${sw.elapsedMilliseconds} ms, tags: ${result.tags}');
     _say('(d) usage: ${result.inputTokens} in / ${result.outputTokens} out = ${_usd(cost)}');
 
-    expect(settings.defaultTagModel, luna);
+    expect(settings.defaultTagModel, flashLite);
     expect(result.tags, isNotEmpty);
     expect(result.tags.every((t) => t == t.toLowerCase() && t.isNotEmpty), isTrue);
-  }, skip: _skipFor(openai: true), timeout: timeout);
+  }, skip: _skipFor(gemini: true), timeout: timeout);
 
   group('(e) KeyVerifier', () {
     test('accepts the Deepgram key', () async {
@@ -704,5 +760,93 @@ void main() {
       expect(result.tags, isNotEmpty);
       expect(result.tags.every((t) => t == t.toLowerCase() && t.isNotEmpty), isTrue);
     }, skip: _skipFor(anthropic: true), timeout: timeout);
+  });
+
+  // The other text providers, each once whole (sendMessage) and once
+  // streamed (sendMessageStream) through ChatService → ProviderRegistry:
+  // OpenAI (gpt-6-luna), OpenRouter (DeepSeek) and an OpenAI-compatible
+  // custom model on Groq, signed with its own key.
+  group('(h) text providers through ChatService', () {
+    // A model Groq lists at GET /openai/v1/models (2026-11-21). Saved
+    // without prices, as a user may: its cost reads "Cost unknown".
+    const groq = CustomModel(
+      id: 'openai/gpt-oss-20b',
+      displayName: 'gpt-oss 20B on Groq',
+      inputPricePerMillion: 0,
+      outputPricePerMillion: 0,
+      provider: CustomModel.providerOpenAiCompatible,
+      baseUrl: 'https://api.groq.com/openai/v1',
+      priced: false,
+    );
+    const question = 'What is the launch date and the agreed price?';
+
+    Future<void> both(String label, String model, ProviderKeys keys, {bool streamUsage = true}) async {
+      final t = transcriptOrScript();
+      final segments = _toSegments(t.segments);
+      final citable = TranscriptContext.citable(segments);
+      final context = citable.isEmpty ? t.fullText : citable.text;
+
+      final whole = await _api('$label send', () => ChatService().sendMessage(question, context, const [],
+          model: model, keys: keys, citations: !citable.isEmpty));
+      final wholeCost = ApiPricing.calculateChatCost(whole.billedModel, whole.inputTokens, whole.outputTokens);
+      totalCost += wholeCost;
+      _say('$label send: ${CitationParser.strip(whole.text)}');
+      _say('$label send usage: ${whole.inputTokens} in / ${whole.outputTokens} out = ${_usd(wholeCost)}');
+
+      int? usageIn;
+      int? usageOut;
+      var chunks = 0;
+      final raw = await _api(
+        '$label stream',
+        () => ChatService()
+            .sendMessageStream(question, context, const [],
+                model: model,
+                keys: keys,
+                citations: !citable.isEmpty,
+                onUsage: (i, o) {
+                  usageIn = i;
+                  usageOut = o;
+                })
+            .map((c) {
+              chunks++;
+              return c;
+            })
+            .join(),
+      );
+      final streamCost = ApiPricing.calculateChatCost(model, usageIn ?? 0, usageOut ?? 0);
+      totalCost += streamCost;
+      _say('$label stream ($chunks chunks): ${CitationParser.strip(raw)}');
+      _say('$label stream usage: $usageIn in / $usageOut out = ${_usd(streamCost)}');
+
+      for (final answer in [whole.text, raw]) {
+        final a = answer.toLowerCase();
+        expect(a, contains('march'), reason: answer);
+        expect(a.contains('149') || a.contains('forty'), isTrue, reason: answer);
+      }
+      expect(whole.inputTokens, greaterThan(0));
+      expect(whole.outputTokens, greaterThan(0));
+      expect(whole.billedModel, model);
+      if (streamUsage) expect(usageIn, greaterThan(0), reason: 'stream usage not reported');
+    }
+
+    test('(h1) OpenAI gpt-6-luna', () => both('(h1) OpenAI', luna, ProviderKeys(openai: _openaiKey)),
+        skip: _skipFor(openai: true), timeout: timeout);
+
+    test('(h2) OpenRouter DeepSeek', () async {
+      expect(ChatService.providerOf(AppConstants.openRouterDeepSeek), ApiProvider.openrouter);
+      await both('(h2) OpenRouter', AppConstants.openRouterDeepSeek, ProviderKeys(openrouter: _openrouterKey));
+    }, skip: _skipFor(openrouter: true), timeout: timeout);
+
+    test('(h3) OpenAI-compatible custom model (Groq) with its own key', () async {
+      CustomModelStore.setForTest(const [groq]);
+      CustomModelKeys.setForTest({groq.baseUrl!: _groqKey});
+      addTearDown(() {
+        CustomModelStore.setForTest(const []);
+        CustomModelKeys.setForTest(const {});
+      });
+      expect(ChatService.providerOf(groq.id), ApiProvider.openaiCompatible);
+      // No provider key at all: the model's own key signs the request.
+      await both('(h3) Groq', groq.id, ProviderKeys.none, streamUsage: false);
+    }, skip: _skipFor(groq: true), timeout: timeout);
   });
 }
