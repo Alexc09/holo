@@ -204,7 +204,7 @@
         },
         {
           "title": "Move them to another phone",
-          "text": "In Settings › Voice profiles, Export puts the people you pick in one file, and Import adds them on another phone. A full backup has every voice profile, and restoring it replaces them all.",
+          "text": "In Settings › Voice profiles, Export puts the people you pick in one file, and Import adds them on another phone. A full backup has every voice profile, and restoring it replaces them all. If the backup’s voice file can’t be read, holo keeps the ones you have and says so.",
           "icon": "download"
         }
       ]

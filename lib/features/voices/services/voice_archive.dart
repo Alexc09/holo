@@ -323,7 +323,13 @@ class VoiceArchive {
     return data is Map<String, dynamic> && data['kind'] == kind ? data : null;
   }
 
-  /// The people in voices.json; broken entries are left out.
+  /// Whether [id] from a voices.json can name a clip file: ids become path
+  /// parts (`<person>/<clip>.m4a`), so a hand-made backup's `../x` must
+  /// never reach the disk. holo's own ids are UUIDs.
+  static bool _isSafeId(Object? id) => id is String && RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id);
+
+  /// The people in voices.json; broken entries (and ids that aren't safe
+  /// file names) are left out.
   static List<VoiceArchivePerson> _people(Map<String, dynamic> json) {
     final people = <VoiceArchivePerson>[];
     final list = json['people'];
@@ -331,7 +337,7 @@ class VoiceArchive {
     for (final raw in list) {
       if (raw is! Map) continue;
       final id = raw['id'], name = raw['name'];
-      if (id is! String || name is! String || name.trim().isEmpty) continue;
+      if (!_isSafeId(id) || name is! String || name.trim().isEmpty) continue;
       final clips = <VoiceArchiveClip>[];
       final rawClips = raw['clips'];
       if (rawClips is List) {
@@ -341,7 +347,7 @@ class VoiceArchive {
           if (file is! String || ms is! int) continue;
           final source = VoiceClipSource.values.where((s) => s.name == c['source']).firstOrNull ?? VoiceClipSource.file;
           clips.add(VoiceArchiveClip(
-            id: c['id'] is String ? c['id'] as String : null,
+            id: _isSafeId(c['id']) ? c['id'] as String : null,
             file: file,
             source: source,
             recordingId: c['recordingId'] is String ? c['recordingId'] as String : null,

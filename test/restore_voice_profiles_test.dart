@@ -123,6 +123,39 @@ void main() {
     expect(clipFiles(), [b.sarah.fileName], reason: 'Mike\'s clip is gone, and nothing is left over');
   });
 
+  test('ids that would point outside the voices folder: that person is left out, a bad clip id gets a new one', () async {
+    final repo = VoiceProfileRepository(db);
+    final sarah = await save(repo, 'Sarah', [1, 2, 3]);
+    await save(repo, 'Ann', [6]);
+    final exported = ZipDecoder().decodeBytes(File(await service.exportBackup(db)).readAsBytesSync());
+    final edited = Archive();
+    for (final f in exported.files) {
+      var bytes = f.readBytes()!;
+      if (f.name == 'voices.json') {
+        final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        for (final person in (json['people'] as List).cast<Map<String, dynamic>>()) {
+          if (person['name'] == 'Ann') person['id'] = '../../escape';
+          if (person['name'] == 'Sarah') (person['clips'] as List).cast<Map<String, dynamic>>().single['id'] = '../evil';
+        }
+        bytes = utf8.encode(jsonEncode(json));
+      }
+      edited.addFile(ArchiveFile(f.name, bytes.length, bytes));
+    }
+    final zip = await File(p.join(root.path, 'paths.zip')).writeAsBytes(ZipEncoder().encode(edited));
+
+    expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
+    final people = await VoiceProfileRepository(await reopen()).getPeople();
+    expect(people.map((x) => (x.id, x.name)), [(sarah.profileId, 'Sarah')]);
+    final clip = people.single.clips.single;
+    expect(clip.id, isNot('../evil'));
+    expect(p.isWithin(p.join(docs.path, 'voices'), p.normalize(p.join(docs.path, 'voices', clip.fileName))), isTrue);
+    final outside = [
+      for (final f in root.listSync(recursive: true).whereType<File>())
+        if (p.basename(f.path).contains('evil') || f.path.contains('escape')) f.path,
+    ];
+    expect(outside, isEmpty, reason: 'nothing was written outside the voices folder');
+  });
+
   test('a backup without voices.json (v4 and older) leaves nobody, as before', () async {
     final b = await backupThenSaveMike(dropVoices: true);
 
