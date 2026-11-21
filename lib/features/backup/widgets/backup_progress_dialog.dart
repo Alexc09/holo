@@ -63,10 +63,11 @@ class BackupProgressDialog extends StatelessWidget {
 
   /// Back and the scrim (in a dismissible route) can't close the dialog while
   /// a backup is being made, restored or saved, or while a cancel is
-  /// finishing; once it is ready (or failed) they can.
+  /// finishing; once it is ready (or failed) they can. A finished restore
+  /// can't be closed either: holo must restart on the restored database.
   @override
-  Widget build(BuildContext context) =>
-      PopScope(canPop: !(state.isRunning || state.cancelled), child: _panel(context));
+  Widget build(BuildContext context) => PopScope(
+      canPop: !(state.isRunning || state.cancelled || state.requiresRestart), child: _panel(context));
 
   Widget _panel(BuildContext context) {
     final h = context.holo;

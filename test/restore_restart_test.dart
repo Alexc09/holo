@@ -76,4 +76,10 @@ void main() {
     await tester.pump();
     expect(pops, 2);
   });
+
+  testWidgets('Back cannot close Restore complete (holo must restart on the restored data)', (tester) async {
+    await tester.pumpWidget(_app());
+    final scope = tester.widget<PopScope>(find.byType(PopScope));
+    expect(scope.canPop, isFalse);
+  });
 }
