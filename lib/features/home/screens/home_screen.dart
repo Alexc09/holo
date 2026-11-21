@@ -13,6 +13,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/select_all_label.dart';
 import '../../../core/widgets/dust_dissolve.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
@@ -1059,7 +1060,7 @@ class _SelectionTitle extends StatelessWidget {
             ),
             // `.btn-text` (design): an accent text button, 48 dp target.
             HoloPressable(
-              semanticLabel: count >= total && total > 0 ? 'Deselect all' : 'Select all',
+              semanticLabel: selectAllLabel(picked: count, total: total),
               onTap: onSelectAll,
               scale: .96,
               focusRadius: HoloRadius.pill,
@@ -1068,7 +1069,7 @@ class _SelectionTitle extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
                 alignment: Alignment.center,
                 child: Text(
-                  count >= total && total > 0 ? 'Deselect all' : 'Select all',
+                  selectAllLabel(picked: count, total: total),
                   style: h.textStyles.button.copyWith(fontSize: 14, color: h.accentText),
                 ),
               ),

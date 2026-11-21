@@ -237,6 +237,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                     key: _bar,
                     child: RecordingSelectBar(
                       count: picked.length,
+                      total: lines.length,
                       onClose: () {},
                       onSelectAll: () {},
                       onCopy: () {},

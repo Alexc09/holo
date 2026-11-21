@@ -1225,6 +1225,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                   child: ToastAnchor(
                     child: RecordingSelectBar(
                       count: _modes.selectedIds.length,
+                      total: data.segments.length,
                       onClose: _modes.exitSelect,
                       onSelectAll: () => _modes.selectAll(data.segments.map((s) => s.id)),
                       onCopy: _modes.selectedIds.isEmpty ? null : () => _copySelected(data),

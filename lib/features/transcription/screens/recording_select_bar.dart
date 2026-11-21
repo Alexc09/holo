@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/select_all_label.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../widgets/transcript_states.dart';
@@ -10,11 +11,12 @@ import 'recording_bars.dart';
 
 /// Select mode bar: "Save as voice clip" on its own row (D1, note 6: a
 /// fifth button doesn't fit at 360 dp), then ✕ · "N lines selected" ·
-/// Select all · Copy.
+/// Select all (Deselect all once all [total] are picked) · Copy.
 class RecordingSelectBar extends StatelessWidget {
   const RecordingSelectBar({
     super.key,
     required this.count,
+    required this.total,
     required this.onClose,
     required this.onSelectAll,
     required this.onCopy,
@@ -22,6 +24,9 @@ class RecordingSelectBar extends StatelessWidget {
     required this.onSaveClip,
   });
   final int count;
+
+  /// Lines in the transcript.
+  final int total;
   final VoidCallback onClose;
   final VoidCallback onSelectAll;
   final VoidCallback? onCopy;
@@ -114,7 +119,7 @@ class RecordingSelectBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    HoloTextButton(label: 'Select all', onTap: onSelectAll, color: holo.textMuted),
+                    HoloTextButton(label: selectAllLabel(picked: count, total: total), onTap: onSelectAll, color: holo.textMuted),
                     HoloTextButton(label: 'Copy', icon: HoloIcons.copy, onTap: onCopy),
                   ],
                 ),

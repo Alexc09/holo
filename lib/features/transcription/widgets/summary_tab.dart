@@ -12,6 +12,7 @@ import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/markdown_text.dart';
 import '../../../core/utils/model_names.dart';
 import '../../../core/utils/transcript_context.dart';
+import '../../../core/widgets/clearable_selection_area.dart';
 import '../../../core/widgets/creature.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -446,7 +447,7 @@ class _SummaryBody extends StatelessWidget {
         ],
         // Models often answer in markdown: render it like a chat answer
         // rather than showing "#" and "**" (Q3 #5).
-        SelectionArea(child: AnswerMarkdown(lines: summary.overview.trim().split('\n'), style: t.body.copyWith(height: 1.65))),
+        ClearableSelectionArea(child: AnswerMarkdown(lines: summary.overview.trim().split('\n'), style: t.body.copyWith(height: 1.65))),
         if (summary.isStructured) ...[
           if (summary.points.isNotEmpty) _Section(title: 'Key points', children: [for (final p in summary.points) _Bullet(p)]),
           if (summary.decisions.isNotEmpty) _Section(title: 'Decisions', children: [for (final d in summary.decisions) _Bullet(d)]),
