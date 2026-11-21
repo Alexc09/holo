@@ -77,10 +77,14 @@ Future<void> sweepShareCaches({Duration maxAge = const Duration(hours: 1)}) asyn
       await for (final e in copies.list(recursive: true, followLinks: false)) {
         try {
           if (e is File && (await e.lastModified()).isBefore(cutoff)) await e.delete();
-        } catch (_) {}
+        } on FileSystemException {
+          // Best effort: a copy that won't delete is tried again at the next start.
+        }
       }
     }
     final links = Directory(p.join(cache, 'share_audio'));
     if (await links.exists()) await links.delete(recursive: true);
-  } catch (_) {}
+  } catch (_) {
+    // Best effort (see above): the next start sweeps again.
+  }
 }

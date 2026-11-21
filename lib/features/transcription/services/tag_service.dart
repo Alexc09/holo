@@ -198,7 +198,9 @@ class TagService {
     try {
       final decoded = jsonDecode(_unfence(response));
       if (decoded is List) return _cleanTags(decoded, allowedTags);
-    } catch (_) {}
+    } on FormatException {
+      // Not JSON: no tags.
+    }
     return [];
   }
 
@@ -217,7 +219,9 @@ class TagService {
       if (a >= 0 && b > a) {
         try {
           decoded = jsonDecode(cleaned.substring(a, b + 1));
-        } catch (_) {}
+        } on FormatException {
+          // Still not JSON: no tags and no gist (below).
+        }
       }
     }
     if (decoded is List) return (tags: _cleanTags(decoded, allowedTags), gist: null);

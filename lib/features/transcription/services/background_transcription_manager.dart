@@ -456,7 +456,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       state = Map.of(state)..remove(recordingId);
       try {
         await db.markJobFailed(recordingId, unfinishedAudioMessage);
-      } catch (_) {}
+      } catch (e) {
+        // The job is already off the line; only the saved status lags.
+        if (kDebugMode) debugPrint('[Transcription] could not mark the job failed: $e');
+      }
       return;
     }
 
@@ -512,7 +515,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       unawaited(JobNotifications.transcriptFailed(recording.id, recording.title));
       try {
         await db.markJobFailed(recording.id, message);
-      } catch (_) {}
+      } catch (e) {
+        // The failure still shows on screen and in a notification; only the saved status lags.
+        if (kDebugMode) debugPrint('[Transcription] could not mark the job failed: $e');
+      }
     }
 
     // Stops this job between requests: data use withdrawn
@@ -712,7 +718,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         state = Map.of(state)..remove(recording.id);
         try {
           await db.markJobIdle(recording.id);
-        } catch (_) {}
+        } catch (e) {
+          // Stopped either way (the recording may be gone); only the saved status lags.
+          if (kDebugMode) debugPrint('[Transcription] could not mark the job idle: $e');
+        }
       } else if (!task.isComplete) {
         progress?.stop();
         if (isNetworkFailure(e) && !await _checkOnline()) {
@@ -730,7 +739,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
           _queue.insert(0, job);
           try {
             await db.markJobRunning(recording.id, JobStatus.transcribing);
-          } catch (_) {}
+          } catch (e) {
+            // Queued again either way; only the saved status lags.
+            if (kDebugMode) debugPrint('[Transcription] could not mark the job waiting: $e');
+          }
         } else {
           await fail(describeTranscriptionError(e, providerLabel: providerLabel), raw: e.toString());
         }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
@@ -132,7 +133,10 @@ class RecordingActions {
     try {
       final f = File(audioFilePath);
       if (await f.exists()) await f.delete();
-    } catch (_) {}
+    } on FileSystemException catch (e) {
+      // The recording goes either way (D8); a file that won't delete only stays on disk.
+      if (kDebugMode) debugPrint('[Delete] audio file left behind: ${e.osError?.message ?? e.message}');
+    }
     await db.deleteRecording(recordingId);
     invalidate(recordingsProvider);
     invalidate(storageStatsProvider);

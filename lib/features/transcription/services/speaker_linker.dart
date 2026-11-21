@@ -673,7 +673,9 @@ class SpeakerLinker {
       try {
         final decoded = jsonDecode(candidate.substring(start, end + 1));
         if (decoded is Map<String, dynamic>) d = decoded;
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON: handled as an unreadable answer below.
+      }
     }
     if (d == null) return keepLabels(0, 'unreadable answer');
 

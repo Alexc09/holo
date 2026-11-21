@@ -293,7 +293,9 @@ class _SpeedSliderLayerState extends State<_SpeedSliderLayer> with SingleTickerP
 
   Future<void> _onClosing() async {
     if (!widget.slider.closing.value) return;
-    await _c.reverse().orCancel.catchError((_) {});
+    await _c.reverse().orCancel.catchError((_) {
+      // The slider was torn down mid-close: nothing is left to wait for.
+    }, test: (e) => e is TickerCanceled);
     widget.slider._remove();
   }
 

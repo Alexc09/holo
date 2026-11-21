@@ -86,7 +86,9 @@ Future<void> showExportTray(
   ExportFolder? folder;
   try {
     folder = await saver.currentFolder();
-  } catch (_) {}
+  } catch (_) {
+    // The folder's name couldn't be read (a platform call): the sheet just shows no folder.
+  }
   if (!context.mounted) return;
 
   final result = await MorphingTray.show<({ExportFormat format, _Dest dest})>(
