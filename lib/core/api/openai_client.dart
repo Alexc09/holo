@@ -274,7 +274,9 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       try {
         final decoded = jsonDecode(data);
         if (decoded is Map<String, dynamic>) return decoded;
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON (an HTML page): null, as documented above.
+      }
     }
     return null;
   }
@@ -415,7 +417,9 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       Object? decoded;
       try {
         if (text != null) decoded = jsonDecode(text);
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON: the body is dropped and Dio's own message is used.
+      }
       response.data = decoded is Map<String, dynamic> || decoded is List ? decoded : null;
     }
     return _handleDioError(e);

@@ -271,7 +271,9 @@ class BedrockClient {
     try {
       final payload = jsonDecode(utf8.decode(message.payload));
       if (payload is Map) detail = payload['message'] as String? ?? detail;
-    } catch (_) {}
+    } catch (_) {
+      // A payload that isn't the JSON we expect keeps the header's text.
+    }
     return BedrockException(
       detail == null ? type : '$type: $detail',
       isRetryable: type.toLowerCase().contains('throttl'),
@@ -352,7 +354,9 @@ class BedrockClient {
           final fromJson = _messageFromMap(decoded);
           if (fromJson != null) return fromJson;
         }
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON (HTML or XML from the edge): reported verbatim below.
+      }
       return trimmed.length > 300 ? '${trimmed.substring(0, 300)}...' : trimmed;
     }
     return null;

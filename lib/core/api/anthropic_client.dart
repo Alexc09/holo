@@ -261,7 +261,9 @@ class AnthropicClient {
     if (data is String) {
       try {
         data = jsonDecode(data);
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON: the raw text becomes the message below.
+      }
     }
 
     String message;

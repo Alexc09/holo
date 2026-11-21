@@ -656,7 +656,11 @@ class GeminiClient implements TranscriptionClient {
       final file = upload.uploaded = uploadFile(filePath, mimeType, onUploadProgress: onUploadProgress);
       return upload.active = file.then(waitUntilActive);
     }
-    if (onUploadProgress != null) unawaited(uploaded.then((_) => onUploadProgress(1.0), onError: (_) {}));
+    if (onUploadProgress != null) {
+      unawaited(uploaded.then((_) => onUploadProgress(1.0), onError: (_) {
+        // A failed upload reaches this caller through upload.active; only the progress tick is skipped.
+      }));
+    }
     return upload.active!;
   }
 
@@ -669,7 +673,9 @@ class GeminiClient implements TranscriptionClient {
     if (uploaded == null) return;
     try {
       await deleteFile((await uploaded).name);
-    } catch (_) {}
+    } catch (_) {
+      // Best effort (see above); a failed upload was already reported to its chunk.
+    }
   }
 
   /// Files API resumable upload in one shot: `start` (which answers with the

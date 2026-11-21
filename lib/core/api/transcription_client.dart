@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 // Circular on purpose (speaker_linker imports this file for the result
 // types); Dart allows it and it keeps SpeakerLinks next to the result.
 import 'package:holo/features/transcription/services/speaker_linker.dart';
@@ -138,7 +139,10 @@ class TranscriptionStop {
     if (isStopped) return true;
     try {
       if (check != null && await check!()) stop();
-    } catch (_) {}
+    } catch (e) {
+      // A failed check counts as "keep going" ([check]); logged so it shows up.
+      if (kDebugMode) debugPrint('[Transcription] stop check failed: $e');
+    }
     return isStopped;
   }
 
