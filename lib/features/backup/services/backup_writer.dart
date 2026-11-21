@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:archive/archive_io.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
@@ -9,6 +8,7 @@ import '../../../core/utils/filename_sanitizer.dart';
 import '../../voices/services/voice_archive.dart';
 import 'backup_errors.dart';
 import 'backup_saver.dart';
+import 'backup_zip.dart';
 import 'settings_transfer.dart';
 import 'transcript_json.dart';
 
@@ -45,23 +45,22 @@ class BackupWriter {
 
     await BackupSaver.deleteStaleBackups();
 
-    // The zip is written straight to disk entry by entry: building it in
-    // memory runs out of memory for a backup of a few hundred MB.
+    // The zip is written straight to disk entry by entry (building it in
+    // memory runs out of memory for a backup of a few hundred MB), in a
+    // background isolate so the progress dialog keeps painting (E11).
     final cacheDir = await getTemporaryDirectory();
     final dateStr = DateFormat('yyyyMMdd').format(DateTime.now());
     final outputPath = p.join(cacheDir.path, 'holo_backup_$dateStr.zip');
-    final output = OutputFileStream(outputPath);
-    final zip = ZipFileEncoder()..createWithStream(output);
+    final zip = await BackupZipWriter.create(outputPath);
     try {
       final skipped = await _addBackupEntries(zip, db, dbFile, allRecordings, onProgress, cancelToken);
       if (skipped > 0) onUnreadableAudio?.call(skipped);
       cancelToken?.throwIfCancelled();
       onProgress?.call(0.95, 'Finishing backup...');
-      await _letUiPaint();
       await zip.close();
     } catch (_) {
       // A cancelled or failed export leaves no half-written zip behind.
-      await output.close();
+      await zip.abort();
       final partial = File(outputPath);
       if (partial.existsSync()) await partial.delete();
       rethrow;
@@ -73,7 +72,7 @@ class BackupWriter {
 
   /// Returns how many recordings' audio couldn't be read (left out).
   Future<int> _addBackupEntries(
-    ZipFileEncoder zip,
+    BackupZipWriter zip,
     AppDatabase db,
     File dbFile,
     List<Recording> allRecordings,
@@ -105,23 +104,22 @@ class BackupWriter {
       archiveNamesKey: {for (final r in withAudio) names[r.id]!: r.id},
     };
     final manifestBytes = utf8.encode(jsonEncode(manifest));
-    zip.addArchiveFile(ArchiveFile('backup_manifest.json', manifestBytes.length, manifestBytes));
+    await zip.addBytes('backup_manifest.json', manifestBytes);
 
     // Add settings (D-S5): the same map as "Export settings"
     final settingsBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(await SettingsTransfer().buildSettingsMap()));
-    zip.addArchiveFile(ArchiveFile(settingsEntry, settingsBytes.length, settingsBytes));
+    await zip.addBytes(settingsEntry, settingsBytes);
 
     // Progress follows bytes written (0.2 → 0.95), and each step is announced
-    // BEFORE its synchronous zip write, with a pause so the dialog can paint
-    // it. The old count ("10/11") stayed on screen through the slowest step.
+    // BEFORE its zip write. The old count ("10/11") stayed on screen through
+    // the slowest step.
     final totalBytes = dbFile.lengthSync() + withAudio.fold<int>(0, (sum, r) => sum + File(r.audioFilePath).lengthSync());
     var doneBytes = 0;
     double progressNow() => 0.2 + 0.75 * (totalBytes == 0 ? 1 : doneBytes / totalBytes);
 
     // Add database file (import looks it up by name)
     onProgress?.call(progressNow(), 'Adding database...');
-    await _letUiPaint();
-    _addFromDisk(zip, dbFile, AppDatabase.fileName);
+    await zip.addFile(dbFile.path, AppDatabase.fileName);
     doneBytes += dbFile.lengthSync();
 
     // Add audio files and transcript JSON files
@@ -134,12 +132,11 @@ class BackupWriter {
       if (audioFile.existsSync()) {
         final audioBytes = audioFile.lengthSync();
         onProgress?.call(progressNow(), 'Adding recording ${addedFiles + 1} of $totalFiles (${megabytes(audioBytes)})...');
-        await _letUiPaint();
         final ext = p.extension(recording.audioFilePath);
         final exportName = names[recording.id]!;
 
         try {
-          _addFromDisk(zip, audioFile, 'audio/$exportName$ext', store: true);
+          await zip.addFile(audioFile.path, 'audio/$exportName$ext', store: true);
         } on FileSystemException {
           // Opened fine a moment ago; it fails when opened, before anything
           // of it is written, so the zip stays whole.
@@ -163,7 +160,7 @@ class BackupWriter {
             chatList: chat,
           );
           final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(transcriptData));
-          zip.addArchiveFile(ArchiveFile('transcripts/$exportName.json', jsonBytes.length, jsonBytes));
+          await zip.addBytes('transcripts/$exportName.json', jsonBytes);
         }
 
         addedFiles++;
@@ -212,25 +209,9 @@ class BackupWriter {
     return names;
   }
 
-  /// Gives the UI a frame to show the latest progress before a synchronous
-  /// zip write (a few hundred ms per 100 MB) blocks this isolate.
-  static Future<void> _letUiPaint() => Future<void>.delayed(const Duration(milliseconds: 20));
-
   /// "88 MB", "0.4 MB" (MB = 1024², as holoBytes).
   static String megabytes(int bytes) =>
       '${(bytes / (1024 * 1024)).toStringAsFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB';
-
-  /// Adds [file] to [zip], read from disk in chunks. [store] skips deflate:
-  /// audio is already compressed, and deflating an entry holds its whole
-  /// compressed copy in memory.
-  static void _addFromDisk(ZipFileEncoder zip, File file, String name, {bool store = false}) {
-    final input = InputFileStream(file.path);
-    try {
-      zip.addArchiveFile(ArchiveFile.stream(name, input)..compression = store ? CompressionType.none : null);
-    } finally {
-      input.closeSync();
-    }
-  }
 
   static String _sanitizeFilename(String name) => sanitizeFilename(name);
 }

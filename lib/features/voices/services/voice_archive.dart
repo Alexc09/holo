@@ -21,6 +21,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/filename_sanitizer.dart';
+import '../../backup/services/backup_zip.dart';
 import '../models/voice_models.dart';
 import 'voice_clip_store.dart';
 import 'voice_repository.dart';
@@ -144,7 +145,12 @@ class VoiceArchive {
     final output = OutputFileStream(path);
     final zip = ZipFileEncoder()..createWithStream(output);
     try {
-      await _addPeople(zip, people, repo.store);
+      await _addPeople(
+        people,
+        repo.store,
+        addAudio: (audio, name) async => _addFromDisk(zip, audio, name),
+        addJson: (name, bytes) async => zip.addArchiveFile(ArchiveFile(name, bytes.length, bytes)),
+      );
       await zip.close();
     } catch (_) {
       await output.close();
@@ -166,13 +172,26 @@ class VoiceArchive {
       );
 
   /// The voices part of a full backup: voices.json and every clip, for
-  /// everyone saved (an empty list when nobody is).
-  static Future<void> addToBackup(ZipFileEncoder zip, AppDatabase db) async {
+  /// everyone saved (an empty list when nobody is). Written by the backup's
+  /// zip isolate, like the rest of the backup.
+  static Future<void> addToBackup(BackupZipWriter zip, AppDatabase db) async {
     final repo = VoiceProfileRepository(db);
-    await _addPeople(zip, await repo.getPeople(), repo.store);
+    await _addPeople(
+      await repo.getPeople(),
+      repo.store,
+      addAudio: (audio, name) => zip.addFile(audio.path, name, store: true),
+      addJson: zip.addBytes,
+    );
   }
 
-  static Future<void> _addPeople(ZipFileEncoder zip, List<VoicePerson> people, VoiceClipStore store) async {
+  /// Adds every clip of [people] with [addAudio] (in order), then voices.json
+  /// with [addJson].
+  static Future<void> _addPeople(
+    List<VoicePerson> people,
+    VoiceClipStore store, {
+    required Future<void> Function(File audio, String name) addAudio,
+    required Future<void> Function(String name, List<int> bytes) addJson,
+  }) async {
     final usedFolders = <String>{};
     final entries = <Map<String, Object?>>[];
     for (final person in people) {
@@ -183,7 +202,7 @@ class VoiceArchive {
         final audio = File(await store.absolute(c.fileName));
         if (!await audio.exists()) continue;
         final file = '$_folder/$folder/${++n}.m4a';
-        _addFromDisk(zip, audio, file);
+        await addAudio(audio, file);
         clips.add({
           'id': c.id,
           'file': file,
@@ -203,7 +222,7 @@ class VoiceArchive {
       'createdAt': DateTime.now().toIso8601String(),
       'people': entries,
     }));
-    zip.addArchiveFile(ArchiveFile(jsonEntry, json.length, json));
+    await addJson(jsonEntry, json);
   }
 
   /// The person's sanitized name, "_1", "_2"… when taken (case ignored:
@@ -268,10 +287,24 @@ class VoiceArchive {
     final entry = archive.findFile(jsonEntry);
     if (entry == null) return null;
     try {
-      final data = jsonDecode(utf8.decode(entry.content));
-      if (data is Map<String, dynamic> && data['kind'] == kind) return data;
+      return _voicesJson(entry.content);
     } catch (_) {}
     return null;
+  }
+
+  /// [_decodeJson] for a backup opened by [BackupZipReader].
+  static Future<Map<String, dynamic>?> _decodeBackupJson(BackupZipReader archive) async {
+    final entry = archive.findFile(jsonEntry);
+    if (entry == null) return null;
+    try {
+      return _voicesJson(await archive.content(entry));
+    } catch (_) {}
+    return null;
+  }
+
+  static Map<String, dynamic>? _voicesJson(List<int> bytes) {
+    final data = jsonDecode(utf8.decode(bytes));
+    return data is Map<String, dynamic> && data['kind'] == kind ? data : null;
   }
 
   /// The people in voices.json; broken entries are left out.
@@ -423,11 +456,12 @@ class VoiceArchive {
   /// After a full backup's database is written: removes every saved person
   /// and clip file, then adds the backup's people with the SAME ids (a
   /// recording's last pick and a transcript's matches point at them). A
-  /// backup without voices.json (v4 and older) leaves nobody.
-  static Future<void> replaceAllFromBackup(Archive archive, AppDatabase db) async {
+  /// backup without voices.json (v4 and older) leaves nobody. The clips are
+  /// written by the restore's zip isolate.
+  static Future<void> replaceAllFromBackup(BackupZipReader archive, AppDatabase db) async {
     final repo = VoiceProfileRepository(db);
     await repo.deleteAll();
-    final json = _decodeJson(archive);
+    final json = await _decodeBackupJson(archive);
     if (json == null) return;
     final seenPeople = <String>{}, seenClips = <String>{};
     for (final person in _people(json)) {
@@ -441,7 +475,7 @@ class VoiceArchive {
         if (!seenClips.add(clipId)) seenClips.add(clipId = _uuid.v4());
         final path = await repo.store.absolute(VoiceClipStore.fileNameFor(person.archiveId, clipId));
         await File(path).parent.create(recursive: true);
-        await _writeEntry(entry, path);
+        await archive.writeEntry(entry, path);
         clips.add((
           id: clipId,
           audioPath: path,
@@ -456,7 +490,7 @@ class VoiceArchive {
     }
   }
 
-  /// Streams one zip entry to [path] (rewound first, as in BackupService).
+  /// Streams one zip entry to [path] (rewound first, as in backup_zip.dart).
   static Future<void> _writeEntry(ArchiveFile entry, String path) async {
     entry.rawContent?.getStream(decompress: false).reset();
     final out = OutputFileStream(path);

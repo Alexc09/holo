@@ -167,6 +167,72 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect((prefs.getBool('auto_tag'), prefs.getString('sort_order'), prefs.getString('recording_quality')), (false, 'oldest', 'high'));
   });
+
+  group('the zip isolate keeps cancel and errors as they were', () {
+    List<String> zipsIn(Directory dir) =>
+        [for (final f in dir.listSync().whereType<File>()) if (f.path.endsWith('.zip')) p.basename(f.path)];
+
+    test('cancelled part-way: BackupCancelledException, and the half-written zip is deleted', () async {
+      await seed();
+      final token = BackupCancelToken();
+      final labels = <String>[];
+      await expectLater(
+        service.exportBackup(db, cancelToken: token, onProgress: (_, label) {
+          labels.add(label);
+          if (label.startsWith('Adding recording 2 of')) token.cancel();
+        }),
+        throwsA(isA<BackupCancelledException>()),
+      );
+      expect(labels.last, startsWith('Adding recording 2 of'));
+      expect(zipsIn(Directory(p.join(root.path, 'cache'))), isEmpty);
+    });
+
+    test('audio that can’t be opened at write time is left out and counted (its error crosses the isolate)', () async {
+      await seed();
+      final b = p.join(docs.path, 'holo', 'b.m4a');
+      addTearDown(() => Process.run('chmod', ['644', b]));
+      var skipped = 0;
+      final zip = await service.exportBackup(db, onUnreadableAudio: (n) => skipped = n, onProgress: (_, label) {
+        if (label.startsWith('Adding recording 2 of')) Process.runSync('chmod', ['000', b]); // the 'Team sync' read last
+      });
+      expect(skipped, 1);
+      final names = [for (final f in ZipDecoder().decodeBytes(File(zip).readAsBytesSync()).files) f.name];
+      expect(names.where((n) => n.startsWith('audio/')).toList(), ['audio/Q4_ plan _ budget_.wav', 'audio/Team sync_1.m4a']);
+      expect(names.last, 'voices.json', reason: 'the zip is whole');
+    });
+
+    test('restore: a file that isn’t a zip is refused as before; one holo can’t open fails with its FileSystemException', () async {
+      final junk = await File(p.join(root.path, 'junk.zip')).writeAsBytes(List.filled(4096, 7));
+      // The decoder reads junk as an empty zip, so it has no manifest.
+      await expectLater(service.importBackup(junk.path, db: db),
+          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup.')));
+
+      final locked = await File(p.join(fixtures.path, 'before.zip')).copy(p.join(root.path, 'locked.zip'));
+      await Process.run('chmod', ['000', locked.path]);
+      addTearDown(() => Process.run('chmod', ['644', locked.path]));
+      await expectLater(service.importBackup(locked.path, db: db), throwsA(isA<FileSystemException>()));
+      expect(await db.getAllRecordings(), isEmpty, reason: 'the database is still open and untouched');
+    });
+
+    test('zip encoding and decoding happen only in backup_zip.dart, in its own isolate', () {
+      String read(String path) => File(path).readAsStringSync();
+      for (final path in [
+        'lib/features/backup/services/backup_writer.dart',
+        'lib/features/backup/services/backup_restorer.dart',
+      ]) {
+        for (final call in ['ZipFileEncoder', 'ZipDecoder', 'addArchiveFile', 'writeContent(']) {
+          expect(read(path).contains(call), isFalse, reason: '$path uses $call');
+        }
+      }
+      final voices = read('lib/features/voices/services/voice_archive.dart');
+      final backupPart = voices.substring(voices.indexOf('static Future<void> addToBackup'), voices.indexOf('/// Adds every clip of'));
+      final restorePart = voices.substring(voices.indexOf('static Future<void> replaceAllFromBackup'), voices.indexOf('/// Streams one zip entry'));
+      expect(backupPart, contains('BackupZipWriter zip'));
+      expect(restorePart, contains('BackupZipReader archive'));
+      expect(restorePart.contains('_writeEntry('), isFalse);
+      expect(read('lib/features/backup/services/backup_zip.dart'), contains('Isolate.spawn(_workerMain'));
+    });
+  });
 }
 
 bool _same(List<int> a, List<int> b) {

@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
@@ -11,6 +10,7 @@ import '../../home/services/recording_rename.dart';
 import '../../voices/services/voice_archive.dart';
 import 'backup_errors.dart';
 import 'backup_writer.dart';
+import 'backup_zip.dart';
 import 'settings_transfer.dart';
 import 'transcript_json.dart';
 import '../../../core/services/recordings_folder.dart';
@@ -54,20 +54,20 @@ class BackupRestorer {
 
     cancelToken?.throwIfCancelled();
 
-    // Read from disk as needed, never the whole zip at once: a 440 MB backup
-    // crashed the app with an out-of-memory error.
-    final input = InputFileStream(zipFilePath, bufferSize: 1 << 20);
+    // Read from disk as needed, never the whole zip at once (a 440 MB backup
+    // crashed the app with an out-of-memory error), and in a background
+    // isolate so the progress dialog keeps painting (E11).
+    onProgress?.call(0.1, 'Extracting archive...');
+    final archive = await BackupZipReader.open(zipFilePath);
     try {
-      onProgress?.call(0.1, 'Extracting archive...');
-      final archive = ZipDecoder().decodeStream(input);
       return await _restoreArchive(archive, onProgress, db, cancelToken, blocker);
     } finally {
-      await input.close();
+      await archive.close();
     }
   }
 
   Future<bool> _restoreArchive(
-    Archive archive,
+    BackupZipReader archive,
     void Function(double, String)? onProgress,
     AppDatabase? db,
     BackupCancelToken? cancelToken,
@@ -79,7 +79,7 @@ class BackupRestorer {
       throw Exception('This file isn’t a holo backup.');
     }
 
-    final manifestJson = jsonDecode(utf8.decode(manifestFile.content as List<int>));
+    final manifestJson = jsonDecode(utf8.decode(await archive.content(manifestFile)));
     final schemaVersion = manifestJson['schemaVersion'] as int? ?? 0;
     if (schemaVersion > BackupWriter.manifestSchemaVersion) {
       throw Exception(
@@ -120,7 +120,7 @@ class BackupRestorer {
     if (walFile.existsSync()) await walFile.delete();
     if (shmFile.existsSync()) await shmFile.delete();
 
-    await _writeEntry(dbArchiveFile, dbPath);
+    await archive.writeEntry(dbArchiveFile, dbPath);
 
     // Voice profiles: replaced by the backup's, on every version (a v4 zip
     // has none, so it leaves nobody). Past the point of no return, so a bad
@@ -137,7 +137,7 @@ class BackupRestorer {
     final settingsFile = archive.findFile(BackupWriter.settingsEntry);
     if (settingsFile != null) {
       try {
-        final data = jsonDecode(utf8.decode(settingsFile.content as List<int>));
+        final data = jsonDecode(utf8.decode(await archive.content(settingsFile)));
         if (data is Map<String, dynamic>) await SettingsTransfer().applySettingsMap(data);
       } catch (_) {
         // A bad settings entry must not fail the whole restore.
@@ -180,7 +180,7 @@ class BackupRestorer {
         final ext = p.extension(archiveFilename);
         final old = replaced[recording.id];
         String targetPath;
-        if (old != null && old.title == recording.title && await _sameContent(old.audioFilePath, file)) {
+        if (old != null && old.title == recording.title && await archive.sameContent(old.audioFilePath, file)) {
           // Restoring onto the same phone: this recording's file is already
           // here, byte for byte. Keep it (no copy, same name).
           targetPath = old.audioFilePath;
@@ -189,11 +189,11 @@ class BackupRestorer {
           // never over a file already in the folder.
           targetPath = await freeAudioPath(storageDir, recording.title, ext);
           try {
-            await _writeEntry(file, targetPath);
+            await archive.writeEntry(file, targetPath);
           } catch (_) {
             // SAF grant lost (e.g. after reinstall); fall back to internal storage
             targetPath = await freeAudioPath(internalDir.path, recording.title, ext);
-            await _writeEntry(file, targetPath);
+            await archive.writeEntry(file, targetPath);
           }
         }
 
@@ -229,7 +229,7 @@ class BackupRestorer {
 
         for (final file in transcriptFiles) {
           try {
-            final jsonStr = utf8.decode(file.content as List<int>);
+            final jsonStr = utf8.decode(await archive.content(file));
             final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
             final match = transcriptMatch(
@@ -273,22 +273,6 @@ class BackupRestorer {
       return const {};
     } finally {
       if (db == null) await source.close();
-    }
-  }
-
-  /// Whether the file at [path] holds exactly [entry]'s bytes: same size and
-  /// the same CRC-32 (the zip stores it; the file is read once, in chunks).
-  static Future<bool> _sameContent(String path, ArchiveFile entry) async {
-    try {
-      final file = File(path);
-      if (entry.crc32 == null || !await file.exists() || await file.length() != entry.size) return false;
-      var crc = 0;
-      await for (final chunk in file.openRead()) {
-        crc = getCrc32(chunk, crc);
-      }
-      return crc == entry.crc32;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -448,18 +432,6 @@ class BackupRestorer {
   }
 
   static DateTime? _parseDate(dynamic iso) => iso is String ? DateTime.tryParse(iso) : null;
-
-  /// Streams one zip entry to [path] without holding it in memory. Rewinds
-  /// first, so a retry after a failed write starts from the entry's start.
-  static Future<void> _writeEntry(ArchiveFile entry, String path) async {
-    entry.rawContent?.getStream(decompress: false).reset();
-    final out = OutputFileStream(path);
-    try {
-      entry.writeContent(out);
-    } finally {
-      await out.close();
-    }
-  }
 
   static String _sanitizeFilename(String name) => sanitizeFilename(name);
 }
