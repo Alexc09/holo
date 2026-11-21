@@ -203,8 +203,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             SwitchRow(
               label: 'Ask for known speakers',
               help: s.autoTranscribe
-                  ? 'Works with Auto-transcribe on. When you stop recording, holo asks who was in it so it can '
-                      'name them. Only asks if you have voice profiles.'
+                  ? 'Works with Auto-transcribe on. When you stop recording, holo asks which saved people spoke, '
+                      'so it can name them. Only asks if you have voice profiles.'
                   : 'Only works with Auto-transcribe on. Turn it on above first.',
               value: s.autoTranscribe && s.askWhoWasSpeaking,
               onChanged: s.autoTranscribe ? (v) => n.setAskWhoWasSpeaking(v) : null,
