@@ -1,0 +1,395 @@
+// Pure logic of transcription on the phone (no Flutter, no FFI), from holo
+// v2 (ported from the holo bench, lib/bench/bench_logic.dart on
+// v2-local-ai): words from ASR tokens, speakers onto ASR segments, the
+// tiered speaker merge, and joining pieces into transcript turns. The
+// numbers come from appTuning.phoneAi (assets/config/app.json).
+import 'dart:math' as math;
+
+import '../api/transcription_client.dart';
+import '../config/app_tuning.dart';
+import '../config/phone_ai_tuning.dart';
+import 'embedding_math.dart';
+
+/// One diarizer turn: [speaker] talks from [start] to [end] (seconds).
+class DiarSeg {
+  const DiarSeg(this.start, this.end, this.speaker);
+  final double start;
+  final double end;
+  final int speaker;
+
+  double get duration => math.max(0, end - start);
+
+  Map<String, Object?> toJson() => {'start': start, 'end': end, 'speaker': speaker};
+  static DiarSeg fromJson(Map<String, Object?> j) =>
+      DiarSeg((j['start'] as num).toDouble(), (j['end'] as num).toDouble(), j['speaker'] as int);
+}
+
+/// One recognised VAD segment. [timestamps] are token start times relative
+/// to [start] (sherpa-onnx gives start times only).
+class AsrSeg {
+  const AsrSeg({
+    required this.start,
+    required this.end,
+    required this.text,
+    this.tokens = const [],
+    this.timestamps = const [],
+  });
+  final double start;
+  final double end;
+  final String text;
+  final List<String> tokens;
+  final List<double> timestamps;
+
+  Map<String, Object?> toJson() =>
+      {'start': start, 'end': end, 'text': text, 'tokens': tokens, 'timestamps': timestamps};
+  static AsrSeg fromJson(Map<String, Object?> j) => AsrSeg(
+        start: (j['start'] as num).toDouble(),
+        end: (j['end'] as num).toDouble(),
+        text: j['text'] as String? ?? '',
+        tokens: [for (final t in (j['tokens'] as List? ?? const [])) t as String],
+        timestamps: [for (final t in (j['timestamps'] as List? ?? const [])) (t as num).toDouble()],
+      );
+}
+
+class Word {
+  const Word(this.start, this.end, this.text);
+  final double start;
+  final double end;
+  final String text;
+}
+
+/// A speaker-labelled stretch of text. [speaker] -1 = unknown.
+class Piece {
+  const Piece(this.speaker, this.start, this.end, this.text);
+  final int speaker;
+  final double start;
+  final double end;
+  final String text;
+}
+
+/// How far speaker turns may be joined: the gap between two pieces, the
+/// turn's length and its characters. The caller passes TranscriptTurns'
+/// limits (features), so phone turns follow the same rules as the cloud's.
+typedef TurnLimits = ({double maxGapSeconds, double maxTurnSeconds, int maxTurnChars});
+
+bool _isCjkRune(int r) =>
+    (r >= 0x3400 && r <= 0x4DBF) || // CJK Ext A
+    (r >= 0x4E00 && r <= 0x9FFF) || // CJK Unified
+    (r >= 0xF900 && r <= 0xFAFF) || // Compatibility
+    (r >= 0x3040 && r <= 0x30FF) || // Kana
+    (r >= 0xAC00 && r <= 0xD7AF) || // Hangul
+    (r >= 0x3000 && r <= 0x303F) || // CJK punctuation
+    (r >= 0xFF00 && r <= 0xFFEF); // Full-width forms
+
+bool _startsCjk(String s) => s.isNotEmpty && _isCjkRune(s.runes.first);
+bool _endsCjk(String s) => s.isNotEmpty && _isCjkRune(s.runes.last);
+final _punctuation = RegExp(r'^[,.?!:;%)\]}…，。？！、：；）」』]+$');
+bool _isPunct(String s) => _punctuation.hasMatch(s);
+
+/// Joins two text pieces: no space between two CJK pieces or before
+/// punctuation; a space everywhere else, including between Chinese and
+/// English (X-ASR's own mixed-text convention).
+String joinText(String a, String b) {
+  if (a.isEmpty) return b;
+  if (b.isEmpty) return a;
+  if (_isPunct(b) || (_endsCjk(a) && _startsCjk(b))) return '$a$b';
+  return '$a $b';
+}
+
+String joinAll(Iterable<String> parts) => parts.fold('', joinText);
+
+/// Strips SenseVoice's tags (`<|zh|><|NEUTRAL|><|Speech|>`) from a text.
+String cleanAsrText(String text) => text.replaceAll(RegExp(r'<\|[^|]*\|>'), '').trim();
+
+/// Builds words from sub-word tokens. A token starting with "▁"
+/// (SentencePiece) begins a new word; every CJK character is its own word.
+/// Special tokens like `<|en|>` are dropped. Word end = next token's start
+/// (or the segment end).
+List<Word> wordsFromTokens(AsrSeg seg) {
+  final n = math.min(seg.tokens.length, seg.timestamps.length);
+  final words = <Word>[];
+  String cur = '';
+  double curStart = 0;
+  bool prevCjk = false;
+  for (var i = 0; i < n; i++) {
+    final raw = seg.tokens[i];
+    if (raw.startsWith('<|') && raw.endsWith('|>')) continue;
+    final t0 = seg.start + seg.timestamps[i];
+    final startsWord = raw.startsWith('▁') || raw.startsWith(' ');
+    final piece = raw.replaceAll('▁', ' ').trim();
+    if (piece.isEmpty) {
+      if (cur.isNotEmpty) {
+        words.add(Word(curStart, t0, cur));
+        cur = '';
+      }
+      continue;
+    }
+    final cjk = _startsCjk(piece);
+    final punct = _isPunct(piece);
+    if (cur.isEmpty) {
+      cur = piece;
+      curStart = t0;
+    } else if (punct) {
+      cur = '$cur$piece';
+    } else if (startsWord || cjk || prevCjk) {
+      words.add(Word(curStart, t0, cur));
+      cur = piece;
+      curStart = t0;
+    } else {
+      cur = '$cur$piece';
+    }
+    prevCjk = cjk;
+  }
+  if (cur.isNotEmpty) words.add(Word(curStart, math.max(curStart, seg.end), cur));
+  return words;
+}
+
+/// Seconds each speaker overlaps [start, end].
+Map<int, double> overlapBySpeaker(List<DiarSeg> diar, double start, double end) {
+  final out = <int, double>{};
+  for (final d in diar) {
+    final o = math.min(end, d.end) - math.max(start, d.start);
+    if (o > 0) out[d.speaker] = (out[d.speaker] ?? 0) + o;
+  }
+  return out;
+}
+
+/// The speaker who talks most inside [start, end]; if nobody does, the
+/// speaker of the closest diarizer turn; -1 when there are no turns.
+int speakerFor(List<DiarSeg> diar, double start, double end) {
+  final o = overlapBySpeaker(diar, start, end);
+  if (o.isNotEmpty) return o.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  if (diar.isEmpty) return -1;
+  double best = double.infinity;
+  int who = -1;
+  for (final d in diar) {
+    final gap = d.end < start ? start - d.end : (d.start > end ? d.start - end : 0.0);
+    if (gap < best) {
+      best = gap;
+      who = d.speaker;
+    }
+  }
+  return who;
+}
+
+/// Speaker-labelled pieces of the ASR output, in order. A VAD segment that
+/// one speaker covers (≥ [dominance] of its overlapped speech; default
+/// `phoneAi.speakers.pieceDominance`) stays whole (keeps its punctuation and
+/// numbers); otherwise it is split word by word on token times. With no
+/// [diar] every piece is speaker -1.
+List<Piece> speakerPieces(List<AsrSeg> asr, List<DiarSeg> diar, {double? dominance}) {
+  final share = dominance ?? appTuning.phoneAi.speakers.pieceDominance;
+  final pieces = <Piece>[];
+  for (final seg in asr) {
+    final text = cleanAsrText(seg.text);
+    if (text.isEmpty) continue;
+    final o = overlapBySpeaker(diar, seg.start, seg.end);
+    final total = o.values.fold(0.0, (a, b) => a + b);
+    final top = o.isEmpty ? null : o.entries.reduce((a, b) => b.value > a.value ? b : a);
+    final words = (o.length > 1 && top!.value < share * total) ? wordsFromTokens(seg) : const <Word>[];
+    if (words.isEmpty) {
+      pieces.add(Piece(top?.key ?? speakerFor(diar, seg.start, seg.end), seg.start, seg.end, text));
+      continue;
+    }
+    for (final w in words) {
+      pieces.add(Piece(speakerFor(diar, w.start, w.end), w.start, w.end, w.text));
+    }
+  }
+  return pieces;
+}
+
+/// Letters after "Z": "S27", "S28"… (one-based, like the cloud's speakers).
+const _lettersInAlphabet = 26;
+const _letterA = 0x41;
+
+/// "A", "B", … "Z", then "S27"; -1 (unknown) is "A" too: a transcript
+/// without speaker detection reads as one speaker.
+String speakerLetter(int speaker) {
+  if (speaker < 0) return 'A';
+  return speaker < _lettersInAlphabet ? String.fromCharCode(_letterA + speaker) : 'S${speaker + 1}';
+}
+
+/// Joins consecutive pieces of one speaker into transcript turns within
+/// [limits] (TranscriptTurns' gap, length and characters), CJK-aware
+/// ([joinText]: no spaces inside Chinese).
+List<TranscriptionSegment> buildTurns(List<Piece> pieces, TurnLimits limits) {
+  final out = <TranscriptionSegment>[];
+  for (final p in pieces) {
+    final text = p.text.trim();
+    if (text.isEmpty) continue;
+    final speaker = speakerLetter(p.speaker);
+    if (out.isNotEmpty && out.last.speaker == speaker) {
+      final turn = out.last;
+      final joined = joinText(turn.text, text);
+      final fits = p.start - turn.end <= limits.maxGapSeconds &&
+          p.end - turn.start <= limits.maxTurnSeconds &&
+          joined.length <= limits.maxTurnChars;
+      if (fits) {
+        out[out.length - 1] = TranscriptionSegment(
+          speaker: speaker,
+          start: turn.start,
+          end: math.max(turn.end, p.end),
+          text: joined,
+        );
+        continue;
+      }
+    }
+    out.add(TranscriptionSegment(speaker: speaker, start: p.start, end: p.end, text: text));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- speakers
+
+Map<int, double> speechSecondsBySpeaker(List<DiarSeg> diar) {
+  final out = <int, double>{};
+  for (final d in diar) {
+    out[d.speaker] = (out[d.speaker] ?? 0) + d.duration;
+  }
+  return out;
+}
+
+/// The fold floor of the tiered merge: max(tinySeconds, tinyShare × all
+/// speech).
+double tinySpeakerFloor(PhoneSpeakerMerge options, double totalSeconds) =>
+    math.max(options.tinySeconds, options.tinyShare * totalSeconds);
+
+/// The bench's tiered merge (RESEARCH_DIARIZATION.md §9.7). Old speaker id →
+/// merged speaker id (ids are the surviving old ids). [options] default to
+/// `phoneAi.speakerMerge`.
+/// 1) Speakers under [tinySpeakerFloor], and speakers without a centroid,
+///    fold into the most similar remaining speaker (the largest when they
+///    have no centroid). If every speaker is tiny, the largest stays.
+/// 2) Then, most similar pair first, two speakers merge at `bigCosine`, or
+///    `smallCosine` when the smaller has under `smallShare` of all speech.
+///    Merged centroids are time-weighted.
+Map<int, int> mergeSpeakersTiered({
+  required Map<int, double> seconds,
+  required Map<int, List<double>> centroids,
+  PhoneSpeakerMerge? options,
+}) {
+  final merge = options ?? appTuning.phoneAi.speakerMerge;
+  final ids = seconds.keys.toList()..sort();
+  final map = {for (final id in ids) id: id};
+  if (ids.length <= 1) return map;
+  final total = seconds.values.fold(0.0, (a, b) => a + b);
+  final floor = tinySpeakerFloor(merge, total);
+  bool hasCentroid(int id) => (centroids[id] ?? const []).isNotEmpty;
+  int largestOf(List<int> l) => l.reduce((a, b) => seconds[b]! > seconds[a]! ? b : a);
+  var rest = ids.where((id) => seconds[id]! >= floor && hasCentroid(id)).toList();
+  if (rest.isEmpty) rest = [largestOf(ids)];
+  final largest = largestOf(rest);
+
+  for (final id in ids.where((id) => !rest.contains(id))) {
+    int target = largest;
+    if (hasCentroid(id)) {
+      double best = -2;
+      for (final r in rest.where(hasCentroid)) {
+        final s = cosine(centroids[id]!, centroids[r]!);
+        if (s > best) {
+          best = s;
+          target = r;
+        }
+      }
+    }
+    map[id] = target;
+  }
+  final secs = {for (final r in rest) r: 0.0};
+  for (final id in ids) {
+    secs[map[id]!] = secs[map[id]!]! + seconds[id]!;
+  }
+  final cents = {for (final r in rest.where(hasCentroid)) r: centroids[r]!};
+
+  while (true) {
+    final alive = cents.keys.toList()..sort();
+    double best = -2;
+    int? a, b;
+    for (var i = 0; i < alive.length; i++) {
+      for (var j = i + 1; j < alive.length; j++) {
+        final s = cosine(cents[alive[i]]!, cents[alive[j]]!);
+        final smaller = math.min(secs[alive[i]]!, secs[alive[j]]!);
+        final ok = s >= merge.bigCosine ||
+            (s >= merge.smallCosine && total > 0 && smaller / total < merge.smallShare);
+        if (ok && s > best) {
+          best = s;
+          a = alive[i];
+          b = alive[j];
+        }
+      }
+    }
+    if (a == null || b == null) break;
+    final keep = secs[a]! >= secs[b]! ? a : b;
+    final drop = keep == a ? b : a;
+    final wk = secs[keep]!, wd = secs[drop]!;
+    final ck = cents[keep]!, cd = cents[drop]!;
+    cents[keep] = normalizedVector([
+      for (var i = 0; i < ck.length && i < cd.length; i++) (ck[i] * wk + cd[i] * wd) / (wk + wd),
+    ]);
+    secs[keep] = wk + wd;
+    secs.remove(drop);
+    cents.remove(drop);
+    for (final k in map.keys.toList()) {
+      if (map[k] == drop) map[k] = keep;
+    }
+  }
+  return map;
+}
+
+/// Two turns of one speaker this close (seconds) are one turn.
+const _touchingSeconds = 0.01;
+
+/// Applies [mapping] and renumbers speakers 0, 1, 2… in order of first
+/// appearance. Adjacent turns of the same speaker are joined.
+List<DiarSeg> relabel(List<DiarSeg> diar, [Map<int, int>? mapping]) {
+  final sorted = [...diar]..sort((a, b) => a.start.compareTo(b.start));
+  final order = <int, int>{};
+  final out = <DiarSeg>[];
+  for (final d in sorted) {
+    final m = mapping?[d.speaker] ?? d.speaker;
+    final id = order.putIfAbsent(m, () => order.length);
+    if (out.isNotEmpty && out.last.speaker == id && d.start <= out.last.end + _touchingSeconds) {
+      final l = out.removeLast();
+      out.add(DiarSeg(l.start, math.max(l.end, d.end), id));
+    } else {
+      out.add(DiarSeg(d.start, d.end, id));
+    }
+  }
+  return out;
+}
+
+/// Up to `maxTurns` of a speaker's longest turns (at least `minSeconds`)
+/// for embeddings, each clipped to `maxSeconds` around its middle. Returns
+/// (start, end) pairs. Runs in the engine's isolate, where appTuning isn't
+/// read, so the caller passes [windows].
+List<(double, double)> embeddingWindows(List<DiarSeg> diar, int speaker, PhoneEmbeddingWindows windows) {
+  final mine = diar.where((d) => d.speaker == speaker && d.duration >= windows.minSeconds).toList()
+    ..sort((a, b) => b.duration.compareTo(a.duration));
+  final maxSeconds = windows.maxSeconds;
+  return [
+    for (final d in mine.take(windows.maxTurns))
+      if (d.duration <= maxSeconds)
+        (d.start, d.end)
+      else
+        (d.start + (d.duration - maxSeconds) / 2, d.start + (d.duration + maxSeconds) / 2),
+  ];
+}
+
+/// The transcript from the engine's output: speakers merged (when the count
+/// is Auto) and put on the ASR text, joined into turns within [limits].
+/// [diar] null = speaker detection off or failed: one speaker.
+TranscriptionResult localTranscript(
+  List<AsrSeg> asr, {
+  required TurnLimits limits,
+  List<DiarSeg>? diar,
+  Map<int, List<double>> centroids = const {},
+  bool mergeSpeakers = true,
+}) {
+  final speakers = diar == null || diar.isEmpty
+      ? const <DiarSeg>[]
+      : relabel(
+          diar,
+          mergeSpeakers ? mergeSpeakersTiered(seconds: speechSecondsBySpeaker(diar), centroids: centroids) : null,
+        );
+  final turns = buildTurns(speakerPieces(asr, speakers), limits);
+  return TranscriptionResult(fullText: joinAll(turns.map((t) => t.text)), segments: turns);
+}
