@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -288,7 +289,9 @@ class VoiceArchive {
     if (entry == null) return null;
     try {
       return _voicesJson(entry.content);
-    } catch (_) {}
+    } catch (_) {
+      // Unreadable means not a holo voices file: null, and the caller says so.
+    }
     return null;
   }
 
@@ -298,7 +301,10 @@ class VoiceArchive {
     if (entry == null) return null;
     try {
       return _voicesJson(await archive.content(entry));
-    } catch (_) {}
+    } catch (e) {
+      // Unreadable: the backup restores nobody; logged so it shows up.
+      if (kDebugMode) debugPrint('[VoiceArchive] voices.json in the backup not read: $e');
+    }
     return null;
   }
 
@@ -432,7 +438,9 @@ class VoiceArchive {
       await input.close();
       try {
         await work.delete(recursive: true);
-      } catch (_) {}
+      } on FileSystemException {
+        // Best effort: a leftover temp folder only takes space.
+      }
     }
 
     return VoiceImportResult(

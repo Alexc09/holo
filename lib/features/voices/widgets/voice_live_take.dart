@@ -120,7 +120,9 @@ class VoiceTakeRecorder extends ChangeNotifier {
     String? path;
     try {
       path = await _rec?.stop();
-    } catch (_) {}
+    } catch (_) {
+      // The file on disk (checked below) is what counts.
+    }
     await _release();
     path ??= _path;
     _path = null;
@@ -137,7 +139,9 @@ class VoiceTakeRecorder extends ChangeNotifier {
     _path = null;
     try {
       if (status == VoiceTakeStatus.recording) await _rec?.stop();
-    } catch (_) {}
+    } catch (_) {
+      // Best effort: the take is deleted below either way.
+    }
     await _release();
     await _delete(path);
     if (status == VoiceTakeStatus.recording || status == VoiceTakeStatus.starting) _set(VoiceTakeStatus.idle);
@@ -150,7 +154,9 @@ class VoiceTakeRecorder extends ChangeNotifier {
     _rec = null;
     try {
       await r?.dispose();
-    } catch (_) {}
+    } catch (_) {
+      // Best effort: a recorder that won't close has nothing left to save.
+    }
   }
 
   static Future<void> _delete(String? path) async {
@@ -158,7 +164,9 @@ class VoiceTakeRecorder extends ChangeNotifier {
     try {
       final f = File(path);
       if (await f.exists()) await f.delete();
-    } catch (_) {}
+    } on FileSystemException {
+      // Best effort: a stray take only takes space.
+    }
   }
 
   @override

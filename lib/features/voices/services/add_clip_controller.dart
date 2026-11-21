@@ -727,7 +727,10 @@ class AddClipController extends ChangeNotifier {
           // Try again doesn't add a second copy.
           try {
             await repo.removeClips([saved.id]);
-          } catch (_) {}
+          } catch (e) {
+            // The first error is the one shown (rethrown below); logged so a clip left behind shows up.
+            if (kDebugMode) debugPrint('[AddClip] new clip not taken back out: $e');
+          }
           rethrow;
         }
       }
@@ -767,7 +770,10 @@ class AddClipController extends ChangeNotifier {
       if (createdId != null) {
         try {
           await repo.deletePerson(createdId);
-        } catch (_) {}
+        } catch (e) {
+          // The toast below says it wasn't saved; logged so a person left behind shows up.
+          if (kDebugMode) debugPrint('[AddClip] new person not taken back out: $e');
+        }
       }
       busy = false;
       changed();
@@ -843,5 +849,7 @@ Future<void> _deleteQuietly(String path) async {
   try {
     final f = File(path);
     if (await f.exists()) await f.delete();
-  } catch (_) {}
+  } on FileSystemException {
+    // Best effort: a stray working file only takes space.
+  }
 }

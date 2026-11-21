@@ -661,7 +661,9 @@ class VoicePlayback extends ChangeNotifier {
     if (player != null) {
       try {
         await player.pause();
-      } catch (_) {}
+      } catch (_) {
+        // Best effort: the player is disposed next either way.
+      }
       player.dispose();
     }
     await leadIn?.dispose();

@@ -131,7 +131,9 @@ class VoiceClipStore {
       if (made == null || made < cutoff) {
         try {
           await e.delete(recursive: true);
-        } catch (_) {}
+        } on FileSystemException {
+          // Tried again at the next purge.
+        }
       }
     }
   }

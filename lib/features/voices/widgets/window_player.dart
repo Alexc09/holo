@@ -55,7 +55,9 @@ class WindowPlayer {
     _state = null;
     try {
       await _player?.pause();
-    } catch (_) {}
+    } catch (_) {
+      // Best effort: the player may already be stopped or gone.
+    }
   }
 
   void dispose() {

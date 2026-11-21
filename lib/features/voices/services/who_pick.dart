@@ -35,7 +35,10 @@ class WhoPick extends ChangeNotifier {
         final rec = await c.read(databaseProvider).getRecording(recordingId);
         picked.addAll(cap == null ? pick : pick.take(cap));
         recordingSec = rec == null ? null : rec.durationMs ~/ 1000;
-      } catch (_) {}
+      } catch (e) {
+        // Nothing pre-ticked and no cost line; the picker still works.
+        if (kDebugMode) debugPrint('[WhoPick] last pick not loaded: $e');
+      }
       notifyListeners();
     }());
   }
