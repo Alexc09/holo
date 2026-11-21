@@ -68,6 +68,8 @@ flutter:
     # FFmpeg and Lucide licence texts, registered in main.dart too.
     - assets/licenses/GPL-3.0.txt
     - assets/icons/LICENSE-lucide.txt
+    # "How to use holo" wording (how-to: assets/help/README.md, not bundled).
+    - assets/help/help_en.json
     # Brand and icon assets.
     - assets/icons/ui/
     - assets/creatures/dragon/

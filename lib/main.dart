@@ -15,6 +15,7 @@ import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
 import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
+import 'features/tutorial/help_pages.dart' show loadHelpPages;
 import 'features/transcription/services/audio_share.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
@@ -88,6 +89,8 @@ void main() async {
   _registerFontLicenses();
   _registerLucideLicense();
 
+  // Help's wording (assets/help/help_en.json), read while prefs load.
+  final help = loadHelpPages();
   bool onboardingComplete = false;
   for (int i = 0; i < 3; i++) {
     try {
@@ -102,6 +105,8 @@ void main() async {
       await Future.delayed(Duration(milliseconds: 200 * (i + 1)));
     }
   }
+
+  await help;
 
   runApp(
     ProviderScope(

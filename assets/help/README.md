@@ -1,0 +1,67 @@
+# Editing "How to use holo"
+
+All the words on the Help pages (Settings › How to use holo) live in
+`help_en.json` in this folder. This README is not bundled into the app.
+
+## Edit a tip
+
+1. Open `help_en.json`. Pages are listed in the order the app shows them.
+   Each page has an `id`, a `title` and a list of `tips`.
+2. Find the tip and change its `title` (the bold line) or `text` (the line
+   under it). Keep the JSON quotes and commas as they are.
+3. Use curly apostrophes and quotes like the rest of the app: ’ “ ”, not
+   ' or ". Write `›` between menu steps, as in `Settings › Voice profiles`.
+4. `{{aiReportEmail}}` is replaced by holo’s report address. Leave it as is.
+   Single braces such as `{speakers}` are shown exactly as typed.
+5. Check your edit:
+   `flutter test test/help_content_test.dart test/help_golden_test.dart test/s6_help_demos_test.dart`.
+   The content test names any unknown icon, trick or page id, and any
+   straight quote. The s6 test checks each trick has one tip and every page
+   fits. The golden test pins the old wording on purpose, so after
+   a wanted change update it with
+   `UPDATE_GOLDENS=1 flutter test test/help_golden_test.dart`.
+
+To add a tip, copy an existing one inside the same `tips` list. To move a
+tip, cut and paste it within or between pages. Don't change a page's `id`:
+it picks the page's animation, which lives in code
+(`lib/features/tutorial/demos/`). A new page needs a new animation, so it
+needs a code change in `helpDemos` (`lib/features/tutorial/help_pages.dart`).
+
+## See the change in the app
+
+The file is read once when holo starts, so an edit shows only after the app
+is rebuilt and reinstalled (`flutter run` or a new APK). In a debug run, press
+`R` (hot restart) in the terminal; a plain hot reload (`r`) does not re-read it.
+
+## The `icon` and `trick` fields
+
+- `icon` (optional): the small picture left of the tip. Leave it out to show
+  holo’s logo instead. Allowed names (the icons in `assets/icons/ui/`):
+
+  alert, arrowUp, az, back, bell, captions, chart, chat, check, checkCircle,
+  checkbox, checkboxOn, chevDown, chevRight, chevUp, circle, circleOn, clock,
+  close, collapse, copy, cpu, download, edit, expand, external, eye, eyeOff,
+  file, fileUp, folder, folderMove, folderPlus, forward10, gear, globe, help,
+  history, info, key, library, lock, longest, menu, merge, mic, minus, moon,
+  more, newest, oldest, palette, pause, play, playFill, plus, prompt, refresh,
+  rename, rewind10, search, select, send, share, shield, shortest, sliders,
+  sort, split, stop, stopFill, storage, sun, tag, toastDelete, toastError,
+  toastInfo, toastSuccess, trash, upload, users, voiceMark, waveform, za
+
+- `trick` (optional): marks the tip that teaches one of holo’s gestures or
+  tricks. It changes nothing on screen; a test checks that every trick has
+  exactly one tip, so don't delete or copy a tip that has one. Allowed names:
+
+  record, pullToSearch, newFolderChip, slideToPick, swipeRename, swipeDelete,
+  recordingTabs, tapLine, speedSlider, moreMenu, speakerPreview, renameMerge,
+  matchSpeakers, saveVoice, whoIsIn, chatCitations, newChat, askAcross,
+  holdModelPrice, holdPlaceholder, jumpButton, costLink, backgroundWork
+
+## Page ids
+
+record, find, hold-swipe, inside-recording, speakers, voice-profiles,
+name-speakers, chat, ask-across, long-transcripts, models-costs, prompts, away
+
+An unknown name never crashes the app: an unknown icon shows holo’s logo, an
+unknown trick is ignored, and an unknown page id shows the page without an
+animation. The content test fails on each of them, so run it after editing.

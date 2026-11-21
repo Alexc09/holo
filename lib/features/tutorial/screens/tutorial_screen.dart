@@ -1,7 +1,8 @@
-// How to use holo: a swipeable pager. Each page
-// (help_pages.dart, D26) opens with a live mini demo of the real UI, with a
-// finger showing the tap, hold or pull, then its tips. The design's Help
-// pages' content is folded into these, plus the app's own tricks (D-S7).
+// How to use holo: a swipeable pager. Each page (words in
+// assets/help/help_en.json, read by help_pages.dart, D26) opens with a live
+// mini demo of the real UI, with a finger showing the tap, hold or pull,
+// then its tips. The design's Help pages' content is folded into these, plus
+// the app's own tricks (D-S7).
 //
 // Motion: the page follows the finger 1:1 and rubber-bands at the first and
 // last page; on release the flick's projected resting point decides (past
@@ -26,8 +27,10 @@ export '../help_pages.dart';
 enum _Phase { idle, dragging, leaving, entering }
 
 class TutorialScreen extends StatefulWidget {
-  const TutorialScreen({super.key, this.pages = helpPages});
-  final List<HelpPage> pages;
+  const TutorialScreen({super.key, this.pages});
+
+  /// Defaults to [helpPages], read from assets/help/help_en.json at startup.
+  final List<HelpPage>? pages;
 
   /// The current page's title (tests find the page by it).
   static const titleKey = ValueKey('help-page-title');
@@ -49,7 +52,8 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
   double _dragRaw = 0;
   int _turnToken = 0;
 
-  int get _count => widget.pages.length;
+  List<HelpPage> get _pages => widget.pages ?? helpPages;
+  int get _count => _pages.length;
 
   @override
   void dispose() {
@@ -129,8 +133,10 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    // Only if the help file couldn't be read: an empty Help, not a crash.
+    if (_count == 0) return const SettingsScaffold(barTitle: 'How to use holo', children: []);
     final h = context.holo;
-    final page = widget.pages[_index];
+    final page = _pages[_index];
     final last = _index == _count - 1;
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
 

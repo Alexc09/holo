@@ -113,7 +113,8 @@ Code that does real work must be testable without a phone.
 
 - **Copy is plain and short**, and matches the app's exact labels. Use curly apostrophes (’) like the existing strings.
 - **New wording the user hasn't seen goes to them first** (CLAUDE.md, and memory "User changes override design").
-- **In the same change:** Help (`lib/features/tutorial/help_pages.dart` and its demos), the landing page copy and shots (holo-landing; never push without the user's OK), the privacy copy if data handling changed, and a note in FOR_DESIGN_AGENT.md.
+- **Help wording lives in `assets/help/help_en.json`** (pages in order, each with an `id`, a `title` and `tips`; how-to in `assets/help/README.md`). The demos stay in code (`lib/features/tutorial/demos/`), picked by the page `id` in `helpDemos`; icon and trick names map to `HoloIcons` and `HelpTrick` in `help_pages.dart`. `test/help_content_test.dart` fails on an unknown id, icon, trick or placeholder, an empty title or text, or a straight quote; at runtime a bad name only falls back. The demos' screen-reader descriptions (`semantics`) stay in each demo, since they describe its animation.
+- **In the same change:** Help (wording in `assets/help/help_en.json`, demos in `lib/features/tutorial/demos/`), the landing page copy and shots (holo-landing; never push without the user's OK), the privacy copy if data handling changed, and a note in FOR_DESIGN_AGENT.md.
 - **No silent behaviour changes.** A change the user didn't ask for goes in the report to the user.
 
 ## 10. Commits and parallel agents

@@ -1,0 +1,467 @@
+{
+  "pages": [
+    {
+      "id": "record",
+      "title": "Record",
+      "tips": [
+        {
+          "title": "Start recording",
+          "text": "Tap Record and the recorder starts right away. It keeps going in the background and with the screen off.",
+          "icon": "mic",
+          "trick": "record"
+        },
+        {
+          "title": "Make it bigger",
+          "text": "Drag the recorder’s handle up, or tap the expand button, to fill the screen.",
+          "icon": "expand"
+        },
+        {
+          "title": "Hide the recorder",
+          "text": "Drag the handle down or press Back. It keeps recording, and the bar above Record brings it back. Press Back again and holo leaves, still recording.",
+          "icon": "collapse"
+        },
+        {
+          "title": "Pause, stop or discard",
+          "text": "Stop & save puts the recording in the folder you picked. Discard always asks first.",
+          "icon": "pause"
+        },
+        {
+          "title": "From the notification",
+          "text": "While you record, the notification shows the time and lets you pause or stop. Tap it to come back.",
+          "icon": "bell"
+        },
+        {
+          "title": "If holo gets closed",
+          "text": "If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Find a recording",
+      "tips": [
+        {
+          "title": "Pull down to search",
+          "text": "On Home, pull the list down until it says Release to search, then let go. It finds titles and words inside transcripts.",
+          "icon": "search",
+          "trick": "pullToSearch"
+        },
+        {
+          "title": "Sort and filter",
+          "text": "Change the order next to ALL RECORDINGS, or tap Tags to see only recordings with one tag.",
+          "icon": "sort"
+        },
+        {
+          "title": "Make a folder",
+          "text": "Tap + New folder at the end of the folder chips and type a name. It opens right away. Changed your mind? Tap Undo.",
+          "icon": "plus",
+          "trick": "newFolderChip"
+        },
+        {
+          "title": "The line under each title",
+          "text": "The short line under each recording’s title is its gist: what it’s about in a few words. Regenerate on the Summary tab rewrites it."
+        }
+      ]
+    },
+    {
+      "id": "hold-swipe",
+      "title": "Hold or swipe",
+      "tips": [
+        {
+          "title": "Hold for the menu",
+          "text": "Hold a recording to open its menu: Select, Rename, Move to folder, Tags, Share and Delete. Slide onto one and let go, or let go first and tap.",
+          "icon": "more",
+          "trick": "slideToPick"
+        },
+        {
+          "title": "Swipe right to rename",
+          "text": "Swipe a recording all the way right to rename it, and its audio file too. A short swipe leaves Rename showing. Tap the recording to close it.",
+          "icon": "rename",
+          "trick": "swipeRename"
+        },
+        {
+          "title": "Swipe left to delete",
+          "text": "Swipe a recording all the way left to delete it. Tap Undo if you didn’t mean to. Delete in the menu works the same way.",
+          "icon": "trash",
+          "trick": "swipeDelete"
+        },
+        {
+          "title": "Select several",
+          "text": "Pick Select in the menu, then tap more recordings to move, tag or delete them together.",
+          "icon": "select"
+        },
+        {
+          "title": "Drag them into a folder",
+          "text": "Hold a selected recording and drag them all onto a folder chip. Drop them on another recording and they all go into a new folder with it. Undo takes it back.",
+          "icon": "folderMove"
+        },
+        {
+          "title": "Folders",
+          "text": "Hold a folder chip to rename or delete it. The Default folder always stays.",
+          "icon": "folder"
+        },
+        {
+          "title": "Tags",
+          "text": "After transcribing, holo can add tags. Change them with Tags in the menu. It prefers your tags in Settings › Tags, and uses only those with Let AI suggest new tags off.",
+          "icon": "tag"
+        }
+      ]
+    },
+    {
+      "id": "inside-recording",
+      "title": "Inside a recording",
+      "tips": [
+        {
+          "title": "The three tabs",
+          "text": "Summary, Transcript and Chat sit under the player. Tap one, or swipe sideways.",
+          "icon": "captions",
+          "trick": "recordingTabs"
+        },
+        {
+          "title": "Play from a line",
+          "text": "Tap a line to play from that moment. The playing line stays lit as it goes.",
+          "icon": "play",
+          "trick": "tapLine"
+        },
+        {
+          "title": "The player",
+          "text": "Skip 10 seconds either way, or drag along the waveform. Tap the speed for 0.5× to 2×, or hold it for a slider from 0.1× to 3× and slide to any speed. If the audio is missing or can’t be read, holo says so.",
+          "icon": "rewind10",
+          "trick": "speedSlider"
+        },
+        {
+          "title": "Edit and copy",
+          "text": "Tap Edit to fix text, split or merge lines. Hold a line to pick lines and copy them with speaker names.",
+          "icon": "edit"
+        },
+        {
+          "title": "More options",
+          "text": "Tap ⋮ at the top to rename, move or tag the recording, rename speakers, redo the summary or transcript, see details and cost, clear the chat, or delete it.",
+          "icon": "more",
+          "trick": "moreMenu"
+        },
+        {
+          "title": "Share or export",
+          "text": "Tap the share icon to copy the transcript or summary, or export text, SubRip or WebVTT captions, a PDF or the audio. Before transcribing, it shares the audio.",
+          "icon": "share"
+        }
+      ]
+    },
+    {
+      "id": "speakers",
+      "title": "Speakers",
+      "tips": [
+        {
+          "title": "Hear who it is",
+          "text": "Hold a speaker’s name to hear 5 seconds of their voice. Tap to stop early.",
+          "icon": "play",
+          "trick": "speakerPreview"
+        },
+        {
+          "title": "Rename a speaker",
+          "text": "Tap a name to rename that speaker everywhere. Give two speakers the same name and holo offers to merge them.",
+          "icon": "rename",
+          "trick": "renameMerge"
+        },
+        {
+          "title": "Fix mixed-up voices",
+          "text": "If a long recording says Speakers in later parts may not match, tap Check. Answer Looks right, Same person or Swap names, or pick who a new voice is.",
+          "icon": "users",
+          "trick": "matchSpeakers"
+        }
+      ]
+    },
+    {
+      "id": "voice-profiles",
+      "title": "Voice profiles",
+      "tips": [
+        {
+          "title": "What a voice profile is",
+          "text": "A name plus up to 30 seconds of that person’s voice, kept in Settings › Voice profiles. When you transcribe, holo uses it to put their name on their lines.",
+          "icon": "users"
+        },
+        {
+          "title": "Save a voice from a transcript",
+          "text": "Tap a speaker’s name and pick Save voice to a profile, or hold lines by one speaker and tap Save as voice clip. That speaker then gets the person’s name. Undo takes back both.",
+          "icon": "voiceMark",
+          "trick": "saveVoice"
+        },
+        {
+          "title": "Three ways to add a clip",
+          "text": "Tap Add a person, or Add a clip on a person’s page, then From a recording, Record now or Import a file, and keep just the clearest part. Clips under 2 seconds can’t be saved.",
+          "icon": "plus"
+        },
+        {
+          "title": "Several short clips",
+          "text": "A profile can hold several clips. A few short ones from different recordings work better than one long one. If a new clip won’t fit in the 30 seconds, holo asks which to remove.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Move them to another phone",
+          "text": "In Settings › Voice profiles, Export puts the people you pick in one file, and Import adds them on another phone. A full backup has every voice profile, and restoring it replaces them all.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "name-speakers",
+      "title": "Name speakers",
+      "tips": [
+        {
+          "title": "Pick known speakers",
+          "text": "Before you transcribe, tick the saved people who speak in it, or tap Nobody I’ve saved. Other voices are fine: they stay Speaker A, B and so on.",
+          "icon": "captions",
+          "trick": "whoIsIn"
+        },
+        {
+          "title": "With Auto-transcribe on",
+          "text": "When you stop recording, holo asks Any known speakers? Tick people, Skip or Don’t ask again. The Ask for known speakers switch in Settings › Models & defaults brings it back. It never asks without voice profiles.",
+          "icon": "mic"
+        },
+        {
+          "title": "How it knows who’s who",
+          "text": "Gemini 3.5 Transcribe splits speakers but can’t tell who’s who, so Gemini 3.8 Flash hears the clips and names them (97–100% right in tests). Meta and Deepgram hear the clips before each part; OpenAI gets one clip per person."
+        },
+        {
+          "title": "Extra cost",
+          "text": "Naming people costs more: with Gemini, Flash’s extra request can more than double it. Any known speakers? shows about how much more, and Why? explains Flash. OpenAI takes at most 4 people.",
+          "icon": "chart"
+        },
+        {
+          "title": "When holo isn’t sure",
+          "text": "If holo isn’t sure, the speaker stays unnamed and a line under the names says who it sounded like: tap Rename it. Wrong name? Rename or merge speakers, or Transcribe again to pick other people.",
+          "icon": "rename"
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "tips": [
+        {
+          "title": "Ask about a recording",
+          "text": "Ask anything about this recording. Tap a number in the answer to jump to the moment it came from.",
+          "icon": "chat",
+          "trick": "chatCitations"
+        },
+        {
+          "title": "Start a new chat",
+          "text": "New chat clears the conversation so you can start fresh. Changed your mind? Tap Undo.",
+          "icon": "plus",
+          "trick": "newChat"
+        },
+        {
+          "title": "Save on follow-up questions",
+          "text": "With a Claude model, tap the model name above the message box. Save on follow-up questions (on by default) makes questions within 5 minutes cost much less, here and in Ask across recordings.",
+          "icon": "clock"
+        },
+        {
+          "title": "Transcribe again",
+          "text": "Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript.",
+          "icon": "waveform"
+        },
+        {
+          "title": "If a question fails",
+          "text": "With no key or no connection, the question stays marked Not answered. Tap Retry once it’s fixed.",
+          "icon": "refresh"
+        },
+        {
+          "title": "Report a bad answer",
+          "text": "Offensive or harmful AI answer or summary? Tap Report under it and pick a reason. Your email app opens a draft to {{aiReportEmail}} for you to send.",
+          "icon": "alert"
+        }
+      ]
+    },
+    {
+      "id": "ask-across",
+      "title": "Ask across recordings",
+      "tips": [
+        {
+          "title": "Ask all your recordings",
+          "text": "Type a question in search and tap Ask holo: “…”. It asks right away. Tap a source to open the recording at that line. Just “…” asks only the best match.",
+          "icon": "library",
+          "trick": "askAcross"
+        },
+        {
+          "title": "Search filters carry over",
+          "text": "Ask holo asks only the Folder, Speaker or Tag you set in search. Tap All to ask everything instead. Before you type, Ask holo opens a clean page.",
+          "icon": "tag"
+        },
+        {
+          "title": "Pick where it looks",
+          "text": "Pick All, Folder, Tag or the last 7 or 30 days. A folder and a tag work together. The line below says how many it searches. None? Tap ✕ to remove a filter.",
+          "icon": "sliders"
+        },
+        {
+          "title": "What it read",
+          "text": "The line at the top, like Read 4 of 12 recordings, shows how many holo read. Tap it to see which ones. Follow-ups use the same recordings.",
+          "icon": "info"
+        },
+        {
+          "title": "New question or follow-up",
+          "text": "New question starts fresh and searches again, so new recordings count too. To stay with the same recordings, ask a follow-up instead.",
+          "icon": "plus"
+        },
+        {
+          "title": "Past questions",
+          "text": "Past questions, or Your questions across recordings in search, lists what you asked before. Tap one to follow it up. Hold one to select several and delete them.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "long-transcripts",
+      "title": "Long transcripts",
+      "tips": [
+        {
+          "title": "Jump to the top or end",
+          "text": "Scroll a long transcript or chat fast and an arrow shows up. Tap it to jump to the top or bottom.",
+          "icon": "arrowUp",
+          "trick": "jumpButton"
+        },
+        {
+          "title": "Search a transcript",
+          "text": "Search the Transcript tab for a word, then step through the matches.",
+          "icon": "search"
+        }
+      ]
+    },
+    {
+      "id": "models-costs",
+      "title": "Models and costs",
+      "tips": [
+        {
+          "title": "See a model’s price",
+          "text": "In any model list, hold a model to see its price. Let go to close it.",
+          "icon": "cpu",
+          "trick": "holdModelPrice"
+        },
+        {
+          "title": "What a recording cost",
+          "text": "The “spent” link next to the player shows what this recording has cost so far, job by job.",
+          "icon": "chart",
+          "trick": "costLink"
+        },
+        {
+          "title": "Summary cost",
+          "text": "Before a summary runs, you pick the model and see an estimate of the cost."
+        },
+        {
+          "title": "Your keys",
+          "text": "One Google Gemini key covers transcripts, summaries and chat. OpenAI, Anthropic, OpenRouter, Bedrock, Meta and Deepgram keys work too. Keys stay encrypted on this phone.",
+          "icon": "key"
+        },
+        {
+          "title": "Model labels",
+          "text": "A model marked Needs a key is greyed out until you add that provider’s key. Tap Add key next to it. Ends Feb 2027 means OpenAI stops that model then. Removed a key by mistake? Tap Undo.",
+          "icon": "info"
+        },
+        {
+          "title": "Languages",
+          "text": "No language to set: transcription finds it. Gemini (the default) knows 85+ languages, Meta 25, Deepgram about 55 and OpenAI about 57. Deepgram also follows a switch of language mid-recording. Chat answers in the language you ask in.",
+          "icon": "globe"
+        },
+        {
+          "title": "Summaries in one language",
+          "text": "Settings › Models & defaults › Summary language sets the language of new summaries and gists. To redo an older summary, tap Regenerate on its Summary tab.",
+          "icon": "file"
+        },
+        {
+          "title": "Sending data",
+          "text": "Turn Send data to AI providers on or off in Settings › About & privacy. While it’s off, nothing leaves this phone, and Transcribe or Summarize asks first.",
+          "icon": "shield"
+        },
+        {
+          "title": "Custom models",
+          "text": "Add a Bedrock or OpenRouter model in Settings › Custom models for summaries, chat and tags. Enter its prices so holo can track costs. OpenRouter fills them in.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Other AI services",
+          "text": "To use Groq, Together, Fireworks, Mistral, DeepSeek or your own server, add a custom model and pick OpenAI-compatible. Enter its Base URL (https:// only), API key and Model ID, then tap Test connection.",
+          "icon": "globe"
+        },
+        {
+          "title": "Cost unknown",
+          "text": "Leave an OpenAI-compatible model’s prices blank and its costs show as Cost unknown, not $0.",
+          "icon": "chart"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "Prompts",
+      "tips": [
+        {
+          "title": "Hold a placeholder",
+          "text": "Under a prompt, hold a button like + {speakers} to see what it becomes, such as “Hannah, Marcus”. Tap it to add it to the prompt.",
+          "icon": "plus",
+          "trick": "holdPlaceholder"
+        },
+        {
+          "title": "What the prompts do",
+          "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked. For tags, {transcript} is the summary if there is one.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Saved as you type",
+          "text": "Changes save on their own, and Saved appears a moment after you stop typing. Tap Expand to edit a long prompt full screen.",
+          "icon": "check"
+        },
+        {
+          "title": "Back to the default",
+          "text": "Tap Reset under a prompt to go back to the default. holo shows what will change first, and Undo brings your version back.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "away",
+      "title": "While you’re away",
+      "tips": [
+        {
+          "title": "Work keeps going",
+          "text": "Transcripts and summaries keep going when you switch apps or lock the phone. The notification shows how far along they are.",
+          "icon": "bell",
+          "trick": "backgroundWork"
+        },
+        {
+          "title": "When it’s done",
+          "text": "A Transcript ready notification lets you know. Tap it to open the recording. If a summary or tags were skipped for a missing key, it says so.",
+          "icon": "check"
+        },
+        {
+          "title": "Turn on notifications",
+          "text": "Notifications off? Tap Allow when holo offers it. On Android 12 and older, that opens holo’s notification settings.",
+          "icon": "bell"
+        },
+        {
+          "title": "Defaults",
+          "text": "In Settings › Models & defaults, pick default models and what runs on its own after you record.",
+          "icon": "gear"
+        },
+        {
+          "title": "Backup",
+          "text": "In Settings › Storage & backup, export everything to one file. API keys are never included. If some audio can’t be read, holo leaves it out and says how many.",
+          "icon": "storage"
+        },
+        {
+          "title": "Restore",
+          "text": "Restore waits until recording and transcribing are done. On older Android, long-press the backup file, then tap Open.",
+          "icon": "download"
+        },
+        {
+          "title": "Recordings folder",
+          "text": "In Settings › Storage & backup, pick a folder for new recordings, like one in Download. If holo can’t save there, it says why and keeps them in its own storage.",
+          "icon": "folder"
+        },
+        {
+          "title": "Recording quality",
+          "text": "Settings › Storage & backup › Recording quality: Standard saves mono audio, about 28 MB per hour. High saves stereo at twice the size. Only new recordings change.",
+          "icon": "mic"
+        }
+      ]
+    }
+  ]
+}
