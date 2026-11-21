@@ -79,18 +79,23 @@ class AnthropicClient {
   // Request building
 
   /// Messages API body for OpenAI-style [messages]. Empty turns are dropped
-  /// (an empty text block is a 400).
+  /// (an empty text block is a 400). [cachePrefix] > 0 sends `system` as
+  /// text blocks: its first [cachePrefix] characters with
+  /// `cache_control: ephemeral` (the 5-minute cache), then the rest; the
+  /// blocks join back into [systemPrompt] exactly.
   static Map<String, dynamic> buildBody(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     int maxTokens = AnthropicClient.maxTokens,
     bool stream = false,
+    int cachePrefix = 0,
   }) =>
       {
         'model': model,
         'max_tokens': maxTokens,
-        if (systemPrompt != null && systemPrompt.isNotEmpty) 'system': systemPrompt,
+        if (systemPrompt != null && systemPrompt.isNotEmpty)
+          'system': cachePrefix > 0 ? systemBlocks(systemPrompt, cachePrefix) : systemPrompt,
         'messages': [
           for (final m in messages)
             if ((m['content'] ?? '').isNotEmpty)
@@ -102,6 +107,16 @@ class AnthropicClient {
         if (fallbackModels.contains(model)) 'fallbacks': 'default',
         if (stream) 'stream': true,
       };
+
+  /// [system] as text blocks, a cache breakpoint after its first [prefix]
+  /// characters.
+  static List<Map<String, dynamic>> systemBlocks(String system, int prefix) {
+    final cut = prefix.clamp(0, system.length);
+    return [
+      {'type': 'text', 'text': system.substring(0, cut), 'cache_control': const {'type': 'ephemeral'}},
+      if (cut < system.length) {'type': 'text', 'text': system.substring(cut)},
+    ];
+  }
 
   /// Per-request headers for [model] (the fallback beta where it applies).
   static Map<String, String> headersFor(String model) =>
@@ -126,6 +141,13 @@ class AnthropicClient {
         (usage?['output_tokens'] as num?)?.toInt() ?? 0,
       );
 
+  /// (tokens written to the cache, tokens read from it) from `usage`. The
+  /// API's `input_tokens` counts neither.
+  static (int, int) cacheOf(Map<String, dynamic>? usage) => (
+        (usage?['cache_creation_input_tokens'] as num?)?.toInt() ?? 0,
+        (usage?['cache_read_input_tokens'] as num?)?.toInt() ?? 0,
+      );
+
   /// The error for a declined request, or null. Branches on `stop_reason`
   /// only; `stop_details` is informational and may be null.
   static AnthropicException? refusalOf(String? stopReason, [Object? stopDetails]) {
@@ -142,13 +164,16 @@ class AnthropicClient {
 
   /// One answer. `billedModel` is the model that answered (`response.model`,
   /// a fallback's id when one rescued the request) when it is priced,
-  /// otherwise [model].
+  /// otherwise [model]. [cachePrefix]: see [buildBody]; [onCacheTokens]
+  /// gets the answer's cache tokens (written, read).
   Future<({String text, int inputTokens, int outputTokens, String billedModel})> createMessage(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
+    int cachePrefix = 0,
+    void Function(int written, int read)? onCacheTokens,
   }) async {
-    final body = buildBody(messages, model: model, systemPrompt: systemPrompt);
+    final body = buildBody(messages, model: model, systemPrompt: systemPrompt, cachePrefix: cachePrefix);
     return withRetry(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         ApiConfig.anthropicMessagesPath,
@@ -161,7 +186,12 @@ class AnthropicClient {
       if (refusal != null) throw refusal;
       final text = textOf(json);
       if (text.trim().isEmpty) throw AnthropicException('Claude returned no answer');
-      final (input, output) = usageOf(json['usage'] as Map<String, dynamic>?);
+      final usage = json['usage'] as Map<String, dynamic>?;
+      final (input, output) = usageOf(usage);
+      if (onCacheTokens != null) {
+        final (written, read) = cacheOf(usage);
+        onCacheTokens(written, read);
+      }
       return (
         text: text,
         inputTokens: input,
@@ -173,7 +203,8 @@ class AnthropicClient {
 
   /// Streams text deltas (SSE). Usage is reported once through [onUsage]
   /// when the stream ends, and the model to bill it under through
-  /// [onBilledModel] (as in [createMessage]) just before. Never retried: a
+  /// [onBilledModel] (as in [createMessage]) just before, and the cache
+  /// tokens through [onCacheTokens] just before that. Never retried: a
   /// retry after partial output would duplicate text. Cancelling the
   /// subscription stops the request.
   Stream<String> createMessageStream(
@@ -182,6 +213,8 @@ class AnthropicClient {
     String? systemPrompt,
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(String model)? onBilledModel,
+    int cachePrefix = 0,
+    void Function(int written, int read)? onCacheTokens,
   }) async* {
     final body = buildBody(
       messages,
@@ -189,6 +222,7 @@ class AnthropicClient {
       systemPrompt: systemPrompt,
       maxTokens: streamMaxTokens,
       stream: true,
+      cachePrefix: cachePrefix,
     );
     Response<ResponseBody> response;
     try {
@@ -212,6 +246,7 @@ class AnthropicClient {
       }
     }
     parser.finish();
+    onCacheTokens?.call(parser.cacheWriteTokens, parser.cacheReadTokens);
     onBilledModel?.call(ApiPricing.billingModel(model, parser.servedModel));
     onUsage?.call(parser.inputTokens, parser.outputTokens);
   }
@@ -273,6 +308,11 @@ class AnthropicSseParser {
   String _buffer = '';
   int inputTokens = 0;
   int outputTokens = 0;
+
+  /// Prompt-cache tokens (written, read): `message_start`'s, replaced by a
+  /// `message_delta`'s cumulative counts when it carries them.
+  int cacheWriteTokens = 0;
+  int cacheReadTokens = 0;
   String? stopReason;
   Object? stopDetails;
 
@@ -318,9 +358,13 @@ class AnthropicSseParser {
     switch (json['type']) {
       case 'message_start':
         final message = json['message'] as Map<String, dynamic>?;
-        final (input, output) = AnthropicClient.usageOf(message?['usage'] as Map<String, dynamic>?);
+        final usage = message?['usage'] as Map<String, dynamic>?;
+        final (input, output) = AnthropicClient.usageOf(usage);
         inputTokens = input;
         outputTokens = output;
+        final (written, read) = AnthropicClient.cacheOf(usage);
+        cacheWriteTokens = written;
+        cacheReadTokens = read;
         servedModel = message?['model'] as String? ?? servedModel;
       case 'content_block_start':
         final block = json['content_block'] as Map<String, dynamic>?;
@@ -341,6 +385,10 @@ class AnthropicSseParser {
         final output = (usage?['output_tokens'] as num?)?.toInt();
         if (input != null && input > 0) inputTokens = input;
         if (output != null) outputTokens = output;
+        final written = (usage?['cache_creation_input_tokens'] as num?)?.toInt();
+        final read = (usage?['cache_read_input_tokens'] as num?)?.toInt();
+        if (written != null && written > 0) cacheWriteTokens = written;
+        if (read != null && read > 0) cacheReadTokens = read;
       case 'error':
         final error = json['error'] as Map<String, dynamic>?;
         final type = error?['type'] as String?;

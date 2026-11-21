@@ -138,14 +138,19 @@ class BedrockClient {
     this.region = ApiConfig.defaultBedrockRegion,
   }) : _dio = _sharedDio;
 
+  /// One Converse answer. [cachePrefix] > 0 puts a `cachePoint` after the
+  /// system prompt's first [cachePrefix] characters ([buildRequestBody]);
+  /// [onCacheTokens] gets the answer's cache tokens (written, read).
   Future<({String text, int inputTokens, int outputTokens})> invokeModel(
     String modelId,
     List<Map<String, String>> messages, {
     String? systemPrompt,
     int maxTokens = 4096,
+    int cachePrefix = 0,
+    void Function(int written, int read)? onCacheTokens,
   }) async {
     final url = ApiConfig.bedrockConverseUrl(region, modelId);
-    final body = _buildRequestBody(messages, systemPrompt, maxTokens);
+    final body = buildRequestBody(messages, systemPrompt, maxTokens, cachePrefix: cachePrefix);
 
     // Retries transient failures (timeouts, dropped connections,
     // 408/424/429/5xx) with exponential backoff. Anything else rethrows.
@@ -176,6 +181,10 @@ class BedrockClient {
         throw BedrockException('No text content in response');
       }
       final usage = data['usage'] as Map<String, dynamic>?;
+      if (onCacheTokens != null) {
+        final (written, read) = cacheOf(usage);
+        onCacheTokens(written, read);
+      }
       unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
       return (
         text: texts.join(),
@@ -186,17 +195,20 @@ class BedrockClient {
   }
 
   /// Streams text deltas from `converse-stream`. Token usage arrives in the
-  /// trailing `metadata` event and is reported through [onUsage]. Never
-  /// retried: a retry after partial output would duplicate text.
+  /// trailing `metadata` event and is reported through [onUsage] (cache
+  /// tokens through [onCacheTokens], just before). Never retried: a retry
+  /// after partial output would duplicate text.
   Stream<String> invokeModelStream(
     String modelId,
     List<Map<String, String>> messages, {
     String? systemPrompt,
     int maxTokens = 4096,
     void Function(int inputTokens, int outputTokens)? onUsage,
+    int cachePrefix = 0,
+    void Function(int written, int read)? onCacheTokens,
   }) async* {
     final url = ApiConfig.bedrockConverseStreamUrl(region, modelId);
-    final body = _buildRequestBody(messages, systemPrompt, maxTokens);
+    final body = buildRequestBody(messages, systemPrompt, maxTokens, cachePrefix: cachePrefix);
 
     Response<ResponseBody> response;
     try {
@@ -238,6 +250,10 @@ class BedrockClient {
             if (payload['stopReason'] == _refusal) throw BedrockException(refusalMessage);
           case 'metadata':
             final usage = payload['usage'] as Map<String, dynamic>?;
+            if (usage != null && onCacheTokens != null) {
+              final (written, read) = cacheOf(usage);
+              onCacheTokens(written, read);
+            }
             if (usage != null && onUsage != null) {
               onUsage(
                 (usage['inputTokens'] as num?)?.toInt() ?? 0,
@@ -267,11 +283,22 @@ class BedrockClient {
         'Authorization': 'Bearer $apiKey',
       };
 
-  Map<String, dynamic> _buildRequestBody(
+  /// (tokens written to the cache, tokens read from it) from Converse
+  /// `usage`. Its `inputTokens` counts neither.
+  static (int, int) cacheOf(Map<String, dynamic>? usage) => (
+        (usage?['cacheWriteInputTokens'] as num?)?.toInt() ?? 0,
+        (usage?['cacheReadInputTokens'] as num?)?.toInt() ?? 0,
+      );
+
+  /// Converse body. [cachePrefix] > 0 splits the system prompt into two
+  /// text blocks with a `cachePoint` (the 5-minute cache) between them; the
+  /// texts join back into [systemPrompt] exactly.
+  static Map<String, dynamic> buildRequestBody(
     List<Map<String, String>> messages,
     String? systemPrompt,
-    int maxTokens,
-  ) {
+    int maxTokens, {
+    int cachePrefix = 0,
+  }) {
     final converseMessages = messages.map((m) => {
           'role': m['role'],
           'content': [
@@ -281,11 +308,22 @@ class BedrockClient {
 
     return {
       'messages': converseMessages,
-      if (systemPrompt != null) 'system': [{'text': systemPrompt}],
+      if (systemPrompt != null) 'system': cachePrefix > 0 ? _cachedSystem(systemPrompt, cachePrefix) : [{'text': systemPrompt}],
       'inferenceConfig': {
         'maxTokens': maxTokens,
       },
     };
+  }
+
+  static List<Map<String, dynamic>> _cachedSystem(String system, int prefix) {
+    final cut = prefix.clamp(0, system.length);
+    return [
+      {'text': system.substring(0, cut)},
+      const {
+        'cachePoint': {'type': 'default'},
+      },
+      if (cut < system.length) {'text': system.substring(cut)},
+    ];
   }
 
   BedrockException _handleDioError(DioException e) =>

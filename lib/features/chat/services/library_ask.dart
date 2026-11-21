@@ -707,25 +707,55 @@ class LibraryAsk {
     int? scopeCount,
     bool followUp = false,
     String question = '',
+  }) =>
+      systemPromptParts(context,
+              today: today,
+              scopeLabel: scopeLabel,
+              lookedIn: lookedIn,
+              scopeCount: scopeCount,
+              followUp: followUp,
+              question: question)
+          .text;
+
+  /// [systemPrompt] and its [stable] start (through the transcripts), the
+  /// part a prompt cache keeps for follow-up questions. With [cacheable]
+  /// ("Save on follow-up questions" on a Claude model) the note about the
+  /// picked recordings, which changes after the first answer, comes after
+  /// the transcripts instead of before them, so the stable start is the
+  /// same for every question of the thread; its words don't change.
+  static ({String text, int stable}) systemPromptParts(
+    String context, {
+    required DateTime today,
+    required String scopeLabel,
+    int? lookedIn,
+    int? scopeCount,
+    bool followUp = false,
+    String question = '',
+    bool cacheable = false,
   }) {
     final b = StringBuffer(_instructions)
       ..write(' Today is ${day(today)}.')
       ..write('\n$_citations');
+    String? note;
     if (lookedIn != null && scopeCount != null && lookedIn < scopeCount) {
-      b.write('\nYou were given $lookedIn of the $scopeCount recordings in "$scopeLabel", the ones that looked most '
-          'relevant. Do not mention this or add notes about which recordings you were given');
+      final n = StringBuffer('You were given $lookedIn of the $scopeCount recordings in "$scopeLabel", the ones that '
+          'looked most relevant. Do not mention this or add notes about which recordings you were given');
       if (followUp) {
-        b.write('.');
+        n.write('.');
       } else {
-        b.write(', unless the question asks about all or every recording, how many there are, a list of them, or '
+        n.write(', unless the question asks about all or every recording, how many there are, a list of them, or '
             'a comparison over time. Only then, after the full answer, add one short sentence saying you read '
             '$lookedIn of the $scopeCount recordings.');
       }
+      note = n.toString();
     }
+    if (note != null && !cacheable) b.write('\n$note');
     b.write('\n\nTranscripts:\n$context');
+    final stable = b.length;
+    if (note != null && cacheable) b.write('\n\n$note');
     // Last, after the transcripts (QA-113 r3): see ChatService.systemPrompt.
     b.write('\n\n${answerLanguageRule(question)}');
-    return b.toString();
+    return (text: b.toString(), stable: stable);
   }
 
   /// The answer's "Looked in 3 of 48 recordings" line; when everything in

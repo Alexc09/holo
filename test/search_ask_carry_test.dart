@@ -80,6 +80,9 @@ class _FakeChat extends ChatService {
     String? system,
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(String model)? onBilledModel,
+    bool cache = false,
+    int systemStable = 0,
+    void Function(int written, int read)? onCacheUsage,
   }) {
     asked.add(message);
     models.add(model);

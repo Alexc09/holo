@@ -23,17 +23,26 @@ enum UsageOp {
 /// add these up). A row is never written by hand elsewhere.
 ///
 /// Text rows are priced at the model that answered (`TextReply.billedModel`),
-/// and its provider is derived from that id. Prompt caching (E10) adds its
-/// cache-write and cache-read tokens to [textCost] and [text], so every row
-/// and every cost shown next to an answer price them the same way.
+/// and its provider is derived from that id. Prompt caching (E10, "Save on
+/// follow-up questions") adds cache-write and cache-read tokens to
+/// [textCost] and [text], priced at the model's cache rates, so every row
+/// and every cost shown next to an answer price them the same way. Without
+/// cache tokens both are exactly what they were before caching.
 abstract final class UsageLogger {
   /// What a text call costs, in USD. Callers that show a cost before the
   /// row is written (a chat answer) use this so the two always agree.
-  static double textCost(String billedModel, int inputTokens, int outputTokens) =>
-      ApiPricing.calculateChatCost(billedModel, inputTokens, outputTokens);
+  /// [inputTokens] are the uncached ones; [cacheWriteTokens] and
+  /// [cacheReadTokens] the prompt-cache ones (`ApiPricing.calculateCacheCost`).
+  static double textCost(String billedModel, int inputTokens, int outputTokens,
+      {int cacheWriteTokens = 0, int cacheReadTokens = 0}) {
+    final cost = ApiPricing.calculateChatCost(billedModel, inputTokens, outputTokens);
+    if (cacheWriteTokens == 0 && cacheReadTokens == 0) return cost;
+    return cost + ApiPricing.calculateCacheCost(billedModel, cacheWriteTokens, cacheReadTokens);
+  }
 
   /// Writes one text-model row and returns its cost. [recordingId] is null
-  /// for a question across recordings.
+  /// for a question across recordings. The row's input tokens are all the
+  /// input sent: [inputTokens] plus the cache-write and cache-read ones.
   static Future<double> text(
     AppDatabase db,
     UsageOp op, {
@@ -41,13 +50,16 @@ abstract final class UsageLogger {
     required int inputTokens,
     required int outputTokens,
     required String? recordingId,
+    int cacheWriteTokens = 0,
+    int cacheReadTokens = 0,
   }) async {
-    final cost = textCost(billedModel, inputTokens, outputTokens);
+    final cost = textCost(billedModel, inputTokens, outputTokens,
+        cacheWriteTokens: cacheWriteTokens, cacheReadTokens: cacheReadTokens);
     await db.insertUsageLog(UsageLogsCompanion(
       operationType: Value(op.id),
       model: Value(billedModel),
       provider: Value(ApiPricing.getProvider(billedModel)),
-      inputTokens: Value(inputTokens),
+      inputTokens: Value(inputTokens + cacheWriteTokens + cacheReadTokens),
       outputTokens: Value(outputTokens),
       costUsd: Value(cost),
       recordingId: Value(recordingId),

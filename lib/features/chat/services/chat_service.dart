@@ -3,6 +3,7 @@ import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/utils/script_hint.dart';
 
 /// One non-streamed answer. [billedModel] is the model to price and log it
@@ -89,9 +90,21 @@ class ChatService {
     String? summary,
     bool citations = false,
     String question = '',
+  }) =>
+      systemPromptParts(transcriptContext, summary: summary, citations: citations, question: question).text;
+
+  /// [systemPrompt] and its [stable] start: the characters up to the end of
+  /// the transcript, the same for every question on the recording (only the
+  /// answer-language line after it changes), so follow-up questions can
+  /// read them from a prompt cache. 0 for the neutral prompt.
+  static ({String text, int stable}) systemPromptParts(
+    String transcriptContext, {
+    String? summary,
+    bool citations = false,
+    String question = '',
   }) {
     if (transcriptContext.isEmpty) {
-      return 'You are a helpful assistant. Follow the user\'s instructions exactly.';
+      return (text: 'You are a helpful assistant. Follow the user\'s instructions exactly.', stable: 0);
     }
     final b = StringBuffer(_chatInstructions);
     if (citations) b.write('\n$_citationInstructions');
@@ -99,8 +112,9 @@ class ChatService {
       b.write('\n\nSummary:\n${summary.trim()}');
     }
     b.write('\n\nTranscript:\n$transcriptContext');
+    final stable = b.length;
     b.write('\n\n${answerLanguageRule(question)}');
-    return b.toString();
+    return (text: b.toString(), stable: stable);
   }
 
   /// The provider a model id routes to; null for an id holo doesn't know
@@ -173,6 +187,13 @@ class ChatService {
   /// recordings builds its own); [transcriptContext], [summary] and
   /// [citations] are then unused. A missing key or unknown model throws
   /// from this call itself, before any stream exists.
+  ///
+  /// [cache] ("Save on follow-up questions") caches the prompt's stable
+  /// start on a model [ApiPricing.supportsPromptCache] lists (Claude); for
+  /// any other model it does nothing. With [system], [systemStable] says
+  /// how many of its characters are stable. [onCacheUsage] gets the
+  /// answer's cache tokens (written, read), reported just before
+  /// [onUsage].
   Stream<String> sendMessageStream(
     String message,
     String transcriptContext,
@@ -184,8 +205,15 @@ class ChatService {
     String? system,
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(String model)? onBilledModel,
+    bool cache = false,
+    int systemStable = 0,
+    void Function(int written, int read)? onCacheUsage,
   }) {
-    final prompt = system ?? systemPrompt(transcriptContext, summary: summary, citations: citations, question: message);
+    final parts = system != null
+        ? (text: system, stable: systemStable)
+        : systemPromptParts(transcriptContext, summary: summary, citations: citations, question: message);
+    final prompt = parts.text;
+    final caching = cache && parts.stable > 0 && ApiPricing.supportsPromptCache(model);
 
     final messages = [
       ...history,
@@ -195,7 +223,12 @@ class ChatService {
     final client = ProviderRegistry.text(model, keys);
     final reportsServedModel = client.capabilities.servedModelFallback;
     return client.stream(
-      TextRequest(model: model, system: prompt, messages: messages),
+      TextRequest(
+        model: model,
+        system: prompt,
+        messages: messages,
+        cache: caching ? PromptCache(prefixLength: parts.stable, onTokens: onCacheUsage) : null,
+      ),
       onUsage: onUsage == null && onBilledModel == null
           ? null
           : (usage) {

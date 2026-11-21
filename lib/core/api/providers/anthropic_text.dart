@@ -18,7 +18,11 @@ class AnthropicText implements TextModelClient {
   @override
   Future<TextReply> complete(TextRequest r) {
     assert(r.maxTokens == null, 'AnthropicClient always uses its own output cap');
-    return client.createMessage(r.messages, model: r.model, systemPrompt: r.system);
+    return client.createMessage(r.messages,
+        model: r.model,
+        systemPrompt: r.system,
+        cachePrefix: r.cache?.prefixLength ?? 0,
+        onCacheTokens: r.cache?.onTokens);
   }
 
   @override
@@ -31,6 +35,8 @@ class AnthropicText implements TextModelClient {
       model: r.model,
       systemPrompt: r.system,
       onBilledModel: (m) => billed = m,
+      cachePrefix: r.cache?.prefixLength ?? 0,
+      onCacheTokens: r.cache?.onTokens,
       onUsage: onUsage == null
           ? null
           : (input, output) => onUsage((text: '', inputTokens: input, outputTokens: output, billedModel: billed)),

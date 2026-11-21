@@ -22,7 +22,10 @@ class BedrockText implements TextModelClient {
   @override
   Future<TextReply> complete(TextRequest r) async {
     final reply = await client.invokeModel(r.model, r.messages,
-        systemPrompt: r.system, maxTokens: r.maxTokens ?? _defaultMaxTokens);
+        systemPrompt: r.system,
+        maxTokens: r.maxTokens ?? _defaultMaxTokens,
+        cachePrefix: r.cache?.prefixLength ?? 0,
+        onCacheTokens: r.cache?.onTokens);
     return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model);
   }
 
@@ -43,6 +46,8 @@ class BedrockText implements TextModelClient {
         systemPrompt: r.system,
         maxTokens: r.maxTokens ?? _defaultMaxTokens,
         onUsage: onUsage == null ? null : report,
+        cachePrefix: r.cache?.prefixLength ?? 0,
+        onCacheTokens: r.cache?.onTokens,
       )) {
         yieldedText = true;
         yield text;

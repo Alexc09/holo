@@ -3,7 +3,7 @@ import 'package:holo/core/config/api_provider.dart';
 /// One text request: [messages] are OpenAI-style `{'role', 'content'}` turns
 /// (`user` / `assistant`), [system] the system prompt.
 class TextRequest {
-  const TextRequest({required this.model, required this.messages, this.system, this.maxTokens});
+  const TextRequest({required this.model, required this.messages, this.system, this.maxTokens, this.cache});
 
   final String model;
   final String? system;
@@ -12,6 +12,25 @@ class TextRequest {
   /// Output cap; null = the client's own default. Anthropic and Gemini have
   /// no cap parameter and always use theirs.
   final int? maxTokens;
+
+  /// Prompt caching (Claude on Anthropic and Bedrock); null = none. Only
+  /// set for a model `ApiPricing.supportsPromptCache` lists.
+  final PromptCache? cache;
+}
+
+/// Caches the start of [TextRequest.system] (the instructions and the
+/// transcript, which stay the same across follow-up questions), so a
+/// question within 5 minutes of the last reads it from the cache.
+class PromptCache {
+  const PromptCache({required this.prefixLength, this.onTokens});
+
+  /// How many characters of the system prompt to cache.
+  final int prefixLength;
+
+  /// The answer's cache tokens, each time its usage is reported: [written]
+  /// to the cache (billed at the cache-write rate) and [read] from it
+  /// (cache-read rate). Neither is in the reply's input tokens.
+  final void Function(int written, int read)? onTokens;
 }
 
 /// One answer, or (as `usage` in [TextModelClient.stream]) the token counts

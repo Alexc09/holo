@@ -141,6 +141,54 @@ class ApiPricing {
     'global.anthropic.claude-haiku-5-5': (0.10, 0.50),
   };
 
+  /// Prompt-cache rates (per 1M tokens): (5-minute cache write, cache read)
+  /// for the Claude models holo caches with ("Save on follow-up questions"),
+  /// and the server-side fallbacks that can answer for them. A model listed
+  /// here is one holo turns caching on for ([supportsPromptCache]). Writes
+  /// are 1.25x input on every model; reads are 0.025x (Fable 5.2 / 5.1),
+  /// 0.05x (Opus 5.5, Sonnet 5.5) or 0.1x (the rest). Verified 2026-11-21 on
+  /// platform.claude.com/docs/en/about-claude/pricing and, for Bedrock's
+  /// global endpoints (same rates), the AWS Price List API
+  /// (AmazonBedrockFoundationModels, ap-southeast-1). Not modelled: Haiku
+  /// 5.5's $0.625 / $0.05 above 100K prompt tokens, as for its base rates.
+  static const Map<String, (double write, double read)> promptCachePricing = {
+    AppConstants.anthropicFable: (10.00, 0.20),
+    'claude-fable-5-1': (12.50, 0.25),
+    AppConstants.anthropicOpus: (5.00, 0.20),
+    AppConstants.anthropicSonnet: (2.50, 0.10),
+    AppConstants.anthropicHaiku: (0.125, 0.01),
+    'claude-opus-5': (6.25, 0.50),
+    'claude-opus-4-8': (6.25, 0.50),
+    'claude-sonnet-5': (2.50, 0.20),
+    AppConstants.bedrockFable: (10.00, 0.20),
+    'global.anthropic.claude-fable-5-1': (12.50, 0.25),
+    'global.anthropic.claude-opus-5-5': (5.00, 0.20),
+    'global.anthropic.claude-sonnet-5-5': (2.50, 0.10),
+    'global.anthropic.claude-haiku-5-5': (0.125, 0.01),
+  };
+
+  /// Claude on Anthropic or Bedrock, where holo can cache the transcript
+  /// for follow-up questions.
+  static bool supportsPromptCache(String modelId) => promptCachePricing.containsKey(modelId);
+
+  /// What [written] cache-write and [read] cache-read tokens cost on
+  /// [modelId], in USD; 0 when there are none or the model has no cache rates.
+  static double calculateCacheCost(String modelId, int written, int read) {
+    if (written == 0 && read == 0) return 0;
+    final rates = promptCachePricing[modelId];
+    if (rates == null) return 0;
+    return (written * rates.$1 + read * rates.$2) / 1000000;
+  }
+
+  /// A cache read's price as a share of [modelId]'s input price (0.05 for
+  /// Opus 5.5), or null for a model without cache rates.
+  static double? cacheReadShare(String modelId) {
+    final cache = promptCachePricing[modelId];
+    final rates = chatRates(modelId);
+    if (cache == null || rates == null || rates.$1 <= 0) return null;
+    return cache.$2 / rates.$1;
+  }
+
   static double calculateTranscriptionCost(int audioDurationSeconds, {String? model}) {
     final minutes = audioDurationSeconds / 60.0;
     return minutes * (transcriptionPricing[model] ?? transcriptionPerMinute);
