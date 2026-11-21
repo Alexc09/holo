@@ -57,6 +57,10 @@ class PrefKeys {
   static const summaryPrompt = 'summary_prompt';
   static const tagPrompt = 'tag_prompt';
 
+  /// The per-part instruction of Rough notes on the phone ('' or unset =
+  /// the default). Exported.
+  static const roughNotesPrompt = 'rough_notes_prompt';
+
   // Theme / appearance
   static const appThemeMode = 'app_theme_mode';
 
@@ -138,4 +142,50 @@ class PrefKeys {
   /// bool: the "Before you save" voice reminder was accepted (VoiceConsent).
   /// Per install, not exported.
   static const voiceConsentSeen = 'voice_consent_seen';
+
+  // Phone AI (1.1.8). The models are per phone, so none of these is
+  // exported (V2_PORT_PLAN §2e); a 1.1.7 install has none of them.
+
+  /// String: JSON of `LocalAiSettings` (CPU threads, speech model, speaker
+  /// detection and its tunables, tags on the GPU).
+  static const localAiSettings = 'local_ai_settings';
+
+  /// String list: ids of the phone models the user tapped Download on that
+  /// haven't finished (they resume on Wi-Fi without another tap).
+  static const localModelDownloads = 'local_model_downloads';
+
+  /// String list: ids of phone models the user paused (Resume carries on
+  /// from the partial file).
+  static const localModelsPaused = 'local_models_paused';
+
+  /// bool: phone model downloads may use mobile data (Settings › Local
+  /// inference › Use mobile data). Off or missing: Wi-Fi only.
+  static const localUseMobileData = 'local_use_mobile_data';
+
+  /// String: where AI runs, 'phone' | 'cloud' | 'both' (`AiPlace`).
+  /// Missing (every 1.1.7 install): worked out once from the saved models,
+  /// which gives 'cloud'.
+  static const aiPlace = 'ai_place';
+
+  /// Strings: the cloud speech-to-text and tag models picked last, put back
+  /// when AI moves to the cloud (and used in Both while a phone model isn't
+  /// downloaded).
+  static const cloudTranscriptionModel = 'cloud_transcription_model';
+  static const cloudTagModel = 'cloud_tag_model';
+
+  /// String: JSON of the last GPU check (`GpuInfo` and when).
+  static const localGpuCheck = 'local_gpu_check';
+
+  /// String: JSON {recording id: [note names]}, the notes a recording shows
+  /// about on-phone AI (`LocalNote`: language miss, little speech).
+  static const localRecordingNotes = 'local_recording_notes';
+
+  /// String: JSON {recording id: 'xasr' | 'senseVoice'}, the phone speech
+  /// model that made each transcript.
+  static const localSpeechModels = 'local_speech_models';
+
+  /// String: JSON {recording id: transcription model} for a transcription
+  /// started with a model of its own ("Transcribe with Gemini"), so Retry
+  /// uses it again.
+  static const transcriptionRetryModels = 'transcription_retry_models';
 }
