@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/anthropic_client.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/app_tuning.dart' show appTuning;
+import 'package:holo/core/config/phone_ai_tuning.dart';
 import 'package:holo/core/services/ai_report.dart';
 import 'package:holo/core/services/device_storage.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
@@ -167,8 +169,77 @@ Future<String> _capture(Directory cache) async {
       'always fails': await _retry(audio, 99),
       'Retry-After 7 s': await _retry(audio, 2, retryAfter: const Duration(seconds: 7)),
     },
+    'phoneAi': _phoneAi(appTuning.phoneAi),
   };
   return const JsonEncoder.withIndent('  ').convert(data);
+}
+
+/// Every phone AI number as the code reads it (app.json `phoneAi`).
+Map<String, Object?> _phoneAi(PhoneAiTuning t) {
+  Map<String, Object?> stages(PhoneProgressStages s) =>
+      {'decode': s.decode, 'voiceDetection': s.voiceDetection, 'speech': s.speech, 'speakers': s.speakers};
+  final v = t.voiceDetection, k = t.speakers, m = t.speakerMerge, w = t.embeddingWindows;
+  final l = t.llm, n = t.roughNotes, d = t.downloads;
+  return {
+    'minAndroidApi': t.minAndroidApi,
+    'autoThreadsMax': t.autoThreadsMax,
+    'voiceDetection': {
+      'threshold': v.threshold,
+      'minSilenceSeconds': v.minSilenceSeconds,
+      'minSpeechSeconds': v.minSpeechSeconds,
+      'maxSpeechSeconds': v.maxSpeechSeconds,
+    },
+    'speakers': {
+      'clusterThreshold': k.clusterThreshold,
+      'shiftFast': k.shiftFast,
+      'shiftThorough': k.shiftThorough,
+      'minDurationOnSeconds': k.minDurationOnSeconds,
+      'minDurationOffSeconds': k.minDurationOffSeconds,
+      'pieceDominance': k.pieceDominance,
+    },
+    'speakerMerge': {
+      'tinySeconds': m.tinySeconds,
+      'tinyShare': m.tinyShare,
+      'smallShare': m.smallShare,
+      'smallCosine': m.smallCosine,
+      'bigCosine': m.bigCosine,
+    },
+    'embeddingWindows': {'maxTurns': w.maxTurns, 'minSeconds': w.minSeconds, 'maxSeconds': w.maxSeconds},
+    'progressWithSpeakers': stages(t.progressWithSpeakers),
+    'progressWithoutSpeakers': stages(t.progressWithoutSpeakers),
+    'llm': {
+      'contextTokens': l.contextTokens,
+      'inputTokens': l.inputTokens,
+      'outputTokens': l.outputTokens,
+      'retagSecondsPerRecording': l.retagSecondsPerRecording,
+    },
+    'roughNotes': {
+      'partTokens': n.partTokens,
+      'partOutputTokens': n.partOutputTokens,
+      'overviewInputTokens': n.overviewInputTokens,
+      'overviewOutputTokens': n.overviewOutputTokens,
+      'secondsPerPoint': n.secondsPerPoint,
+      'minPoints': n.minPoints,
+      'maxPoints': n.maxPoints,
+      'secondsPerPart': n.secondsPerPart,
+      'extraSeconds': n.extraSeconds,
+    },
+    'downloads': {
+      'idleTimeout': _ms(d.idleTimeout),
+      'spareBytes': d.spareBytes,
+      'quietRetries': d.quietRetries,
+      'retryFirstDelay': _ms(d.retryFirstDelay),
+    },
+    'languageCheck': {
+      'minCommonEnglishShare': t.languageCheck.minCommonEnglishShare,
+      'cjkShare': t.languageCheck.cjkShare,
+    },
+    'voiceMatch': {
+      'acceptCosine': t.voiceMatch.acceptCosine,
+      'lookAlikeMargin': t.voiceMatch.lookAlikeMargin,
+      'minSpeakerSeconds': t.voiceMatch.minSpeakerSeconds,
+    },
+  };
 }
 
 void main() {

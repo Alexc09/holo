@@ -31,5 +31,39 @@
   },
   "keptMinutes": {"voiceClipTrash": 60, "shareCopies": 60},
   "voiceMatching": {"nameShare": 0.8, "minSpeakerConfidence": 0.7},
-  "voicePreview": {"lengthMs": 5000, "tailMs": 500}
+  "voicePreview": {"lengthMs": 5000, "tailMs": 500},
+  "phoneAi": {
+    "minAndroidApi": 26,
+    "autoThreadsMax": 4,
+    "voiceDetection": {"threshold": 0.5, "minSilenceSeconds": 0.5, "minSpeechSeconds": 0.25, "maxSpeechSeconds": 20},
+    "speakers": {
+      "clusterThreshold": 0.8,
+      "shiftFast": 0.5,
+      "shiftThorough": 0.1,
+      "minDurationOnSeconds": 0.3,
+      "minDurationOffSeconds": 0.5,
+      "pieceDominance": 0.9
+    },
+    "speakerMerge": {"tinySeconds": 3, "tinyShare": 0.005, "smallShare": 0.05, "smallCosine": 0.6, "bigCosine": 0.8},
+    "embeddingWindows": {"maxTurns": 8, "minSeconds": 1, "maxSeconds": 8},
+    "progressStages": {
+      "withSpeakers": {"decode": 0.03, "voiceDetection": 0.07, "speech": 0.4, "speakers": 0.5},
+      "withoutSpeakers": {"decode": 0.06, "voiceDetection": 0.14, "speech": 0.8, "speakers": 0}
+    },
+    "llm": {"contextTokens": 4096, "inputTokens": 3000, "outputTokens": 160, "retagSecondsPerRecording": 30},
+    "roughNotes": {
+      "partTokens": 2400,
+      "partOutputTokens": 384,
+      "overviewInputTokens": 2800,
+      "overviewOutputTokens": 160,
+      "secondsPerPoint": 45,
+      "minPoints": 1,
+      "maxPoints": 10,
+      "secondsPerPart": 30,
+      "extraSeconds": 15
+    },
+    "downloads": {"idleTimeoutSeconds": 30, "spareMB": 100, "quietRetries": 3, "retryFirstDelaySeconds": 5},
+    "languageCheck": {"minCommonEnglishShare": 0.6, "cjkShare": 0.2},
+    "voiceMatch": {"acceptCosine": 0.62, "lookAlikeMargin": 0.1, "minSpeakerSeconds": 4}
+  }
 }

@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart' show debugPrint, immutable;
 
 import 'config_file.dart';
 import 'config_reader.dart';
+import 'phone_ai_tuning.dart';
+
+export 'phone_ai_tuning.dart' show PhoneAiTuning;
 
 const appAsset = 'assets/config/app.json';
 
@@ -50,6 +53,7 @@ class AppTuning {
     required this.voiceMinSpeakerConfidence,
     required this.voicePreviewLengthMs,
     required this.voicePreviewTailMs,
+    required this.phoneAi,
   });
 
   /// [appLinkNames] → address (or email).
@@ -99,6 +103,9 @@ class AppTuning {
   final int voicePreviewLengthMs;
   final int voicePreviewTailMs;
 
+  /// Phone AI's numbers (phone_ai_tuning.dart).
+  final PhoneAiTuning phoneAi;
+
   String link(String name) => links[name] ?? '';
 }
 
@@ -136,6 +143,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
     'keptMinutes',
     'voiceMatching',
     'voicePreview',
+    'phoneAi',
   });
 
   final l = root.object('links')..onlyKeys(appLinkNames.toSet());
@@ -196,6 +204,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
     voiceMinSpeakerConfidence: matching.number('minSpeakerConfidence', fallback: 0.7, max: 1),
     voicePreviewLengthMs: preview.whole('lengthMs', fallback: 5000, min: 500),
     voicePreviewTailMs: preview.whole('tailMs', fallback: 500),
+    phoneAi: parsePhoneAiTuning(root.object('phoneAi')),
   );
 }
 
