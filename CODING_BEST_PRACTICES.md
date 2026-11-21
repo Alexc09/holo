@@ -153,7 +153,7 @@ Added 2026-11-21 from three articles, checked against this codebase: ByteByteGo'
   - An empty `catch (_) {}` needs a one-line comment saying why ignoring is safe (for example, best-effort cleanup).
   - What the user sees goes through `describeAiError`.
   - Editable files fall back safely: a bad file never stops holo starting.
-  - Debt: about 55 empty catches existed on 2026-11-21. When you touch one, give it a reason or handle the error.
+  - Cleared 2026-11-21 (61 sites given a reason, narrowed or logged). `test/no_silent_catch_test.dart` fails the suite on any new empty catch, empty `catchError`/`onError` or `=> null` handler without a reason comment. Dart's `empty_catches` lint misses `catch (_) {}`, so the test is the guard.
 - **SOLID, as holo applies it:**
   - Single responsibility: one job per file (§1).
   - Open/closed: a new provider is added through the registry, traits and enum, not by editing switches (§2).
