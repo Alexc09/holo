@@ -156,6 +156,8 @@ void main() {
         ApiProvider.meta: 'muse-ember-1.0',
         ApiProvider.deepgram: 'gemini-3.5-flash-lite',
         ApiProvider.openaiCompatible: 'gemini-3.5-flash-lite',
+        // The phone has no default of its own: cloud stays the default.
+        ApiProvider.local: 'gemini-3.5-flash-lite',
       });
       for (final p in ApiProvider.values) {
         expect(AppConstants.defaultTagModelFor(p), AppConstants.defaultTextModelFor(p));
@@ -169,6 +171,7 @@ void main() {
         ApiProvider.meta: 'muse-voice-transcribe-1.0',
         ApiProvider.deepgram: 'deepgram-nova-3-multi',
         ApiProvider.openaiCompatible: 'gemini-3.5-transcribe',
+        ApiProvider.local: 'gemini-3.5-transcribe',
       });
     });
   });
@@ -183,6 +186,8 @@ void main() {
       ApiProvider.meta: HoloIcons.captions,
       ApiProvider.deepgram: HoloIcons.waveform,
       ApiProvider.openaiCompatible: HoloIcons.sliders,
+      // Never on those pages (no key); only for a phone row in Usage.
+      ApiProvider.local: HoloIcons.cpu,
     });
   });
 

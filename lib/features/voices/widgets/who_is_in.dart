@@ -69,6 +69,9 @@ String whoIsInCostSentence(ApiProvider provider) => switch (voiceStrategyFor(pro
       VoiceStrategy.namesFromGeneralModel => 'Asks Gemini Flash who’s speaking in each piece',
       VoiceStrategy.nativeReferences => 'Sends one short clip per person with each piece',
       VoiceStrategy.leadIn => 'Adds up to 30 s of audio per person (plus short gaps) to each piece',
+      // The user's wording (2026-11-21; reviewed later). Never shown before
+      // V2_PORT_PLAN P2b: no phone model is offered until then.
+      VoiceStrategy.onPhone => 'Matched on this phone · free',
     };
 
 /// The cost line under the chips: "[whoIsInCostSentence] · about $0.02
@@ -85,7 +88,8 @@ String whoIsInCostLine({
   required ApiProvider provider,
 }) {
   final base = whoIsInCostSentence(provider);
-  if (picked.isEmpty) return '$base.';
+  // On the phone nothing is sent, so there is nothing to price.
+  if (picked.isEmpty || voiceStrategyFor(provider) == VoiceStrategy.onPhone) return '$base.';
   if (ApiPricing.transcriptionPricing[model] == null) return '$base · cost unknown';
   final chunk = speechChunkSecondsFor(provider);
   final double extra;
@@ -114,6 +118,8 @@ String whoIsInCostLine({
         for (final p in picked) [for (final c in p.clips) c.durationMs],
       ]);
       extra = VoiceChunking.extraAudioSeconds(recordingSec, chunk, lead);
+    case VoiceStrategy.onPhone:
+      extra = 0; // returned above
   }
   if (extra <= 0) return '$base.';
   final cost = ApiPricing.calculateTranscriptionCost(extra.ceil(), model: model);

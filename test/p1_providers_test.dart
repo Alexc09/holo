@@ -1065,7 +1065,11 @@ void main() {
 
     test('enum: ids, labels, storage keys, jobs', () {
       expect(ApiProvider.values.map((p) => p.id),
-          ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'deepgram', 'openai_compatible']);
+          ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'deepgram', 'openai_compatible', 'local']);
+      // The phone needs no key and is no cloud choice: the lists below
+      // leave it out, and a phone model "has" its key.
+      expect(ApiProvider.local.needsKey, isFalse);
+      expect(ProviderKeys.none.forModel('this-phone-lfm', ApiProvider.local), '');
       // OpenAI-compatible keys live with each custom model, not in API keys.
       expect(ApiProvider.keyed.map((p) => p.id), ['openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', 'deepgram']);
       expect(ApiProvider.gemini.secureStorageKey, 'gemini_api_key');

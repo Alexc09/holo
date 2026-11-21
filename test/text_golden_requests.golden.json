@@ -1373,6 +1373,12 @@
       "error": "MissingKeyException(openai_compatible, null): No OpenAI-compatible API key yet. Add one in Settings."
     }
   },
+  "check/local": {
+    "requests": [],
+    "result": {
+      "error": "ArgumentError: Custom models are Bedrock, OpenRouter or OpenAI-compatible, not local"
+    }
+  },
   "check/testCompatible": {
     "requests": [
       {

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/api/speech_traits.dart' show VoiceStrategy;
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_facts.dart';
@@ -67,6 +68,12 @@ void main() {
       expect(openai.minReferenceMs, isNotNull);
       expect(openai.maxReferenceMs, greaterThan(openai.minReferenceMs!));
       expect(openai.maxVoicePeople, isNotNull);
+    });
+
+    test('the phone needs no key and matches voices on the phone', () {
+      final local = parseProviderFacts(_text).of(ApiProvider.local);
+      expect(local.key.forms, isEmpty);
+      expect(local.speech!.voiceStrategy, VoiceStrategy.onPhone);
     });
 
     test('no key text uses a straight apostrophe', () {
@@ -138,6 +145,12 @@ void main() {
         'providers.json.providers.deepgram.api.paths: "listen" must start with "/", not "v1/listen"',
       ]);
       expect(parseProviderFacts(json).of(ApiProvider.openai).api.baseUrl, '');
+    });
+
+    test('a key on the phone, which never asks for one', () {
+      final json = _edited((r) => _provider(r, 'local')['key'] = {'label': 'Key'});
+      expect(_problems(json), ['providers.json.providers.local: unknown key "key"']);
+      expect(parseProviderFacts(json).of(ApiProvider.local).key.forms, isEmpty);
     });
 
     test('an unknown voice strategy', () {

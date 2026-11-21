@@ -209,6 +209,8 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.transcribeReceiveTimeout',
   },
   ApiProvider.openaiCompatible: {},
+  // The phone: no address, nothing sent.
+  ApiProvider.local: {},
 };
 
 /// The `{name}` placeholders a path or URL may hold.
@@ -257,12 +259,13 @@ ProviderFactsFile parseProviderFacts(String json, {void Function(String problem)
 }
 
 ProviderFacts _provider(ApiProvider p, ConfigReader r) {
-  r.onlyKeys({'label', 'longLabel', 'key', 'api', if (p.speech) 'speech'});
+  r.onlyKeys({'label', 'longLabel', if (p.needsKey) 'key', 'api', if (p.speech) 'speech'});
   final label = r.text('label', fallback: p.id);
   return ProviderFacts(
     label: label,
     longLabel: r.text('longLabel', fallback: label),
-    key: _key(r.object('key')),
+    // The phone has no key: nothing to describe.
+    key: p.needsKey ? _key(r.object('key')) : _noKey,
     api: _api(p, r.object('api', optional: apiNeeds[p]!.isEmpty)),
     speech: p.speech ? _speech(r.object('speech')) : null,
   );
@@ -389,16 +392,32 @@ const _fallbackSpeech = SpeechTraits(
 ProviderFacts _fallbackFacts(ApiProvider p) => ProviderFacts(
       label: p.id,
       longLabel: p.id,
-      key: const KeyFacts(
-        label: 'API key',
-        placeholder: 'Paste key',
-        help: '',
-        where: '',
-        pageUrl: '',
-        noneHint: 'Not added',
-        rejectedMessage: 'The key was refused. Check that you copied all of it.',
-        forms: [('', 1)],
-        formatIsStrict: false,
-      ),
+      key: p.needsKey ? _fallbackKey : _noKey,
       api: const ApiFacts(),
     );
+
+const _fallbackKey = KeyFacts(
+  label: 'API key',
+  placeholder: 'Paste key',
+  help: '',
+  where: '',
+  pageUrl: '',
+  noneHint: 'Not added',
+  rejectedMessage: 'The key was refused. Check that you copied all of it.',
+  forms: [('', 1)],
+  formatIsStrict: false,
+);
+
+/// A provider that needs no key ([ApiProvider.needsKey] false): no key
+/// tray or key page ever shows it.
+const _noKey = KeyFacts(
+  label: '',
+  placeholder: '',
+  help: '',
+  where: '',
+  pageUrl: '',
+  noneHint: '',
+  rejectedMessage: '',
+  forms: [],
+  formatIsStrict: false,
+);

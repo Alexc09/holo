@@ -2,10 +2,11 @@ import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/holo_icon.dart';
 
-/// The six services the app can hold a key for, in the order Settings ›
+/// The seven services the app can hold a key for, in the order Settings ›
 /// API keys lists them ([keyed]), plus [openaiCompatible]: custom models at
 /// an address the user entered, each with its own key (saved in Settings ›
-/// Custom models, never on the API keys page). Re-exported by
+/// Custom models, never on the API keys page), and [local], the phone
+/// itself, which needs no key. Re-exported by
 /// `core/services/key_health.dart`.
 ///
 /// `id` doubles as the `usage_logs.provider` value and the `AIModel.provider`
@@ -75,6 +76,19 @@ enum ApiProvider {
     text: true,
     icon: HoloIcons.sliders,
     perModelKey: true,
+  ),
+
+  /// The phone itself (1.1.8): speech to text with sherpa-onnx, tags and
+  /// gists with LiteRT-LM, offline and free. No key, no address, nothing
+  /// sent. Never a cloud choice: it is in none of [keyed], [speechProviders]
+  /// and [textProviders], and its models (models.json `phoneModels`) are
+  /// offered only where `PhoneAiSupport` says this phone can run them.
+  local(
+    'local',
+    speech: true,
+    text: true,
+    icon: HoloIcons.cpu,
+    needsKey: false,
   );
 
   const ApiProvider(
@@ -85,7 +99,11 @@ enum ApiProvider {
     this.defaultTextModel,
     this.defaultSpeechModel,
     this.perModelKey = false,
+    this.needsKey = true,
   });
+
+  /// False for [local]: nothing to add, nothing sent anywhere.
+  final bool needsKey;
 
   /// True for [openaiCompatible]: each custom model's base URL has its own
   /// key, kept in Settings › Custom models rather than Settings › API keys.
@@ -156,18 +174,20 @@ enum ApiProvider {
   String get secureStorageKey => '${id}_api_key';
 
   /// The providers with one key each, as Settings › API keys lists them
-  /// (everything but [openaiCompatible]).
+  /// (everything but [openaiCompatible] and [local]).
   static List<ApiProvider> get keyed =>
-      values.where((p) => !p.perModelKey).toList(growable: false);
+      values.where((p) => !p.perModelKey && p.needsKey).toList(growable: false);
 
-  /// Providers offered for "Turn speech into text", in menu order.
+  /// Cloud providers offered for "Turn speech into text", in menu order
+  /// (the phone is not one: where AI runs is its own choice).
   static List<ApiProvider> get speechProviders =>
-      values.where((p) => p.speech).toList(growable: false);
+      values.where((p) => p.speech && p.needsKey).toList(growable: false);
 
   /// Providers offered for "Summaries, chat and tags", in menu order
-  /// (onboarding's choice; custom OpenAI-compatible models aren't one).
+  /// (onboarding's choice; custom OpenAI-compatible models and the phone
+  /// aren't one).
   static List<ApiProvider> get textProviders =>
-      values.where((p) => p.text && !p.perModelKey).toList(growable: false);
+      values.where((p) => p.text && !p.perModelKey && p.needsKey).toList(growable: false);
 
   static ApiProvider? fromId(String? id) {
     for (final p in values) {

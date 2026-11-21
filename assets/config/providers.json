@@ -227,6 +227,18 @@
         "forms": [{"prefix": "", "minLength": 1}],
         "formatIsStrict": false
       }
+    },
+    "local": {
+      "label": "This phone",
+      "longLabel": "This phone",
+      "speech": {
+        "maxChunkSeconds": 86400,
+        "maxConcurrentRequests": 1,
+        "maxUploadMiB": 100000,
+        "voiceStrategy": "onPhone",
+        "progressSecondsPerAudioSecond": 0.1,
+        "minProgressSeconds": 5
+      }
     }
   },
   "chatRetry": {"maxAttempts": 4, "firstDelaySeconds": 3},

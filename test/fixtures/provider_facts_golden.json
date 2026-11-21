@@ -987,6 +987,28 @@
           "keyFormatError": null
         }
       }
+    },
+    {
+      "id": "local",
+      "label": "This phone",
+      "longLabel": "This phone",
+      "speech": true,
+      "text": true,
+      "icon": "cpu",
+      "defaultTextModel": null,
+      "defaultSpeechModel": null,
+      "keyLabel": "",
+      "keyPlaceholder": "",
+      "keyHelp": "",
+      "keyWhere": "",
+      "keyUrl": "",
+      "keyNoneHint": "",
+      "keyRejectedMessage": "",
+      "keyForms": [],
+      "keyFormatStrict": false,
+      "perModelKey": false,
+      "needsKey": false,
+      "secureStorageKey": "local_api_key"
     }
   ],
   "lists": {
@@ -1122,6 +1144,15 @@
         "easeSecondsPerAudioSecond": 0.05,
         "minEaseSeconds": 2.0,
         "voiceStrategyFor": "leadIn",
+        "maxVoicePeopleFor": null
+      },
+      "local": {
+        "maxChunkSeconds": 86400,
+        "voiceStrategy": "onPhone",
+        "maxVoicePeople": null,
+        "easeSecondsPerAudioSecond": 0.1,
+        "minEaseSeconds": 5.0,
+        "voiceStrategyFor": "onPhone",
         "maxVoicePeopleFor": null
       }
     },
@@ -1358,6 +1389,11 @@
     "openai_compatible": {
       "status": "unavailable",
       "message": "Use Test connection in Settings › Custom models.",
+      "requests": []
+    },
+    "local": {
+      "status": "unavailable",
+      "message": "",
       "requests": []
     },
     "bedrockDefaultRegionUri": "https://bedrock-runtime.ap-southeast-1.amazonaws.com/model/global.anthropic.claude-haiku-5-5/converse",

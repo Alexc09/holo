@@ -97,6 +97,11 @@ class KeyVerifier {
     String key, {
     String? region,
   }) async {
+    // The phone has no key to check; no key row offers it
+    // ([ApiProvider.keyed] leaves it out).
+    if (!provider.needsKey) {
+      return KeyCheckResult(provider: provider, status: KeyCheckStatus.unavailable, message: '');
+    }
     final trimmed = key.trim();
     if (trimmed.isEmpty) {
       return KeyCheckResult(

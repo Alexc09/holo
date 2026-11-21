@@ -82,8 +82,10 @@ Map<String, Object?> _provider(ApiProvider p) => {
       ],
       'keyFormatStrict': p.keyFormatStrict,
       'perModelKey': p.perModelKey,
+      if (!p.needsKey) 'needsKey': false,
       'secureStorageKey': p.secureStorageKey,
-      'formatCheck': {
+      // The phone has no key, so no key shape to check.
+      if (p.needsKey) 'formatCheck': {
         for (final k in _sampleKeys)
           k: {
             'looksLikeKey': p.looksLikeKey(k),
@@ -168,8 +170,10 @@ Map<String, Object?> _client(TranscriptionClient c) => {
     };
 
 Map<String, Object?> _speech() => {
+      // Every provider with speech models, the phone (not a cloud choice,
+      // so not in speechProviders) included.
       'traits': {
-        for (final p in ApiProvider.speechProviders)
+        for (final p in ApiProvider.values.where((p) => p.speech))
           p.id: () {
             final t = ProviderRegistry.speechTraits(p);
             return {
@@ -288,8 +292,9 @@ Future<Map<String, Object?>> _keyChecks() async {
     'bedrockCheckModel': KeyVerifier.bedrockCheckModel,
   };
   for (final p in ApiProvider.values) {
-    // Each provider gets a key of its own shape, so the format check passes.
-    final prefix = p.keyForms.first.$1;
+    // Each provider gets a key of its own shape, so the format check passes
+    // (the phone has no key and no shape).
+    final prefix = p.keyForms.firstOrNull?.$1 ?? '';
     final recorder = _Recorder();
     final verifier = KeyVerifier(dio: Dio()..httpClientAdapter = recorder);
     final result = await verifier.verify(p, '$prefix$_key', region: p == ApiProvider.bedrock ? 'eu-west-1' : null);

@@ -189,7 +189,8 @@ class KeyHealth {
   }) async {
     // An OpenAI-compatible model's key belongs to its address, not to a
     // provider row; its errors are told where they happen (toast, tray).
-    if (provider.perModelKey) return;
+    // The phone has no key at all.
+    if (provider.perModelKey || !provider.needsKey) return;
     final kind = classify(provider, statusCode, serverMessage);
     if (kind == null) return;
     await load();
@@ -218,7 +219,7 @@ class KeyHealth {
   /// Called by a client after any successful request with this provider's
   /// key. Cheap when nothing is recorded (an in-memory lookup).
   static Future<void> reportSuccess(ApiProvider provider) async {
-    if (provider.perModelKey) return;
+    if (provider.perModelKey || !provider.needsKey) return;
     await load();
     if (!issues.value.containsKey(provider)) return;
     await clear(provider);
@@ -299,6 +300,8 @@ final keyIssueProvider = Provider.family<KeyIssue?, ApiProvider>(
 /// Whether a key is saved for [ApiProvider]. True while settings are still
 /// loading so a "no key" banner never flashes on start-up.
 final hasKeyProvider = Provider.family<bool, ApiProvider>((ref, provider) {
+  // The phone needs none.
+  if (!provider.needsKey) return true;
   final settings = ref.watch(settingsProvider).valueOrNull;
   if (settings == null) return true;
   return _storedKey(settings, provider).trim().isNotEmpty;

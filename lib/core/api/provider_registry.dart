@@ -68,6 +68,7 @@ class ProviderRegistry {
   /// are checked with `OpenAICompatibleClient.testConnection`), and
   /// [ArgumentError] for a provider custom models can't use.
   static TextModelClient textOn(ApiProvider provider, ProviderKeys keys) {
+    if (!provider.needsKey) throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}');
     final key = keys[provider];
     if (key == null) throw MissingKeyException(provider);
     return switch (provider) {
@@ -87,6 +88,9 @@ class ProviderRegistry {
         ApiProvider.meta => MetaText(key),
         ApiProvider.openaiCompatible => OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key),
         ApiProvider.deepgram => throw ModelNotAvailableException(model),
+        // The phone's text model has no client yet (V2_PORT_PLAN P1 adds
+        // it): nothing routes to the phone until then.
+        ApiProvider.local => throw ModelNotAvailableException(model),
       };
 
   /// The provider of the listed speech model [model], or null for any other
@@ -124,6 +128,9 @@ class ProviderRegistry {
       ApiProvider.bedrock ||
       ApiProvider.openaiCompatible =>
         throw ModelNotAvailableException(model),
+      // The phone's speech client comes with V2_PORT_PLAN P1; its model isn't
+      // offered until then, so [speechProviderOf] never returns it.
+      ApiProvider.local => throw ModelNotAvailableException(model),
     };
   }
 

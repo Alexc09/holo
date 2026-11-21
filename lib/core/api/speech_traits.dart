@@ -13,7 +13,10 @@ import 'package:holo/core/config/provider_facts.dart';
 ///   ≥80% of its words got there, and a label holding two people is split
 ///   line by line (`GeminiVoiceNamesClient`). Two requests per piece; the
 ///   speech model never hears the clips.
-enum VoiceStrategy { leadIn, nativeReferences, namesFromGeneralModel }
+/// - [onPhone] (the phone, 1.1.8): the phone compares each speaker it found
+///   with the people's clips itself, offline (V2_PORT_PLAN §3). Nothing is
+///   sent; the whole recording is one job.
+enum VoiceStrategy { leadIn, nativeReferences, namesFromGeneralModel, onPhone }
 
 /// OpenAI's `known_speaker_references[]` takes at most this many people,
 /// one clip each (`maxVoicePeople` in assets/config/providers.json).

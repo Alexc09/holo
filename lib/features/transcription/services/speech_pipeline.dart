@@ -154,6 +154,11 @@ Future<SpeechPipeline> buildSpeechPipeline({
                   clipPaths: [for (final c in person.clips) await clipPath(c)],
                 ),
             ];
+          case VoiceStrategy.onPhone:
+            // The phone's own voice matching is wired in V2_PORT_PLAN P2b.
+            // No phone model is offered before then; if one ever got here,
+            // the catch below transcribes without voices.
+            throw UnsupportedError('Voice matching on the phone is not wired yet');
         }
       } catch (e) {
         // A clip that can't be read: transcribed without voices rather

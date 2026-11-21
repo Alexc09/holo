@@ -276,12 +276,13 @@ class _UsagePanel extends ConsumerWidget {
       ...AppConstants.anthropicFallbackModels,
       ...AppConstants.retiredModels,
     ];
-    // OpenAI-compatible models get a row only once they have been used.
+    // OpenAI-compatible models and the phone get a row only once they have
+    // been used.
     final compatible = ApiProvider.openaiCompatible;
     final rows = breakdown == _Breakdown.provider
         ? [
             for (final p in ApiProvider.values)
-              if (!p.perModelKey || d.byProvider.containsKey(p.id))
+              if ((!p.perModelKey && p.needsKey) || d.byProvider.containsKey(p.id))
                 (label: p.longLabel, value: d.byProvider[p.id] ?? 0),
           ]
         : [

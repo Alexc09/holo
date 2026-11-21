@@ -53,6 +53,8 @@ class ProviderKeys {
       ApiProvider.deepgram => deepgram,
       // One key per base URL, not per provider: see [forModel].
       ApiProvider.openaiCompatible => null,
+      // The phone needs none: see [forModel].
+      ApiProvider.local => null,
     };
     return (k == null || k.trim().isEmpty) ? null : k;
   }
@@ -62,8 +64,12 @@ class ProviderKeys {
   /// The key a request to [model] (whose provider is [provider]) signs with:
   /// [this[provider]], or for an OpenAI-compatible custom model the key
   /// saved for its base URL ([CustomModelKeys]). Null when none is saved.
-  String? forModel(String model, ApiProvider provider) =>
-      provider.perModelKey ? CustomModelKeys.keyForModel(model) : this[provider];
+  /// A phone model needs none: always '' (a key that's there).
+  String? forModel(String model, ApiProvider provider) => !provider.needsKey
+      ? ''
+      : provider.perModelKey
+          ? CustomModelKeys.keyForModel(model)
+          : this[provider];
 
   /// Whether [forModel] has a key.
   bool hasForModel(String model, ApiProvider provider) => forModel(model, provider) != null;
