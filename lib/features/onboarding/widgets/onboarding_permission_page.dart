@@ -79,6 +79,9 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
   Widget build(BuildContext context) {
     final notifier = ref.read(onboardingProvider.notifier);
     final view = ref.watch(onboardingProvider.select((s) => widget.mic ? s.mic : s.notif));
+    // On this phone only: transcribing uploads nothing either. (Both can fall
+    // back to the cloud while its speech models aren't downloaded.)
+    final phoneOnly = ref.watch(onboardingProvider.select((s) => s.place == AiPlace.phone));
     ref.listen(onboardingProvider.select((s) => widget.mic ? s.mic.granted : s.notif.granted), (prev, next) {
       // Granted in Android Settings while away.
       if (prev == false && next && !_asking && _advance == null) _scheduleAdvance();
@@ -93,8 +96,11 @@ class _OnboardingPermissionPageState extends ConsumerState<OnboardingPermissionP
     // (after "Don't allow" twice Android never asks again).
     final asksNext = !granted && !view.permanentlyDenied;
     final lead = mic
-        ? '${asksNext ? 'Android will ask next. ' : ''}holo only listens while you record, and the audio stays on this phone '
-            'until you choose to transcribe it.'
+        ? (phoneOnly
+            ? '${asksNext ? 'Android will ask next. ' : ''}holo only listens while you record. Recordings stay on '
+                'this phone: speech to text runs here too.'
+            : '${asksNext ? 'Android will ask next. ' : ''}holo only listens while you record, and the audio stays on this phone '
+                'until you choose to transcribe it.')
         : 'Notifications show the recording controls and tell you when a transcript or summary is ready.';
     final deniedNote = mic
         ? (view.permanentlyDenied

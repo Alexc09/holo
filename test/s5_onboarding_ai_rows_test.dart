@@ -2,11 +2,12 @@
 // every row reads provider · model · "$/hr" (the model-menu anatomy, prices
 // from ApiPricing), the button is just "Continue" and the key line sits under
 // it as a muted centred line. No overflow at 320 dp with 2.0× text, in light
-// and midnight.
+// and midnight. Where AI runs = Both: only summaries and Ask, one key.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
@@ -19,17 +20,27 @@ import 'package:holo/features/onboarding/widgets/onboarding_kit.dart';
 
 import 'screens/harness.dart';
 
-Future<ScreenHarness> _toAiPage(WidgetTester tester, HoloThemeId theme) async {
+/// The AI step; with [both], on a phone with phone AI where Both was picked.
+Future<ScreenHarness> _toAiPage(WidgetTester tester, HoloThemeId theme, {bool both = false}) async {
   final h = await ScreenHarness.pump(
     tester,
     scenario: 'empty',
     theme: theme,
     route: HoloRoutes.onboarding,
     onboardingComplete: false,
+    overrides: [if (both) phoneAiSupportProvider.overrideWith((ref) async => true)],
   );
   await h.settle(1200);
-  h.container.read(onboardingProvider.notifier).next();
+  final n = h.container.read(onboardingProvider.notifier);
+  n.next();
   await h.settle(900);
+  if (both) {
+    n.pickPlace(AiPlace.both);
+    n.next(from: OnboardingStep.where);
+    await h.settle(900);
+    n.next(from: OnboardingStep.download);
+    await h.settle(900);
+  }
   unawaited(h.container.read(onboardingProvider.notifier).agree());
   await h.settle(900);
   expect(h.container.read(onboardingProvider).step, OnboardingStep.ai);
@@ -109,6 +120,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  testWidgets('Both: only summaries and Ask, one key; no speech rows', (tester) async {
+    await _run(tester, () async {
+      await _toAiPage(tester, HoloThemeId.light, both: true);
+      expect(_in(find.text('Which AI for summaries and Ask?')), findsOneWidget);
+      expect(_in(find.text('Summaries and Ask')), findsOneWidget);
+      expect(_in(find.text('Turn speech into text')), findsNothing);
+      expect(_in(find.text('Ends Feb 2027 · GPT-4o Transcribe')), findsNothing);
+      for (final p in textProviders) {
+        expect(_in(find.text(_modelName(textModelsFor(p).chat))), findsWidgets, reason: '${p.id} model');
+      }
+      expect(find.textContaining('You’ll add a Google Gemini key next.', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
+    testWidgets('Both at 320 dp and 2.0× text (${theme.name}): no overflow, Continue and the key line on screen',
+        (tester) async {
+      await _run(tester, () async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final h = await _toAiPage(tester, theme, both: true);
+        tester.view.physicalSize = Size(320 * kDpr, kPhysical.height);
+        await h.settle(600);
+        expect(tester.takeException(), isNull);
+        final screen = Offset.zero & tester.view.physicalSize / kDpr;
+        final line = find.textContaining('You’ll add a Google Gemini key next.', findRichText: true);
+        expect(screen.contains(tester.getRect(line).bottomRight - const Offset(1, 1)), isTrue);
+        expect(screen.contains(tester.getRect(_in(find.text('Continue'))).bottomRight), isTrue);
+        await h.jumpScroll(100000);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
 
   for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
     testWidgets('320 dp at 2.0× text (${theme.name}): no overflow, prices and key line on screen', (tester) async {

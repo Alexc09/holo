@@ -6,17 +6,32 @@ import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
 import 'package:holo/core/utils/constants.dart';
 
+import 'phone_setup.dart';
+
 /// The onboarding flow: the bold intro, then six setup steps
 /// that share one progress bar (Data use · AI · Key · Microphone ·
 /// Notifications · Done). [key] repeats once per distinct provider.
-enum OnboardingStep { intro, dataUse, ai, key, mic, notif, done }
+/// On a phone that can run phone AI (PhoneAiSupport) setup asks [where]
+/// first, and the phone adds a [download] step (OnboardingState.flow,
+/// HANDOFF 6.1 "three branches").
+enum OnboardingStep { intro, dataUse, ai, key, mic, notif, done, where, download }
 
-/// Progress-bar labels, one per segment (the intro has no bar).
+/// Progress-bar labels, one per segment (the intro has no bar), without
+/// phone AI.
 const onboardingSegments = ['Data use', 'AI', 'Key', 'Microphone', 'Notifications', 'Done'];
+
+/// The Download step's optional models ticked at first: every model the
+/// file doesn't mark optional (all but SenseVoice). Needed ones are always
+/// in.
+Set<String> defaultPhonePicks() => {
+      for (final p in phoneModelFacts.packs)
+        if (!p.needed && !p.optional) p.id,
+    };
 
 /// Where a pasted key stands on its key step.
 enum KeyPhase { idle, checking, ok, failed }
@@ -156,7 +171,44 @@ class OnboardingState {
     this.notif = const PermissionView(),
     this.initialVoice = ApiProvider.gemini,
     this.initialText = ApiProvider.gemini,
+    this.phoneAi = false,
+    this.place,
+    this.placeChosen = false,
+    this.initialPlace,
+    this.phonePicks = const {},
+    this.downloadStarted = false,
   });
+
+  /// This phone can run phone AI (PhoneAiSupport): setup asks Where. False
+  /// elsewhere, and then setup is exactly 1.1.7's.
+  final bool phoneAi;
+
+  /// The Where answer (null without phone AI). In the cloud at first (user
+  /// decision 2026-11-21; the design picks Both).
+  final AiPlace? place;
+
+  /// Continue was tapped on Where, so the answer is saved even if setup is
+  /// skipped after.
+  final bool placeChosen;
+
+  /// Replay: where AI ran when the flow opened.
+  final AiPlace? initialPlace;
+
+  /// Download step: ids of the optional models ticked.
+  final Set<String> phonePicks;
+
+  /// Download or Download all was tapped in this setup.
+  final bool downloadStarted;
+
+  /// Speech and tags run on the phone.
+  bool get onPhone => place?.usesPhone ?? false;
+
+  /// The models the Download step gets: the needed ones and the ticked
+  /// ones, in display order.
+  List<PhoneModelPack> get phoneModels => [
+        for (final p in phoneModelFacts.packs)
+          if (p.needed || phonePicks.contains(p.id)) p,
+      ];
 
   OnboardingState copyWith({
     OnboardingStep? step,
@@ -174,6 +226,12 @@ class OnboardingState {
     PermissionView? notif,
     ApiProvider? initialVoice,
     ApiProvider? initialText,
+    bool? phoneAi,
+    AiPlace? place,
+    bool? placeChosen,
+    AiPlace? initialPlace,
+    Set<String>? phonePicks,
+    bool? downloadStarted,
   }) =>
       OnboardingState(
         step: step ?? this.step,
@@ -191,36 +249,72 @@ class OnboardingState {
         notif: notif ?? this.notif,
         initialVoice: initialVoice ?? this.initialVoice,
         initialText: initialText ?? this.initialText,
+        phoneAi: phoneAi ?? this.phoneAi,
+        place: place ?? this.place,
+        placeChosen: placeChosen ?? this.placeChosen,
+        initialPlace: initialPlace ?? this.initialPlace,
+        phonePicks: phonePicks ?? this.phonePicks,
+        downloadStarted: downloadStarted ?? this.downloadStarted,
       );
 
   /// Keys to ask for, in order: one per distinct provider (OpenAI for both
-  /// = one key step).
-  List<ApiProvider> get keyProviders => voice == text ? [voice] : [voice, text];
+  /// = one key step). Both: speech runs on the phone, so only the
+  /// summaries-and-Ask provider's.
+  List<ApiProvider> get keyProviders => place == AiPlace.both
+      ? [text]
+      : voice == text
+          ? [voice]
+          : [voice, text];
 
   ApiProvider get keyProvider => keyProviders[keyIndex.clamp(0, keyProviders.length - 1)];
 
   KeyEntry keyFor(ApiProvider p) => keys[p] ?? const KeyEntry();
 
-  /// "transcripts", "summaries, chat and tags" or both, for a key step.
-  String jobsFor(ApiProvider p) => [
-        if (voice == p) 'transcripts',
-        if (text == p) 'summaries, chat and tags',
-      ].join(' and ');
+  /// "transcripts", "summaries, chat and tags" or both, for a key step
+  /// ("summaries and Ask" in Both).
+  String jobsFor(ApiProvider p) => place == AiPlace.both
+      ? (text == p ? 'summaries and Ask' : '')
+      : [
+          if (voice == p) 'transcripts',
+          if (text == p) 'summaries, chat and tags',
+        ].join(' and ');
 
-  /// Progress segment (0 = Data use … 5 = Done); -1 on the intro.
-  int get segment => switch (step) {
-        OnboardingStep.intro => -1,
-        OnboardingStep.dataUse => 0,
-        OnboardingStep.ai => 1,
-        OnboardingStep.key => 2,
-        OnboardingStep.mic => 3,
-        OnboardingStep.notif => 4,
-        OnboardingStep.done => 5,
-      };
+  /// The setup steps in order, one progress segment each: Data use · AI ·
+  /// Key · Microphone · Notifications · Done. With phone AI, Where comes
+  /// first; the phone adds Download, and On this phone alone has no Data
+  /// use, AI or Key step (nothing leaves the phone): 5, 7 or 8 steps.
+  List<OnboardingStep> get flow => [
+        if (phoneAi) OnboardingStep.where,
+        if (onPhone) OnboardingStep.download,
+        if (place != AiPlace.phone) ...[OnboardingStep.dataUse, OnboardingStep.ai, OnboardingStep.key],
+        OnboardingStep.mic,
+        OnboardingStep.notif,
+        OnboardingStep.done,
+      ];
+
+  /// Progress-bar labels for [flow].
+  List<String> get segments => [
+        for (final step in flow)
+          switch (step) {
+            OnboardingStep.where => 'Where AI runs',
+            OnboardingStep.download => 'Download',
+            OnboardingStep.dataUse => 'Data use',
+            OnboardingStep.ai => 'AI',
+            OnboardingStep.key => 'Key',
+            OnboardingStep.mic => 'Microphone',
+            OnboardingStep.notif => 'Notifications',
+            OnboardingStep.done || OnboardingStep.intro => 'Done',
+          },
+      ];
+
+  /// Progress segment (0 = the first step … the last = Done); -1 on the
+  /// intro.
+  int get segment => step == OnboardingStep.intro ? -1 : flow.indexOf(step);
 
   /// Filled length of the progress bar in segments: done segments are full,
   /// the current one is empty, except Done, which fills when you reach it.
-  double get progress => step == OnboardingStep.done ? 6 : segment.clamp(0, 6).toDouble();
+  double get progress =>
+      step == OnboardingStep.done ? flow.length.toDouble() : segment.clamp(0, flow.length).toDouble();
 
   bool get showHeader => step != OnboardingStep.intro;
   bool get showBack => step != OnboardingStep.intro && !(step == OnboardingStep.dataUse && declined);
@@ -228,7 +322,8 @@ class OnboardingState {
       step == OnboardingStep.ai ||
       step == OnboardingStep.key ||
       step == OnboardingStep.mic ||
-      step == OnboardingStep.notif;
+      step == OnboardingStep.notif ||
+      step == OnboardingStep.download;
 
   /// Identity of the visible page, so the stage pushes on every change
   /// (each key step and the declined view are pages of their own).

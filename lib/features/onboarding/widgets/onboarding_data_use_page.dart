@@ -2,7 +2,9 @@
 // data goes, then Agree & continue or Decline. Agreeing stores
 // `data_use_consent` = true with the time; declining stores false and shows
 // the record-only view (D-S9). On a replay with consent on file the step is
-// read-only (one Continue).
+// read-only (one Continue). Where AI runs = Both: the list leads with what
+// stays on the phone, and the declined view says speech and tags still run
+// there.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +41,7 @@ class _Disclosure extends StatelessWidget {
     final h = context.holo;
     final notifier = ref.read(onboardingProvider.notifier);
     final onFile = ref.watch(onboardingProvider.select((s) => s.consentOnFile));
+    final bullets = dataUseBulletsFor(phoneAi: ref.read(onboardingProvider).place == AiPlace.both);
 
     final Widget footer;
     if (onFile != null) {
@@ -59,7 +62,7 @@ class _Disclosure extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < dataUseBullets.length; i++) ...[
+            for (var i = 0; i < bullets.length; i++) ...[
               if (i > 0) const SizedBox(height: HoloSpace.s4),
               MergeSemantics(
                 child: Row(
@@ -67,10 +70,10 @@ class _Disclosure extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
-                      child: HoloIcon(dataUseBullets[i].$1, size: 20, color: h.text),
+                      child: HoloIcon(bullets[i].$1, size: 20, color: h.text),
                     ),
                     const SizedBox(width: HoloSpace.s3),
-                    Expanded(child: obRichText(context, dataUseBullets[i].$2)),
+                    Expanded(child: obRichText(context, bullets[i].$2)),
                   ],
                 ),
               ),
@@ -130,20 +133,36 @@ class _Declined extends StatelessWidget {
           ),
         ),
         const ObTitle('Recording still works'),
-        const ObLead(
-          'holo will record and keep everything on this phone. Transcripts, summaries and chat stay off, '
-          'because they need to send data to an AI provider.',
-        ),
-        ObNote(
-          icon: HoloIcons.info,
-          child: obRichText(context, const [
-            ('When you tap ', false),
-            ('Transcribe', true),
-            (' or ', false),
-            ('Summarize', true),
-            (' later, holo shows this choice again.', false),
-          ]),
-        ),
+        // Both: speech and tags still run on the phone.
+        if (ref.read(onboardingProvider).place == AiPlace.both) ...[
+          const ObLead(
+            'holo will still transcribe and tag on this phone. Summaries and Ask stay off, '
+            'because they need to send data to an AI provider.',
+          ),
+          ObNote(
+            icon: HoloIcons.info,
+            child: obRichText(context, const [
+              ('When you tap ', false),
+              ('Summarize', true),
+              (' later, holo shows this choice again.', false),
+            ]),
+          ),
+        ] else ...[
+          const ObLead(
+            'holo will record and keep everything on this phone. Transcripts, summaries and chat stay off, '
+            'because they need to send data to an AI provider.',
+          ),
+          ObNote(
+            icon: HoloIcons.info,
+            child: obRichText(context, const [
+              ('When you tap ', false),
+              ('Transcribe', true),
+              (' or ', false),
+              ('Summarize', true),
+              (' later, holo shows this choice again.', false),
+            ]),
+          ),
+        ],
       ],
       footer: ObButtonPair(
         secondaryLabel: 'Review again',

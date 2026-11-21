@@ -1,7 +1,8 @@
 // Onboarding "Which AI should holo use?": Continue stays greyed until the
 // page has been scrolled to its end (so "Summaries, chat and tags" is seen
 // too), or at once when the page fits. Until then a fade and a down-arrow sit
-// over the body's bottom edge; the arrow scrolls to the end.
+// over the body's bottom edge; the arrow scrolls to the end. Where AI runs =
+// Both: one job (summaries and Ask), and the cue says so.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,8 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   /// The AI step on its own at [size] dp, on the AI step of a live notifier.
-  Future<ProviderContainer> pumpPage(WidgetTester tester, Size size, {double textScale = 1, bool reduceMotion = false}) async {
+  Future<ProviderContainer> pumpPage(WidgetTester tester, Size size,
+      {double textScale = 1, bool reduceMotion = false, bool both = false}) async {
     tester.view.devicePixelRatio = 3;
     tester.view.physicalSize = size * 3;
     addTearDown(tester.view.reset);
@@ -47,6 +49,9 @@ void main() {
     n.next(); // intro → data use
     n.next(); // data use → AI
     expect(container.read(onboardingProvider).step, OnboardingStep.ai);
+    // The AI step reads only the Where answer (the steps before it are
+    // onboarding_phone_ai_test's).
+    if (both) n.pickPlace(AiPlace.both);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -69,7 +74,7 @@ void main() {
 
   bool enabled(WidgetTester tester) => tester.widget<ObPrimaryButton>(_continue).onPressed != null;
   double cueOpacity(WidgetTester tester) => tester.widget<AnimatedOpacity>(_cue).opacity;
-  ScrollPosition position(WidgetTester tester) => Scrollable.of(tester.element(find.text('Which AI should holo use?'))).position;
+  ScrollPosition position(WidgetTester tester) => Scrollable.of(tester.element(find.byType(ObTitle))).position;
 
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -147,6 +152,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(enabled(tester), isTrue);
     expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('Both at text scale 2 on a small screen: greyed until the end, the cue names summaries and Ask',
+      (tester) async {
+    final sem = tester.ensureSemantics();
+    await pumpPage(tester, const Size(320, 560), textScale: 2, both: true);
+    expect(find.text('Which AI for summaries and Ask?'), findsOneWidget);
+    expect(position(tester).maxScrollExtent, greaterThan(0));
+    expect(enabled(tester), isFalse);
+    expect(find.semantics.byLabel('Scroll down to see summaries and Ask'), findsOne);
+    await tester.drag(_scroll, const Offset(0, -5000));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(enabled(tester), isTrue);
+    expect(tester.takeException(), isNull);
+    sem.dispose();
     await unmount(tester);
   });
 

@@ -1,5 +1,5 @@
 // The story-style segmented progress bar of the setup steps:
-// 6 segments, 8 dp tall pills (4 px + padding), 4 dp apart. One
+// one segment per step (6 without phone AI; 5, 7 or 8 with it), 8 dp tall pills (4 px + padding), 4 dp apart. One
 // accent gradient runs across the whole bar; each segment shows its share of
 // it. The filled length springs (.3, no bounce) when a step is reached.
 
@@ -10,10 +10,18 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../providers/onboarding_provider.dart';
 
 class OnboardingProgress extends StatefulWidget {
-  const OnboardingProgress({super.key, required this.progress, required this.segment});
+  const OnboardingProgress({
+    super.key,
+    required this.progress,
+    required this.segment,
+    this.segments = onboardingSegments,
+  });
 
-  /// Filled length in segments, 0 … [onboardingSegments].length.
+  /// Filled length in segments, 0 … [segments].length.
   final double progress;
+
+  /// One label per segment (OnboardingState.segments).
+  final List<String> segments;
 
   /// Current segment, for the TalkBack value ("Step 3 of 6: Key").
   final int segment;
@@ -40,11 +48,11 @@ class _OnboardingProgressState extends State<OnboardingProgress> with SingleTick
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
-    final n = onboardingSegments.length;
+    final n = widget.segments.length;
     final i = widget.segment.clamp(0, n - 1);
     return Semantics(
       label: 'Setup progress',
-      value: 'Step ${i + 1} of $n: ${onboardingSegments[i]}',
+      value: 'Step ${i + 1} of $n: ${widget.segments[i]}',
       child: SizedBox(
         height: 8,
         width: double.infinity,

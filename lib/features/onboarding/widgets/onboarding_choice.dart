@@ -13,7 +13,7 @@ TextStyle obChoiceMetaStyle(HoloTheme h) =>
     HoloType.tabular(h.textStyles.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.35));
 
 /// `.ob-choice`: a radio tile (provider glyph, provider name over the model
-/// it will use, the model's hour price, radio).
+/// it will use, the model's hour price, radio). Also the Where AI runs step.
 class ObChoice extends StatelessWidget {
   const ObChoice({
     super.key,
@@ -24,11 +24,22 @@ class ObChoice extends StatelessWidget {
     required this.stackAbove,
     required this.glyph,
     required this.onTap,
+    this.subMaxLines = 1,
+    this.focusNode,
+    this.onKeyEvent,
   });
+
+  /// Keyboard focus for a radio group that arrows move through (Where AI
+  /// runs); without it the tile isn't focusable, as before.
+  final FocusNode? focusNode;
+  final FocusOnKeyEventCallback? onKeyEvent;
 
   final bool selected;
   final String title;
   final String sub;
+
+  /// Lines [sub] may take before it is cut (1 for a model name).
+  final int subMaxLines;
 
   /// "$0.36/hr", "<1¢/hr", or "" (no price shown).
   final String meta;
@@ -49,7 +60,7 @@ class ObChoice extends StatelessWidget {
       onTap();
     }
 
-    return Semantics(
+    final tile = Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
@@ -102,7 +113,7 @@ class ObChoice extends StatelessWidget {
                           const SizedBox(height: 3.5),
                           Text(
                             sub,
-                            maxLines: 1,
+                            maxLines: subMaxLines,
                             overflow: TextOverflow.ellipsis,
                             style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted, height: 1.35),
                           ),
@@ -128,7 +139,42 @@ class ObChoice extends StatelessWidget {
         ),
       ),
     );
+    final node = focusNode;
+    if (node == null) return tile;
+    // Only the picked tile is a Tab stop; arrows move the pick (roving).
+    return Focus(
+      focusNode: node,
+      skipTraversal: !selected,
+      onKeyEvent: onKeyEvent,
+      child: ListenableBuilder(
+        listenable: node,
+        builder: (context, child) => CustomPaint(
+          foregroundPainter: node.hasFocus && FocusManager.instance.highlightMode == FocusHighlightMode.traditional
+              ? _FocusRing(h.focus)
+              : null,
+          child: child,
+        ),
+        child: tile,
+      ),
+    );
   }
+}
+
+class _FocusRing extends CustomPainter {
+  _FocusRing(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+        RRect.fromRectAndRadius((Offset.zero & size).inflate(3), const Radius.circular(HoloRadius.panel + 3)),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+
+  @override
+  bool shouldRepaint(_FocusRing old) => old.color != color;
 }
 
 class _Radio extends StatelessWidget {

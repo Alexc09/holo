@@ -1,5 +1,7 @@
 // Onboarding: the bold intro, then Data use · AI · Key ·
-// Microphone · Notifications · Done under one segmented progress bar. Steps
+// Microphone · Notifications · Done under one segmented progress bar (on a
+// phone that can run phone AI, Where AI runs first and, for the phone, a
+// Download step: OnboardingState.flow). Steps
 // push like a native stack; Back (header or system) goes one step back and,
 // on the intro, leaves as v1 did (closes the app on first run, back to
 // Settings on a replay). Done saves the choices, sets the first-run flag and
@@ -25,12 +27,14 @@ import '../widgets/completion_reveal.dart';
 import '../widgets/onboarding_ai_page.dart';
 import '../widgets/onboarding_data_use_page.dart';
 import '../widgets/onboarding_done_page.dart';
+import '../widgets/onboarding_download_page.dart';
 import '../widgets/onboarding_intro.dart';
 import '../widgets/onboarding_key_page.dart';
 import '../widgets/onboarding_kit.dart';
 import '../widgets/onboarding_permission_page.dart';
 import '../widgets/onboarding_progress.dart';
 import '../widgets/onboarding_stage.dart';
+import '../widgets/onboarding_where_page.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.replay = false, this.homePreviewBuilder});
@@ -107,6 +111,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         OnboardingStep.mic => const OnboardingPermissionPage(mic: true),
         OnboardingStep.notif => const OnboardingPermissionPage(mic: false),
         OnboardingStep.done => OnboardingDonePage(onFinish: _finish, finishing: _finishing),
+        OnboardingStep.where => const OnboardingWherePage(),
+        OnboardingStep.download => const OnboardingDownloadPage(),
       };
 
   @override
@@ -142,6 +148,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 showSkip: s.showSkip && !busy,
                 progress: s.progress,
                 segment: s.segment,
+                segments: s.segments,
                 onBack: notifier.back,
                 onSkip: _skip,
               ),
@@ -162,6 +169,7 @@ class _Header extends StatelessWidget {
     required this.showSkip,
     required this.progress,
     required this.segment,
+    required this.segments,
     required this.onBack,
     required this.onSkip,
   });
@@ -171,6 +179,7 @@ class _Header extends StatelessWidget {
   final bool showSkip;
   final double progress;
   final int segment;
+  final List<String> segments;
   final VoidCallback onBack;
   final VoidCallback onSkip;
 
@@ -229,7 +238,11 @@ class _Header extends StatelessWidget {
                   ),
                   const SizedBox(width: HoloSpace.s2),
                   Expanded(
-                    child: OnboardingProgress(progress: visible ? progress : 0, segment: segment < 0 ? 0 : segment),
+                    child: OnboardingProgress(
+                      progress: visible ? progress : 0,
+                      segment: segment < 0 ? 0 : segment,
+                      segments: segments,
+                    ),
                   ),
                   const SizedBox(width: HoloSpace.s2),
                   // Skip's slot is 56; without Skip it is the 44 `.ob-bar-gap`,

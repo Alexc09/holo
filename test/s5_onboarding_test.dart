@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
@@ -108,7 +109,9 @@ class _FakePerms implements OnboardingPermissions {
 }
 
 class _Harness {
-  _Harness({SettingsState settings = const SettingsState()})
+  /// [phoneAi]: the phone can run phone AI (PhoneAiSupport); off by
+  /// default, as on the test host.
+  _Harness({SettingsState settings = const SettingsState(), bool phoneAi = false})
       : settings = _FakeSettings(settings),
         verifier = _FakeVerifier(),
         perms = _FakePerms() {
@@ -116,6 +119,7 @@ class _Harness {
       settingsProvider.overrideWith(() => this.settings),
       keyVerifierProvider.overrideWithValue(verifier),
       onboardingPermissionsProvider.overrideWithValue(perms),
+      phoneAiSupportProvider.overrideWith((ref) async => phoneAi),
     ]);
     // Keep the auto-dispose provider alive for the whole test.
     container.listen(onboardingProvider, (_, _) {});
@@ -255,6 +259,34 @@ void main() {
       expect((h.s.step, h.s.keyProvider), (OnboardingStep.key, ApiProvider.meta));
       h.n.back();
       expect(h.s.step, OnboardingStep.ai);
+    });
+
+    test('without phone AI the flow is 1.1.7\'s six steps; with it, Where comes first and In the cloud adds one', () async {
+      final without = _Harness();
+      await without.n.init(replay: false);
+      expect(without.s.segments, onboardingSegments);
+      expect(without.s.place, isNull);
+      without.n.next();
+      expect(without.s.step, OnboardingStep.dataUse);
+
+      final h = _Harness(phoneAi: true);
+      await h.n.init(replay: false);
+      expect(h.s.place, AiPlace.cloud, reason: 'In the cloud is picked at first (user, 2026-11-21)');
+      expect(h.s.segments, ['Where AI runs', ...onboardingSegments]);
+      h.n.next();
+      expect(h.s.step, OnboardingStep.where);
+      expect(h.s.segment, 0);
+      h.n.next(from: OnboardingStep.where);
+      expect(h.s.step, OnboardingStep.dataUse);
+      expect(h.s.segment, 1);
+      await h.n.agree();
+      h.n.next();
+      h.n.next();
+      h.n.next();
+      h.n.next();
+      expect(h.s.step, OnboardingStep.done);
+      expect(h.s.progress, 7);
+      expect((await SharedPreferences.getInstance()).getString(PrefKeys.aiPlace), 'cloud');
     });
 
     test('Decline: record-only view, skips AI and keys, Back returns to it', () async {

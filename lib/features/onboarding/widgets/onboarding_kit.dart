@@ -269,21 +269,66 @@ class _ObPrimaryButtonState extends State<ObPrimaryButton> {
   }
 }
 
-/// `.btn-outline` (Decline, Review again).
-class ObOutlineButton extends StatelessWidget {
-  const ObOutlineButton({super.key, required this.label, required this.onPressed});
+/// `.btn-outline` (Decline, Review again; Download all). With [beat],
+/// pressing shows the "•••" beat (300 ms) before [onPressed] runs, as
+/// [ObPrimaryButton] does.
+class ObOutlineButton extends StatefulWidget {
+  const ObOutlineButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.beat = false,
+    this.minHeight = 52,
+    this.onTapStart,
+  });
   final String label;
   final VoidCallback? onPressed;
+
+  /// Runs at the tap, before the beat (Download all ticks every box first).
+  final VoidCallback? onTapStart;
+  final bool beat;
+  final double minHeight;
+
+  @override
+  State<ObOutlineButton> createState() => _ObOutlineButtonState();
+}
+
+class _ObOutlineButtonState extends State<ObOutlineButton> {
+  static const _beatTime = Duration(milliseconds: 300);
+  bool _beating = false;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    final onPressed = widget.onPressed;
+    if (onPressed == null || _beating) return;
+    widget.onTapStart?.call();
+    if (!widget.beat || context.reduceMotion) {
+      onPressed();
+      return;
+    }
+    setState(() => _beating = true);
+    _timer = Timer(_beatTime, () {
+      if (!mounted) return;
+      setState(() => _beating = false);
+      widget.onPressed?.call();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
     return HoloPressable(
-      onTap: onPressed,
-      semanticLabel: label,
+      onTap: widget.onPressed == null ? null : _tap,
+      semanticLabel: _beating ? '${widget.label}, working' : widget.label,
       focusRadius: HoloRadius.pill,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: widget.minHeight),
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s5, vertical: HoloSpace.s3),
         alignment: Alignment.center,
@@ -291,11 +336,13 @@ class ObOutlineButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(HoloRadius.pill),
           border: Border.all(color: h.lineStrong),
         ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: h.textStyles.button.copyWith(fontSize: HoloFontSize.sm, color: h.text),
-        ),
+        child: _beating
+            ? BeatDots(color: h.text)
+            : Text(
+                widget.label,
+                textAlign: TextAlign.center,
+                style: h.textStyles.button.copyWith(fontSize: HoloFontSize.sm, color: h.text),
+              ),
       ),
     );
   }

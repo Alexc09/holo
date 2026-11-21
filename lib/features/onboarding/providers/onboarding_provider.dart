@@ -1,17 +1,23 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
 import 'package:holo/core/services/notification_access.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+
 import 'onboarding_state.dart';
+import 'phone_setup.dart';
 
 export 'onboarding_state.dart';
+export 'phone_setup.dart' show AiPlace;
 
 /// Runtime permissions behind a seam, so tests don't need the plugin.
 abstract class OnboardingPermissions {
@@ -33,7 +39,7 @@ class _PluginPermissions implements OnboardingPermissions {
 final onboardingPermissionsProvider = Provider<OnboardingPermissions>((ref) => const _PluginPermissions());
 
 class OnboardingNotifier extends StateNotifier<OnboardingState> {
-  OnboardingNotifier(this._ref) : super(const OnboardingState());
+  OnboardingNotifier(this._ref) : super(OnboardingState(phonePicks: defaultPhonePicks()));
 
   final Ref _ref;
 
@@ -52,7 +58,15 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     if (!mounted) return;
     final voice = s != null && s.voiceProvider.speech ? s.voiceProvider : ApiProvider.gemini;
     final text = s != null && s.textProvider.text ? s.textProvider : ApiProvider.gemini;
+    // Where AI runs: asked only where the phone can run phone AI. A replay
+    // starts on where it runs now; a first run on In the cloud.
+    final phoneAi = await _phoneAiSupported();
+    final AiPlace? placeNow = phoneAi ? await _ref.read(phoneSetupProvider).loadPlace() : null;
+    if (!mounted) return;
     state = state.copyWith(
+      phoneAi: phoneAi,
+      place: phoneAi ? (replay ? placeNow : AiPlace.cloud) : null,
+      initialPlace: placeNow,
       replay: replay,
       consentOnFile: replay && agreed ? (at ?? DateTime.now()) : null,
       voice: replay ? voice : null,
@@ -70,6 +84,16 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     await refreshPermissions();
   }
 
+  Future<bool> _phoneAiSupported() async {
+    try {
+      return await _ref.read(phoneAiSupportProvider.future);
+    } catch (e) {
+      // Can't tell (no platform answer): setup as without phone AI.
+      debugPrint('Onboarding: phone AI support unknown: $e');
+      return false;
+    }
+  }
+
   void _go(OnboardingStep step, {bool forward = true, int? keyIndex}) {
     state = state.copyWith(step: step, forward: forward, keyIndex: keyIndex);
   }
@@ -83,7 +107,16 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     if (from != null && (s.step != from || (keyIndex != null && s.keyIndex != keyIndex))) return;
     switch (s.step) {
       case OnboardingStep.intro:
-        _go(OnboardingStep.dataUse);
+        _go(s.phoneAi ? OnboardingStep.where : OnboardingStep.dataUse);
+      case OnboardingStep.where:
+        final place = s.place;
+        if (place == null) return;
+        // Saved now, so a later Skip keeps it.
+        state = s.copyWith(placeChosen: true);
+        unawaited(_savePlace());
+        _go(place == AiPlace.cloud ? OnboardingStep.dataUse : OnboardingStep.download);
+      case OnboardingStep.download:
+        _go(s.place == AiPlace.phone ? OnboardingStep.mic : OnboardingStep.dataUse);
       case OnboardingStep.dataUse:
         // Replay with consent on file: the step is read-only.
         _go(OnboardingStep.ai);
@@ -117,9 +150,15 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       case OnboardingStep.dataUse:
         if (s.declined) {
           reviewAgain();
+        } else if (s.phoneAi) {
+          _go(s.onPhone ? OnboardingStep.download : OnboardingStep.where, forward: false);
         } else {
           _go(OnboardingStep.intro, forward: false);
         }
+      case OnboardingStep.where:
+        _go(OnboardingStep.intro, forward: false);
+      case OnboardingStep.download:
+        _go(OnboardingStep.where, forward: false);
       case OnboardingStep.ai:
         _go(OnboardingStep.dataUse, forward: false);
       case OnboardingStep.key:
@@ -131,6 +170,8 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       case OnboardingStep.mic:
         if (s.declined) {
           _go(OnboardingStep.dataUse, forward: false);
+        } else if (s.place == AiPlace.phone) {
+          _go(OnboardingStep.download, forward: false);
         } else {
           _go(OnboardingStep.key, forward: false, keyIndex: s.keyProviders.length - 1);
         }
@@ -170,6 +211,31 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
 
   /// From the declined view: skip the AI and key steps.
   void continueWithoutAi() => _go(OnboardingStep.mic);
+
+  /// A Where choice (saved by Continue).
+  void pickPlace(AiPlace place) {
+    if (place == state.place) return;
+    state = state.copyWith(place: place, keyIndex: 0);
+  }
+
+  /// Download step: tick or untick an optional model.
+  void togglePhoneModel(PhoneModelPack pack) {
+    if (pack.needed) return;
+    final picks = {...state.phonePicks};
+    if (!picks.remove(pack.id)) picks.add(pack.id);
+    state = state.copyWith(phonePicks: picks);
+  }
+
+  /// "Download all": every box ticked, SenseVoice too.
+  void pickAllPhoneModels() {
+    state = state.copyWith(phonePicks: {
+      for (final p in phoneModelFacts.packs)
+        if (!p.needed) p.id,
+    });
+  }
+
+  /// Download or Download all was tapped: the step shows the downloads.
+  void markDownloadStarted() => state = state.copyWith(downloadStarted: true);
 
   void pickVoice(ApiProvider p) {
     if (!p.speech) return;
@@ -316,16 +382,37 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   /// Done: the AI choice becomes the default models (Default folder and the
   /// standard summary style stay as they are), then the first-run flag.
   Future<void> finish() async {
+    await _savePlace();
     await _applyProviders();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(PrefKeys.onboardingComplete, true);
   }
 
+  /// Where AI runs, once Where's Continue was tapped. Saving moves the
+  /// speech and tag picks (P3's aiPlaceProvider), so a later answer has the
+  /// AI step's picks written again.
+  Future<void> _savePlace() async {
+    final s = state;
+    final place = s.place;
+    if (!s.placeChosen || place == null) return;
+    if (_savedPlace != place) {
+      _savedPlace = place;
+      _appliedVoice = null;
+      _appliedText = null;
+    }
+    await _ref.read(phoneSetupProvider).savePlace(place);
+  }
+
   Future<void> _applyProviders() async {
     final s = state;
+    if (s.placeChosen && s.onPhone) return _applyBothText();
     if (!s.aiChosen || s.declined) return;
     final settings = _ref.read(settingsProvider.notifier);
     final voice = s.voice, text = s.text;
+    // Replay from the phone to the cloud: speech and tags are written again
+    // even when the cloud providers are the ones saved before (the phone
+    // had replaced them).
+    final fromPhone = s.replay && s.placeChosen && (s.initialPlace?.usesPhone ?? false);
     if (!s.replay) {
       if (_appliedVoice == voice && _appliedText == text) return;
       _appliedVoice = voice;
@@ -335,12 +422,12 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     }
     // A replay only rewrites a job whose provider changed, so a model
     // picked later in Settings survives.
-    if (voice != s.initialVoice && _appliedVoice != voice) {
+    if ((voice != s.initialVoice || fromPhone) && _appliedVoice != voice) {
       _appliedVoice = voice;
       await settings.setVoiceProvider(voice);
       await settings.setTranscriptionModel(voiceModelFor(voice));
     }
-    if (text != s.initialText && _appliedText != text) {
+    if ((text != s.initialText || fromPhone) && _appliedText != text) {
       _appliedText = text;
       final m = textModelsFor(text);
       await settings.setTextProvider(text);
@@ -350,9 +437,26 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     }
   }
 
+  /// Both, AI step answered: summaries, chat and Ask on its cloud provider;
+  /// speech and tags stay on the phone. On this phone has no AI step.
+  Future<void> _applyBothText() async {
+    final s = state;
+    if (s.place != AiPlace.both || !s.aiChosen || s.declined) return;
+    final text = s.text;
+    final unchangedReplay = s.replay && text == s.initialText && s.initialPlace == AiPlace.both;
+    if (_appliedText == text || unchangedReplay) return;
+    _appliedText = text;
+    final settings = _ref.read(settingsProvider.notifier);
+    final m = textModelsFor(text);
+    await settings.setTextProvider(text);
+    await settings.saveModel(PrefKeys.defaultChatModel, m.chat);
+    await settings.saveModel(PrefKeys.defaultSummaryModel, m.chat);
+  }
+
   // What was last written, so Continue → Back → Continue doesn't rewrite.
   ApiProvider? _appliedVoice;
   ApiProvider? _appliedText;
+  AiPlace? _savedPlace;
 }
 
 final onboardingProvider = StateNotifierProvider.autoDispose<OnboardingNotifier, OnboardingState>(

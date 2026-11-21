@@ -9,6 +9,8 @@
 // Continue stays greyed until the page has been scrolled to its end (or fits
 // without scrolling), so the second job is seen too; until then a fade and a
 // bobbing down-arrow over the body's bottom edge show there is more.
+// Where AI runs = Both: speech runs on the phone, so the step asks only
+// which AI does summaries and Ask (HANDOFF 6.1), and one key comes next.
 
 import 'dart:math' as math;
 
@@ -112,9 +114,12 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
     final notifier = ref.read(onboardingProvider.notifier);
 
     final names = s.keyProviders.map(providerName).toList();
-    final note = names.length == 1
-        ? 'One ${names.first} key covers both.'
-        : 'You’ll add two keys next: ${names.join(' and ')}.';
+    final cloudOnly = s.place == AiPlace.both;
+    final note = cloudOnly
+        ? 'You’ll add a ${names.first} key next.'
+        : names.length == 1
+            ? 'One ${names.first} key covers both.'
+            : 'You’ll add two keys next: ${names.join(' and ')}.';
 
     final voice = [for (final p in voiceProviders) _row(p, voiceModelFor(p))];
     final text = [for (final p in textProviders) _row(p, textModelsFor(p).chat)];
@@ -124,7 +129,7 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
     // name + price) so the prices line up, as the model menu does.
     final h = context.holo;
     double stackAbove = 0;
-    for (final r in [...voice, ...text]) {
+    for (final r in [if (!cloudOnly) ...voice, ...text]) {
       if (r.meta.isEmpty) continue;
       final w = _textWidth(context, providerName(r.p), obChoiceTitleStyle(h)) +
           HoloSpace.s3 +
@@ -151,20 +156,33 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
       onNotification: _onScroll,
       child: ObPage(
         controller: _scroll,
-        wrapScroll: (scroll) =>
-            _ScrollCue(show: _seenAll == false, onTap: _scrollToEnd, controller: _scroll, child: scroll),
+        wrapScroll: (scroll) => _ScrollCue(
+          show: _seenAll == false,
+          onTap: _scrollToEnd,
+          controller: _scroll,
+          jobs: cloudOnly ? 'summaries and Ask' : 'summaries, chat and tags',
+          child: scroll,
+        ),
         body: [
-          const ObTitle('Which AI should holo use?'),
-          const ObLead('holo uses AI for two jobs. Bring your own key and pay the provider only for what you use.'),
+          if (cloudOnly) ...[
+            const ObTitle('Which AI for summaries and Ask?'),
+            const ObLead(
+              'Transcripts and tags run on this phone. Summaries and Ask use a cloud AI: bring your own key and '
+              'pay the provider only for what you use.',
+            ),
+          ] else ...[
+            const ObTitle('Which AI should holo use?'),
+            const ObLead('holo uses AI for two jobs. Bring your own key and pay the provider only for what you use.'),
+            _Job(
+              title: 'Turn speech into text',
+              sub: 'Transcripts, who said what',
+              children: [
+                for (final r in voice) choice(r, selected: s.voice == r.p, onTap: () => notifier.pickVoice(r.p)),
+              ],
+            ),
+          ],
           _Job(
-            title: 'Turn speech into text',
-            sub: 'Transcripts, who said what',
-            children: [
-              for (final r in voice) choice(r, selected: s.voice == r.p, onTap: () => notifier.pickVoice(r.p)),
-            ],
-          ),
-          _Job(
-            title: 'Summaries, chat and tags',
+            title: cloudOnly ? 'Summaries and Ask' : 'Summaries, chat and tags',
             sub: 'Reads the transcript',
             children: [
               for (final r in text) choice(r, selected: s.text == r.p, onTap: () => notifier.pickText(r.p)),
@@ -194,8 +212,17 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
 /// scrolls the body like a drag anywhere else (the arrow sits over the scroll
 /// view, so it hands the drag to [controller]). Both fade out in 180 ms.
 class _ScrollCue extends StatefulWidget {
-  const _ScrollCue({required this.show, required this.onTap, required this.controller, required this.child});
+  const _ScrollCue({
+    required this.show,
+    required this.onTap,
+    required this.controller,
+    required this.jobs,
+    required this.child,
+  });
   final bool show;
+
+  /// What's further down, for the screen reader.
+  final String jobs;
   final VoidCallback onTap;
   final ScrollController controller;
   final Widget child;
@@ -312,7 +339,7 @@ class _ScrollCueState extends State<_ScrollCue> with SingleTickerProviderStateMi
                     excludeFromSemantics: true,
                     child: HoloPressable(
                     onTap: widget.onTap,
-                    semanticLabel: 'Scroll down to see summaries, chat and tags',
+                    semanticLabel: 'Scroll down to see ${widget.jobs}',
                     focusRadius: HoloRadius.pill,
                     child: SizedBox(
                       width: 48,
