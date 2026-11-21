@@ -178,7 +178,11 @@ class RowQuickMenu extends ChangeNotifier {
     hot.value = null;
     notifyListeners();
     final out = _out;
-    if (out != null) await out.forward().orCancel.catchError((_) {});
+    if (out != null) {
+      await out.forward().orCancel.catchError((_) {
+        // The menu was torn down mid-fade: nothing is left to wait for.
+      }, test: (e) => e is TickerCanceled);
+    }
     if (!_disposed) _remove();
   }
 

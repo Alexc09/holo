@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../../../core/audio/audio_tools.dart';
 import '../../../core/database/app_database.dart';
@@ -35,7 +36,10 @@ class DurationRepair {
           await db.updateRecording(RecordingsCompanion(id: Value(r.id), durationMs: Value(ms)));
           any = true;
         }
-      } catch (_) {}
+      } catch (e) {
+        // Left as it is (see above); logged so a failing save shows up.
+        if (kDebugMode) debugPrint('[DurationRepair] length not saved: $e');
+      }
     }
     return any;
   }

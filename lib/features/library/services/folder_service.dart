@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/widgets.dart' show AppLifecycleState, VoidCallback, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -246,7 +247,10 @@ class FolderNotifier extends Notifier<FolderState> {
         try {
           final file = File(r.audioFilePath);
           if (await file.exists()) await file.delete();
-        } catch (_) {}
+        } on FileSystemException catch (e) {
+          // The recording is gone either way; a file that won't delete only stays on disk.
+          if (kDebugMode) debugPrint('[Delete] audio file left behind: ${e.osError?.message ?? e.message}');
+        }
       }
       ref.invalidate(storageStatsProvider);
       ref.invalidate(deviceStorageProvider);

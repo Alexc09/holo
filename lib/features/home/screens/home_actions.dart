@@ -188,7 +188,10 @@ mixin _HomeActions on ConsumerState<HomeScreen> {
       try {
         final f = File(r.audioFilePath);
         if (await f.exists()) await f.delete();
-      } catch (_) {}
+      } on FileSystemException catch (e) {
+        // The recording is gone either way; a file that won't delete only stays on disk.
+        if (kDebugMode) debugPrint('[Delete] audio file left behind: ${e.osError?.message ?? e.message}');
+      }
     }
     container.invalidate(recordingsProvider);
     container.invalidate(storageStatsProvider);
