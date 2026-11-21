@@ -19,6 +19,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
+import '../services/answer_streamer.dart';
 import '../services/chat_service.dart';
 import '../services/library_ask.dart';
 import '../widgets/citation_layout.dart';
@@ -138,9 +139,7 @@ class _LibraryProblem implements Exception {
 
 class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
   late AppDatabase _db;
-  StreamSubscription<String>? _subscription;
-  Completer<void>? _done;
-  bool _stopRequested = false;
+  late final _answer = AnswerStreamer(onText: _showStreaming);
   Future<void>? _inFlight;
   bool _picked = false;
 
@@ -149,7 +148,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
   @override
   Future<LibraryChatState> build() async {
     _db = ref.read(databaseProvider);
-    ref.onDispose(() => _subscription?.cancel());
+    ref.onDispose(_answer.dispose);
     // A deleted recording leaves the picks and its cards say so.
     final deletions = _db.deletedRecordings.listen((_) => _reload());
     ref.onDispose(deletions.cancel);
@@ -309,10 +308,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
 
   void stop() {
     if (state.valueOrNull?.isSending != true) return;
-    _stopRequested = true;
-    _subscription?.cancel();
-    _subscription = null;
-    if (_done != null && !_done!.isCompleted) _done!.complete();
+    _answer.stop();
   }
 
   /// "Clear all" (with Undo): every thread and message goes; usage logs stay.
@@ -379,8 +375,6 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
   }
 
   Future<void> _fail(Object e, AIModel model) async {
-    _subscription = null;
-    _done = null;
     final current = state.valueOrNull;
     if (current == null) return;
     final ({String reason, String title, String detail, ChatErrorFix? fix}) f = switch (e) {
@@ -402,15 +396,10 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     ));
   }
 
-  Future<void> _logUsage(String model, int input, int output, {int cacheWrite = 0, int cacheRead = 0}) =>
-      UsageLogger.text(_db, UsageOp.chat,
-          billedModel: model,
-          inputTokens: input,
-          outputTokens: output,
-          cacheWriteTokens: cacheWrite,
-          cacheReadTokens: cacheRead,
-          // Across recordings: no one recording (Usage shows "Across recordings").
-          recordingId: null);
+  /// The picks step's row. Across recordings: no one recording (Usage
+  /// shows "Across recordings").
+  Future<void> _logUsage(String model, int input, int output) => UsageLogger.text(_db, UsageOp.chat,
+      billedModel: model, inputTokens: input, outputTokens: output, recordingId: null);
 
   Future<void> _send(String text) async {
     final trimmed = text.trim();
@@ -458,14 +447,8 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       errorDetail: () => null,
     ));
 
-    _stopRequested = false;
+    _answer.begin(model.id);
     var cost = 0.0;
-    final buffer = StringBuffer();
-    int? usageInput;
-    int? usageOutput;
-    // Prompt-cache tokens ("Save on follow-up questions", Claude): written, read.
-    var cacheWrite = 0, cacheRead = 0;
-    var billedModel = model.id;
 
     try {
       final settings = await ref.read(settingsProvider.future);
@@ -563,73 +546,29 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       );
       final system = prompt.text;
 
-      final done = Completer<void>();
-      _done = done;
-      final sent = !_stopRequested;
-      if (!sent) {
-        done.complete();
-      } else {
-        final stream = chat.sendMessageStream(
+      final answer = await _answer.collect(
+        () => _answer.open(
+          chat,
           trimmed,
           '',
           history,
           model: model.id,
           keys: settings.providerKeys,
           system: system,
-          onUsage: (i, o) {
-            usageInput = i;
-            usageOutput = o;
-          },
-          onBilledModel: (id) => billedModel = id,
           cache: cache,
           systemStable: prompt.stable,
-          onCacheUsage: (written, read) {
-            cacheWrite = written;
-            cacheRead = read;
-          },
-        );
-        _subscription = stream.listen(
-          (chunk) {
-            buffer.write(chunk);
-            final live = state.valueOrNull;
-            if (live != null) state = AsyncData(live.copyWith(streamingText: () => _liveText(buffer.toString())));
-          },
-          onError: (Object e) {
-            if (!done.isCompleted) done.completeError(e);
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-          cancelOnError: true,
-        );
-      }
-      try {
-        await done.future;
-      } finally {
-        await _subscription?.cancel();
-        _subscription = null;
-        _done = null;
-      }
+        ),
+        estimateInputTokens: () {
+          final historyChars = history.fold<int>(0, (s, m) => s + (m['content']?.length ?? 0));
+          return ApiPricing.estimateTokens(system) + (historyChars / 4).round() + ApiPricing.estimateTokens(trimmed);
+        },
+        maxCitations: LibraryAsk.maxCitations,
+      );
+      final sources = context.sourcesFor(answer.handles);
+      cost += answer.cost;
 
-      final stopped = _stopRequested;
-      final raw = buffer.toString();
-      final parsed = CitationParser.parse(raw, max: LibraryAsk.maxCitations);
-      final sources = context.sourcesFor(parsed.handles);
-      final historyChars = history.fold<int>(0, (s, m) => s + (m['content']?.length ?? 0));
-      final inputTokens = (usageInput ?? 0) > 0
-          ? usageInput!
-          : ApiPricing.estimateTokens(system) + (historyChars / 4).round() + ApiPricing.estimateTokens(trimmed);
-      final outputTokens = (usageOutput ?? 0) > 0 ? usageOutput! : ApiPricing.estimateTokens(raw);
-      final answerCost = sent
-          ? UsageLogger.textCost(billedModel, inputTokens, outputTokens,
-              cacheWriteTokens: cacheWrite, cacheReadTokens: cacheRead)
-          : 0.0;
-      cost += answerCost;
-
-      if (sent && !stopped && parsed.text.trim().isEmpty) {
-        if ((usageInput ?? 0) > 0) {
-          await _logUsage(billedModel, inputTokens, outputTokens, cacheWrite: cacheWrite, cacheRead: cacheRead);
-        }
+      if (answer.isEmpty) {
+        if (answer.inputReported) await answer.logUsage(_db, recordingId: null);
         // Step 1 is logged; its cost stays on the books, not on an answer.
         throw const _LibraryProblem(
             'Empty answer', 'The model returned no answer', 'Try again or pick another model.', ChatErrorFix.retry);
@@ -639,15 +578,15 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
         id: Value(uuid.v4()),
         threadId: Value(thread.id),
         role: const Value('assistant'),
-        content: Value(parsed.text),
+        content: Value(answer.text),
         model: Value(model.id),
         costUsd: Value(cost),
         sources: Value(LibrarySource.encodeList(sources)),
-        stopped: Value(stopped),
+        stopped: Value(answer.stopped),
         lookedIn: Value(parts.length),
         createdAt: Value(DateTime.now()),
       ));
-      if (sent) await _logUsage(billedModel, inputTokens, outputTokens, cacheWrite: cacheWrite, cacheRead: cacheRead);
+      if (answer.sent) await answer.logUsage(_db, recordingId: null);
 
       final updated = await _db.getLibraryMessages();
       final resolved = await _resolveSources(updated);
@@ -669,9 +608,11 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     }
   }
 
-  static final _danglingCitation = RegExp(r'[\[(]\s*#?[\d\s,:#]{0,14}$');
-
-  static String _liveText(String buffer) => CitationParser.strip(buffer.replaceFirst(_danglingCitation, ''));
+  /// The answer so far, while it streams ([AnswerStreamer.onText]).
+  void _showStreaming(String text) {
+    final live = state.valueOrNull;
+    if (live != null) state = AsyncData(live.copyWith(streamingText: () => text));
+  }
 }
 
 final libraryChatViewModelProvider =

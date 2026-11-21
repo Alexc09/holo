@@ -9,7 +9,6 @@ import '../../../core/config/api_provider.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
@@ -18,6 +17,7 @@ import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../transcription/providers/transcription_provider.dart';
 import '../../transcription/services/summary_service.dart';
+import '../services/answer_streamer.dart';
 import '../services/chat_service.dart';
 
 /// What the failure toast's action opens.
@@ -135,9 +135,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   /// dispose whichever chat for this recording is live by then.
   bool _disposed = false;
   bool _builtOnce = false;
-  StreamSubscription<String>? _subscription;
-  Completer<void>? _done;
-  bool _stopRequested = false;
+  late final _answer = AnswerStreamer(onText: _showStreaming);
 
   /// The latest [sendMessage], so [clearHistory] can let a stopped answer
   /// finish saving before it deletes (no answer row lands after the clear).
@@ -162,7 +160,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     _disposed = false;
     ref.onDispose(() {
       _disposed = true;
-      _subscription?.cancel();
+      _answer.dispose();
     });
     // A pick made in this chat outlives it, so it is there on return; a
     // rebuild (Transcribe again) starts from the Chat default, as it always did.
@@ -304,11 +302,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   /// the first word still leaves a "Stopped" reply under the question.
   void stop() {
     if (state.valueOrNull?.isSending != true) return;
-    _stopRequested = true;
-    _subscription?.cancel();
-    _subscription = null;
-    // Cancelling fires neither onDone nor onError, so release the waiter.
-    if (_done != null && !_done!.isCompleted) _done!.complete();
+    _answer.stop();
   }
 
   /// Sends [text] and streams the answer. [clearHistory] waits for this.
@@ -479,14 +473,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       errorDetail: () => null,
     ));
 
-    final buffer = StringBuffer();
-    int? usageInput;
-    int? usageOutput;
-    // Prompt-cache tokens ("Save on follow-up questions", Claude): written, read.
-    var cacheWrite = 0, cacheRead = 0;
-    // The requested model unless the stream reports a fallback answered.
-    var billedModel = model.id;
-    _stopRequested = false;
+    _answer.begin(model.id);
 
     try {
       final settings = await ref.read(settingsProvider.future);
@@ -508,7 +495,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           .map((m) => {'role': m.role, 'content': m.content.isEmpty && m.stopped ? stoppedPlaceholder : m.content})
           .toList();
 
-      final stream = ref.read(chatServiceProvider).sendMessageStream(
+      final stream = _answer.open(
+        ref.read(chatServiceProvider),
         trimmed,
         context,
         history,
@@ -516,90 +504,32 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         keys: settings.providerKeys,
         summary: summary?.toPlainText(),
         citations: !citable.isEmpty,
-        onUsage: (input, output) {
-          usageInput = input;
-          usageOutput = output;
-        },
-        onBilledModel: (id) => billedModel = id,
         cache: settings.saveOnFollowUps,
-        onCacheUsage: (written, read) {
-          cacheWrite = written;
-          cacheRead = read;
-        },
       );
 
-      // A subscription (not `await for`) so [stop] can cancel it; the
-      // completer resolves on done, on error, or when the stop cancels it.
-      final done = Completer<void>();
-      _done = done;
       // Stopped while the settings loaded: the question is never sent.
-      final sent = !_stopRequested;
-      if (!sent) {
-        done.complete();
-      } else {
-        _subscription = stream.listen(
-          (chunk) {
-            buffer.write(chunk);
-            final live = state.valueOrNull;
-            if (live != null) {
-              state = AsyncData(live.copyWith(streamingText: () => _liveText(buffer.toString())));
-            }
-          },
-          onError: (Object e) {
-            if (!done.isCompleted) done.completeError(e);
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-          cancelOnError: true,
-        );
-      }
-      try {
-        await done.future;
-      } finally {
-        await _subscription?.cancel();
-        _subscription = null;
-        _done = null;
-      }
-
-      final stopped = _stopRequested;
-      final raw = buffer.toString();
-      final parsed = CitationParser.parse(raw);
-      final sourceIds = <int>[];
-      for (final handle in parsed.handles) {
-        final id = citable.segmentIdFor(handle);
-        if (id != null && !sourceIds.contains(id)) sourceIds.add(id);
-      }
-
-      final historyChars = history.fold<int>(0, (sum, m) => sum + (m['content']?.length ?? 0));
-      final inputTokens = (usageInput != null && usageInput! > 0)
-          ? usageInput!
-          : ApiPricing.estimateTokens('$context${summary?.toPlainText() ?? ''}') +
+      final answer = await _answer.collect(
+        () => stream,
+        estimateInputTokens: () {
+          final historyChars = history.fold<int>(0, (sum, m) => sum + (m['content']?.length ?? 0));
+          return ApiPricing.estimateTokens('$context${summary?.toPlainText() ?? ''}') +
               (historyChars / 4).round() +
               ApiPricing.estimateTokens(trimmed) +
               40;
-      final outputTokens = (usageOutput != null && usageOutput! > 0)
-          ? usageOutput!
-          : ApiPricing.estimateTokens(raw);
-      final cost = sent
-          ? UsageLogger.textCost(billedModel, inputTokens, outputTokens,
-              cacheWriteTokens: cacheWrite, cacheReadTokens: cacheRead)
-          : 0.0;
+        },
+      );
+      final sourceIds = <int>[];
+      for (final handle in answer.handles) {
+        final id = citable.segmentIdFor(handle);
+        if (id != null && !sourceIds.contains(id)) sourceIds.add(id);
+      }
 
       // The stream ended (a dropped connection can close it cleanly) with no
       // text and no stop: not an answer. The question stays "Not answered"
       // and the toast says so; a prompt the service reports billing is
       // still logged.
-      if (sent && !stopped && parsed.text.trim().isEmpty) {
-        if ((usageInput ?? 0) > 0) {
-          await UsageLogger.text(_db, UsageOp.chat,
-              billedModel: billedModel,
-              inputTokens: inputTokens,
-              outputTokens: outputTokens,
-              cacheWriteTokens: cacheWrite,
-              cacheReadTokens: cacheRead,
-              recordingId: recordingId);
-        }
+      if (answer.isEmpty) {
+        if (answer.inputReported) await answer.logUsage(_db, recordingId: recordingId);
         throw const _EmptyAnswer();
       }
 
@@ -610,23 +540,15 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         id: Value(uuid.v4()),
         recordingId: Value(recordingId),
         role: const Value('assistant'),
-        content: Value(parsed.text),
+        content: Value(answer.text),
         model: Value(model.id),
-        costUsd: Value(cost),
+        costUsd: Value(answer.cost),
         sources: Value(sourceIds.isEmpty ? null : jsonEncode(sourceIds)),
-        stopped: Value(stopped),
+        stopped: Value(answer.stopped),
         createdAt: Value(DateTime.now()),
       ));
 
-      if (sent) {
-        await UsageLogger.text(_db, UsageOp.chat,
-            billedModel: billedModel,
-            inputTokens: inputTokens,
-            outputTokens: outputTokens,
-            cacheWriteTokens: cacheWrite,
-            cacheReadTokens: cacheRead,
-            recordingId: recordingId);
-      }
+      if (answer.sent) await answer.logUsage(_db, recordingId: recordingId);
 
       final updatedMessages = await _db.getChatMessages(recordingId);
       final updatedState = state.valueOrNull;
@@ -639,8 +561,6 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         ));
       }
     } catch (e) {
-      _subscription = null;
-      _done = null;
       final currentState = state.valueOrNull;
       if (currentState != null) {
         // The question stays, marked "Not answered" with Retry.
@@ -658,17 +578,14 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     }
   }
 
+  /// The answer so far, while it streams ([AnswerStreamer.onText]).
+  void _showStreaming(String text) {
+    final live = state.valueOrNull;
+    if (live != null) state = AsyncData(live.copyWith(streamingText: () => text));
+  }
+
   /// What the model is told an empty stopped answer said.
   static const stoppedPlaceholder = '(The user stopped this answer before it began.)';
-
-  static final _danglingCitation = RegExp(r'[\[(]\s*#?[\d\s,:#]{0,14}$');
-
-  /// The streamed answer for display: finished citations removed, and a
-  /// citation that is still arriving (an unclosed `[#1`) hidden.
-  static String _liveText(String buffer) {
-    final stripped = CitationParser.strip(buffer.replaceFirst(_danglingCitation, ''));
-    return stripped;
-  }
 }
 
 /// The service a recording's chat sends through (routed by the
