@@ -160,6 +160,17 @@ void main() {
       expect(parseRoughOverview('They plan the beta.\nMore.'), (overview: 'They plan the beta.', gist: null));
     });
 
+    test('a Gist: or Overview: on the same line is split off (QA 1.1.8 Bug 8)', () {
+      expect(
+          parseRoughOverview('Overview: Nicole felt excluded. Nicole wanted to write more. Gist: Nicole asks for more content'),
+          (overview: 'Nicole felt excluded. Nicole wanted to write more.', gist: 'Nicole asks for more content'));
+      expect(parseRoughOverview('Nicole felt excluded. gist: Nicole asks for more'),
+          (overview: 'Nicole felt excluded.', gist: 'Nicole asks for more'));
+      expect(parseRoughOverview('**Overview:** They plan. **GIST:** Beta Friday'), (overview: 'They plan.', gist: 'Beta Friday'));
+      expect(parseRoughOverview('Gist: Beta Friday overview: They plan the beta.'), (overview: 'They plan the beta.', gist: 'Beta Friday'));
+      expect(parseRoughOverview('Overview: They talk about the logistics plan.'), (overview: 'They talk about the logistics plan.', gist: null));
+    });
+
     test('the overview prompt lists the parts and asks for two lines', () {
       final prompt = roughOverviewPrompt([
         (label: 'Part 1 (0:00–10:13)', points: ['Michael fixes the login bug']),

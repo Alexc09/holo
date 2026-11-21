@@ -267,11 +267,18 @@ String roughOverviewPrompt(List<RoughPartPoints> parts, List<String> speakers) {
   return hint == null ? prompt : '$prompt\n$hint';
 }
 
-/// "Overview: …" / "Gist: …" from the reply; with no "Overview:" label the
+/// A "Gist:" or "Overview:" label (any case, maybe bold) that a model put in
+/// the middle of a line, after the other part (QA 1.1.8 Bug 8: "… her
+/// condition. Gist: Nicole …" showed the label in the overview).
+final _inlineRoughLabel = RegExp(r'(?<=[^\s*])[ \t]*(?=\*{0,2}\b(?:overview|gist)\s*:)', caseSensitive: false);
+
+/// "Overview: …" / "Gist: …" from the reply, each label starting its own part
+/// even when the model wrote both on one line; with no "Overview:" label the
 /// first line is the overview.
 ({String? overview, String? gist}) parseRoughOverview(String reply) {
   String? overview, gist;
-  for (final raw in reply.split('\n')) {
+  final lines = reply.trim().replaceAll(_inlineRoughLabel, '\n').split('\n');
+  for (final raw in lines) {
     final line = raw.trim().replaceAll(RegExp(r'^\*+|\*+$'), '').trim();
     final lower = line.toLowerCase();
     String value() => line.substring(line.indexOf(':') + 1).replaceAll(RegExp(r'^[\s*]+'), '').trim();
@@ -281,7 +288,7 @@ String roughOverviewPrompt(List<RoughPartPoints> parts, List<String> speakers) {
       gist = value();
     }
   }
-  if (overview == null && reply.trim().isNotEmpty) overview = reply.trim().split('\n').first.trim();
+  if (overview == null && lines.first.trim().isNotEmpty) overview = lines.first.trim();
   return (overview: overview, gist: gist);
 }
 
