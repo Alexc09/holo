@@ -28,6 +28,7 @@ import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/widgets/jump_to_end.dart';
+import '../providers/chat_drafts_provider.dart';
 import '../providers/gist_backfill_provider.dart';
 import '../services/chat_service.dart';
 import '../services/library_ask.dart';
@@ -518,6 +519,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                         estimateWhat: 'per question across these recordings',
                         focusNode: _composerFocus,
                         initialText: _ask,
+                        draftKey: ChatDrafts.libraryKey,
                         transcriptChars: chars,
                         model: chat?.selectedModel,
                         onModelChanged: _vm.selectModel,

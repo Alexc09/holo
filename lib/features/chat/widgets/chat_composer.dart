@@ -15,12 +15,15 @@ import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/model_select.dart';
+import '../providers/chat_drafts_provider.dart';
 import 'save_on_follow_ups.dart';
 
 /// The chat composer: a strong-glass pill with the
 /// model chip, a growing text field and the send (or Stop) button. Owns its
-/// TextEditingController. Sits on `viewInsets.bottom`.
-class ChatComposer extends StatefulWidget {
+/// TextEditingController. Sits on `viewInsets.bottom`. With [draftKey], what
+/// is typed but not sent is kept in [chatDraftsProvider] and comes back
+/// when the composer is built again (leaving the page, another tab).
+class ChatComposer extends ConsumerStatefulWidget {
   const ChatComposer({
     super.key,
     required this.isSending,
@@ -31,6 +34,7 @@ class ChatComposer extends StatefulWidget {
     required this.onModelChanged,
     required this.transcriptChars,
     this.initialText,
+    this.draftKey,
     this.focusNode,
     this.disabledHint = 'Chat opens when the transcript is ready',
     this.hint = 'Ask about this recording',
@@ -46,6 +50,11 @@ class ChatComposer extends StatefulWidget {
   final ValueChanged<AIModel> onModelChanged;
   final int transcriptChars;
   final String? initialText;
+
+  /// Where the unsent text is kept ([ChatDrafts.recordingKey],
+  /// [ChatDrafts.libraryKey]); null keeps nothing. [initialText] wins over
+  /// a kept draft.
+  final String? draftKey;
   final FocusNode? focusNode;
 
   /// The field's hint while [enabled] is false.
@@ -63,11 +72,11 @@ class ChatComposer extends StatefulWidget {
   final bool canSend;
 
   @override
-  State<ChatComposer> createState() => _ChatComposerState();
+  ConsumerState<ChatComposer> createState() => _ChatComposerState();
 }
 
-class _ChatComposerState extends State<ChatComposer> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initialText ?? '');
+class _ChatComposerState extends ConsumerState<ChatComposer> {
+  late final TextEditingController _controller = TextEditingController(text: _startText());
   FocusNode? _ownFocus;
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
   bool _focused = false;
@@ -76,6 +85,21 @@ class _ChatComposerState extends State<ChatComposer> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocus);
+    _saveDraft();
+    _controller.addListener(_saveDraft);
+  }
+
+  String _startText() {
+    final given = widget.initialText ?? '';
+    if (given.isNotEmpty) return given;
+    final key = widget.draftKey;
+    return key == null ? '' : ref.read(chatDraftsProvider).read(key) ?? '';
+  }
+
+  /// Sending clears the box, which drops the draft.
+  void _saveDraft() {
+    final key = widget.draftKey;
+    if (key != null) ref.read(chatDraftsProvider).write(key, _controller.text);
   }
 
   @override
