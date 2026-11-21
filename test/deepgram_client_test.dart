@@ -121,6 +121,23 @@ void main() {
       ]);
     });
 
+    test('each segment carries the mean speaker_confidence of its words; none given → null', () {
+      Map<String, dynamic> c(Map<String, dynamic> word, double? conf) =>
+          {...word}..['speaker_confidence'] = conf;
+      final r = DeepgramClient.parseResponse(_response(words: [
+        c(w('a', 0.0, 0.2, 0), 0.75),
+        c(w('b', 0.2, 0.4, 0), 0.25),
+        c(w('c', 0.5, 0.7, 1), 0.3),
+        ({...w('d', 0.7, 0.9, 1)}..remove('speaker_confidence')),
+        ({...w('e', 2.0, 2.2, 1)}..remove('speaker_confidence')),
+      ]));
+      expect([for (final s in r.segments) (s.text, s.speakerConfidence)], [
+        ('a b', 0.5),
+        ('c d', 0.3),
+        ('e', null),
+      ]);
+    });
+
     test('no speaker on a word reads as Unknown; Chinese words join without spaces', () {
       final r = DeepgramClient.parseResponse(_response(words: [
         w('我', 0.0, 0.2, null),

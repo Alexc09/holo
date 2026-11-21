@@ -20,6 +20,14 @@ import 'voice_lead_in.dart';
 ///    no longer costs a person their name, and a segment running over
 ///    several clips of one person still counts for them (live test,
 ///    qa/voice-mech, 2026-11-21).
+/// 2b. A label the provider itself doubts over the clips stays as it is
+///    (unnamed): the mean speaker confidence of its segments, weighted by
+///    their overlap seconds with the clips, below [minSpeakerConfidence].
+///    Only providers that give one (Deepgram); the rest are never gated.
+///    Deepgram joins the clips of a picked person who isn't in the recording
+///    to someone who is when that person is the only one picked, so the
+///    overlap vote alone named the wrong voice (qa, 2026-11-21: clip words
+///    of such joins 0.07–0.65, right matches 0.77–1.0).
 /// 3. A segment whose middle is before [LeadInPlan.seconds] is lead-in and
 ///    always dropped; kept segments move back by the lead-in (clamped at 0).
 /// 4. fullText is rebuilt from the kept segments, so clip speech is gone.
@@ -29,8 +37,13 @@ class LeadInMapper {
   /// be named after them.
   static const nameShare = 0.8;
 
+  /// Overlap-weighted mean speaker confidence over the clips a label needs
+  /// to be named (see 2b).
+  static const minSpeakerConfidence = 0.7;
+
   static TranscriptionResult apply(TranscriptionResult raw, LeadInPlan plan) {
     final overlap = <String, Map<String, double>>{}; // label → profile id → seconds
+    final confSum = <String, double>{}, confSeconds = <String, double>{}; // over the clips
     final kept = <TranscriptionSegment>[];
     for (final s in raw.segments) {
       if ((s.start + s.end) / 2 >= plan.seconds) kept.add(s);
@@ -40,6 +53,11 @@ class LeadInMapper {
         if (o <= 0) continue;
         final byPerson = overlap.putIfAbsent(s.speaker, () => {});
         byPerson[span.profileId] = (byPerson[span.profileId] ?? 0) + o;
+        final c = s.speakerConfidence;
+        if (c != null) {
+          confSum[s.speaker] = (confSum[s.speaker] ?? 0) + c * o;
+          confSeconds[s.speaker] = (confSeconds[s.speaker] ?? 0) + o;
+        }
       }
     }
 
@@ -47,8 +65,13 @@ class LeadInMapper {
     overlap.forEach((label, byPerson) {
       final total = byPerson.values.fold(0.0, (a, b) => a + b);
       final top = byPerson.entries.reduce((a, b) => b.value > a.value ? b : a);
-      relabels[label] =
-          top.value >= nameShare * total ? VoiceLabels.person(top.key) : VoiceLabels.lookAlike(byPerson.keys);
+      if (top.value < nameShare * total) {
+        relabels[label] = VoiceLabels.lookAlike(byPerson.keys);
+        return;
+      }
+      final seconds = confSeconds[label] ?? 0;
+      if (seconds > 0 && confSum[label]! / seconds < minSpeakerConfidence) return;
+      relabels[label] = VoiceLabels.person(top.key);
     });
 
     double shift(double t) {

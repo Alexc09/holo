@@ -42,6 +42,41 @@ void main() {
     expect(out.fullText, 'Hi all. Morning. Hey.');
   });
 
+  group('speaker confidence over the clips (Deepgram)', () {
+    TranscriptionSegment cseg(String speaker, double start, double end, String text, double? conf) =>
+        TranscriptionSegment(speaker: speaker, start: start, end: end, text: text, speakerConfidence: conf);
+
+    test('below 0.7 (overlap-weighted) the label stays unnamed; at 0.7 or without one it is named', () {
+      List<String> run(double? c1, double? c2) => [
+            for (final s in LeadInMapper.apply(
+                TranscriptionResult(fullText: '', segments: [
+                  cseg('A', 0.1, 1.9, 'sarah one', c1), // 1.8 s of clip
+                  cseg('A', 3.1, 6.4, 'sarah two', c2), // 3.3 s of clip
+                  cseg('A', 20.0, 22.0, 'Hi all.', 0.99), // recording: doesn't count
+                ]),
+                plan).segments)
+              s.speaker,
+          ];
+      expect(run(0.4, 0.4), ['A']);
+      expect(run(0.8, 0.6), ['A'], reason: '(0.8×1.8 + 0.6×3.3) / 5.1 = 0.67');
+      expect(run(1.0, 0.6), [VoiceLabels.person('sarah')]); // 0.741
+      expect(run(0.7, 0.7), [VoiceLabels.person('sarah')]);
+      expect(run(null, null), [VoiceLabels.person('sarah')]);
+      expect(run(null, 0.2), ['A'], reason: 'only segments with a confidence count');
+    });
+
+    test('a look-alike stays a look-alike whatever the confidence', () {
+      final out = LeadInMapper.apply(
+          TranscriptionResult(fullText: '', segments: [
+            cseg('A', 0.5, 1.5, 'x', 0.2),
+            cseg('A', 9.6, 11.6, 'y', 0.2),
+            cseg('A', 30.0, 31.0, 'Real line.', 0.9),
+          ]),
+          plan);
+      expect(out.segments.single.speaker, VoiceLabels.lookAlike(['sarah', 'mike']));
+    });
+  });
+
   test('a label split between two people (1 s Sarah, 2 s Mike: 67%) is a look-alike', () {
     final out = LeadInMapper.apply(
         TranscriptionResult(fullText: '', segments: [

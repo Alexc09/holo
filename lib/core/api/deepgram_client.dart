@@ -112,6 +112,10 @@ class DeepgramClient implements TranscriptionClient {
   /// qa/voice-mech 2026-11-21: 77–89% of words right with utterances,
   /// 97.5–99.8% with the word labels of the same answer).
   ///
+  /// Each segment from words carries the mean of its words'
+  /// `speaker_confidence` (null when the words have none), which
+  /// LeadInMapper uses to leave a doubtful voice match unnamed.
+  ///
   /// Without words, one segment per utterance; without either (no speech,
   /// or none returned) the whole transcript is one "Unknown" segment.
   @visibleForTesting
@@ -154,12 +158,19 @@ class DeepgramClient implements TranscriptionClient {
     String? speaker;
     double start = 0, end = 0;
     final tokens = <String>[];
+    var confSum = 0.0, confCount = 0;
     void flush() {
       if (speaker != null && tokens.isNotEmpty) {
         segments.add(TranscriptionSegment(
-            speaker: speaker, start: start, end: end, text: GeminiClient.joinTokens(tokens)));
+            speaker: speaker,
+            start: start,
+            end: end,
+            text: GeminiClient.joinTokens(tokens),
+            speakerConfidence: confCount == 0 ? null : confSum / confCount));
       }
       tokens.clear();
+      confSum = 0;
+      confCount = 0;
     }
 
     for (final w in words) {
@@ -176,6 +187,11 @@ class DeepgramClient implements TranscriptionClient {
         start = s;
       }
       tokens.add(text);
+      final conf = word['speaker_confidence'];
+      if (conf is num) {
+        confSum += conf.toDouble();
+        confCount++;
+      }
       end = e;
     }
     flush();

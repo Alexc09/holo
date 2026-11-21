@@ -14,12 +14,18 @@ class TranscriptionSegment {
   /// named from a voice profile: id "C", label "Sarah"); null = [speaker].
   final String? label;
 
+  /// How sure the provider is of [speaker] for this segment, 0–1 (Deepgram's
+  /// per-word `speaker_confidence`, averaged); null when it doesn't say.
+  /// Only read by LeadInMapper, right after the provider answers; not saved.
+  final double? speakerConfidence;
+
   TranscriptionSegment({
     required this.speaker,
     required this.start,
     required this.end,
     required this.text,
     this.label,
+    this.speakerConfidence,
   });
 }
 
