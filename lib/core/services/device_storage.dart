@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/app_tuning.dart';
+
 /// Free / total bytes on the partition that holds the app's files.
 @immutable
 class StorageSpace {
@@ -29,8 +31,8 @@ class DeviceStorage {
   // Same channel MainActivity already serves.
   static const _channel = MethodChannel('holo/hotkey');
 
-  /// 2 GB, decimal like Android's own storage screen.
-  static const lowStorageThresholdBytes = 2 * 1000 * 1000 * 1000;
+  /// 2 GB (app.json `storage`), decimal like Android's own storage screen.
+  static int get lowStorageThresholdBytes => appTuning.lowStorageBytes;
 
   static bool isLow(int freeBytes) => freeBytes <= lowStorageThresholdBytes;
 

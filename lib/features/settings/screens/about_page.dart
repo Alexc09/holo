@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/config/app_tuning.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -49,9 +50,8 @@ String _date(DateTime d) {
   return '${l.day} ${_months[l.month - 1]} ${l.year}';
 }
 
-const ffmpegNotice = 'Includes FFmpeg (https://ffmpeg.org), used under the LGPL-3.0, '
-    'linked as separate shared libraries and not modified by holo. '
-    'Source: github.com/sk3llo/ffmpeg-kit/tree/android-apple-8.1.2';
+/// `ffmpeg.aboutNotice` in assets/config/app.json, links filled in.
+String get ffmpegNotice => appTuning.ffmpegAboutNotice;
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -142,7 +142,7 @@ class AboutPage extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4, vertical: HoloSpace.s2),
           child: KeyValueList([('Version', version), ('Build', build)]),
         ),
-        const LegalText(ffmpegNotice),
+        LegalText(ffmpegNotice),
       ],
     );
   }

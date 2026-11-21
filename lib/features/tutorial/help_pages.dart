@@ -62,11 +62,18 @@ enum HelpTrick {
 /// One tip: icon (null = the AI mark), title, text, and the trick it teaches.
 @immutable
 class HelpTip {
-  const HelpTip(this.icon, this.title, this.text, {this.trick});
+  const HelpTip(this.icon, this.title, this.rawText, {this.trick});
   final HoloIcons? icon;
   final String title;
-  final String text;
+
+  /// The text as written, `{{placeholders}}` and all.
+  final String rawText;
   final HelpTrick? trick;
+
+  /// The text with [helpPlaceholders] filled in when it's read, so a value
+  /// from another editable file (app.json) is current whichever file was
+  /// read first.
+  String get text => fillHelpPlaceholders(rawText);
 }
 
 /// Builds a page's demo; [active] is false while the page isn't on screen.
@@ -120,7 +127,15 @@ final Map<String, HoloIcons> helpIcons = HoloIcons.values.asNameMap();
 final Map<String, HelpTrick> helpTricks = HelpTrick.values.asNameMap();
 
 /// `{{name}}` in a tip's text is replaced by its value.
-const Map<String, String> helpPlaceholders = {'aiReportEmail': aiReportEmail};
+Map<String, String> get helpPlaceholders => {'aiReportEmail': aiReportEmail};
+
+final _placeholder = RegExp(r'\{\{(\w+)\}\}');
+
+/// [text] with each known `{{name}}` replaced; unknown ones stay as written.
+String fillHelpPlaceholders(String text) {
+  final values = helpPlaceholders;
+  return text.replaceAllMapped(_placeholder, (m) => values[m[1]] ?? m[0]!);
+}
 
 const helpAsset = 'assets/text/help_en.json';
 
@@ -152,18 +167,16 @@ HelpTip _tip(Map<String, dynamic> t, String where, void Function(String) report)
   final raw = t['text'] as String? ?? '';
   if (title.trim().isEmpty) report('$where: empty title');
   if (raw.trim().isEmpty) report('$where: empty text');
-  final text = raw.replaceAllMapped(RegExp(r'\{\{(\w+)\}\}'), (m) {
-    final value = helpPlaceholders[m[1]];
-    if (value == null) report('$where: unknown placeholder ${m[0]}');
-    return value ?? m[0]!;
-  });
+  for (final m in _placeholder.allMatches(raw)) {
+    if (!helpPlaceholders.containsKey(m[1])) report('$where: unknown placeholder ${m[0]}');
+  }
   final iconName = t['icon'] as String?;
   final icon = iconName == null ? null : helpIcons[iconName];
   if (iconName != null && icon == null) report('$where: unknown icon "$iconName"');
   final trickName = t['trick'] as String?;
   final trick = trickName == null ? null : helpTricks[trickName];
   if (trickName != null && trick == null) report('$where: unknown trick "$trickName"');
-  return HelpTip(icon, title, text, trick: trick);
+  return HelpTip(icon, title, raw, trick: trick);
 }
 
 List<HelpPage> _pages = const [];

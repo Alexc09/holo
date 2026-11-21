@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/ai_http.dart' as ai_http show isRetryableStatus;
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/pricing.dart';
 
@@ -49,12 +50,12 @@ class AnthropicClient {
   /// be sent the field. Fable 5.1 (retired from the list 2026-11-13) stays
   /// for a request still on it.
   static const fallbackModels = {'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'};
-  static const fallbackBeta = 'server-side-fallback-2026-07-01';
+  static String get fallbackBeta => ApiConfig.anthropicFallbackBeta;
 
-  /// Output cap per request. Thinking counts toward it, so it is generous;
-  /// only the tokens actually produced are billed.
-  static const maxTokens = 16000;
-  static const streamMaxTokens = 64000;
+  /// Output cap per request (assets/config/app.json). Thinking counts toward
+  /// it, so it is generous; only the tokens actually produced are billed.
+  static int get maxTokens => appTuning.anthropicMaxTokens;
+  static int get streamMaxTokens => appTuning.anthropicStreamMaxTokens;
 
   /// Shared per API key ([AiHttp]) so repeated calls reuse keep-alive
   /// connections.
@@ -87,13 +88,13 @@ class AnthropicClient {
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
-    int maxTokens = AnthropicClient.maxTokens,
+    int? maxTokens,
     bool stream = false,
     int cachePrefix = 0,
   }) =>
       {
         'model': model,
-        'max_tokens': maxTokens,
+        'max_tokens': maxTokens ?? AnthropicClient.maxTokens,
         if (systemPrompt != null && systemPrompt.isNotEmpty)
           'system': cachePrefix > 0 ? systemBlocks(systemPrompt, cachePrefix) : systemPrompt,
         'messages': [
@@ -120,7 +121,7 @@ class AnthropicClient {
 
   /// Per-request headers for [model] (the fallback beta where it applies).
   static Map<String, String> headersFor(String model) =>
-      fallbackModels.contains(model) ? const {'anthropic-beta': fallbackBeta} : const {};
+      fallbackModels.contains(model) ? {'anthropic-beta': fallbackBeta} : const {};
 
   // ---------------------------------------------------------------------------
   // Response parsing

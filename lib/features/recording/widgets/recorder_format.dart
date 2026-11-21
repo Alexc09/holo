@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:intl/intl.dart';
 
+import '../../../core/config/app_tuning.dart';
+import '../../../core/services/device_storage.dart';
+
 /// Pure text and decision helpers for the recorder sheet (unit-tested in
 /// `test/s2_recorder_test.dart`).
 
@@ -41,11 +44,11 @@ String recorderDefaultTitle(DateTime now) => 'Recording ${DateFormat('MMM d, h:m
 const String recorderUntitled = 'Untitled recording';
 
 /// Free space below this blocks a new recording (128 kbps AAC is ~58 MB an
-/// hour; 200 MB leaves room for a few hours and for the app itself).
-const int recorderBlockBelowBytes = 200 * 1000 * 1000;
+/// hour; 200 MB in app.json leaves room for a few hours and for the app).
+int get recorderBlockBelowBytes => appTuning.blockRecordingBelowBytes;
 
-/// Matches D2's `DeviceStorage.lowStorageThresholdBytes` (≤ 2 GB = low).
-const int recorderLowStorageBytes = 2 * 1000 * 1000 * 1000;
+/// D2's `DeviceStorage.lowStorageThresholdBytes` (≤ 2 GB = low): one value.
+int get recorderLowStorageBytes => DeviceStorage.lowStorageThresholdBytes;
 
 enum RecorderStorage { unknown, ok, low, blocked }
 

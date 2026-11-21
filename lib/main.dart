@@ -10,6 +10,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'config_files.dart';
+import 'core/config/app_tuning.dart';
 import 'core/config/custom_models.dart';
 import 'core/services/document_picker.dart';
 import 'core/theme/holo_theme_ext.dart';
@@ -25,21 +26,8 @@ import 'features/transcription/services/audio_share.dart';
 /// supplies. Hence these extra entries.
 void _registerFfmpegLicense() {
   LicenseRegistry.addLicense(() async* {
-    yield const LicenseEntryWithLineBreaks(
-      ['FFmpeg', 'ffmpeg-kit'],
-      'holo uses FFmpeg (https://ffmpeg.org), licensed under the GNU Lesser '
-      'General Public License version 3 (LGPL-3.0), via the ffmpeg-kit Flutter '
-      'wrapper (https://github.com/sk3llo/ffmpeg_kit_flutter).\n\n'
-      'This build uses the audio-only "ffmpeg-kit-audio" package '
-      '(com.antonkarpenko:ffmpeg-kit-audio:2.2.2), which contains no '
-      'GPL-licensed components. FFmpeg is bundled as separate, dynamically '
-      'linked shared libraries and is not modified by holo.\n\n'
-      'Source code for that build, including the ffmpeg-kit scripts, is at '
-      'https://github.com/sk3llo/ffmpeg-kit/tree/android-apple-8.1.2. It '
-      'builds FFmpeg n8.1.2 from '
-      'https://github.com/arthenica/FFmpeg/tree/n8.1.2. Source code for the '
-      'Flutter wrapper is at https://github.com/sk3llo/ffmpeg_kit_flutter.',
-    );
+    // The text and its links: `ffmpeg.licence` in assets/config/app.json.
+    yield LicenseEntryWithLineBreaks(['FFmpeg', 'ffmpeg-kit'], appTuning.ffmpegLicence);
     yield LicenseEntryWithLineBreaks(
       ['FFmpeg', 'ffmpeg-kit'],
       await rootBundle.loadString('assets/licenses/GPL-3.0.txt'),

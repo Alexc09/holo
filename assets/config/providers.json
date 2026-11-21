@@ -1,0 +1,238 @@
+{
+  "providers": {
+    "openai": {
+      "label": "OpenAI",
+      "longLabel": "OpenAI",
+      "key": {
+        "label": "OpenAI API key",
+        "placeholder": "sk-…",
+        "help": "Used for transcription, summaries and chat.",
+        "where": "Find it at platform.openai.com → API keys.",
+        "pageUrl": "https://platform.openai.com/api-keys",
+        "noneHint": "Not added · transcripts, summaries and chat",
+        "rejectedMessage": "OpenAI didn’t accept this key. Check that you copied all of it. It starts with “sk-”.",
+        "forms": [{"prefix": "sk-", "minLength": 20}],
+        "formatIsStrict": true
+      },
+      "api": {
+        "baseUrl": "https://api.openai.com",
+        "paths": {
+          "chat": "/v1/chat/completions",
+          "transcribe": "/v1/audio/transcriptions",
+          "models": "/v1/models"
+        },
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200}
+      },
+      "speech": {
+        "maxChunkSeconds": 300,
+        "maxConcurrentRequests": 15,
+        "maxUploadMiB": 24,
+        "voiceStrategy": "nativeReferences",
+        "maxVoicePeople": 4,
+        "minReferenceMs": 2000,
+        "maxReferenceMs": 9500,
+        "progressSecondsPerAudioSecond": 0.6,
+        "minProgressSeconds": 20
+      }
+    },
+    "anthropic": {
+      "label": "Anthropic",
+      "longLabel": "Anthropic",
+      "key": {
+        "label": "Anthropic API key",
+        "placeholder": "sk-ant-…",
+        "help": "Get a key at console.anthropic.com.",
+        "where": "Find it at console.anthropic.com → API keys.",
+        "pageUrl": "https://console.anthropic.com/settings/keys",
+        "noneHint": "Not added · Claude summaries and chat",
+        "rejectedMessage": "Anthropic didn’t accept this key. Create a new one at console.anthropic.com and paste it here.",
+        "forms": [{"prefix": "sk-ant-", "minLength": 20}],
+        "formatIsStrict": false
+      },
+      "api": {
+        "baseUrl": "https://api.anthropic.com",
+        "paths": {
+          "messages": "/v1/messages",
+          "models": "/v1/models"
+        },
+        "version": "2026-10-21",
+        "fallbackBeta": "server-side-fallback-2026-07-01",
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 600}
+      }
+    },
+    "gemini": {
+      "label": "Gemini",
+      "longLabel": "Google Gemini",
+      "key": {
+        "label": "Google Gemini API key",
+        "placeholder": "AIza… or AQ.…",
+        "help": "Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.",
+        "where": "Get a key at aistudio.google.com.",
+        "pageUrl": "https://aistudio.google.com/apikey",
+        "noneHint": "Not added · transcripts, summaries and chat",
+        "rejectedMessage": "Google didn’t accept this key. Create a new one in AI Studio and paste it here.",
+        "forms": [{"prefix": "AIza", "minLength": 30}, {"prefix": "AQ.", "minLength": 40}],
+        "formatIsStrict": true
+      },
+      "api": {
+        "baseUrl": "https://generativelanguage.googleapis.com",
+        "paths": {
+          "generate": "/v1beta/models/{model}:generateContent",
+          "stream": "/v1beta/models/{model}:streamGenerateContent?alt=sse",
+          "models": "/v1beta/models",
+          "interactions": "/v1beta/interactions",
+          "upload": "/upload/v1beta/files",
+          "files": "/v1beta/files"
+        },
+        "version": "2026-05-20",
+        "seconds": {
+          "connectTimeout": 30,
+          "receiveTimeout": 300,
+          "transcribeReceiveTimeout": 1200,
+          "filePollInterval": 2,
+          "fileMaxWait": 300,
+          "rateLimitWait": 900,
+          "rateLimitWaitPerPart": 240,
+          "rateLimitDelay": 30
+        }
+      },
+      "speech": {
+        "maxChunkSeconds": 1200,
+        "maxConcurrentRequests": 4,
+        "maxUploadMiB": 100,
+        "voiceStrategy": "namesFromGeneralModel",
+        "progressSecondsPerAudioSecond": 0.6,
+        "minProgressSeconds": 20
+      }
+    },
+    "openrouter": {
+      "label": "OpenRouter",
+      "longLabel": "OpenRouter",
+      "key": {
+        "label": "OpenRouter API key",
+        "placeholder": "sk-or-v1-…",
+        "help": "Get a key at openrouter.ai/keys.",
+        "where": "Get a key at openrouter.ai/keys.",
+        "pageUrl": "https://openrouter.ai/keys",
+        "noneHint": "Not added · hundreds of models with one key",
+        "rejectedMessage": "OpenRouter didn’t accept this key. Create a new one at openrouter.ai/keys and paste it here.",
+        "forms": [{"prefix": "sk-or-v1-", "minLength": 20}],
+        "formatIsStrict": false
+      },
+      "api": {
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "paths": {
+          "chat": "/chat/completions",
+          "key": "/key",
+          "models": "/models"
+        },
+        "headers": {"X-Title": "holo"}
+      }
+    },
+    "bedrock": {
+      "label": "Bedrock",
+      "longLabel": "AWS Bedrock",
+      "key": {
+        "label": "AWS Bedrock API key",
+        "placeholder": "Paste key",
+        "help": "Optional. Adds Claude and other Bedrock models.",
+        "where": "Create one in the AWS console under Bedrock → API keys.",
+        "pageUrl": "https://console.aws.amazon.com/bedrock/home#/api-keys",
+        "noneHint": "Not added · Claude and other Bedrock models",
+        "rejectedMessage": "AWS didn’t accept this key. Check the key and that Bedrock is enabled in the selected region.",
+        "forms": [{"prefix": "", "minLength": 16}],
+        "formatIsStrict": true
+      },
+      "api": {
+        "urls": {
+          "converse": "https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse",
+          "converseStream": "https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse-stream"
+        },
+        "regions": ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300}
+      }
+    },
+    "meta": {
+      "label": "Meta",
+      "longLabel": "Meta",
+      "key": {
+        "label": "Meta API key",
+        "placeholder": "Paste key",
+        "help": "Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.",
+        "where": "Create one at dev.meta.ai.",
+        "pageUrl": "https://dev.meta.ai",
+        "noneHint": "Not added · Muse Voice Transcribe",
+        "rejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
+        "forms": [{"prefix": "", "minLength": 12}],
+        "formatIsStrict": true
+      },
+      "api": {
+        "baseUrl": "https://api.meta.ai",
+        "paths": {"transcribe": "/v1/asr/transcribe"},
+        "seconds": {"connectTimeout": 30, "transcribeReceiveTimeout": 1200}
+      },
+      "speech": {
+        "maxChunkSeconds": 540,
+        "maxConcurrentRequests": 6,
+        "maxUploadMiB": 32,
+        "voiceStrategy": "leadIn",
+        "progressSecondsPerAudioSecond": 0.6,
+        "minProgressSeconds": 20
+      }
+    },
+    "deepgram": {
+      "label": "Deepgram",
+      "longLabel": "Deepgram",
+      "key": {
+        "label": "Deepgram API key",
+        "placeholder": "Paste key",
+        "help": "Optional. For Deepgram Nova-3. Get a key at console.deepgram.com.",
+        "where": "Create one at console.deepgram.com → API Keys.",
+        "pageUrl": "https://console.deepgram.com",
+        "noneHint": "Not added · Deepgram Nova-3",
+        "rejectedMessage": "Deepgram didn’t accept this key. Create a new one at console.deepgram.com and paste it here.",
+        "forms": [{"prefix": "", "minLength": 12}],
+        "formatIsStrict": false
+      },
+      "api": {
+        "baseUrl": "https://api.deepgram.com",
+        "paths": {
+          "listen": "/v1/listen",
+          "projects": "/v1/projects"
+        },
+        "seconds": {"connectTimeout": 30, "transcribeReceiveTimeout": 720}
+      },
+      "speech": {
+        "maxChunkSeconds": 1800,
+        "maxConcurrentRequests": 15,
+        "maxUploadMiB": 100,
+        "voiceStrategy": "leadIn",
+        "progressSecondsPerAudioSecond": 0.05,
+        "minProgressSeconds": 2
+      }
+    },
+    "openai_compatible": {
+      "label": "OpenAI-compatible",
+      "longLabel": "OpenAI-compatible",
+      "key": {
+        "label": "API key",
+        "placeholder": "Paste key",
+        "help": "Sent only to the address you entered.",
+        "where": "Find it in your provider’s console.",
+        "noneHint": "Not added",
+        "rejectedMessage": "The key was refused. Check that you copied all of it.",
+        "forms": [{"prefix": "", "minLength": 1}],
+        "formatIsStrict": false
+      }
+    }
+  },
+  "chatRetry": {"maxAttempts": 4, "firstDelaySeconds": 3},
+  "keyCheck": {"timeoutSeconds": 15, "bedrockMaxTokens": 8},
+  "voiceClips": {
+    "maxMsPerPerson": 30000,
+    "minClipMs": 2000,
+    "leadInGapSameMs": 1000,
+    "leadInGapPeopleMs": 3000,
+    "leadInGapRecordingMs": 3000
+  }
+}

@@ -69,6 +69,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/chat_question_estimate.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
@@ -188,7 +189,7 @@ const _sources = [
 /// Three recordings' transcripts, about 70,000 characters (the composer's
 /// estimate and the answer's cost).
 const _scopeChars = 70000;
-final double _cost = ApiPricing.calculateChatCost(_model.id, _scopeChars ~/ 4 + 400, 300);
+final double _cost = chatQuestionCostUsd(_model.id, _scopeChars);
 
 /// Search's recent searches.
 const _recent = ['budget', 'Megan'];

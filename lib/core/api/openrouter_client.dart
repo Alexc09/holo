@@ -45,7 +45,7 @@ class OpenRouterClient extends OpenAIClient {
           baseUrl: ApiConfig.openRouterBaseUrl,
           provider: ApiProvider.openrouter,
           headers: ApiConfig.openRouterHeaders,
-          chatPath: '/chat/completions',
+          chatPath: ApiConfig.openRouterChatPath,
         );
 
   /// Every model OpenRouter offers, with prices. Public endpoint (no key

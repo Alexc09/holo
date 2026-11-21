@@ -1,31 +1,34 @@
 import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/app_tuning.dart';
+import 'package:holo/core/config/provider_facts.dart';
 
 export 'package:holo/core/api/speech_traits.dart' show VoiceStrategy, kOpenAiMaxVoicePeople;
 
 /// Voice profiles: limits shared by the data layer, the add-a-clip flow and
-/// the transcription pipeline.
+/// the transcription pipeline (`voiceClips` in assets/config/providers.json).
 
-/// 30 s of voice per person. Pauses between clips don't count.
-const kVoiceMaxMs = 30000;
+/// Voice per person (30 s). Pauses between clips don't count.
+int get kVoiceMaxMs => providerFacts.voiceClips.maxMsPerPerson;
 
 /// A clip shorter than this can't be saved.
-const kVoiceMinClipMs = 2000;
+int get kVoiceMinClipMs => providerFacts.voiceClips.minClipMs;
 
 /// Silence between two clips of the same person in the lead-in.
-const kVoiceGapSameMs = 1000;
+int get kVoiceGapSameMs => providerFacts.voiceClips.leadInGapSameMs;
 
 /// Silence between two people in the lead-in.
-const kVoiceGapPeopleMs = 3000;
+int get kVoiceGapPeopleMs => providerFacts.voiceClips.leadInGapPeopleMs;
 
 /// Silence between the last voice sample and the recording.
-const kVoiceGapRecordingMs = 3000;
+int get kVoiceGapRecordingMs => providerFacts.voiceClips.leadInGapRecordingMs;
 
-const kVoiceRefMinMs = 2000;
+/// The shortest voice reference OpenAI is sent.
+int get kVoiceRefMinMs => speechFactsOf(ApiProvider.openai).minReferenceMs!;
 
-/// The one place to switch a provider's strategy is its entry in
-/// `ProviderRegistry.speechTraits` (a live trial may change Gemini or turn a
+/// The one place to switch a provider's strategy is its `voiceStrategy` in
+/// assets/config/providers.json (a live trial may change Gemini or turn a
 /// provider's voices off). Only for providers with speech models.
 VoiceStrategy voiceStrategyFor(ApiProvider p) => ProviderRegistry.speechTraits(p).voiceStrategy;
 
@@ -36,7 +39,9 @@ int? maxVoicePeopleFor(ApiProvider p) => ProviderRegistry.speechTraits(p).maxVoi
 /// `TranscriptionService.transcribe`: one request when the recording is at
 /// most chunk + [slackSeconds], else ceil(recording / chunk) pieces.
 class VoiceChunking {
-  static const slackSeconds = 30, minChunkSeconds = 60;
+  /// assets/config/app.json (`transcription`).
+  static int get slackSeconds => appTuning.singleRequestSlackSeconds;
+  static int get minChunkSeconds => appTuning.minVoiceChunkSeconds;
 
   /// Longest piece of the recording per request so that lead-in + piece
   /// (+ the single-request slack) stays within [providerMax]:

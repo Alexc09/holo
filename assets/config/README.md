@@ -9,7 +9,7 @@ press `R` (hot restart); a plain hot reload (`r`) does not re-read them.
 
 A mistake in a file never stops holo from starting: a bad entry is left out
 or falls back, and the problem is printed in the debug log (lines starting
-`Models:`). Run the file's content test after every edit, because that is
+`Models:`, `Providers:`, `App:` or `Prompts:`). Run the file's content test after every edit, because that is
 where a typo shows up.
 
 ## prompts/: what holo tells the AI models
@@ -135,3 +135,142 @@ An id may appear only once across all lists.
   - `tagInputTokens`, `tagOutputTokens`: one tagging request;
   - `hourSummaryInputTokens`, `hourSummaryOutputTokens`: one summary of an
     hour-long recording, for "$0.36/hr" next to a text model.
+
+## providers.json: provider facts and limits
+
+What holo knows about each AI provider: the names and key help on
+Settings › API keys, what a key looks like, where each API is and how long
+to wait for it, and how much audio one request takes. Check a change
+against the provider's own docs first.
+
+### Check your edit
+
+```
+flutter test test/providers_content_test.dart test/provider_facts_golden_test.dart
+```
+
+The content test names any unknown key or provider, a missing provider, a
+wrong type, an address that isn't `https://`, a path that doesn't start
+with `/`, and an unknown voice strategy or placeholder. Problems also show
+in the debug log as lines starting `Providers:`. The golden test pins
+today's facts on purpose: after a wanted change, update it with
+`UPDATE_GOLDENS=1 flutter test test/provider_facts_golden_test.dart` and
+check the diff shows only what you meant.
+
+### `providers`
+
+One entry per provider id: openai, anthropic, gemini, openrouter, bedrock,
+meta, deepgram, openai_compatible (custom models). The ids are fixed; which
+provider offers speech or text, its icon and its default models stay in
+the code.
+
+- `label`: the short name ("OpenAI key stopped working").
+- `longLabel`: the full name in rows and menu groups ("Google Gemini").
+- `key`: the key tray's words and the key's shape:
+  - `label`, `placeholder`, `help`, `where`, `noneHint`: what the tray
+    shows. Use curly apostrophes (’) and quotes (“ ”).
+  - `pageUrl` (optional): where the user gets a key.
+  - `rejectedMessage`: shown when the provider refuses the key.
+  - `forms`: each shape a key can have, a `prefix` ("" when keys have no
+    known start) and its `minLength`. Gemini has two (`AIza…`, 39
+    characters, and the newer `AQ.…`, 53 seen).
+  - `formatIsStrict`: true refuses a key of the wrong shape without asking
+    the provider; false shows the shape only as a hint. Anthropic,
+    OpenRouter and Deepgram are false: their shapes are a convention, and
+    the key check decides.
+- `api`: where the code calls the provider. Which parts each provider needs
+  is fixed in `apiNeeds` (lib/core/config/provider_facts.dart):
+  - `baseUrl`; `paths` (each starts with `/`); `urls` (Bedrock's full
+    addresses). `{model}` and `{region}` are filled in by the code.
+  - `version`: the API version header (`anthropic-version`, Gemini's
+    `Api-Revision`); `fallbackBeta`: Anthropic's `anthropic-beta` value for
+    server-side fallback; `headers`: extra headers (OpenRouter's `X-Title`).
+  - `regions`: Bedrock's Settings menu. It must offer `ap-southeast-1`, the
+    default (kept in the code because the default settings need it).
+  - `seconds`: timeouts and waits. `receiveTimeout` also bounds the wait for
+    the first byte, so speaker-labelled transcription and always-thinking
+    Claude models get long ones. Gemini's `rateLimitWait` (at least) and
+    `rateLimitWaitPerPart` (per part, when more) bound how long a part
+    answered 429 keeps trying; `rateLimitDelay` is the wait when Google
+    names none.
+- `speech` (speech providers only):
+  - `maxChunkSeconds`: the longest piece of a recording per request.
+  - `maxConcurrentRequests`, `maxUploadMiB` (1 MiB = 1,048,576 bytes): the
+    provider's limits. OpenAI refuses uploads over 25 MB.
+  - `voiceStrategy`: how picked people are sent: `leadIn` (their clips play
+    before the recording), `nativeReferences` (the provider takes named
+    clips; OpenAI), `namesFromGeneralModel` (a general model names the
+    speakers; Gemini).
+  - `maxVoicePeople` (optional): how many people one transcription can be
+    told about; none means no limit. OpenAI's is also its limit for speaker
+    references.
+  - `minReferenceMs`, `maxReferenceMs` (OpenAI): a reference clip's length.
+    OpenAI says 1.2 to 10.0 s but refuses exactly 10.0 s, so 9.5.
+  - `progressSecondsPerAudioSecond`, `minProgressSeconds`: how fast the
+    progress bar eases while the provider works on a piece.
+
+### Other keys
+
+- `chatRetry`: `maxAttempts` (the first try included) and
+  `firstDelaySeconds` (doubling after each failure) for text requests.
+- `keyCheck`: `timeoutSeconds` for each key check, and `bedrockMaxTokens`,
+  the reply length of Bedrock's one-word check.
+- `voiceClips`: `maxMsPerPerson` (voice per person), `minClipMs` (shortest
+  clip that can be saved), and the lead-in's silences: `leadInGapSameMs`
+  (between one person's clips), `leadInGapPeopleMs` (between people),
+  `leadInGapRecordingMs` (before the recording).
+
+## app.json: links, emails and tuning numbers
+
+Addresses holo shows or sends to, and the numbers that tune how it records,
+transcribes and estimates.
+
+### Check your edit
+
+```
+flutter test test/app_tuning_content_test.dart test/app_tuning_golden_test.dart test/ffmpeg_licence_pin_test.dart
+```
+
+The content test names any unknown key, a wrong type, a number out of
+range, a link that isn't `https://`, a bad email and an unknown
+placeholder. Problems also show in the debug log as lines starting `App:`.
+The golden tests pin today's values; after a wanted change, update them
+with `UPDATE_GOLDENS=1` and check the diff.
+
+### Keys
+
+- `links`: `aiReportEmail` (where "Report this reply" drafts go; Help says
+  it as `{{aiReportEmail}}`) and the FFmpeg addresses.
+- `ffmpeg`: `aboutNotice` (Settings › About) and `licence` (the licence
+  page's FFmpeg entry; the LGPL asks it to say where the source is).
+  `{{link}}` is a link's address, `{{linkBare}}` the same without
+  `https://`. Update the package version and FFmpeg tag with the ffmpeg-kit
+  dependency.
+- `aiReport.maxChars`: a reported reply is cut after this many characters.
+- `outputTokenCaps`: the longest answer requested: `anthropic` (direct),
+  `anthropicStream` (streamed chat), `bedrock` (when a request names none).
+  Thinking counts toward them; only tokens produced are billed.
+- `chatQuestionEstimate`: the "About $0.01 per question" before a chat
+  question: the transcript's characters / `charsPerToken`, plus
+  `promptOverheadTokens` in, `answerTokens` out.
+- `recording`: `sampleRateHz` for every recording; `qualities` (`standard`,
+  `high`: Settings › Recording quality) and `voiceTake` (a clip recorded
+  for a voice) each with `channels` and `bitRate` (bits per second, AAC).
+  Existing recordings are never re-encoded.
+- `storage`: free space below `blockRecordingBelowMB` blocks a new
+  recording; at or below `lowAtOrBelowGB` it's shown as low. Decimal, like
+  Android's storage screen.
+- `transcription`: `jobsAtOnce` (recordings transcribed at the same time;
+  the rest wait in line), `retryMaxAttempts` and `retryFirstDelaySeconds`
+  (doubling) for a failed piece, `singleRequestSlackSeconds` (a recording
+  up to a provider's longest piece plus this is sent whole),
+  `minVoiceChunkSeconds` (a voice lead-in that leaves shorter pieces is
+  too long for that provider).
+- `keptMinutes`: `voiceClipTrash` (a deleted voice clip can be undone this
+  long), `shareCopies` (shared audio copies older than this are cleared at
+  start).
+- `voiceMatching`: `nameShare` (the share of a speaker's lead-in time one
+  person needs to name them) and `minSpeakerConfidence` (Deepgram's
+  confidence below which a lead-in match is not trusted), both 0 to 1.
+- `voicePreview`: `lengthMs` (how much of a voice a long-press plays) and
+  `tailMs` (how far past its line it may run).

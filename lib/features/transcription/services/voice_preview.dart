@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/config/app_tuning.dart';
 import '../../../core/database/app_database.dart' show TranscriptSegment;
 
 /// What [VoicePreview] needs from the page's player ([RecordingPlayer]).
@@ -35,11 +36,11 @@ class VoicePreview {
   VoicePreview(this._player);
   final PreviewPlayer _player;
 
-  /// How much of the voice plays.
-  static const lengthMs = 5000;
+  /// How much of the voice plays (app.json `voicePreview`).
+  static int get lengthMs => appTuning.voicePreviewLengthMs;
 
   /// The clip may run this far past its line's end (timings are rough).
-  static const tailMs = 500;
+  static int get tailMs => appTuning.voicePreviewTailMs;
 
   /// The speaker being previewed, or null. The chips and headers listen to
   /// this for their playing state.

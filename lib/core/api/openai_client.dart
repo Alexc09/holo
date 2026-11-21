@@ -6,8 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 
@@ -77,12 +79,13 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// ([AiHttp]) rather than paying a new TLS handshake every call.
   OpenAIClient({
     required String apiKey,
-    String baseUrl = ApiConfig.openAiBaseUrl,
+    String? baseUrl,
     this.provider = ApiProvider.openai,
     Map<String, String> headers = const {},
-    this.chatPath = '/v1/chat/completions',
-  })  : _dio = AiHttp.dio(
-          baseUrl: baseUrl,
+    String? chatPath,
+  })  : chatPath = chatPath ?? ApiConfig.openAiChatPath,
+        _dio = AiHttp.dio(
+          baseUrl: baseUrl ?? ApiConfig.openAiBaseUrl,
           apiKey: apiKey,
           headers: {
             // No key = a public endpoint only (OpenRouter's model list).
@@ -140,7 +143,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       // the final write, so 1.0 always gets through).
       var lastPercent = -1;
       final response = await _dio.post(
-        '/v1/audio/transcriptions',
+        ApiConfig.openAiTranscribePath,
         data: formData,
         options: Options(
           contentType: 'multipart/form-data',
@@ -189,8 +192,9 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   Future<PreparedAudio> prepareUpload(String sourcePath) async =>
       PreparedAudio(sourcePath);
 
+  /// The same limit as the people a transcription can be told about.
   @override
-  int get maxSpeakerReferences => 4;
+  int get maxSpeakerReferences => kOpenAiMaxVoicePeople;
 
   /// `data:audio/mp4;base64,…` (or wav / mpeg) for a reference clip.
   static Future<String> speakerReferenceDataUrl(String path) async {
@@ -205,21 +209,23 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   }
 
   @override
-  int get maxChunkSeconds => 300;
+  int get maxChunkSeconds => _speech.maxChunkSeconds;
 
   @override
-  int get maxConcurrentRequests => 15;
+  int get maxConcurrentRequests => _speech.maxConcurrentRequests;
 
   // OpenAI rejects uploads over 25 MB with a non-retryable 413.
   @override
-  int get maxUploadBytes => 24 * 1024 * 1024;
+  int get maxUploadBytes => _speech.maxUploadBytes;
+
+  static SpeechTraits get _speech => speechFactsOf(ApiProvider.openai);
 
   Future<({String text, int inputTokens, int outputTokens})> chatCompletion(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     int? maxTokens,
-    int maxAttempts = ApiConfig.chatMaxAttempts,
+    int? maxAttempts,
   }) async {
     final body = <String, dynamic>{
       'model': model,

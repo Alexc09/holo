@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../../../core/config/app_tuning.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -73,7 +74,12 @@ class VoiceTakeRecorder extends ChangeNotifier {
       await dir.create(recursive: true);
       final path = p.join(dir.path, 'take_${DateTime.now().microsecondsSinceEpoch}.m4a');
       await rec.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 44100, numChannels: 1, bitRate: 96000),
+        RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          sampleRate: appTuning.recordingSampleRateHz,
+          numChannels: appTuning.voiceTake.channels,
+          bitRate: appTuning.voiceTake.bitRate,
+        ),
         path: path,
       );
       if (_disposed) {

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/services/key_health.dart';
 
 class BedrockException extends AiProviderException {
@@ -145,12 +146,12 @@ class BedrockClient {
     String modelId,
     List<Map<String, String>> messages, {
     String? systemPrompt,
-    int maxTokens = 4096,
+    int? maxTokens,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
   }) async {
     final url = ApiConfig.bedrockConverseUrl(region, modelId);
-    final body = buildRequestBody(messages, systemPrompt, maxTokens, cachePrefix: cachePrefix);
+    final body = buildRequestBody(messages, systemPrompt, maxTokens ?? appTuning.bedrockMaxTokens, cachePrefix: cachePrefix);
 
     // Retries transient failures (timeouts, dropped connections,
     // 408/424/429/5xx) with exponential backoff. Anything else rethrows.
@@ -202,13 +203,13 @@ class BedrockClient {
     String modelId,
     List<Map<String, String>> messages, {
     String? systemPrompt,
-    int maxTokens = 4096,
+    int? maxTokens,
     void Function(int inputTokens, int outputTokens)? onUsage,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
   }) async* {
     final url = ApiConfig.bedrockConverseStreamUrl(region, modelId);
-    final body = buildRequestBody(messages, systemPrompt, maxTokens, cachePrefix: cachePrefix);
+    final body = buildRequestBody(messages, systemPrompt, maxTokens ?? appTuning.bedrockMaxTokens, cachePrefix: cachePrefix);
 
     Response<ResponseBody> response;
     try {

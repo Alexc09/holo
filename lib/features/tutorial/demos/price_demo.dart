@@ -45,8 +45,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/chat_question_estimate.dart';
 import '../../../core/utils/constants.dart';
-import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/grow_from.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../chat/screens/chat_screen.dart' show ChatBar;
@@ -104,8 +104,7 @@ final _total = _byOperation.values.fold(0.0, (a, b) => a + b);
 
 /// ChatModelChip `_estimate` for the composer's transcript.
 String? _estimate(AIModel m) {
-  final input = DemoChatComposer.transcriptChars ~/ 4 + 400;
-  final cost = ApiPricing.calculateChatCost(m.id, input, 300);
+  final cost = chatQuestionCostUsd(m.id, DemoChatComposer.transcriptChars);
   if (cost <= 0) return null;
   return aboutCostSentence(cost, 'per question on this recording');
 }

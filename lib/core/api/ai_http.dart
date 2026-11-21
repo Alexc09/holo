@@ -35,15 +35,18 @@ abstract class AiProviderException implements Exception {
 
 /// How often, and how far apart, a request is sent again.
 class RetryPolicy {
-  const RetryPolicy({this.maxAttempts = ApiConfig.chatMaxAttempts, this.delay = ApiConfig.chatRetryDelay});
+  /// [maxAttempts] null: `ApiConfig.chatMaxAttempts` (providers.json).
+  const RetryPolicy({this._maxAttempts, this.delay = ApiConfig.chatRetryDelay});
+
+  final int? _maxAttempts;
 
   /// Requests in total, the first one included.
-  final int maxAttempts;
+  int get maxAttempts => _maxAttempts ?? ApiConfig.chatMaxAttempts;
 
   /// The wait after failed attempt `n` (1-based).
   final Duration Function(int attempt) delay;
 
-  /// Text requests: 4 tries, 3/6/12 s apart.
+  /// Text requests: `chatRetry` in providers.json (4 tries, 3/6/12 s apart).
   static const chat = RetryPolicy();
 }
 

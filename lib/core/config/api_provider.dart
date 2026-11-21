@@ -1,3 +1,4 @@
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/holo_icon.dart';
 
@@ -12,141 +13,54 @@ import 'package:holo/core/widgets/holo_icon.dart';
 enum ApiProvider {
   openai(
     'openai',
-    'OpenAI',
-    longLabel: 'OpenAI',
     speech: true,
     text: true,
     icon: HoloIcons.globe,
     defaultTextModel: AppConstants.openAiTextModel,
     defaultSpeechModel: AppConstants.transcriptionModelDiarize,
-    keyLabel: 'OpenAI API key',
-    keyPlaceholder: 'sk-…',
-    keyHelp: 'Used for transcription, summaries and chat.',
-    keyWhere: 'Find it at platform.openai.com → API keys.',
-    keyUrl: 'https://platform.openai.com/api-keys',
-    keyNoneHint: 'Not added · transcripts, summaries and chat',
-    keyRejectedMessage:
-        'OpenAI didn’t accept this key. Check that you copied all of it. It starts with “sk-”.',
-    keyForms: [('sk-', 20)],
   ),
   anthropic(
     'anthropic',
-    'Anthropic',
-    longLabel: 'Anthropic',
     speech: false,
     text: true,
     icon: HoloIcons.prompt,
     defaultTextModel: AppConstants.anthropicHaiku,
-    keyLabel: 'Anthropic API key',
-    keyPlaceholder: 'sk-ant-…',
-    keyHelp: 'Get a key at console.anthropic.com.',
-    keyWhere: 'Find it at console.anthropic.com → API keys.',
-    keyUrl: 'https://console.anthropic.com/settings/keys',
-    keyNoneHint: 'Not added · Claude summaries and chat',
-    keyRejectedMessage:
-        'Anthropic didn’t accept this key. Create a new one at console.anthropic.com and paste it here.',
-    // Keys start with `sk-ant-`, but only as a hint: `GET /v1/models` decides.
-    keyForms: [('sk-ant-', 20)],
-    keyFormatStrict: false,
   ),
   gemini(
     'gemini',
-    'Gemini',
-    longLabel: 'Google Gemini',
     speech: true,
     text: true,
     icon: HoloIcons.sun,
     defaultTextModel: AppConstants.geminiFlashLite,
     defaultSpeechModel: AppConstants.transcriptionModelGemini,
-    keyLabel: 'Google Gemini API key',
-    keyPlaceholder: 'AIza… or AQ.…',
-    keyHelp: 'Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.',
-    keyWhere: 'Get a key at aistudio.google.com.',
-    keyUrl: 'https://aistudio.google.com/apikey',
-    keyNoneHint: 'Not added · transcripts, summaries and chat',
-    keyRejectedMessage:
-        'Google didn’t accept this key. Create a new one in AI Studio and paste it here.',
-    // Google issues two forms: "AIza…" (39 characters) and the newer
-    // "AQ.…" (53 seen); both go in the x-goog-api-key header.
-    keyForms: [('AIza', 30), ('AQ.', 40)],
   ),
   openrouter(
     'openrouter',
-    'OpenRouter',
-    longLabel: 'OpenRouter',
     speech: false,
     text: true,
     icon: HoloIcons.share,
     defaultTextModel: AppConstants.openRouterDeepSeek,
-    keyLabel: 'OpenRouter API key',
-    keyPlaceholder: 'sk-or-v1-…',
-    keyHelp: 'Get a key at openrouter.ai/keys.',
-    keyWhere: 'Get a key at openrouter.ai/keys.',
-    keyUrl: 'https://openrouter.ai/keys',
-    keyNoneHint: 'Not added · hundreds of models with one key',
-    keyRejectedMessage:
-        'OpenRouter didn’t accept this key. Create a new one at openrouter.ai/keys and paste it here.',
-    // OpenRouter documents `sk-or-v1-` + 64 hex, but only as a convention:
-    // the shape is a hint, never a reason to refuse. `GET /api/v1/key` decides.
-    keyForms: [('sk-or-v1-', 20)],
-    keyFormatStrict: false,
   ),
   bedrock(
     'bedrock',
-    'Bedrock',
-    longLabel: 'AWS Bedrock',
     speech: false,
     text: true,
     icon: HoloIcons.cpu,
     defaultTextModel: 'global.anthropic.claude-haiku-5-5',
-    keyLabel: 'AWS Bedrock API key',
-    keyPlaceholder: 'Paste key',
-    keyHelp: 'Optional. Adds Claude and other Bedrock models.',
-    keyWhere: 'Create one in the AWS console under Bedrock → API keys.',
-    keyUrl: 'https://console.aws.amazon.com/bedrock/home#/api-keys',
-    keyNoneHint: 'Not added · Claude and other Bedrock models',
-    keyRejectedMessage:
-        'AWS didn’t accept this key. Check the key and that Bedrock is enabled in the selected region.',
-    keyForms: [('', 16)],
   ),
   meta(
     'meta',
-    'Meta',
-    longLabel: 'Meta',
     speech: true,
     text: false,
     icon: HoloIcons.captions,
     defaultSpeechModel: AppConstants.transcriptionModelMuse,
-    keyLabel: 'Meta API key',
-    keyPlaceholder: 'Paste key',
-    keyHelp: 'Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.',
-    keyWhere: 'Create one at dev.meta.ai.',
-    keyUrl: 'https://dev.meta.ai',
-    keyNoneHint: 'Not added · Muse Voice Transcribe',
-    keyRejectedMessage:
-        'Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.',
-    keyForms: [('', 12)],
   ),
   deepgram(
     'deepgram',
-    'Deepgram',
-    longLabel: 'Deepgram',
     speech: true,
     text: false,
     icon: HoloIcons.waveform,
     defaultSpeechModel: AppConstants.transcriptionModelDeepgram,
-    keyLabel: 'Deepgram API key',
-    keyPlaceholder: 'Paste key',
-    keyHelp: 'Optional. For Deepgram Nova-3. Get a key at console.deepgram.com.',
-    keyWhere: 'Create one at console.deepgram.com → API Keys.',
-    keyUrl: 'https://console.deepgram.com',
-    keyNoneHint: 'Not added · Deepgram Nova-3',
-    keyRejectedMessage:
-        'Deepgram didn’t accept this key. Create a new one at console.deepgram.com and paste it here.',
-    // Deepgram documents no key shape, so this is only a hint:
-    // `GET /v1/projects` decides.
-    keyForms: [('', 12)],
-    keyFormatStrict: false,
   ),
 
   /// Custom models at any OpenAI-compatible address (Groq, Together, a
@@ -156,41 +70,19 @@ enum ApiProvider {
   /// `ProviderKeys.forModel`.
   openaiCompatible(
     'openai_compatible',
-    'OpenAI-compatible',
-    longLabel: 'OpenAI-compatible',
     speech: false,
     text: true,
     icon: HoloIcons.sliders,
-    keyLabel: 'API key',
-    keyPlaceholder: 'Paste key',
-    keyHelp: 'Sent only to the address you entered.',
-    keyWhere: 'Find it in your provider’s console.',
-    keyUrl: '',
-    keyNoneHint: 'Not added',
-    keyRejectedMessage: 'The key was refused. Check that you copied all of it.',
-    keyForms: [('', 1)],
-    keyFormatStrict: false,
     perModelKey: true,
   );
 
   const ApiProvider(
-    this.id,
-    this.label, {
-    required this.longLabel,
+    this.id, {
     required this.speech,
     required this.text,
     required this.icon,
     this.defaultTextModel,
     this.defaultSpeechModel,
-    required this.keyLabel,
-    required this.keyPlaceholder,
-    required this.keyHelp,
-    required this.keyWhere,
-    required this.keyUrl,
-    required this.keyNoneHint,
-    required this.keyRejectedMessage,
-    required this.keyForms,
-    this.keyFormatStrict = true,
     this.perModelKey = false,
   });
 
@@ -201,11 +93,15 @@ enum ApiProvider {
   /// Same strings `ApiPricing.getProvider` returns.
   final String id;
 
+  /// This provider's names, key help and key shapes, from
+  /// assets/config/providers.json.
+  ProviderFacts get _facts => providerFacts.of(this);
+
   /// Short user-facing name ("OpenAI key stopped working", price bubble).
-  final String label;
+  String get label => _facts.label;
 
   /// Full name for rows and menu groups ("Google Gemini", "AWS Bedrock").
-  final String longLabel;
+  String get longLabel => _facts.longLabel;
 
   /// Offers speech to text.
   final bool speech;
@@ -229,17 +125,19 @@ enum ApiProvider {
   final String? defaultSpeechModel;
 
   // Key tray / onboarding copy.
-  final String keyLabel;
-  final String keyPlaceholder;
-  final String keyHelp;
-  final String keyWhere;
-  final String keyUrl;
-  final String keyNoneHint;
-  final String keyRejectedMessage;
+  String get keyLabel => _facts.key.label;
+  String get keyPlaceholder => _facts.key.placeholder;
+  String get keyHelp => _facts.key.help;
+  String get keyWhere => _facts.key.where;
+
+  /// Where the user gets a key; "" for none (OpenAI-compatible).
+  String get keyUrl => _facts.key.pageUrl;
+  String get keyNoneHint => _facts.key.noneHint;
+  String get keyRejectedMessage => _facts.key.rejectedMessage;
 
   /// Local format check: the key must match one of these forms, each a
   /// prefix (may be empty) and the shortest length a key of that form has.
-  final List<(String prefix, int minLength)> keyForms;
+  List<(String prefix, int minLength)> get keyForms => _facts.key.forms;
 
   /// True when this provider's keys start with something known (Gemini:
   /// "AIza" or "AQ.") and [key] starts with none of them.
@@ -251,7 +149,7 @@ enum ApiProvider {
   /// True when a key that fails [looksLikeKey] is refused without a request
   /// (the wrong provider's key). False means the shape is only a hint:
   /// show [keyFormatError] softly and let the service decide.
-  final bool keyFormatStrict;
+  bool get keyFormatStrict => _facts.key.formatIsStrict;
 
   /// flutter_secure_storage key that holds this provider's API key.
   String get secureStorageKey => '${id}_api_key';

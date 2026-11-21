@@ -1,0 +1,35 @@
+{
+  "links": {
+    "aiReportEmail": "report@useholo.app",
+    "ffmpegHome": "https://ffmpeg.org",
+    "ffmpegKitWrapper": "https://github.com/sk3llo/ffmpeg_kit_flutter",
+    "ffmpegKitSource": "https://github.com/sk3llo/ffmpeg-kit/tree/android-apple-8.1.2",
+    "ffmpegSource": "https://github.com/arthenica/FFmpeg/tree/n8.1.2"
+  },
+  "ffmpeg": {
+    "aboutNotice": "Includes FFmpeg ({{ffmpegHome}}), used under the LGPL-3.0, linked as separate shared libraries and not modified by holo. Source: {{ffmpegKitSourceBare}}",
+    "licence": "holo uses FFmpeg ({{ffmpegHome}}), licensed under the GNU Lesser General Public License version 3 (LGPL-3.0), via the ffmpeg-kit Flutter wrapper ({{ffmpegKitWrapper}}).\n\nThis build uses the audio-only \"ffmpeg-kit-audio\" package (com.antonkarpenko:ffmpeg-kit-audio:2.2.2), which contains no GPL-licensed components. FFmpeg is bundled as separate, dynamically linked shared libraries and is not modified by holo.\n\nSource code for that build, including the ffmpeg-kit scripts, is at {{ffmpegKitSource}}. It builds FFmpeg n8.1.2 from {{ffmpegSource}}. Source code for the Flutter wrapper is at {{ffmpegKitWrapper}}."
+  },
+  "aiReport": {"maxChars": 4000},
+  "outputTokenCaps": {"anthropic": 16000, "anthropicStream": 64000, "bedrock": 4096},
+  "chatQuestionEstimate": {"charsPerToken": 4, "promptOverheadTokens": 400, "answerTokens": 300},
+  "recording": {
+    "sampleRateHz": 44100,
+    "qualities": {
+      "standard": {"channels": 1, "bitRate": 64000},
+      "high": {"channels": 2, "bitRate": 128000}
+    },
+    "voiceTake": {"channels": 1, "bitRate": 96000}
+  },
+  "storage": {"blockRecordingBelowMB": 200, "lowAtOrBelowGB": 2},
+  "transcription": {
+    "jobsAtOnce": 2,
+    "retryMaxAttempts": 4,
+    "retryFirstDelaySeconds": 5,
+    "singleRequestSlackSeconds": 30,
+    "minVoiceChunkSeconds": 60
+  },
+  "keptMinutes": {"voiceClipTrash": 60, "shareCopies": 60},
+  "voiceMatching": {"nameShare": 0.8, "minSpeakerConfidence": 0.7},
+  "voicePreview": {"lengthMs": 5000, "tailMs": 500}
+}

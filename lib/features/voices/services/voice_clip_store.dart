@@ -6,6 +6,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -16,8 +17,8 @@ class VoiceClipStore {
   static const folderName = 'voices';
   static const _trashName = '.trash';
 
-  /// Trash older than this is removed on first use.
-  static const trashKeep = Duration(hours: 1);
+  /// Trash older than this (app.json `keptMinutes`) is removed on first use.
+  static Duration get trashKeep => appTuning.voiceClipTrashKept;
 
   static Future<Directory> _defaultRoot() async =>
       Directory(p.join((await getApplicationDocumentsDirectory()).path, folderName));

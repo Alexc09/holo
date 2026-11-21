@@ -2,22 +2,27 @@ import 'dart:async';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/config/app_tuning.dart';
 import '../../../core/config/pref_keys.dart';
 
 /// Settings › Storage & backup › "Recording quality", read when a recording
 /// starts. Existing files are never re-encoded. [id] is the saved value.
 enum RecordingQuality {
   /// Mono, 64 kbps AAC: about 28 MB an hour (the default since E9).
-  standard('standard', numChannels: 1, bitRate: 64000),
+  standard('standard'),
 
   /// Stereo, 128 kbps AAC: about 56 MB an hour (every recording before E9).
-  high('high', numChannels: 2, bitRate: 128000);
+  high('high');
 
-  const RecordingQuality(this.id, {required this.numChannels, required this.bitRate});
+  const RecordingQuality(this.id);
 
   final String id;
-  final int numChannels;
-  final int bitRate;
+
+  /// Channels and bitrate: `recording.qualities` in assets/config/app.json
+  /// (mono 64 kbps if this quality's entry is missing).
+  AudioFormat get _format => appTuning.recordingQualities[id] ?? (channels: 1, bitRate: 64000);
+  int get numChannels => _format.channels;
+  int get bitRate => _format.bitRate;
 
   static const fallback = RecordingQuality.standard;
 
@@ -25,10 +30,10 @@ enum RecordingQuality {
   static RecordingQuality fromId(String? id) =>
       values.firstWhere((q) => q.id == id, orElse: () => fallback);
 
-  /// AAC-LC at 44.1 kHz for both: only channels and bitrate differ.
+  /// AAC-LC at the same rate (44.1 kHz) for both: only channels and bitrate differ.
   RecordConfig get config => RecordConfig(
         encoder: AudioEncoder.aacLc,
-        sampleRate: 44100,
+        sampleRate: appTuning.recordingSampleRateHz,
         numChannels: numChannels,
         bitRate: bitRate,
       );

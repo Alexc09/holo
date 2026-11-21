@@ -8,7 +8,10 @@ import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/app_tuning.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
 
@@ -89,12 +92,13 @@ class GeminiClient implements TranscriptionClient {
   GeminiClient({
     required String apiKey,
     this.transcriptionModel = AppConstants.transcriptionModelGemini,
-    this.filePollInterval = ApiConfig.geminiFilePollInterval,
+    Duration? filePollInterval,
     this.parts = 1,
     this.onRateLimitWait,
     this.stop,
     this.turnBreaks = const [],
-  })  : _dio = AiHttp.dio(
+  })  : filePollInterval = filePollInterval ?? ApiConfig.geminiFilePollInterval,
+        _dio = AiHttp.dio(
           baseUrl: ApiConfig.geminiBaseUrl,
           apiKey: apiKey,
           headers: {
@@ -557,7 +561,10 @@ class GeminiClient implements TranscriptionClient {
   /// parts wait the longest (24 min cap here).
   /// Parts a recording of [audioSeconds] is sent in (the service sends one
   /// file up to [maxChunkSeconds] + 30 s, else 20-minute parts).
-  static int partsFor(int audioSeconds) => audioSeconds <= 1230 ? 1 : (audioSeconds / 1200).ceil();
+  static int partsFor(int audioSeconds) {
+    final chunk = _speech.maxChunkSeconds;
+    return audioSeconds <= chunk + appTuning.singleRequestSlackSeconds ? 1 : (audioSeconds / chunk).ceil();
+  }
 
   Duration get rateLimitWait {
     final perPart = ApiConfig.geminiRateLimitWaitPerPart * parts;
@@ -782,20 +789,22 @@ class GeminiClient implements TranscriptionClient {
   // Diarization is limited to 30 minutes of audio per request; 20-minute
   // chunks keep speaker labels consistent for longer than shorter ones.
   @override
-  int get maxChunkSeconds => 1200;
+  int get maxChunkSeconds => _speech.maxChunkSeconds;
 
   // Free-tier keys allow few requests per minute; paid tier far more. A
   // Tier 1 key's limit is input tokens per minute (one 20-minute part is
   // ~3x of it), which fewer parts in flight would not raise: parts that get
   // a 429 wait their turn in [_interact] instead.
   @override
-  int get maxConcurrentRequests => 4;
+  int get maxConcurrentRequests => _speech.maxConcurrentRequests;
 
   // Chunks go through the Files API (2 GB per file), so size never shortens
   // a chunk below the 20-minute diarization window: a 20-minute chunk is
   // ~10 MB at the recorder's AAC bitrate and ~19 MB re-encoded at 128 kbps.
   @override
-  int get maxUploadBytes => 100 * 1024 * 1024;
+  int get maxUploadBytes => _speech.maxUploadBytes;
+
+  static SpeechTraits get _speech => speechFactsOf(ApiProvider.gemini);
 
   // ---------------------------------------------------------------------------
   // Errors

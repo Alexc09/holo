@@ -13,6 +13,7 @@ import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
@@ -122,37 +123,11 @@ class ProviderRegistry {
     };
   }
 
-  /// [p]'s speech facts, read without a client: `maxChunkSeconds` equals
-  /// what [speech]'s client reports (pinned by r4_provider_facts_test).
-  /// Throws [ArgumentError] for a provider without speech models.
-  static SpeechTraits speechTraits(ApiProvider p) => switch (p) {
-        ApiProvider.openai => const SpeechTraits(
-            maxChunkSeconds: 300,
-            voiceStrategy: VoiceStrategy.nativeReferences,
-            maxVoicePeople: kOpenAiMaxVoicePeople,
-          ),
-        // gemini-3.5-transcribe named people wrongly with a lead-in (live
-        // test 2026-11-21: up to 31% of words wrong); it can't take text
-        // either.
-        ApiProvider.gemini => const SpeechTraits(
-            maxChunkSeconds: 1200,
-            voiceStrategy: VoiceStrategy.namesFromGeneralModel,
-          ),
-        ApiProvider.meta => const SpeechTraits(maxChunkSeconds: 540, voiceStrategy: VoiceStrategy.leadIn),
-        // Answers in seconds: at Gemini's pace (20 s and more) the bar
-        // hardly moved before the transcript was back.
-        ApiProvider.deepgram => const SpeechTraits(
-            maxChunkSeconds: 1800,
-            voiceStrategy: VoiceStrategy.leadIn,
-            easeSecondsPerAudioSecond: 0.05,
-            minEaseSeconds: 2,
-          ),
-        ApiProvider.anthropic ||
-        ApiProvider.openrouter ||
-        ApiProvider.bedrock ||
-        ApiProvider.openaiCompatible =>
-          throw ArgumentError('${p.id} has no speech models'),
-      };
+  /// [p]'s speech facts, read without a client (assets/config/providers.json):
+  /// `maxChunkSeconds` equals what [speech]'s client reports (pinned by
+  /// r4_provider_facts_test). Throws [ArgumentError] for a provider without
+  /// speech models.
+  static SpeechTraits speechTraits(ApiProvider p) => speechFactsOf(p);
 
   /// The address the OpenAI-compatible custom model [model] was saved with.
   static String _baseUrlOf(String model) =>

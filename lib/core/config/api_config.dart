@@ -1,55 +1,72 @@
-/// Centralized API endpoint, region, and timeout configuration.
-///
-/// Previously these were scattered across the API clients and several call
-/// sites, and the Bedrock default region had drifted (settings/backup used
-/// 'ap-southeast-1' while some fallbacks used 'us-east-1'). The default is
-/// unified here on 'ap-southeast-1' to match the value shown in Settings.
+import 'config_reader.dart' show fillTemplate;
+import 'api_provider.dart';
+import 'provider_facts.dart';
+
+/// Every provider's API address, paths, versions, regions, timeouts and
+/// retry settings. The values live in assets/config/providers.json (`api`
+/// of each provider, and `chatRetry`); this class names them for the
+/// clients, so a client never spells an address or a wait itself.
 class ApiConfig {
   ApiConfig._();
 
+  static ApiFacts _api(ApiProvider p) => providerFacts.of(p).api;
+  static ApiFacts get _openAi => _api(ApiProvider.openai);
+  static ApiFacts get _meta => _api(ApiProvider.meta);
+  static ApiFacts get _deepgram => _api(ApiProvider.deepgram);
+  static ApiFacts get _gemini => _api(ApiProvider.gemini);
+  static ApiFacts get _openRouter => _api(ApiProvider.openrouter);
+  static ApiFacts get _anthropic => _api(ApiProvider.anthropic);
+  static ApiFacts get _bedrock => _api(ApiProvider.bedrock);
+
   // OpenAI
-  static const openAiBaseUrl = 'https://api.openai.com';
-  static const openAiConnectTimeout = Duration(seconds: 30);
-  static const openAiReceiveTimeout = Duration(minutes: 5);
+  static String get openAiBaseUrl => _openAi.baseUrl;
+  static String get openAiChatPath => _openAi.path('chat');
+  static String get openAiTranscribePath => _openAi.path('transcribe');
+  static String get openAiModelsPath => _openAi.path('models');
+  static Duration get openAiConnectTimeout => _openAi.wait('connectTimeout');
+  static Duration get openAiReceiveTimeout => _openAi.wait('receiveTimeout');
   // Diarized transcription of a 5-minute chunk can take about as long as the
-  // audio itself server-side, so the generic 5-minute limit was being hit on
-  // long recordings. Dio's receiveTimeout also bounds the wait for the first
+  // audio itself server-side, so the generic limit was being hit on long
+  // recordings. Dio's receiveTimeout also bounds the wait for the first
   // response byte, not just gaps between bytes.
-  static const openAiTranscribeReceiveTimeout = Duration(minutes: 20);
+  static Duration get openAiTranscribeReceiveTimeout => _openAi.wait('transcribeReceiveTimeout');
 
   // Meta Muse Voice Transcribe
-  static const metaBaseUrl = 'https://api.meta.ai';
-  static const metaConnectTimeout = Duration(seconds: 30);
+  static String get metaBaseUrl => _meta.baseUrl;
+  static String get metaTranscribePath => _meta.path('transcribe');
+  static Duration get metaConnectTimeout => _meta.wait('connectTimeout');
   // Same reasoning as openAiTranscribeReceiveTimeout: diarizing a multi-minute
   // chunk takes long enough server-side that the generic limit is not enough.
-  static const metaTranscribeReceiveTimeout = Duration(minutes: 20);
+  static Duration get metaTranscribeReceiveTimeout => _meta.wait('transcribeReceiveTimeout');
 
   // Deepgram (pre-recorded /v1/listen, header `Authorization: Token <key>`).
-  static const deepgramBaseUrl = 'https://api.deepgram.com';
-  static const deepgramConnectTimeout = Duration(seconds: 30);
+  static String get deepgramBaseUrl => _deepgram.baseUrl;
+  static String get deepgramListenPath => _deepgram.path('listen');
+  static String get deepgramProjectsPath => _deepgram.path('projects');
+  static Duration get deepgramConnectTimeout => _deepgram.wait('connectTimeout');
   // Deepgram ends a request that takes over 10 minutes to process with a 504
   // (docs: pre-recorded "Limits"), so waiting longer than that is pointless.
-  static const deepgramTranscribeReceiveTimeout = Duration(minutes: 12);
+  static Duration get deepgramTranscribeReceiveTimeout => _deepgram.wait('transcribeReceiveTimeout');
 
   // Google Gemini (REST, bring-your-own-key, header x-goog-api-key)
-  static const geminiBaseUrl = 'https://generativelanguage.googleapis.com';
-  static const geminiConnectTimeout = Duration(seconds: 30);
-  static const geminiReceiveTimeout = Duration(minutes: 5);
-  // Transcribing a 10-minute chunk with speaker labels is a long generation.
-  static const geminiTranscribeReceiveTimeout = Duration(minutes: 20);
+  static String get geminiBaseUrl => _gemini.baseUrl;
+  static Duration get geminiConnectTimeout => _gemini.wait('connectTimeout');
+  static Duration get geminiReceiveTimeout => _gemini.wait('receiveTimeout');
+  // Transcribing a 20-minute chunk with speaker labels is a long generation.
+  static Duration get geminiTranscribeReceiveTimeout => _gemini.wait('transcribeReceiveTimeout');
 
-  static String geminiGenerateUrl(String model) => '/v1beta/models/$model:generateContent';
-  static String geminiStreamUrl(String model) => '/v1beta/models/$model:streamGenerateContent?alt=sse';
-  static const geminiModelsPath = '/v1beta/models';
+  static String geminiGenerateUrl(String model) => fillTemplate(_gemini.path('generate'), {'model': model});
+  static String geminiStreamUrl(String model) => fillTemplate(_gemini.path('stream'), {'model': model});
+  static String get geminiModelsPath => _gemini.path('models');
   // The Interactions API (beta) is the only way to call gemini-3.5-transcribe.
-  static const geminiInteractionsPath = '/v1beta/interactions';
-  static const geminiApiRevision = '2026-05-20';
+  static String get geminiInteractionsPath => _gemini.path('interactions');
+  static String get geminiApiRevision => _gemini.version;
   // Files API: audio chunks are uploaded here (resumable protocol), polled at
   // `geminiFilesPath/<name>` until ACTIVE, referenced by `uri` and deleted.
-  static const geminiUploadPath = '/upload/v1beta/files';
-  static const geminiFilesPath = '/v1beta/files';
-  static const geminiFilePollInterval = Duration(seconds: 2);
-  static const geminiFileMaxWait = Duration(minutes: 5);
+  static String get geminiUploadPath => _gemini.path('upload');
+  static String get geminiFilesPath => _gemini.path('files');
+  static Duration get geminiFilePollInterval => _gemini.wait('filePollInterval');
+  static Duration get geminiFileMaxWait => _gemini.wait('fileMaxWait');
   // A transcription request answered 429 is sent again (same uploaded file)
   // after Google's delay, else [geminiRateLimitDelay], until this much waiting
   // in total. Tier 1 allows 10,000 input tokens a minute (~25 tokens per
@@ -59,50 +76,57 @@ class ApiConfig {
   // that is more (GeminiClient.rateLimitWait): a long recording's later parts
   // wait behind the earlier ones. Tier 1 probe 2026-11-12: one 20-min part
   // (30,001 tokens) passes alone; 429s come from parallel bursts.
-  static const geminiRateLimitWait = Duration(minutes: 15);
-  static const geminiRateLimitWaitPerPart = Duration(minutes: 4);
-  static const geminiRateLimitDelay = Duration(seconds: 30);
+  static Duration get geminiRateLimitWait => _gemini.wait('rateLimitWait');
+  static Duration get geminiRateLimitWaitPerPart => _gemini.wait('rateLimitWaitPerPart');
+  static Duration get geminiRateLimitDelay => _gemini.wait('rateLimitDelay');
 
   // OpenRouter (OpenAI-compatible)
-  static const openRouterBaseUrl = 'https://openrouter.ai/api/v1';
+  static String get openRouterBaseUrl => _openRouter.baseUrl;
+  static String get openRouterChatPath => _openRouter.path('chat');
   // Optional header OpenRouter uses to name the app in its activity view
   // (HTTP-Referer is also optional; the app has no site to point it at).
-  static const openRouterHeaders = {'X-Title': 'holo'};
-  static const openRouterKeyPath = '/key';
-  static const openRouterModelsPath = '/models';
+  static Map<String, String> get openRouterHeaders => _openRouter.headers;
+  static String get openRouterKeyPath => _openRouter.path('key');
+  static String get openRouterModelsPath => _openRouter.path('models');
 
   // Anthropic (Claude API direct, header x-api-key + anthropic-version)
-  static const anthropicBaseUrl = 'https://api.anthropic.com';
-  static const anthropicMessagesPath = '/v1/messages';
-  static const anthropicModelsPath = '/v1/models';
-  static const anthropicVersion = '2026-10-21';
-  static const anthropicConnectTimeout = Duration(seconds: 30);
+  static String get anthropicBaseUrl => _anthropic.baseUrl;
+  static String get anthropicMessagesPath => _anthropic.path('messages');
+  static String get anthropicModelsPath => _anthropic.path('models');
+  static String get anthropicVersion => _anthropic.version;
+
+  /// The `anthropic-beta` value that turns server-side fallback on.
+  static String get anthropicFallbackBeta => _anthropic.fallbackBeta;
+  static Duration get anthropicConnectTimeout => _anthropic.wait('connectTimeout');
   // Opus 5.5 and Fable 5.2 always think, so a non-streamed summary of a long
   // transcript can take several minutes before the first byte.
-  static const anthropicReceiveTimeout = Duration(minutes: 10);
+  static Duration get anthropicReceiveTimeout => _anthropic.wait('receiveTimeout');
 
   // Bedrock
+  /// The region a new install and a backup without one use. A Dart const
+  /// because `const SettingsState()` needs it; providers_content_test
+  /// checks that [bedrockRegions] offers it.
   static const defaultBedrockRegion = 'ap-southeast-1';
-  static const bedrockConnectTimeout = Duration(seconds: 30);
+  static Duration get bedrockConnectTimeout => _bedrock.wait('connectTimeout');
   // Non-streaming summaries of hour-long transcripts routinely exceed 2 min.
-  static const bedrockReceiveTimeout = Duration(minutes: 5);
+  static Duration get bedrockReceiveTimeout => _bedrock.wait('receiveTimeout');
 
   /// Regions offered in the Settings dropdown.
-  static const bedrockRegions = ['us-east-1', 'us-west-2', 'eu-west-1', 'ap-southeast-1'];
+  static List<String> get bedrockRegions => _bedrock.regions;
 
   static String bedrockConverseUrl(String region, String modelId) =>
-      'https://bedrock-runtime.$region.amazonaws.com/model/$modelId/converse';
+      fillTemplate(_bedrock.url('converse'), {'region': region, 'model': modelId});
 
   static String bedrockConverseStreamUrl(String region, String modelId) =>
-      'https://bedrock-runtime.$region.amazonaws.com/model/$modelId/converse-stream';
+      fillTemplate(_bedrock.url('converseStream'), {'region': region, 'model': modelId});
 
   // Retry for the non-streaming chat calls (OpenAIClient.chatCompletion and
-  // BedrockClient.invokeModel): 4 attempts total with 3s/6s/12s backoff.
-  // Streaming calls are never retried since a retry after partial output
-  // would duplicate text. Transcription has its own retry in
-  // TranscriptionService.
-  static const chatMaxAttempts = 4;
-  static const chatRetryBaseDelay = Duration(seconds: 3);
+  // BedrockClient.invokeModel): [chatMaxAttempts] attempts in total, the
+  // wait doubling from [chatRetryBaseDelay]. Streaming calls are never
+  // retried since a retry after partial output would duplicate text.
+  // Transcription has its own retry in TranscriptionService.
+  static int get chatMaxAttempts => providerFacts.chatRetryMaxAttempts;
+  static Duration get chatRetryBaseDelay => providerFacts.chatRetryFirstDelay;
 
   static Duration chatRetryDelay(int attempt) => chatRetryBaseDelay * (1 << (attempt - 1));
 }

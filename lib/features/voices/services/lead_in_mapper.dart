@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/features/transcription/services/speaker_linker.dart';
 
 import 'voice_labels.dart';
@@ -34,12 +35,12 @@ import 'voice_lead_in.dart';
 /// 5. A person whose clips got no label is simply not matched.
 class LeadInMapper {
   /// Share of a label's overlap seconds one person needs for the label to
-  /// be named after them.
-  static const nameShare = 0.8;
+  /// be named after them (app.json `voiceMatching`).
+  static double get nameShare => appTuning.voiceNameShare;
 
   /// Overlap-weighted mean speaker confidence over the clips a label needs
   /// to be named (see 2b).
-  static const minSpeakerConfidence = 0.7;
+  static double get minSpeakerConfidence => appTuning.voiceMinSpeakerConfidence;
 
   static TranscriptionResult apply(TranscriptionResult raw, LeadInPlan plan) {
     final overlap = <String, Map<String, double>>{}; // label → profile id → seconds

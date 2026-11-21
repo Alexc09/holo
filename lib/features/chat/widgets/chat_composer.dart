@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/chat_question_estimate.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/creature.dart';
@@ -282,8 +283,7 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
   bool _open = false;
 
   String? _estimate(AIModel m) {
-    final input = widget.transcriptChars ~/ 4 + 400;
-    final cost = ApiPricing.calculateChatCost(m.id, input, 300);
+    final cost = chatQuestionCostUsd(m.id, widget.transcriptChars);
     if (cost <= 0) return null;
     return aboutCostSentence(cost, widget.estimateWhat);
   }

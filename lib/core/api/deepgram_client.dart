@@ -8,7 +8,9 @@ import 'package:path/path.dart' as p;
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 
 /// Deepgram Nova-3 (pre-recorded `POST /v1/listen`) with speaker labels.
@@ -75,7 +77,7 @@ class DeepgramClient implements TranscriptionClient {
       // socket write and each call rebuilds UI through Riverpod.
       var lastPercent = -1;
       final response = await _dio.post(
-        '/v1/listen',
+        ApiConfig.deepgramListenPath,
         queryParameters: queryParameters,
         data: file.openRead(),
         options: Options(headers: {
@@ -227,17 +229,19 @@ class DeepgramClient implements TranscriptionClient {
   // request. 30-minute parts stay far inside both (about 30 MB of recorded
   // m4a) and mean fewer cuts where speakers must be matched up again.
   @override
-  int get maxChunkSeconds => 1800;
+  int get maxChunkSeconds => _speech.maxChunkSeconds;
 
   // Pay as you go allows 50 concurrent diarized pre-recorded requests per
   // project; the app's own maximum (15) stays well inside it.
   @override
-  int get maxConcurrentRequests => 15;
+  int get maxConcurrentRequests => _speech.maxConcurrentRequests;
 
   // Far below Deepgram's 2 GB: a big imported WAV is cut into parts a phone
   // can upload (and retry) in reasonable time.
   @override
-  int get maxUploadBytes => 100 * 1024 * 1024;
+  int get maxUploadBytes => _speech.maxUploadBytes;
+
+  static SpeechTraits get _speech => speechFactsOf(ApiProvider.deepgram);
 
   TranscriptionException _handleDioError(DioException e) {
     final statusCode = e.response?.statusCode;

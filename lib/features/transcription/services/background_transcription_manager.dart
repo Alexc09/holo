@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -322,9 +323,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   final Ref _ref;
 
   /// Recordings transcribed at the same time; the rest wait in FIFO order
-  /// ("Next in line"). Two keeps v1's "concurrent" behaviour while stopping
-  /// a batch of imports from opening 15 uploads each.
-  static const maxConcurrentJobs = 2;
+  /// ("Next in line"). Two (app.json `jobsAtOnce`) keeps v1's "concurrent"
+  /// behaviour while stopping a batch of imports from opening 15 uploads each.
+  static int get maxConcurrentJobs => appTuning.transcriptionJobsAtOnce;
 
   final _queue = <_QueuedJob>[];
   int _running = 0;

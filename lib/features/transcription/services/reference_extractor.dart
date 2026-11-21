@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/audio/audio_tools.dart';
+import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_facts.dart';
 
 import 'speaker_linker.dart';
 
@@ -43,12 +45,12 @@ class ReferencePlan {
 /// Cuts 2–9.5 s voice references per speaker out of a finished chunk, for
 /// OpenAI's `known_speaker_references[]`.
 class ReferenceExtractor {
-  static const minSeconds = 2.0;
+  static double get minSeconds => speechFactsOf(ApiProvider.openai).minReferenceMs! / 1000;
 
   /// OpenAI takes 1.2–10.0 s but refuses an AAC m4a cut to exactly 10.0 s
   /// (400 "must be between 1.2 and 10.0 seconds"; live test 2026-11-21), so
   /// references stay a bit under.
-  static const maxSeconds = 9.5;
+  static double get maxSeconds => speechFactsOf(ApiProvider.openai).maxReferenceMs! / 1000;
 
   /// Which audio to use per local speaker of [result] (pure; tested):
   /// - the longest single-speaker segment ≥ [minSec], clipped to [maxSec];
@@ -57,9 +59,11 @@ class ReferenceExtractor {
   /// - speakers with < [minSec] in total (and `Unknown`) get no plan.
   static Map<String, ReferencePlan> plan(
     TranscriptionResult result, {
-    double minSec = minSeconds,
-    double maxSec = maxSeconds,
+    double? minSec,
+    double? maxSec,
   }) {
+    minSec ??= minSeconds;
+    maxSec ??= maxSeconds;
     final bySpeaker = <String, List<TranscriptionSegment>>{};
     for (final s in result.segments) {
       final sp = s.speaker.trim();

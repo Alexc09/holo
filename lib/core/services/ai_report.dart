@@ -8,10 +8,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-const aiReportEmail = 'report@useholo.app';
+import '../config/app_tuning.dart';
 
-/// The reported text is cut after this many characters.
-const aiReportMaxChars = 4000;
+/// `links.aiReportEmail` in assets/config/app.json.
+String get aiReportEmail => appTuning.link('aiReportEmail');
+
+/// The reported text is cut after this many characters (app.json `aiReport`).
+int get aiReportMaxChars => appTuning.aiReportMaxChars;
 
 enum AiReportReason {
   offensive('Offensive or hateful'),
@@ -24,7 +27,8 @@ enum AiReportReason {
 
 /// [text] cut to [max] characters (never inside a surrogate pair), with a
 /// line saying how much was left out.
-String truncateForReport(String text, {int max = aiReportMaxChars}) {
+String truncateForReport(String text, {int? max}) {
+  max ??= aiReportMaxChars;
   if (text.length <= max) return text;
   var end = max;
   final last = text.codeUnitAt(end - 1);

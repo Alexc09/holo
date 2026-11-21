@@ -9,7 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/audio/audio_tools.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 
 /// Meta "Muse Voice Transcribe" diarizing ASR.
@@ -57,7 +59,7 @@ class MetaClient implements TranscriptionClient {
       // socket write and each call rebuilds UI through Riverpod.
       var lastPercent = -1;
       final response = await _dio.post(
-        '/v1/asr/transcribe',
+        ApiConfig.metaTranscribePath,
         data: formData,
         options: Options(contentType: 'multipart/form-data'),
         onSendProgress: onUploadProgress != null
@@ -127,14 +129,16 @@ class MetaClient implements TranscriptionClient {
 
   // 10 minutes is the documented per-request cap; 9 leaves a safety margin.
   @override
-  int get maxChunkSeconds => 540;
+  int get maxChunkSeconds => _speech.maxChunkSeconds;
 
   // 8 concurrent requests are allowed tenant-wide, so leave headroom.
   @override
-  int get maxConcurrentRequests => 6;
+  int get maxConcurrentRequests => _speech.maxConcurrentRequests;
 
   @override
-  int get maxUploadBytes => 32 * 1024 * 1024;
+  int get maxUploadBytes => _speech.maxUploadBytes;
+
+  static SpeechTraits get _speech => speechFactsOf(ApiProvider.meta);
 
   TranscriptionException _handleDioError(DioException e) {
     final statusCode = e.response?.statusCode;

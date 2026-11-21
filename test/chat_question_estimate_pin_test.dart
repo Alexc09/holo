@@ -11,13 +11,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/utils/chat_question_estimate.dart';
 import 'package:holo/core/utils/constants.dart';
-import 'package:holo/core/utils/pricing.dart';
 
 const _golden = 'test/fixtures/chat_question_estimate.json';
 
-double _cost(String modelId, int transcriptChars) =>
-    ApiPricing.calculateChatCost(modelId, transcriptChars ~/ 4 + 400, 300);
+double _cost(String modelId, int transcriptChars) => chatQuestionCostUsd(modelId, transcriptChars);
 
 void main() {
   test('the cost before a chat question matches the golden', () {

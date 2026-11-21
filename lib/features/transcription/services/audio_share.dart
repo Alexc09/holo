@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/config/app_tuning.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../../core/widgets/glass_toasts.dart';
@@ -67,8 +68,10 @@ Future<void> shareRecordingAudio(BuildContext context, Recording recording) asyn
 /// took the share may still be reading one. cache/share_audio holds only the
 /// title-named links (or copies) of [shareRecordingAudio]; share_plus copied
 /// them before the share sheet opened, so it is cleared whole. Links are
-/// deleted, never what they point to. Quiet on failure.
-Future<void> sweepShareCaches({Duration maxAge = const Duration(hours: 1)}) async {
+/// deleted, never what they point to. Quiet on failure. [maxAge] null: the
+/// `keptMinutes` in app.json.
+Future<void> sweepShareCaches({Duration? maxAge}) async {
+  maxAge ??= appTuning.shareCopiesKept;
   try {
     final cache = (await AudioShare.tempDir()).path;
     final copies = Directory(p.join(cache, 'share_plus'));

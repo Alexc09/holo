@@ -10,9 +10,6 @@ class BedrockText implements TextModelClient {
 
   final BedrockClient client;
 
-  /// BedrockClient's own output cap, used when the request names none.
-  static const _defaultMaxTokens = 4096;
-
   @override
   ApiProvider get provider => ApiProvider.bedrock;
 
@@ -23,7 +20,7 @@ class BedrockText implements TextModelClient {
   Future<TextReply> complete(TextRequest r) async {
     final reply = await client.invokeModel(r.model, r.messages,
         systemPrompt: r.system,
-        maxTokens: r.maxTokens ?? _defaultMaxTokens,
+        maxTokens: r.maxTokens,
         cachePrefix: r.cache?.prefixLength ?? 0,
         onCacheTokens: r.cache?.onTokens);
     return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model);
@@ -44,7 +41,7 @@ class BedrockText implements TextModelClient {
         r.model,
         r.messages,
         systemPrompt: r.system,
-        maxTokens: r.maxTokens ?? _defaultMaxTokens,
+        maxTokens: r.maxTokens,
         onUsage: onUsage == null ? null : report,
         cachePrefix: r.cache?.prefixLength ?? 0,
         onCacheTokens: r.cache?.onTokens,

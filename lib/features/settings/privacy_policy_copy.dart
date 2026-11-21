@@ -33,7 +33,7 @@ const privacyPolicyUpdated = 'Last updated: 21 November 2026';
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
 
-const privacyPolicySections = <PolicySection>[
+final privacyPolicySections = <PolicySection>[
   PolicySection('The short version', [
     PolicyLine.bullet(
       ' holo has no server and no account to sign up for. The people who make holo never receive your '

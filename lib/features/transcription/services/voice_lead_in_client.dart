@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/lead_in_mapper.dart';
 import 'package:holo/features/voices/services/voice_audio.dart';
@@ -162,7 +163,7 @@ class VoiceReferencesClient implements TranscriptionClient {
 
   /// Longest reference sent: OpenAI refuses an AAC m4a of exactly 10.0 s
   /// although it says 1.2–10.0 s (live test 2026-11-21), so cut to 9.5 s.
-  static const maxReferenceMs = 9500;
+  static int get maxReferenceMs => speechFactsOf(ApiProvider.openai).maxReferenceMs!;
 
   /// The person's clearest clip: the longest one (null without clips).
   static ProfileClip? clearestClip(List<ProfileClip> clips) {

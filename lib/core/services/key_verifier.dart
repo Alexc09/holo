@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/api_config.dart';
+import '../config/provider_facts.dart';
 import 'key_health.dart';
 
 enum KeyCheckStatus {
@@ -71,9 +72,11 @@ class KeyCheckResult {
 class KeyVerifier {
   final Dio _dio;
 
-  static const timeout = Duration(seconds: 15);
+  /// Each check's limit (`keyCheck` in assets/config/providers.json).
+  static Duration get timeout => providerFacts.keyCheckTimeout;
 
-  /// Model used for the Bedrock check: the cheapest built-in.
+  /// Model used for the Bedrock check: the cheapest built-in. It stays here
+  /// with [bedrockNote], which names it.
   static const bedrockCheckModel = 'global.anthropic.claude-haiku-5-5';
 
   KeyVerifier({Dio? dio})
@@ -140,7 +143,7 @@ class KeyVerifier {
   /// answer reads as the provider's `keyRejectedMessage`.
   static final Map<ApiProvider, _KeyCheck> _checks = {
     ApiProvider.openai: _KeyCheck((dio, key, _) => dio.get(
-          '${ApiConfig.openAiBaseUrl}/v1/models',
+          '${ApiConfig.openAiBaseUrl}${ApiConfig.openAiModelsPath}',
           options: Options(headers: {'Authorization': 'Bearer $key'}),
         )),
     ApiProvider.anthropic: _KeyCheck((dio, key, _) => dio.get(
@@ -176,7 +179,7 @@ class KeyVerifier {
               ],
             }
           ],
-          'inferenceConfig': {'maxTokens': 8},
+          'inferenceConfig': {'maxTokens': providerFacts.keyCheckBedrockMaxTokens},
         },
         options: Options(headers: {
           'Content-Type': 'application/json',
@@ -187,7 +190,7 @@ class KeyVerifier {
     ),
     ApiProvider.meta: _KeyCheck(
       (dio, key, _) => dio.post(
-        '${ApiConfig.metaBaseUrl}/v1/asr/transcribe',
+        '${ApiConfig.metaBaseUrl}${ApiConfig.metaTranscribePath}',
         data: FormData.fromMap({
           'request': MultipartFile.fromString(
             '{"mode":"DIARIZATION","model":"muse-voice-transcribe-1.0","audioEncoding":"WAV"}',
@@ -209,7 +212,7 @@ class KeyVerifier {
       okStatuses: const {400, 422},
     ),
     ApiProvider.deepgram: _KeyCheck((dio, key, _) => dio.get(
-          '${ApiConfig.deepgramBaseUrl}/v1/projects',
+          '${ApiConfig.deepgramBaseUrl}${ApiConfig.deepgramProjectsPath}',
           options: Options(headers: {'Authorization': 'Token $key'}),
         )),
   };

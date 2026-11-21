@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/audio/audio_tools.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/voices/models/voice_matches.dart';
 
@@ -549,7 +550,9 @@ class TranscriptionService {
   final Future<List<String>> Function(String path, int durationSec, int chunkSec)? splitAudioForTest;
 
   static const _uuid = Uuid();
-  static const _maxAttempts = 4; // 1 try + 3 retries (5s, 10s, 20s backoff)
+  /// Tries in all and the first backoff, doubling (app.json: 4 tries, 5/10/20 s).
+  static int get _maxAttempts => appTuning.transcriptionRetryMaxAttempts;
+  static Duration get _firstRetryDelay => appTuning.transcriptionRetryFirstDelay;
 
   /// Calls the API, retrying transient failures (timeouts, dropped
   /// connections, 429, 5xx) with exponential backoff. Anything else rethrows.
@@ -579,7 +582,7 @@ class TranscriptionService {
         ));
       } on TranscriptionException catch (e) {
         if (!e.isRetryable || attempt >= _maxAttempts) rethrow;
-        final delay = e.retryAfter ?? Duration(seconds: 5 * (1 << (attempt - 1)));
+        final delay = e.retryAfter ?? _firstRetryDelay * (1 << (attempt - 1));
         _log('[Transcription] $label attempt $attempt failed ($e), retrying in ${delay.inSeconds}s');
         await sleepUnlessStopped(delay, stop);
       }
@@ -606,7 +609,7 @@ class TranscriptionService {
     final fileSize = await File(audioFilePath).length();
     _log('[Transcription] duration=${durationSec}s, fileSize=${(fileSize / 1024 / 1024).toStringAsFixed(1)}MB, path=$audioFilePath');
 
-    if (durationSec <= client.maxChunkSeconds + 30 &&
+    if (durationSec <= client.maxChunkSeconds + appTuning.singleRequestSlackSeconds &&
         (fileSize <= client.maxUploadBytes || durationSec == 0)) {
       _log('[Transcription] Using single-file path');
       return _transcribeSingle(audioFilePath, client,
