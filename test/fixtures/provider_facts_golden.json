@@ -1,0 +1,1466 @@
+{
+  "providers": [
+    {
+      "id": "openai",
+      "label": "OpenAI",
+      "longLabel": "OpenAI",
+      "speech": true,
+      "text": true,
+      "icon": "globe",
+      "defaultTextModel": "gpt-6-luna",
+      "defaultSpeechModel": "gpt-4o-transcribe-diarize",
+      "keyLabel": "OpenAI API key",
+      "keyPlaceholder": "sk-…",
+      "keyHelp": "Used for transcription, summaries and chat.",
+      "keyWhere": "Find it at platform.openai.com → API keys.",
+      "keyUrl": "https://platform.openai.com/api-keys",
+      "keyNoneHint": "Not added · transcripts, summaries and chat",
+      "keyRejectedMessage": "OpenAI didn’t accept this key. Check that you copied all of it. It starts with “sk-”.",
+      "keyForms": [
+        {
+          "prefix": "sk-",
+          "minLength": 20
+        }
+      ],
+      "keyFormatStrict": true,
+      "perModelKey": false,
+      "secureStorageKey": "openai_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your OpenAI key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your OpenAI key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a OpenAI key. Check that you copied all of it."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a OpenAI key. Check that you copied all of it."
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenAI keys start with “sk-”. Check that you copied the whole key."
+        }
+      }
+    },
+    {
+      "id": "anthropic",
+      "label": "Anthropic",
+      "longLabel": "Anthropic",
+      "speech": false,
+      "text": true,
+      "icon": "prompt",
+      "defaultTextModel": "claude-haiku-5-5",
+      "defaultSpeechModel": null,
+      "keyLabel": "Anthropic API key",
+      "keyPlaceholder": "sk-ant-…",
+      "keyHelp": "Get a key at console.anthropic.com.",
+      "keyWhere": "Find it at console.anthropic.com → API keys.",
+      "keyUrl": "https://console.anthropic.com/settings/keys",
+      "keyNoneHint": "Not added · Claude summaries and chat",
+      "keyRejectedMessage": "Anthropic didn’t accept this key. Create a new one at console.anthropic.com and paste it here.",
+      "keyForms": [
+        {
+          "prefix": "sk-ant-",
+          "minLength": 20
+        }
+      ],
+      "keyFormatStrict": false,
+      "perModelKey": false,
+      "secureStorageKey": "anthropic_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your Anthropic key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your Anthropic key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Anthropic keys start with “sk-ant-”. Check that you copied the whole key."
+        }
+      }
+    },
+    {
+      "id": "gemini",
+      "label": "Gemini",
+      "longLabel": "Google Gemini",
+      "speech": true,
+      "text": true,
+      "icon": "sun",
+      "defaultTextModel": "gemini-3.5-flash-lite",
+      "defaultSpeechModel": "gemini-3.5-transcribe",
+      "keyLabel": "Google Gemini API key",
+      "keyPlaceholder": "AIza… or AQ.…",
+      "keyHelp": "Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.",
+      "keyWhere": "Get a key at aistudio.google.com.",
+      "keyUrl": "https://aistudio.google.com/apikey",
+      "keyNoneHint": "Not added · transcripts, summaries and chat",
+      "keyRejectedMessage": "Google didn’t accept this key. Create a new one in AI Studio and paste it here.",
+      "keyForms": [
+        {
+          "prefix": "AIza",
+          "minLength": 30
+        },
+        {
+          "prefix": "AQ.",
+          "minLength": 40
+        }
+      ],
+      "keyFormatStrict": true,
+      "perModelKey": false,
+      "secureStorageKey": "gemini_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your Google Gemini key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your Google Gemini key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Google Gemini key. Check that you copied all of it."
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Google Gemini keys start with “AIza” or “AQ.”. Check that you copied the whole key."
+        }
+      }
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter",
+      "longLabel": "OpenRouter",
+      "speech": false,
+      "text": true,
+      "icon": "share",
+      "defaultTextModel": "deepseek/deepseek-v4.1-flash-1017",
+      "defaultSpeechModel": null,
+      "keyLabel": "OpenRouter API key",
+      "keyPlaceholder": "sk-or-v1-…",
+      "keyHelp": "Get a key at openrouter.ai/keys.",
+      "keyWhere": "Get a key at openrouter.ai/keys.",
+      "keyUrl": "https://openrouter.ai/keys",
+      "keyNoneHint": "Not added · hundreds of models with one key",
+      "keyRejectedMessage": "OpenRouter didn’t accept this key. Create a new one at openrouter.ai/keys and paste it here.",
+      "keyForms": [
+        {
+          "prefix": "sk-or-v1-",
+          "minLength": 20
+        }
+      ],
+      "keyFormatStrict": false,
+      "perModelKey": false,
+      "secureStorageKey": "openrouter_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your OpenRouter key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "Paste your OpenRouter key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a OpenRouter key. Check that you copied all of it."
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": true,
+          "keyFormatError": "OpenRouter keys start with “sk-or-v1-”. Check that you copied the whole key."
+        }
+      }
+    },
+    {
+      "id": "bedrock",
+      "label": "Bedrock",
+      "longLabel": "AWS Bedrock",
+      "speech": false,
+      "text": true,
+      "icon": "cpu",
+      "defaultTextModel": "global.anthropic.claude-haiku-5-5",
+      "defaultSpeechModel": null,
+      "keyLabel": "AWS Bedrock API key",
+      "keyPlaceholder": "Paste key",
+      "keyHelp": "Optional. Adds Claude and other Bedrock models.",
+      "keyWhere": "Create one in the AWS console under Bedrock → API keys.",
+      "keyUrl": "https://console.aws.amazon.com/bedrock/home#/api-keys",
+      "keyNoneHint": "Not added · Claude and other Bedrock models",
+      "keyRejectedMessage": "AWS didn’t accept this key. Check the key and that Bedrock is enabled in the selected region.",
+      "keyForms": [
+        {
+          "prefix": "",
+          "minLength": 16
+        }
+      ],
+      "keyFormatStrict": true,
+      "perModelKey": false,
+      "secureStorageKey": "bedrock_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your AWS Bedrock key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your AWS Bedrock key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a AWS Bedrock key. Check that you copied all of it."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a AWS Bedrock key. Check that you copied all of it."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a AWS Bedrock key. Check that you copied all of it."
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a AWS Bedrock key. Check that you copied all of it."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        }
+      }
+    },
+    {
+      "id": "meta",
+      "label": "Meta",
+      "longLabel": "Meta",
+      "speech": true,
+      "text": false,
+      "icon": "captions",
+      "defaultTextModel": null,
+      "defaultSpeechModel": "muse-voice-transcribe-1.0",
+      "keyLabel": "Meta API key",
+      "keyPlaceholder": "Paste key",
+      "keyHelp": "Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.",
+      "keyWhere": "Create one at dev.meta.ai.",
+      "keyUrl": "https://dev.meta.ai",
+      "keyNoneHint": "Not added · Muse Voice Transcribe",
+      "keyRejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
+      "keyForms": [
+        {
+          "prefix": "",
+          "minLength": 12
+        }
+      ],
+      "keyFormatStrict": true,
+      "perModelKey": false,
+      "secureStorageKey": "meta_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your Meta key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your Meta key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Meta key. Check that you copied all of it."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Meta key. Check that you copied all of it."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Meta key. Check that you copied all of it."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        }
+      }
+    },
+    {
+      "id": "deepgram",
+      "label": "Deepgram",
+      "longLabel": "Deepgram",
+      "speech": true,
+      "text": false,
+      "icon": "waveform",
+      "defaultTextModel": null,
+      "defaultSpeechModel": "deepgram-nova-3-multi",
+      "keyLabel": "Deepgram API key",
+      "keyPlaceholder": "Paste key",
+      "keyHelp": "Optional. For Deepgram Nova-3. Get a key at console.deepgram.com.",
+      "keyWhere": "Create one at console.deepgram.com → API Keys.",
+      "keyUrl": "https://console.deepgram.com",
+      "keyNoneHint": "Not added · Deepgram Nova-3",
+      "keyRejectedMessage": "Deepgram didn’t accept this key. Create a new one at console.deepgram.com and paste it here.",
+      "keyForms": [
+        {
+          "prefix": "",
+          "minLength": 12
+        }
+      ],
+      "keyFormatStrict": false,
+      "perModelKey": false,
+      "secureStorageKey": "deepgram_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your Deepgram key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your Deepgram key first."
+        },
+        "x": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Deepgram key. Check that you copied all of it."
+        },
+        "short-key": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Deepgram key. Check that you copied all of it."
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "That looks too short for a Deepgram key. Check that you copied all of it."
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        }
+      }
+    },
+    {
+      "id": "openai_compatible",
+      "label": "OpenAI-compatible",
+      "longLabel": "OpenAI-compatible",
+      "speech": false,
+      "text": true,
+      "icon": "sliders",
+      "defaultTextModel": null,
+      "defaultSpeechModel": null,
+      "keyLabel": "API key",
+      "keyPlaceholder": "Paste key",
+      "keyHelp": "Sent only to the address you entered.",
+      "keyWhere": "Find it in your provider’s console.",
+      "keyUrl": "",
+      "keyNoneHint": "Not added",
+      "keyRejectedMessage": "The key was refused. Check that you copied all of it.",
+      "keyForms": [
+        {
+          "prefix": "",
+          "minLength": 1
+        }
+      ],
+      "keyFormatStrict": false,
+      "perModelKey": true,
+      "secureStorageKey": "openai_compatible_api_key",
+      "formatCheck": {
+        "": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your OpenAI-compatible key first."
+        },
+        "   ": {
+          "looksLikeKey": false,
+          "hasWrongPrefix": false,
+          "keyFormatError": "Paste your OpenAI-compatible key first."
+        },
+        "x": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "short-key": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "abcdefghijkl": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "abcdefghijklmnop": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-1234567890123456789": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-1234567890123": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-ant-12345678901234": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza12345678901234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AIza1234567890123456789012345": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.1234567890123456789012345678901234567": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "AQ.12345678901234567890123456789012345678": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-12345678901": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "sk-or-v1-1234567890": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "  sk-ant-1234567890123456  ": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        },
+        "ABSK1234567890123456": {
+          "looksLikeKey": true,
+          "hasWrongPrefix": false,
+          "keyFormatError": null
+        }
+      }
+    }
+  ],
+  "lists": {
+    "keyed": [
+      "openai",
+      "anthropic",
+      "gemini",
+      "openrouter",
+      "bedrock",
+      "meta",
+      "deepgram"
+    ],
+    "speechProviders": [
+      "openai",
+      "gemini",
+      "meta",
+      "deepgram"
+    ],
+    "textProviders": [
+      "openai",
+      "anthropic",
+      "gemini",
+      "openrouter",
+      "bedrock"
+    ]
+  },
+  "apiConfig": {
+    "openAiBaseUrl": "https://api.openai.com",
+    "openAiConnectTimeout": "30000 ms",
+    "openAiReceiveTimeout": "300000 ms",
+    "openAiTranscribeReceiveTimeout": "1200000 ms",
+    "metaBaseUrl": "https://api.meta.ai",
+    "metaConnectTimeout": "30000 ms",
+    "metaTranscribeReceiveTimeout": "1200000 ms",
+    "deepgramBaseUrl": "https://api.deepgram.com",
+    "deepgramConnectTimeout": "30000 ms",
+    "deepgramTranscribeReceiveTimeout": "720000 ms",
+    "geminiBaseUrl": "https://generativelanguage.googleapis.com",
+    "geminiConnectTimeout": "30000 ms",
+    "geminiReceiveTimeout": "300000 ms",
+    "geminiTranscribeReceiveTimeout": "1200000 ms",
+    "geminiGenerateUrl": "/v1beta/models/gemini-x:generateContent",
+    "geminiStreamUrl": "/v1beta/models/gemini-x:streamGenerateContent?alt=sse",
+    "geminiModelsPath": "/v1beta/models",
+    "geminiInteractionsPath": "/v1beta/interactions",
+    "geminiApiRevision": "2026-05-20",
+    "geminiUploadPath": "/upload/v1beta/files",
+    "geminiFilesPath": "/v1beta/files",
+    "geminiFilePollInterval": "2000 ms",
+    "geminiFileMaxWait": "300000 ms",
+    "geminiRateLimitWait": "900000 ms",
+    "geminiRateLimitWaitPerPart": "240000 ms",
+    "geminiRateLimitDelay": "30000 ms",
+    "openRouterBaseUrl": "https://openrouter.ai/api/v1",
+    "openRouterHeaders": {
+      "X-Title": "holo"
+    },
+    "openRouterKeyPath": "/key",
+    "openRouterModelsPath": "/models",
+    "anthropicBaseUrl": "https://api.anthropic.com",
+    "anthropicMessagesPath": "/v1/messages",
+    "anthropicModelsPath": "/v1/models",
+    "anthropicVersion": "2026-10-21",
+    "anthropicConnectTimeout": "30000 ms",
+    "anthropicReceiveTimeout": "600000 ms",
+    "defaultBedrockRegion": "ap-southeast-1",
+    "bedrockConnectTimeout": "30000 ms",
+    "bedrockReceiveTimeout": "300000 ms",
+    "bedrockRegions": [
+      "us-east-1",
+      "us-west-2",
+      "eu-west-1",
+      "ap-southeast-1"
+    ],
+    "bedrockConverseUrl": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/model.x:0/converse",
+    "bedrockConverseStreamUrl": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/model.x:0/converse-stream",
+    "chatMaxAttempts": 4,
+    "chatRetryBaseDelay": "3000 ms",
+    "chatRetryDelay": [
+      "3000 ms",
+      "6000 ms",
+      "12000 ms",
+      "24000 ms",
+      "48000 ms"
+    ],
+    "retryPolicyChat": {
+      "maxAttempts": 4,
+      "delay": [
+        "3000 ms",
+        "6000 ms",
+        "12000 ms",
+        "24000 ms",
+        "48000 ms"
+      ]
+    }
+  },
+  "speech": {
+    "traits": {
+      "openai": {
+        "maxChunkSeconds": 300,
+        "voiceStrategy": "nativeReferences",
+        "maxVoicePeople": 4,
+        "easeSecondsPerAudioSecond": 0.6,
+        "minEaseSeconds": 20.0,
+        "voiceStrategyFor": "nativeReferences",
+        "maxVoicePeopleFor": 4
+      },
+      "gemini": {
+        "maxChunkSeconds": 1200,
+        "voiceStrategy": "namesFromGeneralModel",
+        "maxVoicePeople": null,
+        "easeSecondsPerAudioSecond": 0.6,
+        "minEaseSeconds": 20.0,
+        "voiceStrategyFor": "namesFromGeneralModel",
+        "maxVoicePeopleFor": null
+      },
+      "meta": {
+        "maxChunkSeconds": 540,
+        "voiceStrategy": "leadIn",
+        "maxVoicePeople": null,
+        "easeSecondsPerAudioSecond": 0.6,
+        "minEaseSeconds": 20.0,
+        "voiceStrategyFor": "leadIn",
+        "maxVoicePeopleFor": null
+      },
+      "deepgram": {
+        "maxChunkSeconds": 1800,
+        "voiceStrategy": "leadIn",
+        "maxVoicePeople": null,
+        "easeSecondsPerAudioSecond": 0.05,
+        "minEaseSeconds": 2.0,
+        "voiceStrategyFor": "leadIn",
+        "maxVoicePeopleFor": null
+      }
+    },
+    "traitsRefused": {
+      "anthropic": "anthropic has no speech models",
+      "openrouter": "openrouter has no speech models",
+      "bedrock": "bedrock has no speech models",
+      "openai_compatible": "openai_compatible has no speech models"
+    },
+    "clients": {
+      "openai": {
+        "maxChunkSeconds": 300,
+        "maxConcurrentRequests": 15,
+        "maxUploadBytes": 25165824,
+        "maxSpeakerReferences": 4
+      },
+      "gemini": {
+        "maxChunkSeconds": 1200,
+        "maxConcurrentRequests": 4,
+        "maxUploadBytes": 104857600
+      },
+      "meta": {
+        "maxChunkSeconds": 540,
+        "maxConcurrentRequests": 6,
+        "maxUploadBytes": 33554432
+      },
+      "deepgram": {
+        "maxChunkSeconds": 1800,
+        "maxConcurrentRequests": 15,
+        "maxUploadBytes": 104857600
+      }
+    },
+    "dio": {
+      "gemini": {
+        "baseUrl": "https://generativelanguage.googleapis.com",
+        "connectTimeout": "30000 ms",
+        "receiveTimeout": "300000 ms",
+        "sendTimeout": null,
+        "headers": {
+          "Content-Type": "application/json",
+          "x-goog-api-key": "k-golden"
+        }
+      },
+      "anthropic": {
+        "baseUrl": "https://api.anthropic.com",
+        "connectTimeout": "30000 ms",
+        "receiveTimeout": "600000 ms",
+        "sendTimeout": null,
+        "headers": {
+          "Content-Type": "application/json",
+          "anthropic-version": "2026-10-21",
+          "x-api-key": "k-golden"
+        }
+      }
+    },
+    "geminiPartsFor": {
+      "0": 1,
+      "60": 1,
+      "1200": 1,
+      "1229": 1,
+      "1230": 1,
+      "1231": 2,
+      "2400": 2,
+      "2401": 3,
+      "3600": 3,
+      "7200": 6,
+      "7201": 7
+    },
+    "geminiRateLimitWait": {
+      "1": "900000 ms",
+      "2": "900000 ms",
+      "3": "900000 ms",
+      "4": "960000 ms",
+      "5": "1200000 ms",
+      "6": "1440000 ms",
+      "10": "2400000 ms"
+    },
+    "geminiRetryDelayOf": {
+      "no response": null,
+      "429 without hints": 30000
+    },
+    "anthropic": {
+      "fallbackModels": [
+        "claude-fable-5-1",
+        "claude-fable-5-2",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "fallbackBeta": "server-side-fallback-2026-07-01"
+    },
+    "deepgramQueryParameters": {
+      "model": "nova-3",
+      "language": "multi",
+      "diarize_model": "latest",
+      "smart_format": "true",
+      "punctuate": "true",
+      "utterances": "true",
+      "mip_opt_out": "true"
+    }
+  },
+  "keyChecks": {
+    "timeout": "15000 ms",
+    "bedrockCheckModel": "global.anthropic.claude-haiku-5-5",
+    "openai": {
+      "status": "ok",
+      "message": "Key works. Connected to OpenAI.",
+      "requests": [
+        {
+          "method": "GET",
+          "uri": "https://api.openai.com/v1/models",
+          "headers": {
+            "Authorization": "Bearer <key>"
+          },
+          "body": null
+        }
+      ]
+    },
+    "anthropic": {
+      "status": "ok",
+      "message": "Key works. Connected to Anthropic.",
+      "requests": [
+        {
+          "method": "GET",
+          "uri": "https://api.anthropic.com/v1/models?limit=1",
+          "headers": {
+            "anthropic-version": "2026-10-21",
+            "x-api-key": "<key>"
+          },
+          "body": null
+        }
+      ]
+    },
+    "gemini": {
+      "status": "ok",
+      "message": "Key works. Connected to Gemini.",
+      "requests": [
+        {
+          "method": "GET",
+          "uri": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+          "headers": {
+            "x-goog-api-key": "<key>"
+          },
+          "body": null
+        }
+      ]
+    },
+    "openrouter": {
+      "status": "ok",
+      "message": "Key works. Connected to OpenRouter.",
+      "requests": [
+        {
+          "method": "GET",
+          "uri": "https://openrouter.ai/api/v1/key",
+          "headers": {
+            "Authorization": "Bearer <key>"
+          },
+          "body": null
+        }
+      ]
+    },
+    "bedrock": {
+      "status": "ok",
+      "message": "Key works. Bedrock is reachable in eu-west-1.",
+      "requests": [
+        {
+          "method": "POST",
+          "uri": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/global.anthropic.claude-haiku-5-5/converse",
+          "headers": {
+            "Authorization": "Bearer <key>",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "text": "Hi"
+                  }
+                ]
+              }
+            ],
+            "inferenceConfig": {
+              "maxTokens": 8
+            }
+          }
+        }
+      ]
+    },
+    "meta": {
+      "status": "ok",
+      "message": "Key works. Connected to Meta.",
+      "requests": [
+        {
+          "method": "POST",
+          "uri": "https://api.meta.ai/v1/asr/transcribe",
+          "headers": {
+            "Authorization": "Bearer <key>",
+            "content-type": "multipart/form-data; boundary=BOUNDARY"
+          },
+          "body": [
+            {
+              "headers": [
+                "content-disposition: form-data; name=\"request\"",
+                "content-type: application/json; charset=utf-8"
+              ],
+              "content": "{\"mode\":\"DIARIZATION\",\"model\":\"muse-voice-transcribe-1.0\",\"audioEncoding\":\"WAV\"}"
+            },
+            {
+              "headers": [
+                "content-disposition: form-data; name=\"audio\"; filename=\"check.wav\"",
+                "content-type: audio/wav"
+              ],
+              "content": "<24044 bytes>"
+            }
+          ]
+        }
+      ]
+    },
+    "deepgram": {
+      "status": "ok",
+      "message": "Key works. Connected to Deepgram.",
+      "requests": [
+        {
+          "method": "GET",
+          "uri": "https://api.deepgram.com/v1/projects",
+          "headers": {
+            "Authorization": "Token <key>"
+          },
+          "body": null
+        }
+      ]
+    },
+    "openai_compatible": {
+      "status": "unavailable",
+      "message": "Use Test connection in Settings › Custom models.",
+      "requests": []
+    },
+    "bedrockDefaultRegionUri": "https://bedrock-runtime.ap-southeast-1.amazonaws.com/model/global.anthropic.claude-haiku-5-5/converse",
+    "silentWav": {
+      "length": 24044,
+      "header": [
+        82,
+        73,
+        70,
+        70,
+        228,
+        93,
+        0,
+        0,
+        87,
+        65,
+        86,
+        69,
+        102,
+        109,
+        116,
+        32,
+        16,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        192,
+        93,
+        0,
+        0,
+        128,
+        187,
+        0,
+        0,
+        2,
+        0,
+        16,
+        0,
+        100,
+        97,
+        116,
+        97,
+        192,
+        93,
+        0,
+        0
+      ]
+    }
+  },
+  "voices": {
+    "kVoiceMaxMs": 30000,
+    "kVoiceMinClipMs": 2000,
+    "kVoiceGapSameMs": 1000,
+    "kVoiceGapPeopleMs": 3000,
+    "kVoiceGapRecordingMs": 3000,
+    "kVoiceRefMinMs": 2000,
+    "kOpenAiMaxVoicePeople": 4,
+    "chunkingSlackSeconds": 30,
+    "chunkingMinChunkSeconds": 60,
+    "maxReferenceMs": 9500,
+    "referenceExtractorMinSeconds": 2.0,
+    "referenceExtractorMaxSeconds": 9.5,
+    "leadInSeconds": {
+      "nobody": 0.0,
+      "one clip": 8.0,
+      "two clips one person": 13.0,
+      "two people": 17.0,
+      "empty person skipped": 10.0
+    },
+    "effectiveMaxChunkSeconds": {
+      "openai": {
+        "0.0": 300,
+        "12.5": 257,
+        "40.0": 230,
+        "200.0": 70,
+        "500.0": null,
+        "1800.0": null
+      },
+      "gemini": {
+        "0.0": 1200,
+        "12.5": 1157,
+        "40.0": 1130,
+        "200.0": 970,
+        "500.0": 670,
+        "1800.0": null
+      },
+      "meta": {
+        "0.0": 540,
+        "12.5": 497,
+        "40.0": 470,
+        "200.0": 310,
+        "500.0": null,
+        "1800.0": null
+      },
+      "deepgram": {
+        "0.0": 1800,
+        "12.5": 1757,
+        "40.0": 1730,
+        "200.0": 1570,
+        "500.0": 1270,
+        "1800.0": null
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "aiReport": {
+    "email": "report@useholo.app",
+    "maxChars": 4000,
+    "truncate": {
+      "0": 0,
+      "3999": 3999,
+      "4000": 4000,
+      "4001": 4027,
+      "9000": 4030,
+      "cut line": "\n[… cut: 10 more characters]"
+    }
+  },
+  "ffmpegNotice": "Includes FFmpeg (https://ffmpeg.org), used under the LGPL-3.0, linked as separate shared libraries and not modified by holo. Source: github.com/sk3llo/ffmpeg-kit/tree/android-apple-8.1.2",
+  "outputTokenCaps": {
+    "anthropicMaxTokens": 16000,
+    "anthropicStreamMaxTokens": 64000,
+    "openAiCompatibleTestMaxTokens": 16
+  },
+  "recordingQualities": {
+    "standard": {
+      "numChannels": 1,
+      "bitRate": 64000,
+      "encoder": "aacLc",
+      "sampleRate": 44100,
+      "configChannels": 1,
+      "configBitRate": 64000
+    },
+    "high": {
+      "numChannels": 2,
+      "bitRate": 128000,
+      "encoder": "aacLc",
+      "sampleRate": 44100,
+      "configChannels": 2,
+      "configBitRate": 128000
+    },
+    "fallback": "standard",
+    "fromId unknown": "standard"
+  },
+  "storage": {
+    "lowStorageThresholdBytes": 2000000000,
+    "recorderBlockBelowBytes": 200000000,
+    "recorderLowStorageBytes": 2000000000,
+    "verdicts": {
+      "null": {
+        "recorder": "unknown"
+      },
+      "0": {
+        "recorder": "blocked",
+        "deviceIsLow": true
+      },
+      "199999999": {
+        "recorder": "blocked",
+        "deviceIsLow": true
+      },
+      "200000000": {
+        "recorder": "low",
+        "deviceIsLow": true
+      },
+      "200000001": {
+        "recorder": "low",
+        "deviceIsLow": true
+      },
+      "1999999999": {
+        "recorder": "low",
+        "deviceIsLow": true
+      },
+      "2000000000": {
+        "recorder": "low",
+        "deviceIsLow": true
+      },
+      "2000000001": {
+        "recorder": "ok",
+        "deviceIsLow": false
+      },
+      "64000000000": {
+        "recorder": "ok",
+        "deviceIsLow": false
+      }
+    }
+  },
+  "jobs": {
+    "maxConcurrentJobs": 2
+  },
+  "kept": {
+    "voiceClipTrash": "3600000 ms",
+    "shareCopies": {
+      "5 min": "kept",
+      "59 min": "kept",
+      "61 min": "deleted",
+      "3 h": "deleted"
+    }
+  },
+  "transcriptionRetry": {
+    "fails once": {
+      "requests": 2,
+      "waits": [
+        "5000 ms"
+      ],
+      "outcome": "answered"
+    },
+    "fails 3 times": {
+      "requests": 4,
+      "waits": [
+        "5000 ms",
+        "10000 ms",
+        "20000 ms"
+      ],
+      "outcome": "answered"
+    },
+    "always fails": {
+      "requests": 4,
+      "waits": [
+        "5000 ms",
+        "10000 ms",
+        "20000 ms"
+      ],
+      "outcome": "gave up: busy"
+    },
+    "Retry-After 7 s": {
+      "requests": 3,
+      "waits": [
+        "7000 ms",
+        "7000 ms"
+      ],
+      "outcome": "answered"
+    }
+  }
+}
