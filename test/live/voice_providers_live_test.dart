@@ -5,10 +5,10 @@
 // Meta; VoiceReferencesClient.prepare + VoiceReferencesClient for OpenAI),
 // run by TranscriptionService.transcribe with the picked people's
 // names, so VoiceLabelFinalizer names the speakers as the app saves them.
-// FFmpegKit is a device plugin: its method channel is answered here by the
-// computer's ffmpeg with the app's own arguments (VoiceAudio.decodePcm /
-// VoiceLeadIn.prependTo, MetaClient.prepareUpload run unchanged; OpenAI's
-// reference cut runs the same ffmpeg arguments directly, see _prepareReferences).
+// FFmpegKit and just_audio are device plugins: AudioTools.instance is
+// HostAudioTools here, so the app's own commands (VoiceAudio.decodePcm /
+// VoiceLeadIn.prependTo, VoiceReferencesClient.prepare's cut,
+// MetaClient.prepareUpload) run unchanged on the computer's ffmpeg/ffprobe.
 // Cases: qa/voice-mech/data c1, c3, c4, c6 (recording.m4a + profiles/,
 // ground truth in case.json); words scored like qa/voice-mech/report.py
 // `score_words` (right / wrong / unnamed).
@@ -44,6 +44,8 @@ import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
 import 'package:holo/features/voices/services/voice_lead_in.dart';
 import 'package:holo/features/transcription/services/gemini_voice_names_client.dart' show VoiceNameVote;
+
+import '../support/audio_tools_fakes.dart';
 
 const _enabled = String.fromEnvironment('HOLO_LIVE') != '';
 const _only = String.fromEnvironment('HOLO_LIVE_PROVIDERS');
@@ -103,82 +105,6 @@ const _priceModel = {
   ApiProvider.deepgram: AppConstants.transcriptionModelDeepgram,
   ApiProvider.openai: AppConstants.transcriptionModelDiarize,
 };
-
-// ---------------------------------------------------------------------------
-// FFmpegKit on the computer
-
-/// Answers FFmpegKit's method channel with the computer's ffmpeg: a session
-/// keeps its arguments, `ffmpegSessionExecute` runs them, and the return
-/// code is ffmpeg's exit code.
-void _fakeFFmpegKit() {
-  final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final args = <int, List<String>>{};
-  final codes = <int, int>{};
-  var next = 1;
-  m.setMockMethodCallHandler(const MethodChannel('flutter.arthenica.com/ffmpeg_kit'), (call) async {
-    final a = call.arguments is Map ? call.arguments as Map : const {};
-    switch (call.method) {
-      case 'ffmpegSession':
-        final id = next++;
-        args[id] = (a['arguments'] as List).cast<String>();
-        final now = DateTime.now().millisecondsSinceEpoch;
-        return {'type': 1, 'sessionId': id, 'createTime': now, 'startTime': now, 'command': args[id]!.join(' ')};
-      case 'ffmpegSessionExecute':
-        final id = a['sessionId'] as int;
-        final r = await Process.run('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args[id]!]);
-        codes[id] = r.exitCode;
-        if (r.exitCode != 0) {
-          // ignore: avoid_print
-          print('ffmpeg failed: ${args[id]!.join(' ')}\n${r.stderr}');
-        }
-        return null;
-      case 'abstractSessionGetReturnCode':
-        return codes[a['sessionId']];
-      case 'getPlatform':
-        return 'macos';
-      case 'getArch':
-        return 'arm64';
-      case 'getPackageName':
-        return 'audio';
-      case 'isLTSBuild':
-        return false;
-      default:
-        return null;
-    }
-  });
-  m.setMockMethodCallHandler(const MethodChannel('flutter.arthenica.com/ffmpeg_kit_event'), (_) async => null);
-}
-
-/// [VoiceReferencesClient.prepare] line for line, except the cut: its
-/// VoiceAudio.trim measures the cut with just_audio (a device plugin whose
-/// player never settles here), so VoiceAudio.cutRanges' own ffmpeg
-/// arguments are run directly.
-Future<List<VoiceReference>> _prepareReferences(
-  List<VoicePerson> people, {
-  required String workDir,
-  required Future<String> Function(ProfileClip clip) clipPath,
-}) async {
-  final out = <VoiceReference>[];
-  for (final person in people) {
-    final clip = VoiceReferencesClient.clearestClip(person.clips);
-    if (clip == null) continue;
-    final source = await clipPath(clip);
-    var path = source;
-    if (clip.durationMs > VoiceReferencesClient.maxReferenceMs) {
-      path = p.join(workDir, 'ref_${out.length}.m4a');
-      await Directory(workDir).create(recursive: true);
-      final r = await Process.run('ffmpeg', [
-        '-y', '-loglevel', 'error', //
-        '-ss', '0.000', '-t', (VoiceReferencesClient.maxReferenceMs / 1000).toStringAsFixed(3), '-i', source,
-        '-filter_complex', '[0:a]concat=n=1:v=0:a=1[out]', '-map', '[out]', '-vn',
-        '-ac', '1', '-ar', '24000', '-c:a', 'aac', '-b:a', '64k', path,
-      ]);
-      if (r.exitCode != 0) throw StateError('ffmpeg: ${r.stderr}');
-    }
-    out.add((profileId: person.id, path: path));
-  }
-  return out;
-}
 
 void _fakePathProvider(String tmp) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -417,11 +343,12 @@ void main() {
   if (outFile.existsSync()) results.addAll(jsonDecode(outFile.readAsStringSync()) as Map<String, dynamic>);
   var spend = 0.0;
   late Directory tmp;
+  late void Function() restoreAudioTools;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     tmp = await Directory.systemTemp.createTemp('holo_vp_live_');
-    _fakeFFmpegKit();
+    restoreAudioTools = useAudioTools(HostAudioTools());
     _fakePathProvider(tmp.path);
   });
 
@@ -434,6 +361,7 @@ void main() {
       // ignore: avoid_print
       print('spend this run ≈ \$${spend.toStringAsFixed(4)}');
     }
+    restoreAudioTools();
     await tmp.delete(recursive: true);
   });
 
@@ -500,7 +428,6 @@ void main() {
             speech: (_) => inner,
             workDir: () async => voiceDir.path,
             clipPath: clipPath,
-            prepareReferences: _prepareReferences,
           );
         } on TooManyVoicesException {
           fail('too many people for $provider');
