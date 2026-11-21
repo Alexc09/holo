@@ -22,8 +22,8 @@ const List<DataUseBullet> dataUseBullets = [
     HoloIcons.users,
     [
       ('Voice profiles', true),
-      (' stay on this phone and are included in backups. Their clips go to your chosen AI provider only when a '
-          'transcription uses them. A voice can identify someone, so save only people who agree.', false),
+      (' stay on this phone and are included in backups. Their clips go to your chosen cloud AI provider only when a '
+          'cloud transcription uses them. A voice can identify someone, so save only people who agree.', false),
     ]
   ),
   (
@@ -54,3 +54,22 @@ const List<DataUseBullet> dataUseBullets = [
     ]
   ),
 ];
+
+/// AI on the phone (1.1.8), shown only where the phone can run it
+/// ([dataUseBulletsFor]). Mirrors the privacy policy's "AI on your phone"
+/// section (settings/privacy_policy_copy.dart).
+const DataUseBullet dataUsePhoneBullet = (
+  HoloIcons.cpu,
+  [
+    ('Made on this phone', true),
+    (': with AI on this phone, the audio, transcript, tags, gist and rough notes never leave it. Its models '
+        'download from github.com or huggingface.co only when you tap Download.', false),
+  ]
+);
+
+/// The bullets to show: [dataUseBullets], led by [dataUsePhoneBullet] when
+/// this phone can run phone AI (PhoneAiSupport).
+List<DataUseBullet> dataUseBulletsFor({required bool phoneAi}) => [
+      if (phoneAi) dataUsePhoneBullet,
+      ...dataUseBullets,
+    ];
