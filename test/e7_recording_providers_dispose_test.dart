@@ -166,7 +166,7 @@ void main() {
     });
   }, timeout: const Timeout(Duration(seconds: 120)));
 
-  testWidgets('history and the picked model are there after leaving and coming back; a draft is not kept', (tester) async {
+  testWidgets('history, the picked model and the unsent draft are there after leaving and coming back', (tester) async {
     await _run(tester, () async {
       final h = await _open(tester);
       final before = h.container.read(chatViewModelProvider('r1')).value!;
@@ -188,8 +188,8 @@ void main() {
       expect(after.messages.map((m) => m.id), before.messages.map((m) => m.id));
       expect(_inChat('Who is fixing the permissions screen?'), findsOneWidget);
       expect(after.selectedModel.id, AppConstants.openAiTextModel, reason: 'a model picked in this chat stays picked');
-      expect(tester.widget<EditableText>(field).controller.text, isEmpty,
-          reason: 'the composer starts empty (the draft lives in the page, as before)');
+      expect(tester.widget<EditableText>(field).controller.text, 'And the export',
+          reason: 'the unsent draft is kept per recording (QA 1b-B3, ChatDrafts)');
     });
   }, timeout: const Timeout(Duration(seconds: 120)));
 
