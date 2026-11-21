@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ffi' show Abi;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,9 @@ void main() {
   // the tap (speech models downloading, the rest waiting for Wi-Fi), with the
   // GPU line. Shown only where PhoneAiSupport says yes.
   forBothThemes('onboarding-phone-ai', (tester, theme, s) async {
+    // Saving Both (aiPlaceProvider) asks PhoneAiSupport itself.
+    PhoneAiSupport.instance = PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34);
+    addTearDown(() => PhoneAiSupport.instance = const PhoneAiSupport());
     PhoneSetupView view({bool started = false}) => PhoneSetupView(
           loaded: true,
           gpu: (phase: GpuCheckPhase.ok, renderer: 'Adreno 740', openClVersion: 'OpenCL 3.0', noGpu: false),
