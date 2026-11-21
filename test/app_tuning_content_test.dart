@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/app_tuning.dart';
+import 'package:holo/core/config/phone_ai_tuning.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 
 final _text = File(appAsset).readAsStringSync();
@@ -66,6 +67,32 @@ void main() {
       expect(bare.roughNotes, shipped.roughNotes);
       expect(bare.llm, shipped.llm);
       expect(bare.downloads, shipped.downloads);
+      expect(_sliders(bare.advancedSliders), _sliders(shipped.advancedSliders));
+    });
+
+    test('phone AI Advanced sliders: each range holds its default, steps divide it, captions rise inside it', () {
+      final phone = parseAppTuning(_text).phoneAi;
+      final s = phone.advancedSliders;
+      for (final (name, r, setting) in [
+        ('vadThreshold', s.vadThreshold, phone.voiceDetection.threshold),
+        ('minSilenceSeconds', s.minSilenceSeconds, phone.voiceDetection.minSilenceSeconds),
+        ('minSpeechSeconds', s.minSpeechSeconds, phone.voiceDetection.minSpeechSeconds),
+        ('clusterThreshold', s.clusterThreshold, phone.speakers.clusterThreshold),
+      ]) {
+        expect(r.min, lessThan(r.max), reason: name);
+        expect(r.step, greaterThan(0), reason: name);
+        final steps = (r.max - r.min) / r.step;
+        expect((steps - steps.round()).abs(), lessThan(1e-6), reason: '$name: step divides the range');
+        expect(setting, inInclusiveRange(r.min, r.max), reason: '$name: default inside');
+        for (var i = 0; i < r.captionsUpTo.length; i++) {
+          expect(r.captionsUpTo[i], inInclusiveRange(r.min, r.max), reason: '$name caption $i');
+          if (i > 0) expect(r.captionsUpTo[i], greaterThan(r.captionsUpTo[i - 1]), reason: '$name caption $i');
+        }
+      }
+      // The app has this many caption texts per slider (local_speed_section.dart).
+      expect([for (final r in [s.vadThreshold, s.minSilenceSeconds, s.minSpeechSeconds, s.clusterThreshold]) r.captionsUpTo.length],
+          [6, 4, 4, 5]);
+      expect(_sliders(s), _sliders(defaultAdvancedSliders), reason: 'the shipped file is holo v2\'s sliders');
     });
   });
 
@@ -128,6 +155,42 @@ void main() {
       expect(phone.voiceMatch.acceptCosine, 0.62);
     });
 
+    test('Advanced sliders that don\'t fit fall back, one slider at a time', () {
+      final json = _edited((r) {
+        final sliders = (r['phoneAi'] as Map)['advancedSliders'] as Map;
+        (sliders['vadThreshold'] as Map)['min'] = 0.9;
+        (sliders['minSilenceSeconds'] as Map)['step'] = 0.3;
+        (sliders['minSpeechSeconds'] as Map)['max'] = 0.2;
+        (sliders['clusterThreshold'] as Map)['captionsUpTo'] = [0.5, 0.7, 0.6, 0.8, 0.9];
+        sliders['cores'] = {};
+      });
+      expect(_problems(json), [
+        'app.json.phoneAi.advancedSliders: unknown key "cores"',
+        'app.json.phoneAi.advancedSliders.vadThreshold: "min" must be under "max"',
+        'app.json.phoneAi.advancedSliders.minSilenceSeconds: "step" must be above 0 and divide "max" - "min"',
+        'app.json.phoneAi.advancedSliders.minSpeechSeconds: the default 0.25 (voiceDetection.minSpeechSeconds) must be from "min" to "max"',
+        'app.json.phoneAi.advancedSliders.clusterThreshold: "captionsUpTo" must rise from "min" to "max"',
+      ]);
+      expect(_sliders(parseAppTuning(json).phoneAi.advancedSliders), _sliders(defaultAdvancedSliders));
+
+      final fewer = _edited((r) {
+        final sliders = (r['phoneAi'] as Map)['advancedSliders'] as Map;
+        (sliders['vadThreshold'] as Map)['captionsUpTo'] = [0.4, 0.8];
+        (sliders['minSilenceSeconds'] as Map)['captionsUpTo'] = 'short, long';
+      });
+      expect(_problems(fewer), [
+        'app.json.phoneAi.advancedSliders.vadThreshold: "captionsUpTo" must have 6 values, one per caption',
+        'app.json.phoneAi.advancedSliders.minSilenceSeconds: "captionsUpTo" must be a list of numbers',
+      ]);
+
+      final wider = _edited((r) {
+        final sliders = (r['phoneAi'] as Map)['advancedSliders'] as Map;
+        sliders['minSilenceSeconds'] = {'min': 0.1, 'max': 2.0, 'step': 0.1, 'captionsUpTo': [0.3, 0.6, 1.0, 2.0]};
+      });
+      expect(_problems(wider), isEmpty);
+      expect(parseAppTuning(wider).phoneAi.advancedSliders.minSilenceSeconds.max, 2.0);
+    });
+
     test('a file that is not a JSON object keeps the values as they were', () {
       final before = appTuning;
       readAppTuning('"text"');
@@ -137,3 +200,9 @@ void main() {
     });
   });
 }
+
+/// [s] as plain values, to compare two readings.
+List<Object> _sliders(PhoneAdvancedSliders s) => [
+      for (final r in [s.vadThreshold, s.minSilenceSeconds, s.minSpeechSeconds, s.clusterThreshold])
+        [r.min, r.max, r.step, ...r.captionsUpTo],
+    ];

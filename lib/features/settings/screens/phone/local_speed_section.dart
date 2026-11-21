@@ -8,6 +8,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/app_tuning.dart';
+import '../../../../core/config/phone_ai_tuning.dart';
 import '../../../../core/motion/reduced_motion.dart';
 import '../../../../core/theme/holo_motion.dart';
 import '../../../../core/theme/holo_theme_ext.dart';
@@ -19,41 +21,44 @@ import '../../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../../local_ai/providers/local_gpu.dart';
 import '../../widgets/settings_kit.dart';
 
-/// One Advanced slider: its range in slider steps (the setting times
-/// [scale]), what it does, its live captions (each up to and including its
-/// value) and its end labels (HANDOFF 6.12 "Advanced options explained").
+/// One Advanced slider: what it does, its live captions and its end labels
+/// (HANDOFF 6.12 "Advanced options explained"). Its range, step and the
+/// value each caption covers up to come from app.json
+/// (`phoneAi.advancedSliders`, [range]); the slider counts in the setting
+/// times [scale] (tenths, or milliseconds for seconds).
 typedef _AdvancedSlider = ({
   String id,
   String label,
   String help,
-  int min,
-  int max,
-  int step,
+  PhoneSliderRange Function(PhoneAdvancedSliders s) range,
   int scale,
   String? unit,
-  List<(int, String)> captions,
+  List<String> captions,
   (String, String) ends,
 });
 
 const _tenths = 10;
 const _millis = 1000;
 
+PhoneSliderRange _vadRange(PhoneAdvancedSliders s) => s.vadThreshold;
+PhoneSliderRange _silenceRange(PhoneAdvancedSliders s) => s.minSilenceSeconds;
+PhoneSliderRange _speechRange(PhoneAdvancedSliders s) => s.minSpeechSeconds;
+PhoneSliderRange _clusterRange(PhoneAdvancedSliders s) => s.clusterThreshold;
+
 const _vadSlider = (
   id: 'local-vad-threshold',
   label: 'Voice detection sensitivity',
   help: 'How sure holo must be that a sound is a voice before it writes it down.',
-  min: 3,
-  max: 8,
-  step: 1,
+  range: _vadRange,
   scale: _tenths,
   unit: null,
   captions: [
-    (3, 'Catches quiet voices and noise'),
-    (4, 'Catches quieter voices'),
-    (5, 'Balanced'),
-    (6, 'Ignores more noise'),
-    (7, 'Mostly clear speech'),
-    (8, 'Only clear speech'),
+    'Catches quiet voices and noise',
+    'Catches quieter voices',
+    'Balanced',
+    'Ignores more noise',
+    'Mostly clear speech',
+    'Only clear speech',
   ],
   ends: ('Catches quiet voices', 'Ignores background noise'),
 );
@@ -62,16 +67,14 @@ const _silenceSlider = (
   id: 'local-min-silence',
   label: 'Pause that splits speech',
   help: 'How long a silence must last before holo starts a new line.',
-  min: 200,
-  max: 1500,
-  step: 100,
+  range: _silenceRange,
   scale: _millis,
   unit: 'ms',
   captions: [
-    (300, 'Splits at short pauses'),
-    (600, 'Balanced'),
-    (1000, 'Splits at longer pauses'),
-    (1500, 'Splits only at long breaks'),
+    'Splits at short pauses',
+    'Balanced',
+    'Splits at longer pauses',
+    'Splits only at long breaks',
   ],
   ends: ('More, shorter lines', 'Fewer, longer lines'),
 );
@@ -80,16 +83,14 @@ const _speechSlider = (
   id: 'local-min-speech',
   label: 'Ignore sounds shorter than',
   help: 'Sounds shorter than this are skipped, like clicks and coughs.',
-  min: 100,
-  max: 500,
-  step: 50,
+  range: _speechRange,
   scale: _millis,
   unit: 'ms',
   captions: [
-    (150, 'Keeps even tiny sounds'),
-    (300, 'Balanced'),
-    (400, 'Skips more clicks and coughs'),
-    (500, 'May drop a short “yes”'),
+    'Keeps even tiny sounds',
+    'Balanced',
+    'Skips more clicks and coughs',
+    'May drop a short “yes”',
   ],
   ends: ('Keeps short words', 'Skips more clicks'),
 );
@@ -98,24 +99,22 @@ const _clusterSlider = (
   id: 'local-cluster-threshold',
   label: 'Speaker split strictness',
   help: 'Decides when two similar voices are one person or two speakers.',
-  min: 5,
-  max: 9,
-  step: 1,
+  range: _clusterRange,
   scale: _tenths,
   unit: null,
   captions: [
-    (5, 'Splits similar voices apart'),
-    (6, 'More speakers'),
-    (7, 'A few more speakers'),
-    (8, 'Balanced'),
-    (9, 'Puts similar voices together'),
+    'Splits similar voices apart',
+    'More speakers',
+    'A few more speakers',
+    'Balanced',
+    'Puts similar voices together',
   ],
   ends: ('More speakers', 'Fewer speakers'),
 );
 
 /// The caption of the first row at or above [value] (the last past them).
 String _captionOf(int value, List<(int, String)> rows) =>
-    (rows.where((r) => value <= r.$1).firstOrNull ?? rows.last).$2;
+    rows.isEmpty ? '' : (rows.where((r) => value <= r.$1).firstOrNull ?? rows.last).$2;
 
 /// "4 · All the fast cores": fewer than the fast ones, all of them, or more.
 String cpuCoresCaption(int value, int fast) => value < fast
@@ -143,18 +142,29 @@ class _LocalSpeedSectionState extends ConsumerState<LocalSpeedSection> {
 
   Widget _slider(_AdvancedSlider spec, double setting, ValueChanged<double> onChanged) {
     String tenths(int v) => (v / _tenths).toStringAsFixed(1);
+    // app.json's range in slider steps; checked there, guarded here so a
+    // step finer than the slider counts can't stop it.
+    final r = spec.range(appTuning.phoneAi.advancedSliders);
+    int steps(double x) => (x * spec.scale).round();
+    final min = steps(r.min);
+    final step = steps(r.step) < 1 ? 1 : steps(r.step);
+    final max = steps(r.max) <= min ? min + step : steps(r.max);
+    final captions = [
+      for (var i = 0; i < spec.captions.length && i < r.captionsUpTo.length; i++)
+        (steps(r.captionsUpTo[i]), spec.captions[i]),
+    ];
     return _SliderCard(
       key: ValueKey(spec.id),
       label: spec.label,
       help: spec.help,
       slider: NumberSlider(
-        value: (setting * spec.scale).round().clamp(spec.min, spec.max),
-        min: spec.min,
-        max: spec.max,
-        step: spec.step,
+        value: steps(setting).clamp(min, max),
+        min: min,
+        max: max,
+        step: step,
         unit: spec.unit,
         format: spec.scale == _tenths ? tenths : null,
-        caption: (v) => _captionOf(v, spec.captions),
+        caption: (v) => _captionOf(v, captions),
         ends: spec.ends,
         label: spec.label,
         semanticHint: spec.help,

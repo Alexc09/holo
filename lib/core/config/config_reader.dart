@@ -119,6 +119,16 @@ class ConfigReader {
     return out;
   }
 
+  /// A list of numbers, or null (reported) when [key] holds anything else.
+  List<double>? numbers(String key) {
+    final v = _json[key];
+    if (v is List && v.isNotEmpty && v.every((e) => e is num && e.isFinite)) {
+      return [for (final e in v) (e as num).toDouble()];
+    }
+    report('$where: "$key" must be a list of numbers');
+    return null;
+  }
+
   List<String> texts(String key) {
     final v = _json[key];
     if (v is List && v.isNotEmpty && v.every((e) => e is String && e.trim().isNotEmpty)) return v.cast<String>();

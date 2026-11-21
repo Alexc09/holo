@@ -89,6 +89,27 @@ typedef PhoneLanguageCheck = ({double minCommonEnglishShare, double cjkShare});
 /// by [lookAlikeMargin] (else it is a look-alike of both).
 typedef PhoneVoiceMatch = ({double acceptCosine, double lookAlikeMargin, double minSpeakerSeconds});
 
+/// One slider of Settings › Local inference › Advanced, in the setting's
+/// own unit (a share or seconds): its range and step, and the value each
+/// live caption covers up to (the caption texts are in the app, in order).
+typedef PhoneSliderRange = ({double min, double max, double step, List<double> captionsUpTo});
+
+/// The four Advanced sliders (voice detection and speaker split).
+typedef PhoneAdvancedSliders = ({
+  PhoneSliderRange vadThreshold,
+  PhoneSliderRange minSilenceSeconds,
+  PhoneSliderRange minSpeechSeconds,
+  PhoneSliderRange clusterThreshold,
+});
+
+/// holo v2's Advanced sliders (HANDOFF 6.12).
+const PhoneAdvancedSliders defaultAdvancedSliders = (
+  vadThreshold: (min: 0.3, max: 0.8, step: 0.1, captionsUpTo: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]),
+  minSilenceSeconds: (min: 0.2, max: 1.5, step: 0.1, captionsUpTo: [0.3, 0.6, 1.0, 1.5]),
+  minSpeechSeconds: (min: 0.1, max: 0.5, step: 0.05, captionsUpTo: [0.15, 0.3, 0.4, 0.5]),
+  clusterThreshold: (min: 0.5, max: 0.9, step: 0.1, captionsUpTo: [0.5, 0.6, 0.7, 0.8, 0.9]),
+);
+
 @immutable
 class PhoneAiTuning {
   const PhoneAiTuning({
@@ -105,6 +126,7 @@ class PhoneAiTuning {
     required this.downloads,
     required this.languageCheck,
     required this.voiceMatch,
+    this.advancedSliders = defaultAdvancedSliders,
   });
 
   /// Phone AI is offered from this Android API level on (LiteRT-LM's native
@@ -125,6 +147,7 @@ class PhoneAiTuning {
   final PhoneDownloads downloads;
   final PhoneLanguageCheck languageCheck;
   final PhoneVoiceMatch voiceMatch;
+  final PhoneAdvancedSliders advancedSliders;
 }
 
 const _keys = {
@@ -140,6 +163,7 @@ const _keys = {
   'downloads',
   'languageCheck',
   'voiceMatch',
+  'advancedSliders',
 };
 
 /// The `phoneAi` block in [r]; each bad or missing value is reported and
@@ -189,17 +213,25 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
     llm.report('${llm.where}: "inputTokens" + "outputTokens" must fit in "contextTokens"');
   }
 
+  final voiceDetection = (
+    threshold: share(vad, 'threshold', 0.5),
+    minSilenceSeconds: vad.number('minSilenceSeconds', fallback: 0.5, max: 10),
+    minSpeechSeconds: vad.number('minSpeechSeconds', fallback: 0.25, max: 10),
+    maxSpeechSeconds: vad.number('maxSpeechSeconds', fallback: 20, min: 1, max: 600),
+  );
+  final clusterThreshold = share(spk, 'clusterThreshold', 0.8);
+  final sliders = r.has('advancedSliders') ? r.object('advancedSliders') : null;
+  sliders?.onlyKeys({'vadThreshold', 'minSilenceSeconds', 'minSpeechSeconds', 'clusterThreshold'});
+  PhoneSliderRange slider(String key, PhoneSliderRange fallback, double setting, String settingName) =>
+      sliders == null ? fallback : _slider(sliders, key, fallback, setting, settingName);
+  const d = defaultAdvancedSliders;
+
   return PhoneAiTuning(
     minAndroidApi: r.whole('minAndroidApi', fallback: 26, min: 24),
     autoThreadsMax: r.whole('autoThreadsMax', fallback: 4, min: 1),
-    voiceDetection: (
-      threshold: share(vad, 'threshold', 0.5),
-      minSilenceSeconds: vad.number('minSilenceSeconds', fallback: 0.5, max: 10),
-      minSpeechSeconds: vad.number('minSpeechSeconds', fallback: 0.25, max: 10),
-      maxSpeechSeconds: vad.number('maxSpeechSeconds', fallback: 20, min: 1, max: 600),
-    ),
+    voiceDetection: voiceDetection,
     speakers: (
-      clusterThreshold: share(spk, 'clusterThreshold', 0.8),
+      clusterThreshold: clusterThreshold,
       shiftFast: share(spk, 'shiftFast', 0.5),
       shiftThorough: share(spk, 'shiftThorough', 0.1),
       minDurationOnSeconds: spk.number('minDurationOnSeconds', fallback: 0.3, max: 10),
@@ -258,8 +290,52 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
       lookAlikeMargin: share(match, 'lookAlikeMargin', 0.1),
       minSpeakerSeconds: match.number('minSpeakerSeconds', fallback: 4, max: 600),
     ),
+    advancedSliders: (
+      vadThreshold: slider('vadThreshold', d.vadThreshold, voiceDetection.threshold, 'voiceDetection.threshold'),
+      minSilenceSeconds: slider(
+          'minSilenceSeconds', d.minSilenceSeconds, voiceDetection.minSilenceSeconds, 'voiceDetection.minSilenceSeconds'),
+      minSpeechSeconds: slider(
+          'minSpeechSeconds', d.minSpeechSeconds, voiceDetection.minSpeechSeconds, 'voiceDetection.minSpeechSeconds'),
+      clusterThreshold: slider('clusterThreshold', d.clusterThreshold, clusterThreshold, 'speakers.clusterThreshold'),
+    ),
   );
 }
+
+/// One Advanced slider from [g]'s [key]. Anything that doesn't fit (min not
+/// under max, a step that doesn't divide the range, the default [setting]
+/// outside it, captions not rising inside it or not as many as the app's)
+/// is reported and the whole slider falls back.
+PhoneSliderRange _slider(ConfigReader g, String key, PhoneSliderRange fallback, double setting, String settingName) {
+  if (!g.has(key)) return fallback;
+  final s = g.object(key)..onlyKeys({'min', 'max', 'step', 'captionsUpTo'});
+  final min = s.number('min', fallback: double.nan);
+  final max = s.number('max', fallback: double.nan);
+  final step = s.number('step', fallback: double.nan);
+  final captions = s.numbers('captionsUpTo');
+  if (min.isNaN || max.isNaN || step.isNaN || captions == null) return fallback;
+  String? problem;
+  final steps = (max - min) / step;
+  if (!(min < max)) {
+    problem = '"min" must be under "max"';
+  } else if (!(step > 0) || (steps - steps.round()).abs() > _stepSlack) {
+    problem = '"step" must be above 0 and divide "max" - "min"';
+  } else if (setting < min - _stepSlack || setting > max + _stepSlack) {
+    problem = 'the default $setting ($settingName) must be from "min" to "max"';
+  } else if (captions.length != fallback.captionsUpTo.length) {
+    problem = '"captionsUpTo" must have ${fallback.captionsUpTo.length} values, one per caption';
+  } else if (captions.indexed.any((e) =>
+      e.$2 < min - _stepSlack || e.$2 > max + _stepSlack || (e.$1 > 0 && e.$2 <= captions[e.$1 - 1]))) {
+    problem = '"captionsUpTo" must rise from "min" to "max"';
+  }
+  if (problem != null) {
+    g.report('${s.where}: $problem');
+    return fallback;
+  }
+  return (min: min, max: max, step: step, captionsUpTo: List.unmodifiable(captions));
+}
+
+/// How far a slider's numbers may miss a whole step (rounding in the file).
+const _stepSlack = 1e-6;
 
 /// One set of stage shares; they must add up to 1.
 PhoneProgressStages _stages(ConfigReader g, PhoneProgressStages fallback) {

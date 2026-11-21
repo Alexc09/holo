@@ -360,6 +360,14 @@ with `UPDATE_GOLDENS=1` and check the diff.
     `minSpeakerSeconds` or more, and the best beats the second best by
     `lookAlikeMargin`. Calibrated on the CAM++ test cases (0.62: no wrong
     names; lib/core/local_ai/voice_match.dart).
+  - `advancedSliders`: the four sliders of Settings › Local inference ›
+    Advanced (`vadThreshold`, `minSilenceSeconds`, `minSpeechSeconds`,
+    `clusterThreshold`), in the setting's own unit (a share, or seconds):
+    `min`, `max`, `step` (it must divide `max` - `min`) and `captionsUpTo`,
+    the value each live caption covers up to, rising from `min` to `max`,
+    one per caption the app has (6, 4, 4 and 5; the caption texts are in
+    the app). The matching default (`voiceDetection` / `speakers`) must sit
+    in the range. A slider that doesn't fit is named and keeps holo v2's.
 
 ## phone_models.json: the models phone AI downloads
 
