@@ -63,7 +63,7 @@
         },
         {
           "title": "GPU or CPU",
-          "text": "In Settings › Local inference, Tags run on picks the GPU or the CPU. Setup checks the GPU once; Detect GPU checks again. CPU cores sets how many cores it uses: more isn’t always faster.",
+          "text": "In Settings › Local inference, Tags run on picks the GPU or the CPU. Setup checks the GPU once; tap Detect again to recheck. CPU cores sets how many cores it uses: more isn’t always faster.",
           "icon": "cpu"
         }
       ]
