@@ -321,6 +321,9 @@ class MainActivity : FlutterActivity() {
                 Log.e("MainActivity", "Failed to register plugin: $name", e)
             }
         }
+        // Phone AI's language model ("holo/local_llm"). The first attach in this
+        // process also checks whether the last one crashed during a GPU job.
+        LocalLlm.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {

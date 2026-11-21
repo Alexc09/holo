@@ -1,0 +1,396 @@
+package com.holo.assistant
+
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.content.Context
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.GLES20
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.google.ai.edge.litertlm.ActivationDataType
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
+import com.google.ai.edge.litertlm.ModelInfo
+import com.google.ai.edge.litertlm.SamplerConfig
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+
+/// Phone AI (1.1.8, from holo v2): one prompt on LFM2.5 1.2B Instruct with Google's LiteRT-LM
+/// (litertlm-android 0.19.1), over the "holo/local_llm" channel. Ported from
+/// the holo bench's BenchLlm (v2-local-ai), which ran it on the S23 Ultra.
+///
+/// - Every job gets a fresh Engine and Conversation, closed after it: LFM
+///   carries state between conversations on one engine in 0.19.1
+///   (LiteRT-LM #3165).
+/// - CPU: Backend.CPU(threads). GPU: FP32 activations, never FP16 (FP16
+///   garbles digits on the Adreno 740, #4001).
+/// - The XNNPack weight cache is used only with the model's size + 1 GB free:
+///   TFLite aborts the whole process when that write hits a full disk.
+/// - GPU: only when OpenCL loads and the GPU isn't an old Mali / Tensor
+///   G1-G3 (as Google AI Edge Gallery's HardwareUtils.isOldMaliGpu). A
+///   "GPU job running" marker (the process id) is written before the GPU
+///   engine loads and removed once the answer is written. Still there at the
+///   next start: the GPU is marked "crashed" only if that process died of a
+///   crash (Android 11+ exit reasons; a swipe-away, low-memory kill or update
+///   doesn't count), or, with no exit reason, after two such starts in a row.
+///   "Detect again" (clearCrash) lifts a "crashed" verdict; the marker around
+///   the next GPU job catches a real crash again. A GPU error (loading or
+///   writing) reruns that job on the CPU and is remembered as "failed".
+/// - Cancel (rough notes) ends the message being written: LiteRT-LM reports
+///   a CancellationException. A cancelled job returns {text: "", cancelled:
+///   true}; it is never a GPU failure and never reruns on the CPU.
+@OptIn(ExperimentalApi::class)
+object LocalLlm {
+    private const val TAG = "LocalLlm"
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "holo-local-llm") }
+    private val main = Handler(Looper.getMainLooper())
+    private var cacheDir = ""
+    private var stateDir: File? = null
+
+    private fun marker() = File(stateDir, "gpu_loading")
+    private fun unusable() = File(stateDir, "gpu_unusable")
+
+    /// Leftover markers in a row whose process exit reason wasn't known.
+    private fun strikes() = File(stateDir, "gpu_strikes")
+
+    /// Once per process (the first [attach], from MainActivity): a marker left
+    /// by the last process means its GPU job never returned. The GPU is not used again only when that was a
+    /// crash ([crashedLastTime]).
+    fun onAppStart(context: Context) {
+        val dir = File(context.applicationContext.filesDir, "local_llm").apply { mkdirs() }
+        stateDir = dir
+        cacheDir = context.applicationContext.cacheDir.path
+        if (marker().exists()) {
+            if (crashedLastTime(context)) markUnusable("crashed")
+            marker().delete()
+        }
+    }
+
+    /// Whether the process that left the marker died of a crash. Android 11+:
+    /// its exit reason (REASON_CRASH_NATIVE / REASON_CRASH). Older, or no
+    /// record of it: only the second leftover marker in a row counts.
+    private fun crashedLastTime(context: Context): Boolean {
+        val pid = runCatching { marker().readText().trim().toInt() }.getOrNull()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pid != null && pid > 1) {
+            val exit = runCatching {
+                context.getSystemService(ActivityManager::class.java)
+                    ?.getHistoricalProcessExitReasons(context.packageName, pid, 1)
+                    ?.firstOrNull()
+            }.getOrNull()
+            if (exit != null) {
+                // Known: an older unknown-reason strike doesn't count on.
+                strikes().delete()
+                return exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                    exit.reason == ApplicationExitInfo.REASON_CRASH
+            }
+        }
+        val n = (runCatching { strikes().readText().trim().toInt() }.getOrNull() ?: 0) + 1
+        if (n >= 2) {
+            strikes().delete()
+            return true
+        }
+        runCatching { strikes().writeText("$n") }
+        return false
+    }
+
+    fun attach(context: Context, messenger: BinaryMessenger) {
+        if (stateDir == null) onAppStart(context)
+        MethodChannel(messenger, "holo/local_llm").setMethodCallHandler { call, result -> onCall(call, result) }
+    }
+
+    private fun onCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            // Off the main thread: the first call reads the GPU's name
+            // through a 1x1 offscreen GL context.
+            "gpuStatus" -> Thread {
+                val out = runCatching { gpuStatus() + hardware() }.getOrElse { gpuStatus() }
+                main.post { result.success(out) }
+            }.start()
+            "generate" -> worker.execute {
+                val id = call.argument<Number>("callId")?.toLong()
+                runningCall = id
+                try {
+                    val out = generate(call)
+                    main.post { result.success(out) }
+                } catch (e: Throwable) {
+                    Log.e(TAG, "${e.javaClass.simpleName}: ${e.message}", e)
+                    main.post { result.error("local_llm", "${e.javaClass.simpleName}: ${e.message}", null) }
+                } finally {
+                    runningCall = null
+                    // This call's cancel and any older stale ones.
+                    if (id != null) cancelledCalls.removeIf { it <= id }
+                }
+            }
+            // Rough notes' Cancel, for one call by its id: ends its message
+            // being written (LiteRT-LM then reports a CancellationException).
+            // A cancel that arrives before that call starts still applies to
+            // it; one for a call that already ended never touches a later one.
+            "cancel" -> {
+                val id = call.argument<Number>("callId")?.toLong()
+                if (id != null) cancelledCalls.add(id)
+                if (id != null && id == runningCall) active?.let { runCatching { it.cancelProcess() } }
+                result.success(null)
+            }
+            // Detect again: a "crashed" verdict is lifted (a real "failed"
+            // one stays); the marker around the next GPU job re-marks a crash.
+            "clearCrash" -> {
+                runCatching { if (unusable().readText().trim() == "crashed") unusable().delete() }
+                strikes().delete()
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun markUnusable(reason: String) {
+        runCatching { unusable().writeText(reason) }
+    }
+
+    /// {available, reason}: reason is null when available, else "noOpenCl",
+    /// "oldGpu", or why an earlier GPU load failed.
+    private fun gpuStatus(): Map<String, Any?> {
+        val broken = runCatching { unusable().takeIf { it.exists() }?.readText() }.getOrNull()
+        val reason = when {
+            broken != null -> broken.ifBlank { "failed" }
+            !openClLoads() -> "noOpenCl"
+            isOldGpu() -> "oldGpu"
+            else -> null
+        }
+        return mapOf("available" to (reason == null), "reason" to reason)
+    }
+
+    /// What the Local inference page names: the GPU renderer ("Adreno (TM)
+    /// 740"), the SoC (Build.SOC_MODEL "SM8550" on Android 12+) and the core
+    /// count. The OpenCL version isn't readable without native code: null.
+    private fun hardware(): Map<String, Any?> = mapOf(
+        "renderer" to glRenderer(),
+        "openClVersion" to null,
+        "socManufacturer" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else null,
+        "socModel" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else null,
+        "hardware" to Build.HARDWARE,
+        "cpuCores" to Runtime.getRuntime().availableProcessors(),
+    )
+
+    /// The conversation writing now ("cancel" ends it).
+    @Volatile private var active: Conversation? = null
+
+    /// The generate call on the worker now (Dart's call id), and the ids
+    /// "cancel" named (kept until that call ends).
+    @Volatile private var runningCall: Long? = null
+    private val cancelledCalls = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    /// The running call was cancelled.
+    private val cancelRequested get() = runningCall?.let { it in cancelledCalls } ?: false
+
+    @Volatile private var renderer: String? = null
+    @Volatile private var rendererRead = false
+
+    /// GL_RENDERER from a throwaway 1x1 pbuffer context, read once. The EGL
+    /// display isn't terminated: it is shared with Flutter's renderer.
+    @Synchronized
+    private fun glRenderer(): String? {
+        if (rendererRead) return renderer
+        rendererRead = true
+        renderer = runCatching {
+            val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            val version = IntArray(2)
+            check(EGL14.eglInitialize(display, version, 0, version, 1))
+            val attribs = intArrayOf(
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                EGL14.EGL_NONE,
+            )
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val count = IntArray(1)
+            check(EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0) && count[0] > 0)
+            val config = configs[0]!!
+            val ctx = EGL14.eglCreateContext(
+                display, config, EGL14.EGL_NO_CONTEXT,
+                intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0,
+            )
+            check(ctx != EGL14.EGL_NO_CONTEXT)
+            val surface = EGL14.eglCreatePbufferSurface(
+                display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0,
+            )
+            try {
+                check(surface != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(display, surface, surface, ctx))
+                GLES20.glGetString(GLES20.GL_RENDERER)?.trim()?.takeIf { it.isNotEmpty() }
+            } finally {
+                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                EGL14.eglDestroyContext(display, ctx)
+            }
+        }.onFailure { Log.w(TAG, "GPU name not read: ${it.message}") }.getOrNull()
+        return renderer
+    }
+
+    private var openCl: Boolean? = null
+
+    private fun openClLoads(): Boolean =
+        openCl ?: runCatching { System.loadLibrary("OpenCL") }.isSuccess.also { openCl = it }
+
+    /// Old Mali GPUs (Exynos / Mali, Tensor G1-G3 in the Pixel 6-8) are CPU
+    /// only; Pixel 9 / Tensor G4 and later may use the GPU. After Google AI
+    /// Edge Gallery's HardwareUtils.isOldMaliGpu.
+    private fun isOldGpu(): Boolean {
+        val model = Build.MODEL.lowercase(Locale.ROOT)
+        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL.lowercase(Locale.ROOT) else ""
+        val pixel = Regex("""pixel\s+(\d+)""").find(model)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val tensor = Regex("""tensor\s+g?(\d+)""").find(soc)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (pixel >= 9 || tensor >= 4) return false
+        if (pixel in 6..8 || tensor in 1..3) return true
+        val combined = "${Build.HARDWARE} ${Build.BOARD} $soc".lowercase(Locale.ROOT)
+        return "exynos" in combined || "mali" in combined
+    }
+
+    /// args: modelPath, backend "cpu" | "gpu", threads (CPU), maxTokens (KV
+    /// cache: prompt + answer, clamped to the file's own context), prompt,
+    /// system, maxOutput, callId (for "cancel"). Returns text, the backend that ran, fellBackToCpu
+    /// and gpuError when the GPU failed, and the seconds it took.
+    private fun generate(call: MethodCall): Map<String, Any?> {
+        val modelPath = call.argument<String>("modelPath")!!
+        val prompt = call.argument<String>("prompt")!!
+        val system = call.argument<String>("system")
+        val maxOutput = call.argument<Int>("maxOutput")
+        val threads = call.argument<Int>("threads") ?: 0
+        val requested = call.argument<Int>("maxTokens")
+        val fileCtx = runCatching { ModelInfo.from(modelPath).use { it.maxContextTokens() } }.getOrNull()
+        val maxTokens = if (requested != null && fileCtx != null && fileCtx in 1 until requested) fileCtx else requested
+        val free = File(cacheDir).usableSpace
+        val useCache = free > File(modelPath).length() + (1L shl 30)
+        fun config(gpu: Boolean) = EngineConfig(
+            modelPath = modelPath,
+            backend = if (gpu) Backend.GPU() else Backend.CPU(threadCount = threads.takeIf { it > 0 }),
+            maxNumTokens = maxTokens,
+            cacheDir = if (useCache) cacheDir else ":nocache",
+            // FP32 on the GPU (the default there is FP16, #4001); the CPU's default is FP32.
+            activationDataType = if (gpu) ActivationDataType.FLOAT32 else null,
+        )
+
+        // Greedy, like the bench; the engine's sampler if a backend rejects it.
+        val greedy = SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0, seed = 0)
+        /// Loads [gpu]'s engine, runs the prompt, closes it: (text, loadSec, wallSec).
+        fun run(gpu: Boolean): Triple<String, Double, Double> {
+            val t0 = System.nanoTime()
+            val e = Engine(config(gpu))
+            try {
+                e.initialize()
+                // Cancelled while loading: nothing is sent.
+                if (cancelRequested) throw CancellationException("Cancelled")
+                val loadSec = (System.nanoTime() - t0) / 1e9
+                fun conv(sampler: SamplerConfig?) = e.createConversation(
+                    ConversationConfig(
+                        systemInstruction = system?.let { Contents.of(it) },
+                        samplerConfig = sampler,
+                        maxOutputToken = maxOutput,
+                    ),
+                )
+                val c = try {
+                    conv(greedy)
+                } catch (t: Throwable) {
+                    conv(null)
+                }
+                val t1 = System.nanoTime()
+                active = c
+                val text = try {
+                    c.use { send(it, prompt) }
+                } finally {
+                    active = null
+                }
+                return Triple(text, loadSec, (System.nanoTime() - t1) / 1e9)
+            } finally {
+                runCatching { e.close() }
+            }
+        }
+
+        var out: Triple<String, Double, Double>? = null
+        var gpuError: String? = null
+        fun cancelled(t: Throwable) = cancelRequested || t is CancellationException
+        /// A cancelled job: no text, not a GPU failure (fellBackToCpu only
+        /// when the GPU had already failed before the cancel).
+        fun cancelledReply() = mapOf(
+            "text" to "",
+            "cancelled" to true,
+            "backend" to null,
+            "fellBackToCpu" to (gpuError != null),
+            "gpuError" to gpuError,
+        )
+        // Cancelled before it started: nothing loads.
+        if (cancelRequested) return cancelledReply()
+        if (call.argument<String>("backend") == "gpu" && gpuStatus()["available"] == true) {
+            // The marker (this process's id) covers the whole GPU job,
+            // loading and writing.
+            runCatching { marker().writeText("${android.os.Process.myPid()}") }
+            try {
+                out = run(gpu = true)
+                strikes().delete()
+            } catch (t: Throwable) {
+                if (cancelled(t)) return cancelledReply()
+                Log.e(TAG, "GPU job failed, using the CPU", t)
+                gpuError = "${t.javaClass.simpleName}: ${t.message}"
+                markUnusable("failed")
+            } finally {
+                marker().delete()
+            }
+        }
+        val gpu = out != null
+        val (text, loadSec, wallSec) = out ?: try {
+            run(gpu = false)
+        } catch (t: Throwable) {
+            if (cancelled(t)) return cancelledReply()
+            throw t
+        }
+        return mapOf(
+            "text" to text,
+            "backend" to if (gpu) "gpu" else "cpu",
+            "fellBackToCpu" to (gpuError != null),
+            "gpuError" to gpuError,
+            "loadSec" to loadSec,
+            "wallSec" to wallSec,
+            "cacheUsed" to useCache,
+        )
+    }
+
+    /// Streams one message and returns its whole text; throws the engine's error.
+    private fun send(c: Conversation, text: String): String {
+        val sb = StringBuilder()
+        val done = CountDownLatch(1)
+        var error: Throwable? = null
+        c.sendMessageAsync(
+            text,
+            object : MessageCallback {
+                override fun onMessage(message: Message) {
+                    synchronized(sb) { sb.append(message.toString()) }
+                }
+
+                override fun onDone() {
+                    done.countDown()
+                }
+
+                override fun onError(throwable: Throwable) {
+                    error = throwable
+                    done.countDown()
+                }
+            },
+        )
+        done.await()
+        error?.let { throw it }
+        return synchronized(sb) { sb.toString() }
+    }
+}
