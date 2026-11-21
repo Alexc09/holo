@@ -12,6 +12,9 @@ import '../../home/providers/recordings_provider.dart' show databaseProvider;
 import '../models/voice_models.dart';
 import '../providers/voice_providers.dart';
 
+/// What a tap on a person in the picker did.
+enum PickTap { ticked, unticked, overLimit }
+
 /// The pick, shared by the step's body and its pinned footer.
 class WhoPick extends ChangeNotifier {
   WhoPick(this.recordingId);
@@ -37,12 +40,27 @@ class WhoPick extends ChangeNotifier {
     }());
   }
 
-  void toggle(String id, int? cap) {
-    if (!picked.remove(id)) {
-      if (cap != null && picked.length >= cap) return;
+  /// The person last tapped while the speech provider's limit ([cap]) was
+  /// already reached (OpenAI: 4), so they weren't ticked. Cleared by the
+  /// next tick or untick. The picker uses it to explain the limit and the
+  /// ways forward (D3.4).
+  String? overLimitTap;
+
+  /// Ticks or unticks [id]. Past [cap] nobody more is ticked: the tap is
+  /// kept in [overLimitTap] instead.
+  PickTap toggle(String id, int? cap) {
+    final PickTap result;
+    if (picked.remove(id)) {
+      result = PickTap.unticked;
+    } else if (cap != null && picked.length >= cap) {
+      result = PickTap.overLimit;
+    } else {
       picked.add(id);
+      result = PickTap.ticked;
     }
+    overLimitTap = result == PickTap.overLimit ? id : null;
     notifyListeners();
+    return result;
   }
 
   /// The ticked people who still exist, in list order.
