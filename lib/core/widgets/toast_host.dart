@@ -142,7 +142,7 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
   }
 
   void _onHeld(bool held) {
-    if (held != _held) setState(() => _held = held);
+    if (mounted && held != _held) setState(() => _held = held);
   }
 
   void _onTapCard(HoloToast t) {

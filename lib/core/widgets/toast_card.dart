@@ -241,7 +241,12 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
     if (_exitStarted) return;
     _exitStarted = true;
     _life.stop();
-    widget.onHeld(false);
+    // Let go only of this card's own hold, and after this frame: this runs in
+    // didUpdateWidget, inside the host's build, where the host can't rebuild.
+    if (_pointer != null) {
+      final onHeld = widget.onHeld;
+      SchedulerBinding.instance.addPostFrameCallback((_) => onHeld(false));
+    }
     if (_flinging) return; // the throw is already carrying it off
     if (_mode == _EnterMode.pending) {
       _finish();
@@ -315,6 +320,8 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
     _onButton = false;
     widget.onHeld(false);
     widget.controller.setDragging(null);
+    // The finger outlived the card (it left mid-drag): nothing left to move.
+    if (!mounted) return;
     if (axis == null) {
       if (!cancelled && !onButton && !widget.leaving) widget.onTap();
       _syncTimer();
