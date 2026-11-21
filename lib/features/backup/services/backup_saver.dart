@@ -46,7 +46,9 @@ class BackupSaver {
       try {
         await output?.close();
         if (await target.exists()) await target.delete();
-      } catch (_) {}
+      } on FileSystemException {
+        // Best effort: the error thrown below is the one that matters.
+      }
       throw BackupSaveException(_saveFailureReason(e));
     } finally {
       await input.close();
@@ -76,7 +78,9 @@ class BackupSaver {
       } catch (e) {
         try {
           await file.delete(); // the empty file this call just created
-        } catch (_) {}
+        } on FileSystemException {
+          // Best effort: the error thrown below is the one that matters.
+        }
         throw BackupSaveException(_saveFailureReason(e));
       }
     }

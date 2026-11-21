@@ -225,7 +225,9 @@ class BackupNotifier extends StateNotifier<BackupState> {
     if (path == null) return;
     try {
       await File(path).delete();
-    } catch (_) {}
+    } on FileSystemException {
+      // Best effort: a copy left in holo's cache only takes space.
+    }
   }
 
   void reset() {
@@ -239,7 +241,9 @@ final backupProvider = StateNotifierProvider<BackupNotifier, BackupState>((ref) 
     // Rows a closed app left "transcribing" are failures, not running jobs.
     try {
       await ref.read(interruptedJobsRecoveryProvider.future);
-    } catch (_) {}
+    } catch (_) {
+      // Recovery logs its own failure; this only waits for it.
+    }
     return BackupService.restoreBlocker(db, recording: ref.read(headlessRecordingProvider).isActive);
   });
 });

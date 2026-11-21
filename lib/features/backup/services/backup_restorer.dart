@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
@@ -128,7 +128,9 @@ class BackupRestorer {
     final voiceDb = AppDatabase();
     try {
       await VoiceArchive.replaceAllFromBackup(archive, voiceDb);
-    } catch (_) {
+    } catch (e) {
+      // Not failed (see above), and the restore result has no place for a part that failed: logged.
+      if (kDebugMode) debugPrint('[Restore] voice profiles not restored: $e');
     } finally {
       await voiceDb.close();
     }
@@ -295,7 +297,9 @@ class BackupRestorer {
       try {
         final file = File(path);
         if (await file.exists()) await file.delete();
-      } catch (_) {}
+      } on FileSystemException {
+        // Best effort (see above): a file that won't delete only stays on disk.
+      }
     }
   }
 
