@@ -120,10 +120,20 @@ class ChatState {
   }
 }
 
-class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
+/// One recording's chat. Freed when nothing watches it (its page closed), but
+/// kept while it is busy ([_whileBusy]): an answer streaming when the user
+/// leaves is still saved, and still streaming if they come back in time.
+class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   // Not final: `ref.invalidate` (Transcribe again) runs [build] again on
   // this same notifier.
   late AppDatabase _db;
+  late Map<String, String> _picks;
+
+  /// True once this notifier is gone (or between an invalidate and its
+  /// rebuild). A gone notifier must never take a keepAlive: closing it would
+  /// dispose whichever chat for this recording is live by then.
+  bool _disposed = false;
+  bool _builtOnce = false;
   StreamSubscription<String>? _subscription;
   Completer<void>? _done;
   bool _stopRequested = false;
@@ -148,17 +158,27 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   @override
   Future<ChatState> build(String recordingId) async {
     _db = ref.read(databaseProvider);
-    ref.onDispose(() => _subscription?.cancel());
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _subscription?.cancel();
+    });
+    // A pick made in this chat outlives it, so it is there on return; a
+    // rebuild (Transcribe again) starts from the Chat default, as it always did.
+    _picks = ref.read(_chatModelPicksProvider);
+    if (_builtOnce) _picks.remove(recordingId);
+    _builtOnce = true;
     // A transcript edit can move citations (merges, and their Undo), and this
     // state outlives the page. Everyone who edits invalidates the transcript.
     ref.listen(transcriptProvider(recordingId), (prev, next) {
       if (prev != null && prev.hasValue && next is AsyncData) _reloadMessages();
     });
 
-    // This state outlives the page, so the model chip follows Settings: a
-    // new Chat default applies until the user picks a model here, and a
-    // picked model that is deleted (a custom model) falls back to the
-    // default instead of lingering (it could never be sent anyway).
+    // This state can outlive the page (a streaming answer, a picked model),
+    // so the model chip follows Settings: a new Chat default applies until
+    // the user picks a model here, and a picked model that is deleted (a
+    // custom model) falls back to the default instead of lingering (it could
+    // never be sent anyway).
     _picked = false;
     ref.listen(settingsProvider, (_, next) {
       final s = next.valueOrNull;
@@ -168,18 +188,23 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
       final current = state.valueOrNull;
       if (current == null || models.any((m) => m.id == current.selectedModel.id)) return;
       _picked = false;
+      _picks.remove(arg);
       final s = ref.read(settingsProvider).valueOrNull;
       _useDefault(s?.defaultChatModel ?? AppConstants.defaultChatModel);
     });
 
     final messages = await _db.getChatMessages(recordingId);
     final settings = await ref.read(settingsProvider.future);
+    final models = ref.read(allModelsProvider);
+    final pickedId = _picks[recordingId];
+    _picked = pickedId != null && models.any((m) => m.id == pickedId);
+    if (!_picked) _picks.remove(recordingId);
     return ChatState(
       messages: messages,
       totalCost: _sumCost(messages),
       selectedModel: resolveModel(
-        ref.read(allModelsProvider),
-        settings.defaultChatModel,
+        models,
+        _picked ? pickedId! : settings.defaultChatModel,
         AppConstants.defaultChatModel,
       ),
     );
@@ -204,7 +229,19 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
     final current = state.valueOrNull;
     if (current == null) return;
     _picked = true;
+    _picks[arg] = model.id;
     state = AsyncData(current.copyWith(selectedModel: model));
+  }
+
+  /// Runs [work] with this chat kept in memory even if its page closes, then
+  /// lets it go (freed if nothing watches it by then).
+  Future<T> _whileBusy<T>(Future<T> Function() work) async {
+    final link = _disposed ? null : ref.keepAlive();
+    try {
+      return await work();
+    } finally {
+      link?.close();
+    }
   }
 
   /// Selects the Chat default [id] (resolved like [build] does).
@@ -219,7 +256,9 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   /// and returns them for [restoreHistory] (the toast's Undo). A streaming
   /// answer is stopped first and saved, so its cost is logged like any stop;
   /// usage logs are never touched, so past costs stay in API usage.
-  Future<List<ChatMessage>> clearHistory() async {
+  Future<List<ChatMessage>> clearHistory() => _whileBusy(_clearHistory);
+
+  Future<List<ChatMessage>> _clearHistory() async {
     if (state.valueOrNull?.isSending == true) stop();
     try {
       await _inFlight;
@@ -239,6 +278,8 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   }
 
   /// Puts back the messages [clearHistory] removed (Undo on "Chat cleared").
+  /// The toast outlives the page, so this chat may be gone by then: the
+  /// messages still go back, and a chat opened since shows them.
   Future<void> restoreHistory(List<ChatMessage> removed) async {
     if (removed.isEmpty) return;
     await _db.transaction(() async {
@@ -246,6 +287,11 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
         await _db.insertChatMessage(m.toCompanion(true));
       }
     });
+    if (_disposed) {
+      final live = chatViewModelProvider(arg);
+      if (ref.container.exists(live)) await ref.container.read(live.notifier)._reloadMessages();
+      return;
+    }
     final messages = await _db.getChatMessages(arg);
     final current = state.valueOrNull;
     if (current == null) return;
@@ -267,7 +313,7 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   /// Sends [text] and streams the answer. [clearHistory] waits for this.
   Future<void> sendMessage(String text) {
     if (state.valueOrNull?.isSending == true) return Future.value();
-    return _inFlight = _send(text);
+    return _inFlight = _whileBusy(() => _send(text));
   }
 
   /// Sends a question that got no answer ([ChatState.unansweredIds]) again,
@@ -275,8 +321,10 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
   /// with the model selected now.
   Future<void> retry(ChatMessage question) async {
     if (state.valueOrNull?.isSending == true) return;
-    await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
-    await sendMessage(question.content);
+    await _whileBusy(() async {
+      await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
+      await sendMessage(question.content);
+    });
   }
 
   /// Source of [ChatState.errorSeq]: app-wide, so a number never repeats
@@ -617,9 +665,13 @@ class ChatViewModel extends FamilyAsyncNotifier<ChatState, String> {
 }
 
 final chatViewModelProvider =
-    AsyncNotifierProvider.family<ChatViewModel, ChatState, String>(
+    AsyncNotifierProvider.autoDispose.family<ChatViewModel, ChatState, String>(
   ChatViewModel.new,
 );
+
+/// recordingId → the model id picked in that chat ([ChatViewModel.selectModel]),
+/// kept after the chat itself is freed so the pick is still there on return.
+final _chatModelPicksProvider = Provider<Map<String, String>>((ref) => {});
 
 /// A stream that ended with no text and no Stop, e.g. a refusal ([describeFailure]:
 /// "The model returned no answer").

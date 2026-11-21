@@ -4,8 +4,9 @@ import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 
 /// The one recording this page shows, kept live from the recordings stream
-/// (rename, move, job status). `null` once it has been deleted.
-final recordingProvider = Provider.family<AsyncValue<Recording?>, String>((ref, recordingId) {
+/// (rename, move, job status). `null` once it has been deleted. Dropped when
+/// the page closes.
+final recordingProvider = Provider.autoDispose.family<AsyncValue<Recording?>, String>((ref, recordingId) {
   final all = ref.watch(recordingsProvider);
   return all.whenData((list) {
     for (final r in list) {
@@ -17,7 +18,8 @@ final recordingProvider = Provider.family<AsyncValue<Recording?>, String>((ref, 
 
 /// Live transcript row: summary text/json, summary status and error (D1 v5).
 /// Segments still come from [transcriptProvider] (one query per edit).
-final liveTranscriptProvider = StreamProvider.family<Transcript?, String>((ref, recordingId) {
+/// Dropped when the page closes, with its live query.
+final liveTranscriptProvider = StreamProvider.autoDispose.family<Transcript?, String>((ref, recordingId) {
   final db = ref.watch(databaseProvider);
   return db.watchTranscriptForRecording(recordingId);
 });

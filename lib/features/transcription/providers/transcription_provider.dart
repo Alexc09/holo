@@ -9,8 +9,10 @@ class TranscriptData {
   const TranscriptData({required this.transcript, required this.segments});
 }
 
+/// One recording's transcript and lines. Freed once nothing watches it (its
+/// page closed, its chat done): jobs only invalidate it, never read it.
 final transcriptProvider =
-    FutureProvider.family<TranscriptData?, String>((ref, recordingId) async {
+    FutureProvider.autoDispose.family<TranscriptData?, String>((ref, recordingId) async {
   final db = ref.watch(databaseProvider);
   final transcript = await db.getTranscriptForRecording(recordingId);
   if (transcript == null) return null;

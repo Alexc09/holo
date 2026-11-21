@@ -88,7 +88,7 @@ final recordingsWithTranscriptProvider = StreamProvider<List<RecordingRow>>((ref
 });
 
 /// "N questions · $x so far" for one recording's chat.
-final chatStatsProvider = StreamProvider.family<ChatStats, String>((ref, recordingId) {
+final chatStatsProvider = StreamProvider.autoDispose.family<ChatStats, String>((ref, recordingId) {
   return ref.watch(databaseProvider).watchChatStats(recordingId);
 });
 
