@@ -79,6 +79,7 @@ Before the refactor, adding Deepgram touched 19 files. Now each fact about a pro
   - add a `from < N` step that backfills existing rows;
   - extend `test/app_database_migration_test.dart`: an old seed migrates, and the result has the same schema as a fresh install.
 - **The backup format grows by optional keys only.** A missing key means the old behaviour, and an old app ignores the new key. Add a round-trip test, plus a test that a backup without the key restores as before.
+- **SQLite's `TRIM(x)` takes off spaces only.** For "has words", pass the whitespace set (`TRIM(x, ?)` with `LibraryQueries._whitespace`, or `' ' || char(9, 10, 13)`), or a transcript of line breaks counts as text.
 - **Don't delete user data as a side effect without asking the user.** For example, Transcribe again now keeps the chat and marks the old part.
 
 ## 6. Side effects behind seams

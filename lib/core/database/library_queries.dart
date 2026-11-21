@@ -37,9 +37,11 @@ extension LibraryQueries on AppDatabase {
   }
 
   /// Recordings whose transcript has words, live. A silent recording ("No
-  /// speech found") has a transcript of spaces: it can't be asked about.
+  /// speech found") has a transcript of spaces or line breaks: it can't be
+  /// asked about.
   Stream<Set<String>> watchRecordingIdsWithText() => customSelect(
-        "SELECT recording_id FROM transcripts WHERE TRIM(full_text) <> ''",
+        "SELECT recording_id FROM transcripts WHERE TRIM(full_text, ?) <> ''",
+        variables: [const Variable<String>(_whitespace)],
         readsFrom: {transcripts},
       ).watch().map((rows) => {for (final r in rows) r.read<String>('recording_id')});
 
