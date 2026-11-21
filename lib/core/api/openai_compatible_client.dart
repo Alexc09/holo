@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/prompt_texts.dart';
 
 /// A custom model at an OpenAI-compatible address the user entered (Groq,
@@ -39,8 +40,9 @@ class OpenAICompatibleClient extends OpenAIClient {
 
   final String baseUrl;
 
-  /// Output cap of [testConnection]: a reply of a word or two is enough.
-  static const testMaxTokens = 16;
+  /// Output cap of [testConnection]: a reply of a word or two is enough
+  /// (app.json `outputTokenCaps.openaiCompatibleTest`).
+  static int get testMaxTokens => appTuning.openAiCompatibleTestMaxTokens;
 
   /// Addresses that refused `stream_options` / streaming this run.
   static final _noStreamUsage = <String>{};

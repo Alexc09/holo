@@ -11,7 +11,7 @@
     "licence": "holo uses FFmpeg ({{ffmpegHome}}), licensed under the GNU Lesser General Public License version 3 (LGPL-3.0), via the ffmpeg-kit Flutter wrapper ({{ffmpegKitWrapper}}).\n\nThis build uses the audio-only \"ffmpeg-kit-audio\" package (com.antonkarpenko:ffmpeg-kit-audio:2.2.2), which contains no GPL-licensed components. FFmpeg is bundled as separate, dynamically linked shared libraries and is not modified by holo.\n\nSource code for that build, including the ffmpeg-kit scripts, is at {{ffmpegKitSource}}. It builds FFmpeg n8.1.2 from {{ffmpegSource}}. Source code for the Flutter wrapper is at {{ffmpegKitWrapper}}."
   },
   "aiReport": {"maxChars": 4000},
-  "outputTokenCaps": {"anthropic": 16000, "anthropicStream": 64000, "bedrock": 4096},
+  "outputTokenCaps": {"anthropic": 16000, "anthropicStream": 64000, "bedrock": 4096, "openaiCompatibleTest": 16},
   "chatQuestionEstimate": {"charsPerToken": 4, "promptOverheadTokens": 400, "answerTokens": 300},
   "recording": {
     "sampleRateHz": 44100,

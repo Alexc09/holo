@@ -248,7 +248,9 @@ with `UPDATE_GOLDENS=1` and check the diff.
   dependency.
 - `aiReport.maxChars`: a reported reply is cut after this many characters.
 - `outputTokenCaps`: the longest answer requested: `anthropic` (direct),
-  `anthropicStream` (streamed chat), `bedrock` (when a request names none).
+  `anthropicStream` (streamed chat), `bedrock` (when a request names none),
+  `openaiCompatibleTest` (a custom OpenAI-compatible model's "Test
+  connection": a word or two is enough).
   Thinking counts toward them; only tokens produced are billed.
 - `chatQuestionEstimate`: the "About $0.01 per question" before a chat
   question: the transcript's characters / `charsPerToken`, plus

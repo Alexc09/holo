@@ -32,6 +32,7 @@ class AppTuning {
     required this.anthropicMaxTokens,
     required this.anthropicStreamMaxTokens,
     required this.bedrockMaxTokens,
+    required this.openAiCompatibleTestMaxTokens,
     required this.chatQuestionEstimate,
     required this.recordingSampleRateHz,
     required this.recordingQualities,
@@ -62,6 +63,9 @@ class AppTuning {
   final int anthropicMaxTokens;
   final int anthropicStreamMaxTokens;
   final int bedrockMaxTokens;
+
+  /// The reply length of a custom OpenAI-compatible model's "Test connection".
+  final int openAiCompatibleTestMaxTokens;
   final ChatQuestionEstimate chatQuestionEstimate;
 
   final int recordingSampleRateHz;
@@ -143,7 +147,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
   String filled(String key) => _fill(ffmpeg, key, links);
 
   final report = root.object('aiReport')..onlyKeys({'maxChars'});
-  final caps = root.object('outputTokenCaps')..onlyKeys({'anthropic', 'anthropicStream', 'bedrock'});
+  final caps = root.object('outputTokenCaps')..onlyKeys({'anthropic', 'anthropicStream', 'bedrock', 'openaiCompatibleTest'});
   final estimate = root.object('chatQuestionEstimate')..onlyKeys({'charsPerToken', 'promptOverheadTokens', 'answerTokens'});
 
   final rec = root.object('recording')..onlyKeys({'sampleRateHz', 'qualities', 'voiceTake'});
@@ -168,6 +172,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
     anthropicMaxTokens: caps.whole('anthropic', fallback: 4096, min: 1),
     anthropicStreamMaxTokens: caps.whole('anthropicStream', fallback: 4096, min: 1),
     bedrockMaxTokens: caps.whole('bedrock', fallback: 4096, min: 1),
+    openAiCompatibleTestMaxTokens: caps.whole('openaiCompatibleTest', fallback: 16, min: 1),
     chatQuestionEstimate: (
       charsPerToken: estimate.whole('charsPerToken', fallback: 4, min: 1),
       promptOverheadTokens: estimate.whole('promptOverheadTokens', fallback: 0),
