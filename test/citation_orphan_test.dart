@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/transcript_context.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/backup/services/transcript_json.dart';
@@ -508,10 +509,18 @@ void main() {
       expect(await _visible(db), [before[3].id]);
     });
 
-    test('Transcribe again: the whole chat goes with the transcript, nothing is left to orphan', () async {
+    test('Transcribe again: the chat stays, pinned to the old transcript, so the chat marks it old', () async {
       await _answer(db, 'The launch date is March 14 [#4].');
       await db.resetTranscription(_rid);
-      expect(await db.getChatMessages(_rid), isEmpty);
+      final chat = await db.getChatMessages(_rid);
+      expect([for (final m in chat) (m.id, m.transcriptId, m.sources)], [
+        ('a1-q', _tid, null),
+        ('a1', _tid, jsonEncode([before[3].id])),
+      ]);
+      // The new transcript: every old row is old (no sources shown, not sent to the model).
+      await seedTranscript(db, _rid, id: 't-new', lines: _rows);
+      final state = ChatState(messages: chat, selectedModel: AppConstants.availableModels.first, transcriptId: 't-new');
+      expect(chat.every(state.isOld), isTrue);
     });
 
     test('restore from transcript JSON: segments get new ids, the chat keeps the old ones', () async {

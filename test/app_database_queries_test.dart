@@ -84,7 +84,7 @@ void main() {
     expect(activity.single.recordingDeleted, isTrue);
   });
 
-  test('resetTranscription drops transcript, chat and auto tags; keeps manual tags', () async {
+  test('resetTranscription drops transcript and auto tags; keeps the chat (pinned to the old transcript) and manual tags', () async {
     await db.insertRecording(rec('a', transcribed: true));
     await db.markJobFailed('a', 'x');
     await db.insertTranscript(const TranscriptsCompanion(id: Value('t'), recordingId: Value('a'), fullText: Value('hi'), summary: Value('s')));
@@ -104,7 +104,7 @@ void main() {
     expect(a.jobError, isNull);
     expect(await db.getTranscriptForRecording('a'), isNull);
     expect(await db.getSegments('t'), isEmpty);
-    expect(await db.getChatMessages('a'), isEmpty);
+    expect([for (final m in await db.getChatMessages('a')) (m.id, m.transcriptId)], [('m', 't')]);
     expect((await db.getTagsForRecording('a')).map((t) => t.tag), ['mine']);
     expect((await db.getAllUsageLogs()).length, 1);
   });

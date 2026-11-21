@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/device_storage.dart';
-import '../../chat/view_models/chat_view_model.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
 import '../providers/transcription_provider.dart';
@@ -27,11 +26,12 @@ class RecordingActions {
   final String recordingId;
   final void Function(ProviderOrFamily provider) invalidate;
 
-  /// Transcribe again: drops the transcript, summary and chat (tags stay).
+  /// Transcribe again: drops the transcript and summary (the chat and your
+  /// own tags stay). The chat is not invalidated: it follows the transcript
+  /// (ChatViewModel), so an answer still coming in finishes and is kept.
   Future<void> resetTranscription() async {
     await db.resetTranscription(recordingId);
     invalidate(transcriptProvider(recordingId));
-    invalidate(chatViewModelProvider(recordingId));
   }
 
   /// The audio file follows the title when it can (recording_rename.dart).

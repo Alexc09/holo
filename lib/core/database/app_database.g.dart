@@ -2430,6 +2430,17 @@ class $ChatMessagesTable extends ChatMessages
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _transcriptIdMeta = const VerificationMeta(
+    'transcriptId',
+  );
+  @override
+  late final GeneratedColumn<String> transcriptId = GeneratedColumn<String>(
+    'transcript_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2441,6 +2452,7 @@ class $ChatMessagesTable extends ChatMessages
     costUsd,
     sources,
     stopped,
+    transcriptId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2518,6 +2530,15 @@ class $ChatMessagesTable extends ChatMessages
         stopped.isAcceptableOrUnknown(data['stopped']!, _stoppedMeta),
       );
     }
+    if (data.containsKey('transcript_id')) {
+      context.handle(
+        _transcriptIdMeta,
+        transcriptId.isAcceptableOrUnknown(
+          data['transcript_id']!,
+          _transcriptIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2563,6 +2584,10 @@ class $ChatMessagesTable extends ChatMessages
         DriftSqlType.bool,
         data['${effectivePrefix}stopped'],
       )!,
+      transcriptId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transcript_id'],
+      ),
     );
   }
 
@@ -2584,6 +2609,11 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
   /// JSON array of `transcript_segments.id` the answer cites, e.g. `[12, 40]`.
   final String? sources;
   final bool stopped;
+
+  /// The transcript this question or answer used. Transcribe again keeps the
+  /// chat, so a row whose id isn't the recording's current transcript is
+  /// from an older one. Null counts as the current transcript.
+  final String? transcriptId;
   const ChatMessage({
     required this.id,
     required this.recordingId,
@@ -2594,6 +2624,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     this.costUsd,
     this.sources,
     required this.stopped,
+    this.transcriptId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2611,6 +2642,9 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       map['sources'] = Variable<String>(sources);
     }
     map['stopped'] = Variable<bool>(stopped);
+    if (!nullToAbsent || transcriptId != null) {
+      map['transcript_id'] = Variable<String>(transcriptId);
+    }
     return map;
   }
 
@@ -2629,6 +2663,9 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           ? const Value.absent()
           : Value(sources),
       stopped: Value(stopped),
+      transcriptId: transcriptId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transcriptId),
     );
   }
 
@@ -2647,6 +2684,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       costUsd: serializer.fromJson<double?>(json['costUsd']),
       sources: serializer.fromJson<String?>(json['sources']),
       stopped: serializer.fromJson<bool>(json['stopped']),
+      transcriptId: serializer.fromJson<String?>(json['transcriptId']),
     );
   }
   @override
@@ -2662,6 +2700,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       'costUsd': serializer.toJson<double?>(costUsd),
       'sources': serializer.toJson<String?>(sources),
       'stopped': serializer.toJson<bool>(stopped),
+      'transcriptId': serializer.toJson<String?>(transcriptId),
     };
   }
 
@@ -2675,6 +2714,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     Value<double?> costUsd = const Value.absent(),
     Value<String?> sources = const Value.absent(),
     bool? stopped,
+    Value<String?> transcriptId = const Value.absent(),
   }) => ChatMessage(
     id: id ?? this.id,
     recordingId: recordingId ?? this.recordingId,
@@ -2685,6 +2725,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     costUsd: costUsd.present ? costUsd.value : this.costUsd,
     sources: sources.present ? sources.value : this.sources,
     stopped: stopped ?? this.stopped,
+    transcriptId: transcriptId.present ? transcriptId.value : this.transcriptId,
   );
   ChatMessage copyWithCompanion(ChatMessagesCompanion data) {
     return ChatMessage(
@@ -2699,6 +2740,9 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       costUsd: data.costUsd.present ? data.costUsd.value : this.costUsd,
       sources: data.sources.present ? data.sources.value : this.sources,
       stopped: data.stopped.present ? data.stopped.value : this.stopped,
+      transcriptId: data.transcriptId.present
+          ? data.transcriptId.value
+          : this.transcriptId,
     );
   }
 
@@ -2713,7 +2757,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           ..write('createdAt: $createdAt, ')
           ..write('costUsd: $costUsd, ')
           ..write('sources: $sources, ')
-          ..write('stopped: $stopped')
+          ..write('stopped: $stopped, ')
+          ..write('transcriptId: $transcriptId')
           ..write(')'))
         .toString();
   }
@@ -2729,6 +2774,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     costUsd,
     sources,
     stopped,
+    transcriptId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2742,7 +2788,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           other.createdAt == this.createdAt &&
           other.costUsd == this.costUsd &&
           other.sources == this.sources &&
-          other.stopped == this.stopped);
+          other.stopped == this.stopped &&
+          other.transcriptId == this.transcriptId);
 }
 
 class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
@@ -2755,6 +2802,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
   final Value<double?> costUsd;
   final Value<String?> sources;
   final Value<bool> stopped;
+  final Value<String?> transcriptId;
   final Value<int> rowid;
   const ChatMessagesCompanion({
     this.id = const Value.absent(),
@@ -2766,6 +2814,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.costUsd = const Value.absent(),
     this.sources = const Value.absent(),
     this.stopped = const Value.absent(),
+    this.transcriptId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ChatMessagesCompanion.insert({
@@ -2778,6 +2827,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.costUsd = const Value.absent(),
     this.sources = const Value.absent(),
     this.stopped = const Value.absent(),
+    this.transcriptId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        recordingId = Value(recordingId),
@@ -2794,6 +2844,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Expression<double>? costUsd,
     Expression<String>? sources,
     Expression<bool>? stopped,
+    Expression<String>? transcriptId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2806,6 +2857,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       if (costUsd != null) 'cost_usd': costUsd,
       if (sources != null) 'sources': sources,
       if (stopped != null) 'stopped': stopped,
+      if (transcriptId != null) 'transcript_id': transcriptId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2820,6 +2872,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Value<double?>? costUsd,
     Value<String?>? sources,
     Value<bool>? stopped,
+    Value<String?>? transcriptId,
     Value<int>? rowid,
   }) {
     return ChatMessagesCompanion(
@@ -2832,6 +2885,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       costUsd: costUsd ?? this.costUsd,
       sources: sources ?? this.sources,
       stopped: stopped ?? this.stopped,
+      transcriptId: transcriptId ?? this.transcriptId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2866,6 +2920,9 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     if (stopped.present) {
       map['stopped'] = Variable<bool>(stopped.value);
     }
+    if (transcriptId.present) {
+      map['transcript_id'] = Variable<String>(transcriptId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2884,6 +2941,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
           ..write('costUsd: $costUsd, ')
           ..write('sources: $sources, ')
           ..write('stopped: $stopped, ')
+          ..write('transcriptId: $transcriptId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7066,6 +7124,7 @@ typedef $$ChatMessagesTableCreateCompanionBuilder =
       Value<double?> costUsd,
       Value<String?> sources,
       Value<bool> stopped,
+      Value<String?> transcriptId,
       Value<int> rowid,
     });
 typedef $$ChatMessagesTableUpdateCompanionBuilder =
@@ -7079,6 +7138,7 @@ typedef $$ChatMessagesTableUpdateCompanionBuilder =
       Value<double?> costUsd,
       Value<String?> sources,
       Value<bool> stopped,
+      Value<String?> transcriptId,
       Value<int> rowid,
     });
 
@@ -7133,6 +7193,11 @@ class $$ChatMessagesTableFilterComposer
 
   ColumnFilters<bool> get stopped => $composableBuilder(
     column: $table.stopped,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transcriptId => $composableBuilder(
+    column: $table.transcriptId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7190,6 +7255,11 @@ class $$ChatMessagesTableOrderingComposer
     column: $table.stopped,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get transcriptId => $composableBuilder(
+    column: $table.transcriptId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ChatMessagesTableAnnotationComposer
@@ -7229,6 +7299,11 @@ class $$ChatMessagesTableAnnotationComposer
 
   GeneratedColumn<bool> get stopped =>
       $composableBuilder(column: $table.stopped, builder: (column) => column);
+
+  GeneratedColumn<String> get transcriptId => $composableBuilder(
+    column: $table.transcriptId,
+    builder: (column) => column,
+  );
 }
 
 class $$ChatMessagesTableTableManager
@@ -7271,6 +7346,7 @@ class $$ChatMessagesTableTableManager
                 Value<double?> costUsd = const Value.absent(),
                 Value<String?> sources = const Value.absent(),
                 Value<bool> stopped = const Value.absent(),
+                Value<String?> transcriptId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChatMessagesCompanion(
                 id: id,
@@ -7282,6 +7358,7 @@ class $$ChatMessagesTableTableManager
                 costUsd: costUsd,
                 sources: sources,
                 stopped: stopped,
+                transcriptId: transcriptId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7295,6 +7372,7 @@ class $$ChatMessagesTableTableManager
                 Value<double?> costUsd = const Value.absent(),
                 Value<String?> sources = const Value.absent(),
                 Value<bool> stopped = const Value.absent(),
+                Value<String?> transcriptId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChatMessagesCompanion.insert(
                 id: id,
@@ -7306,6 +7384,7 @@ class $$ChatMessagesTableTableManager
                 costUsd: costUsd,
                 sources: sources,
                 stopped: stopped,
+                transcriptId: transcriptId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

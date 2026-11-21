@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/device_storage.dart';
-import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/transcription/providers/transcription_provider.dart';
 import 'package:holo/features/transcription/screens/recording_actions.dart';
@@ -52,11 +51,11 @@ void main() {
   Future<List<(String, String, String)>> rows() async =>
       [for (final s in await db.getSegments(_tid)) (s.speakerId, s.speakerLabel, s.segmentText)];
 
-  test('Transcribe again drops the transcript and refreshes it and the chat', () async {
+  test('Transcribe again drops the transcript and refreshes it; the chat stays and follows the transcript', () async {
     await actions.resetTranscription();
     expect(await db.getTranscriptForRecording(_rid), isNull);
     expect(await db.getSegments(_tid), isEmpty);
-    expect(log, [transcriptProvider(_rid), chatViewModelProvider(_rid)]);
+    expect(log, [transcriptProvider(_rid)]);
   });
 
   test('rename writes the title, the audio file follows it, Home refreshes', () async {

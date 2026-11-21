@@ -52,6 +52,14 @@ class TranscriptJson {
   static const chatSources = 'sources';
   static const chatStopped = 'stopped';
   static const chatCreatedAt = 'createdAt';
+  /// Added with schema v10: true when the message used an older transcript
+  /// (asked before a Transcribe again). Written only when true; absent means
+  /// the current transcript.
+  static const chatOldTranscript = 'oldTranscript';
+
+  /// The transcript id a restore gives messages from an older transcript
+  /// (any id that isn't the restored transcript's marks them old).
+  static const restoredOldTranscriptId = 'old-transcript';
 
   /// Builds the export map. Key order is significant only for human-readable
   /// diffs; the original keys keep their original order.
@@ -101,6 +109,7 @@ class TranscriptJson {
             chatSources: m.sources,
             chatStopped: m.stopped,
             chatCreatedAt: m.createdAt.toIso8601String(),
+            if (m.transcriptId != null && m.transcriptId != transcript.id) chatOldTranscript: true,
           },
       ],
     };

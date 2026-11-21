@@ -68,6 +68,11 @@ class ChatState {
   final ChatErrorFix? errorFix;
   final AIModel selectedModel;
 
+  /// The recording's transcript now, and when it was made; null while there
+  /// is none (Transcribe again, before the new one is done).
+  final String? transcriptId;
+  final DateTime? transcriptAt;
+
   const ChatState({
     this.messages = const [],
     this.isSending = false,
@@ -79,6 +84,8 @@ class ChatState {
     this.errorSeq = 0,
     this.errorFix,
     required this.selectedModel,
+    this.transcriptId,
+    this.transcriptAt,
   });
 
   /// Number of questions asked so far.
@@ -90,6 +97,27 @@ class ChatState {
   Set<String> get unansweredIds => ChatViewModel._unanswered(messages, sending: isSending);
 
   bool get isEmpty => messages.isEmpty && streamingText == null;
+
+  /// [message] used an older transcript: asked before a Transcribe again.
+  /// It is not sent with new questions, and its sources are not shown (its
+  /// lines are gone).
+  bool isOld(ChatMessage message) => message.transcriptId != null && message.transcriptId != transcriptId;
+
+  /// Where the "Transcribed again" lines go: the index of the message each
+  /// sits above ([messages].length: below the last one, and below an answer
+  /// still streaming), and the date it shows: the current transcript's for
+  /// the line above its messages, else the first later message's.
+  Map<int, DateTime?> get transcriptBreaks {
+    final out = <int, DateTime?>{};
+    String? group(ChatMessage m) => m.transcriptId ?? transcriptId;
+    for (var i = 1; i < messages.length; i++) {
+      final m = messages[i];
+      if (group(m) == group(messages[i - 1])) continue;
+      out[i] = isOld(m) ? m.createdAt : transcriptAt;
+    }
+    if (messages.isNotEmpty && isOld(messages.last)) out[messages.length] = transcriptAt;
+    return out;
+  }
 
   /// Old name for [totalCost]; the v1 chat screen reads it.
   double get sessionCost => totalCost;
@@ -105,6 +133,8 @@ class ChatState {
     int? errorSeq,
     ChatErrorFix? Function()? errorFix,
     AIModel? selectedModel,
+    String? Function()? transcriptId,
+    DateTime? Function()? transcriptAt,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -117,6 +147,8 @@ class ChatState {
       errorSeq: errorSeq ?? this.errorSeq,
       errorFix: errorFix != null ? errorFix() : this.errorFix,
       selectedModel: selectedModel ?? this.selectedModel,
+      transcriptId: transcriptId != null ? transcriptId() : this.transcriptId,
+      transcriptAt: transcriptAt != null ? transcriptAt() : this.transcriptAt,
     );
   }
 }
@@ -128,7 +160,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   // Not final: `ref.invalidate` (Transcribe again) runs [build] again on
   // this same notifier.
   late AppDatabase _db;
-  late Map<String, String> _picks;
+  late Map<String, _Pick> _picks;
 
   /// True once this notifier is gone (or between an invalidate and its
   /// rebuild). A gone notifier must never take a keepAlive: closing it would
@@ -163,12 +195,14 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       _answer.dispose();
     });
     // A pick made in this chat outlives it, so it is there on return; a
-    // rebuild (Transcribe again) starts from the Chat default, as it always did.
+    // rebuild, or a new transcript (Transcribe again), starts from the Chat
+    // default.
     _picks = ref.read(_chatModelPicksProvider);
     if (_builtOnce) _picks.remove(recordingId);
     _builtOnce = true;
     // A transcript edit can move citations (merges, and their Undo), and this
-    // state outlives the page. Everyone who edits invalidates the transcript.
+    // state outlives the page. Everyone who edits invalidates the transcript,
+    // and so does Transcribe again (its reset, then the new transcript).
     ref.listen(transcriptProvider(recordingId), (prev, next) {
       if (prev != null && prev.hasValue && next is AsyncData) _reloadMessages();
     });
@@ -193,9 +227,11 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     });
 
     final messages = await _db.getChatMessages(recordingId);
+    final transcript = await _db.getTranscriptForRecording(recordingId);
     final settings = await ref.read(settingsProvider.future);
     final models = ref.read(allModelsProvider);
-    final pickedId = _picks[recordingId];
+    final pick = _picks[recordingId];
+    final pickedId = pick?.transcriptId == transcript?.id ? pick?.model : null;
     _picked = pickedId != null && models.any((m) => m.id == pickedId);
     if (!_picked) _picks.remove(recordingId);
     return ChatState(
@@ -206,15 +242,39 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         _picked ? pickedId! : settings.defaultChatModel,
         AppConstants.defaultChatModel,
       ),
+      transcriptId: transcript?.id,
+      transcriptAt: transcript?.createdAt,
     );
   }
 
-  /// Re-reads the messages only: a streaming answer carries on.
+  /// Re-reads the messages and the transcript: a streaming answer carries on.
+  /// A new transcript (Transcribe again) also drops the picked model (back
+  /// to the Chat default) and a stale failure.
   Future<void> _reloadMessages() async {
     final messages = await _db.getChatMessages(arg);
+    final transcript = await _db.getTranscriptForRecording(arg);
     final current = state.valueOrNull;
-    if (current == null) return;
-    state = AsyncData(current.copyWith(messages: messages, totalCost: _sumCost(messages)));
+    if (current == null || _disposed) return;
+    var next = current.copyWith(
+      messages: messages,
+      totalCost: _sumCost(messages),
+      transcriptId: () => transcript?.id,
+      transcriptAt: () => transcript?.createdAt,
+    );
+    if (transcript?.id != current.transcriptId) {
+      _picked = false;
+      _picks.remove(arg);
+      final s = ref.read(settingsProvider).valueOrNull;
+      next = next.copyWith(
+        selectedModel: resolveModel(
+            ref.read(allModelsProvider), s?.defaultChatModel ?? AppConstants.defaultChatModel, AppConstants.defaultChatModel),
+        error: () => null,
+        errorTitle: () => null,
+        errorDetail: () => null,
+        errorFix: () => null,
+      );
+    }
+    state = AsyncData(next);
   }
 
   static double _sumCost(List<ChatMessage> messages) =>
@@ -228,7 +288,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     final current = state.valueOrNull;
     if (current == null) return;
     _picked = true;
-    _picks[arg] = model.id;
+    _picks[arg] = (model: model.id, transcriptId: current.transcriptId);
     state = AsyncData(current.copyWith(selectedModel: model));
   }
 
@@ -461,6 +521,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       content: Value(trimmed),
       model: Value(model.id),
       createdAt: Value(DateTime.now()),
+      transcriptId: Value(transcript.id),
     ));
 
     final messages = await _db.getChatMessages(recordingId);
@@ -484,7 +545,11 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       if (provider == null) throw ModelNotAvailableException(model.id);
       if (settings.apiKeyForModel(model.id, provider).isEmpty) throw MissingKeyException.forModel(model.id, provider);
 
-      final earlier = messages.length > 1 ? messages.sublist(0, messages.length - 1) : <ChatMessage>[];
+      // Only this transcript's chat: questions and answers from before a
+      // Transcribe again are left out.
+      final earlier = (messages.length > 1 ? messages.sublist(0, messages.length - 1) : <ChatMessage>[])
+          .where((m) => m.transcriptId == null || m.transcriptId == transcript.id)
+          .toList();
       final unanswered = _unanswered(earlier, sending: false);
       final history = earlier
           // A question that failed has no answer; leave it out so the turns
@@ -546,6 +611,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         sources: Value(sourceIds.isEmpty ? null : jsonEncode(sourceIds)),
         stopped: Value(answer.stopped),
         createdAt: Value(DateTime.now()),
+        // The transcript it was asked with, even if Transcribe again ran meanwhile.
+        transcriptId: Value(transcript.id),
       ));
 
       if (answer.sent) await answer.logUsage(_db, recordingId: recordingId);
@@ -598,9 +665,12 @@ final chatViewModelProvider =
   ChatViewModel.new,
 );
 
-/// recordingId → the model id picked in that chat ([ChatViewModel.selectModel]),
-/// kept after the chat itself is freed so the pick is still there on return.
-final _chatModelPicksProvider = Provider<Map<String, String>>((ref) => {});
+/// recordingId → the model picked in that chat ([ChatViewModel.selectModel])
+/// and the transcript it was picked on, kept after the chat itself is freed
+/// so the pick is still there on return (not after Transcribe again).
+final _chatModelPicksProvider = Provider<Map<String, _Pick>>((ref) => {});
+
+typedef _Pick = ({String model, String? transcriptId});
 
 /// A stream that ended with no text and no Stop, e.g. a refusal ([describeFailure]:
 /// "The model returned no answer").

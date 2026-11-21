@@ -117,6 +117,11 @@ class ChatMessages extends Table {
   /// JSON array of `transcript_segments.id` the answer cites, e.g. `[12, 40]`.
   TextColumn get sources => text().nullable()();
   BoolColumn get stopped => boolean().withDefault(const Constant(false))();
+  // v10
+  /// The transcript this question or answer used. Transcribe again keeps the
+  /// chat, so a row whose id isn't the recording's current transcript is
+  /// from an older one. Null counts as the current transcript.
+  TextColumn get transcriptId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -418,7 +423,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => migrationStrategy;

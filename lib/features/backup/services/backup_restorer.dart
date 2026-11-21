@@ -425,6 +425,8 @@ class BackupRestorer {
           sources: Value(m[TranscriptJson.chatSources] as String?),
           stopped: Value((m[TranscriptJson.chatStopped] as bool?) ?? false),
           createdAt: Value(_parseDate(m[TranscriptJson.chatCreatedAt]) ?? DateTime.now()),
+          transcriptId: Value(
+              m[TranscriptJson.chatOldTranscript] == true ? TranscriptJson.restoredOldTranscriptId : transcriptId),
         ));
       }
     }

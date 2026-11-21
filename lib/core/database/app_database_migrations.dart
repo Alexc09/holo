@@ -68,6 +68,14 @@ extension AppDatabaseMigrations on AppDatabase {
         await m.addColumn(recordings, recordings.voicePick);
         await m.addColumn(transcripts, transcripts.voiceMatches);
       }
+      if (from < 10) {
+        // Transcribe again keeps the chat: each row names its transcript.
+        // Until now Transcribe again deleted the chat, so every row is the
+        // current transcript's.
+        await m.addColumn(chatMessages, chatMessages.transcriptId);
+        await customStatement('UPDATE chat_messages SET transcript_id = '
+            '(SELECT t.id FROM transcripts t WHERE t.recording_id = chat_messages.recording_id LIMIT 1)');
+      }
     },
   );
 }
