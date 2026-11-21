@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 21 November 2026';
+const privacyPolicyUpdated = 'Last updated: 22 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -61,8 +61,8 @@ final privacyPolicySections = <PolicySection>[
     ),
     PolicyLine.bullet(
       ': the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only '
-      'to your chosen AI provider when a transcription uses them. A voice can identify someone, so save only people '
-      'who agree.',
+      'to your chosen cloud AI provider when a transcription uses them. With AI on the phone they never leave it. '
+      'A voice can identify someone, so save only people who agree.',
       lead: 'Voice profiles',
     ),
     PolicyLine.bullet(': in a local database in holo’s private storage.',
@@ -89,8 +89,26 @@ final privacyPolicySections = <PolicySection>[
     PolicyLine.bullet('Keys are never put in backups or settings exports. Removing a key in Settings › API keys '
         'erases it from your phone, and deleting the last custom model at an address erases that address’s key.'),
   ]),
+  PolicySection('AI on your phone', [
+    PolicyLine('Local inference is off until you turn it on.'),
+    PolicyLine.bullet(
+      ': when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and the rough notes '
+      'are made on the phone and never leave it.',
+      lead: 'Made on the phone',
+    ),
+    PolicyLine.bullet(
+      ': a model is downloaded from github.com or huggingface.co only when you tap Download. Those sites see your '
+      'IP address and the file requested, nothing else.',
+      lead: 'Model downloads',
+    ),
+    PolicyLine.bullet(
+      ': when you pick people from your voice profiles, holo works out a voiceprint on the phone for each '
+      'transcription. Voiceprints are never stored and never sent anywhere.',
+      lead: 'Voice profiles matched on the phone',
+    ),
+  ]),
   PolicySection('What goes to AI providers', [
-    PolicyLine('holo sends something only when you use a feature, and only to providers you’ve added a key for. '
+    PolicyLine('This section is about cloud AI providers. holo sends something only when you use a feature, and only to providers you’ve added a key for. '
         'It goes straight from your phone to the provider. There is no holo server in between.'),
     PolicyLine('Everything holo sends travels over encrypted HTTPS connections.'),
     PolicyLine.bullet(

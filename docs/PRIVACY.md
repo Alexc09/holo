@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 21 November 2026_
+_Last updated: 22 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -17,7 +17,7 @@ holo records your conversations and, with an AI provider you set up, turns them 
 ## What holo keeps on your phone
 
 - **Recordings**: audio files in holo’s private storage, which other apps can’t read. If you pick a different recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.
-- **Voice profiles**: the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only to your chosen AI provider when a transcription uses them. A voice can identify someone, so save only people who agree.
+- **Voice profiles**: the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only to your chosen cloud AI provider when a transcription uses them. With AI on the phone they never leave it. A voice can identify someone, so save only people who agree.
 - **Transcripts, summaries, chats, tags and folders**: in a local database in holo’s private storage.
 - **Settings, prompts and recent searches**: in holo’s private storage.
 - **A cost log**: one line per AI request with the task, the model, its size (tokens or minutes) and the cost. It holds none of your content. Settings › API usage & costs is built from it.
@@ -34,9 +34,17 @@ holo works with API keys you get from each provider and paste in yourself.
 - When you check a key, holo makes one small request to that provider to see if it works.
 - Keys are never put in backups or settings exports. Removing a key in Settings › API keys erases it from your phone, and deleting the last custom model at an address erases that address’s key.
 
+## AI on your phone
+
+Local inference is off until you turn it on.
+
+- **Made on the phone**: when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and the rough notes are made on the phone and never leave it.
+- **Model downloads**: a model is downloaded from github.com or huggingface.co only when you tap Download. Those sites see your IP address and the file requested, nothing else.
+- **Voice profiles matched on the phone**: when you pick people from your voice profiles, holo works out a voiceprint on the phone for each transcription. Voiceprints are never stored and never sent anywhere.
+
 ## What goes to AI providers
 
-holo sends something only when you use a feature, and only to providers you’ve added a key for. It goes straight from your phone to the provider. There is no holo server in between.
+This section is about cloud AI providers. holo sends something only when you use a feature, and only to providers you’ve added a key for. It goes straight from your phone to the provider. There is no holo server in between.
 
 Everything holo sends travels over encrypted HTTPS connections.
 
