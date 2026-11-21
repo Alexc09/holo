@@ -101,6 +101,7 @@ Code that does real work must be testable without a phone.
 ## 8. Tests
 
 - **A bug fix comes with a test that fails on the old code and passes on the new one.** Run it on the old code to prove it (`git stash push -- <file>`, run, `git stash pop`).
+- **Screen-harness tests and the database:** don't await DB writes inside `tester.runAsync` while a screen watches that table (the test can hang). Start the write, `h.settle()`, then await it; delete seeded rows in `seedExtra`.
 - **Refactors pin behaviour first:**
   1. write tests on the old code;
   2. move the code;
