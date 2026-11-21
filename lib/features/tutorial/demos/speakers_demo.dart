@@ -28,7 +28,9 @@
 // body padding), HoloPrimaryButton, and the app's toast (DemoToast, moving
 // as the host moves it). Stand-ins: the
 // rename field (the real one is an autofocused TextField inside a
-// MorphingTray route; this draws its focused look and the typing) and no
+// MorphingTray route; this draws its focused look and the typing), the
+// tray's "Save voice to a profile" row (recording_trays' private
+// _SaveVoiceRow, drawn the same) and no
 // keyboard (on a phone the tray rides above it; the short stage has no room
 // for both).
 
@@ -331,8 +333,8 @@ class _Scrim extends StatelessWidget {
   }
 }
 
-/// showSpeakerRenameTray's _TextStep (focused field, help line, Rename),
-/// inside the tray's own chrome ([DemoTray], "Rename speaker"). The field is
+/// showSpeakerRenameTray's _TextStep (focused field, help line, the "Save
+/// voice to a profile" row, Rename), inside the tray's own chrome ([DemoTray], "Rename speaker"). The field is
 /// drawn, not a TextField: [text], all [selected] or with the caret after
 /// it, at the app's input theme (56 dp, 16 inside, 1.5 accent border when
 /// focused).
@@ -377,6 +379,32 @@ class _RenameTray extends StatelessWidget {
             ),
             const SizedBox(height: HoloSpace.s2),
             Text('Used everywhere in this recording.', style: type.caption),
+            // _SaveVoiceRow, for a speaker with no voice profile match.
+            Padding(
+              padding: const EdgeInsets.only(top: HoloSpace.s3),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
+                child: Row(
+                  children: [
+                    HoloIcon(HoloIcons.voiceMark, size: 22, color: h.accentInk),
+                    const SizedBox(width: HoloSpace.s3),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Save voice to a profile', style: type.body.copyWith(fontWeight: FontWeight.w500)),
+                          Text('Pick part of their lines, so holo can name them next time', style: type.caption.copyWith(color: h.textSubtle)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: HoloSpace.s2),
+                    HoloIcon(HoloIcons.chevRight, size: 20, color: h.textSubtle),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: HoloSpace.s4),
             KeyedSubtree(key: renameKey, child: HoloPrimaryButton(label: 'Rename', expand: true, onTap: () {})),
           ],

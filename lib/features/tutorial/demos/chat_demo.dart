@@ -24,7 +24,7 @@
 //
 // Real widgets: the page chrome (DemoRecordingPage: RecordingTopBar,
 // MiniPlayerBar, RecordingTabsBar), ChatBar, UserBubble, AiAnswer
-// (CitationMarker, Sources), ChatComposer (model chip included),
+// (CitationMarker, Sources, Report), ChatComposer (model chip included),
 // EditableSegmentTile lines, ConfirmDialog with the Chat tab's copy,
 // ChatEmptyState, the toast face (DemoToast → ToastFace). Stand-ins: the
 // list's scroll offsets and glides are set from the clock (no
@@ -442,6 +442,7 @@ class DemoChatMessages extends StatelessWidget {
           onCite: (_) {},
           model: _model.displayName,
           costUsd: _cost,
+          onReport: (_) {},
         )),
         item(const UserBubble(text: _question)),
         item(AiAnswer(
@@ -452,6 +453,7 @@ class DemoChatMessages extends StatelessWidget {
           onCite: (_) {},
           model: _model.displayName,
           costUsd: _cost,
+          onReport: (_) {},
         )),
       ],
     );

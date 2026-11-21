@@ -393,7 +393,7 @@ void main() {
       final dialog = tester.widget<ConfirmDialog>(find.byType(ConfirmDialog));
       expect(
         (dialog.title, dialog.message, dialog.cancelLabel, dialog.confirmLabel, dialog.icon),
-        ('Rename Speaker B to Sarah?', 'Every Speaker B line in this transcript will show as Sarah.', 'Keep Speaker B', 'Rename', HoloIcons.rename),
+        ('Rename Speaker B to Sarah?', 'Every Speaker B line in this transcript will show as Sarah.', 'Keep Speaker B', 'Rename', HoloIcons.edit),
       );
       expect(find.text('Speaker B'), findsWidgets);
       await tester.pump(const Duration(milliseconds: 1700)); // 9500: renamed

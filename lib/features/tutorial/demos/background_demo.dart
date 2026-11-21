@@ -7,14 +7,17 @@
 // MainActivity.postJobNotification):
 // - The transcription runs under a low-importance foreground-service
 //   notification: no pop-up and no status-bar icon, so the finger pulls the
-//   shade down to see it. It sits under "Silent": "holo • now", title
-//   "holo", the text from transcriptionNotificationText ('Transcribing
-//   “Weekly sync” · 32% · 1/4 parts'), no progress bar, updated at most once
-//   a second.
+//   shade down to see it. It sits under "Silent", collapsed as Android 16
+//   draws it (no app-name line, no time: showWhen is off): title "holo",
+//   the text from transcriptionNotificationText ('Transcribing “Weekly
+//   sync” · 32% · 1/4 parts') and the ⌄ expand button; no progress bar,
+//   updated at most once a second.
 // - When the job ends, "Transcript ready" (title) / "Weekly sync" (text) is
 //   posted on the holo_jobs channel (default importance: it sounds, no
-//   pop-up) and shows above the silent section. The service lingers 3 s
+//   pop-up) and shows above the silent section, expanded as the shade's top
+//   notification ("holo" header, no time, ⌃). The service lingers 3 s
 //   (stopGrace), so the running one is still there when the finger taps.
+//   Manage and Clear all sit under the cards.
 // - The tap opens the recording, growing out of the card (Android's
 //   launch-from-notification animation): a transcript with no summary yet
 //   opens on the Transcript tab, at the top of the page.
@@ -91,6 +94,7 @@ const _tileOff = Color(0xFF2A2A2F);
 const _ink = Color(0xFF1B1B1F);
 const _inkMuted = Color(0xFF46464F);
 const _iconCircle = Color(0xFF4A5D92);
+const _expander = Color(0xFFD3D2DA);
 
 class _Stage extends StatefulWidget {
   const _Stage({required this.clock});
@@ -163,12 +167,12 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                       heightFactor: ready,
                       child: Opacity(
                         opacity: ready,
-                        child: _Card(key: _readyCard, title: 'Transcript ready', text: DemoWeeklySync.title, time: 'now'),
+                        child: _Card(key: _readyCard, title: 'Transcript ready', text: DemoWeeklySync.title, expanded: true),
                       ),
                     ),
                   ),
               ],
-              silent: [_Card(title: BackgroundWorkKeeper.title, text: running, time: 'now')],
+              silent: [_Card(title: BackgroundWorkKeeper.title, text: running)],
             ),
           ),
         if (open)
@@ -332,6 +336,14 @@ class _Shade extends StatelessWidget {
             ),
           ),
         );
+    // "Manage" and "Clear all" under the cards.
+    Widget shadeButton(String label) => Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(20)),
+          child: Text(label, style: const TextStyle(fontSize: 15, color: _ink)),
+        );
     final shade = ColoredBox(
       color: _shadeTop,
       child: Column(
@@ -367,6 +379,11 @@ class _Shade extends StatelessWidget {
                     child: Text('Silent', style: TextStyle(fontSize: 15, color: _ink)),
                   ),
                   ...silent,
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(children: [shadeButton('Manage'), const Spacer(), shadeButton('Clear all')]),
+                  ),
                 ],
               ),
             ),
@@ -386,44 +403,68 @@ class _Shade extends StatelessWidget {
   }
 }
 
-/// One collapsed notification as the shade draws it: the small icon in its
-/// circle, "holo • [time]", the title and the text (one line each).
+/// One notification as the Android 16 shade draws it (showWhen off, so no
+/// time). Collapsed: the small icon in its circle, the title and the text
+/// (one line each) and the ⌄ expand button. [expanded] (the shade's top
+/// notification): a "holo" header line with ⌃, then the title and the text.
 class _Card extends StatelessWidget {
-  const _Card({super.key, required this.title, required this.text, required this.time});
+  const _Card({super.key, required this.title, required this.text, this.expanded = false});
 
   final String title;
   final String text;
-  final String time;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
+    final icon = Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(color: _iconCircle, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: const HoloLogo(size: 14, color: Colors.white),
+    );
+    final expander = Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(color: _expander, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: _ink),
+    );
+    final lines = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: _ink, height: 1.35)),
+        Text(text, maxLines: expanded ? 2 : 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: _inkMuted, height: 1.35)),
+      ],
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 16, 16),
+      padding: EdgeInsets.fromLTRB(14, expanded ? 14 : 18, 12, expanded ? 16 : 18),
       decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(24)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: const BoxDecoration(color: _iconCircle, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: const HoloLogo(size: 14, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+      child: expanded
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('holo • $time', style: const TextStyle(fontSize: 13, color: _inkMuted, height: 24 / 13)),
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('holo', style: TextStyle(fontSize: 13, color: _inkMuted, height: 24 / 13))),
+                    expander,
+                  ],
+                ),
                 const SizedBox(height: 4),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, color: _ink, height: 1.35)),
-                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: _inkMuted, height: 1.35)),
+                Padding(padding: const EdgeInsetsDirectional.only(start: 36, end: 4), child: lines),
+              ],
+            )
+          : Row(
+              children: [
+                icon,
+                const SizedBox(width: 12),
+                Expanded(child: lines),
+                const SizedBox(width: 8),
+                expander,
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

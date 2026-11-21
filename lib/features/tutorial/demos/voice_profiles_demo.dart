@@ -287,7 +287,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                           message: 'Every Speaker B line in this transcript will show as $_person.',
                           confirmLabel: 'Rename',
                           cancelLabel: 'Keep Speaker B',
-                          icon: HoloIcons.rename,
+                          icon: HoloIcons.edit,
                         ),
                       ),
                     ),
