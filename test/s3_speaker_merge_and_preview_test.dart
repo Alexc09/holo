@@ -186,7 +186,7 @@ void main() {
         final after = await tester.runAsync(() => _segs(h.db));
         expect(_ids(after!), ['A', 'C', 'B', 'C', 'A']);
         expect(_labels(after), ['Ann', 'Ben', 'Ben', 'Ben', 'Ann']);
-        expect(_toasts(h).map((t) => t.message), contains('“B” is now “Ben”'));
+        expect(_toasts(h).map((t) => t.message), contains('“Speaker B” is now “Ben”'));
       });
     });
 

@@ -12,6 +12,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/chat/providers/chat_drafts_provider.dart';
 import 'package:holo/features/chat/widgets/chat_composer.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/transcription/screens/transcript_viewer_screen.dart';
 
 import 'screens/harness.dart';
 import 'support/app_harness.dart';
@@ -94,6 +95,41 @@ void main() {
       h.router.push(HoloRoutes.askAcross());
       await h.settle(1200);
       expect(_boxText(tester), 'QA1B draft');
+    } finally {
+      await ScreenHarness.finish(tester);
+    }
+  });
+
+  testWidgets('a recording\'s Chat: type, Back, Back, reopen › Chat: the draft is back', (tester) async {
+    await loadAppFonts();
+    try {
+      final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+      h.router.push(HoloRoutes.transcript('r1', tab: RecordingTab.chat));
+      await h.settle(1200);
+      await tester.tap(_box);
+      await h.settle(300);
+      await tester.enterText(_box, 'QA1B draft');
+      tester.view.viewInsets = FakeViewPadding(bottom: 300 * kDpr);
+      addTearDown(tester.view.resetViewInsets);
+      await h.settle(200);
+      await tester.binding.handlePopRoute(); // hides the keyboard
+      await h.settle(600);
+      tester.view.resetViewInsets();
+      await h.settle(200);
+      await tester.binding.handlePopRoute(); // leaves
+      await h.settle(1000);
+      expect(find.byType(TranscriptViewerScreen), findsNothing, reason: 'left the page (the trigger)');
+
+      h.router.push(HoloRoutes.transcript('r1', tab: RecordingTab.chat));
+      await h.settle(1200);
+      expect(_boxText(tester), 'QA1B draft');
+
+      // Another recording's Chat has its own (empty) box.
+      h.router.pop();
+      await h.settle(900);
+      h.router.push(HoloRoutes.transcript('r2', tab: RecordingTab.chat));
+      await h.settle(1200);
+      expect(_boxText(tester), isEmpty);
     } finally {
       await ScreenHarness.finish(tester);
     }

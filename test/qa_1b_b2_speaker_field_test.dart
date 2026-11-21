@@ -83,4 +83,17 @@ void main() {
       expect(await _labels(tester, h), ['Ann', 'B']);
     });
   });
+
+  testWidgets('renaming Speaker B to Linda: the toast says “Speaker B” is now “Linda”', (tester) async {
+    await _page(tester, (h) async {
+      await h.tap(find.bySemanticsLabel(RegExp(r'^Speaker B\. Tap to rename')).first);
+      await tester.enterText(find.byType(TextField).last, 'Linda');
+      await h.settle(200);
+      await h.tapText('Rename', settleMs: 900);
+      expect(await _labels(tester, h), ['Ann', 'Linda']);
+      final toast = h.container.read(glassToastsProvider).toasts.single;
+      expect(toast.message, '“Speaker B” is now “Linda”');
+      expect(toast.sub, 'Everywhere in this recording');
+    });
+  });
 }

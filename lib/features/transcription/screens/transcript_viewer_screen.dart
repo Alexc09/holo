@@ -27,6 +27,7 @@ import '../../../core/widgets/quiet_tabs.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
 import '../../../core/widgets/scroll_blur_header.dart';
 import '../../../core/widgets/toast_host.dart';
+import '../../chat/providers/chat_drafts_provider.dart';
 import '../../chat/screens/chat_screen.dart';
 import '../../chat/view_models/chat_view_model.dart';
 import '../../chat/widgets/chat_composer.dart';
@@ -565,7 +566,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     // A rename means a voice-profile match (or "sounded alike") was wrong.
     final undo = await actions.renameSpeaker(data.transcript.id, speakerId, from: from, to: to);
     if (!mounted) return;
-    _toast('“$from” is now “$to”', sub: 'Everywhere in this recording', undo: undo);
+    // An unnamed speaker reads "Speaker B" here too, never the bare "B" (QA 1b-B2).
+    _toast('“${TranscriptContext.nameFor(speakerId, from)}” is now “$to”', sub: 'Everywhere in this recording', undo: undo);
   }
 
   /// D23: [from] is the same person as [to]. Same code path as Match
@@ -1198,6 +1200,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                           disabledHint: data.segments.isEmpty && !isTranscribing ? 'No speech to ask about' : 'Chat opens when the transcript is ready',
                           focusNode: _composerFocus,
                           initialText: _ask,
+                          draftKey: ChatDrafts.recordingKey(widget.recordingId),
                           transcriptChars: data.transcript.fullText.length,
                           model: chatState?.model,
                           onModelChanged: (m) => ref.read(chatViewModelProvider(widget.recordingId).notifier).selectModel(m),
