@@ -53,6 +53,7 @@ dependencies:
   # Only its arm64 native libraries ship (android/app/build.gradle.kts,
   # packaging.jniLibs.excludes): phone AI runs on arm64 only.
   sherpa_onnx: 2.0.1 # pinned: the version holo v2 was benched and tested with
+  crypto: ^3.0.6 # SHA-256 checks of downloaded phone models
 
 dev_dependencies:
   flutter_test:
@@ -60,7 +61,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.4.13
   drift_dev: ^2.22.1
-  crypto: ^3.0.6
 
 
 flutter:
