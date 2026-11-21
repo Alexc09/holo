@@ -3,9 +3,12 @@ import 'dart:convert';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/local_llm_channel.dart' show localExcerpt;
 import '../../../core/utils/script_hint.dart';
 import '../../chat/services/chat_service.dart';
 import '../../chat/services/library_ask.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
+import '../../settings/providers/settings_state.dart' show SettingsState;
 
 /// Tags proposed by the model for one recording, before anything is saved.
 /// Callers show them (pre-selected) and then call [TagService.applyAutoTags]
@@ -97,7 +100,17 @@ class TagService {
     bool withGist = false,
     String? gistLanguage,
   }) async {
-    final src = input(transcriptText: transcriptText, summary: summary);
+    var src = input(transcriptText: transcriptText, summary: summary);
+    // The phone's tag model (LFM2.5 1.2B, 4,096 tokens, 1.1.8): an excerpt
+    // of a long text, and the "prefer tags from this list" wording even when
+    // new tags are off (the strict wording makes it answer [] most of the
+    // time, holo-bench benchmarks §5.6); the reply is still kept to the list.
+    if (isLocalTagModel(model)) {
+      src = (text: localExcerpt(src.text), isSummary: src.isSummary);
+      if (customPrompt != null && SettingsState.isDefaultTagPrompt(customPrompt)) {
+        customPrompt = SettingsState.defaultTagPromptWithSuggestions;
+      }
+    }
     final noun = src.isSummary ? 'summary' : 'transcript';
     // Text the prompt doesn't place itself goes first, labelled, so "the
     // summary above" / "the transcript above" is true either way.

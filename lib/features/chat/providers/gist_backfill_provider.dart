@@ -9,9 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
+import '../../../core/services/local_llm_channel.dart' show LocalLlm, LocalLlmException, localExcerpt;
 import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/summary_language.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show resolveTagModel;
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../services/chat_service.dart';
@@ -46,7 +49,9 @@ final gistBackfillInfoProvider = FutureProvider.autoDispose<GistBackfillInfo>((r
     tokens += LibraryAsk.transcriptTokens(t.fullText, lines[t.id] ?? 0);
     if (LibraryAsk.needsGist(t)) missing.add(t.fullText);
   }
-  final model = settings.defaultTagModel;
+  // The model the run will use: in Both, the phone's (free) or the cloud
+  // one while the phone's isn't downloaded.
+  final model = await resolveTagModel(settings.defaultTagModel);
   return GistBackfillInfo(
     count: missing.length,
     cost: LibraryAsk.gistBackfillCost(model, missing),
@@ -89,16 +94,24 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
 
   Future<void> start() async {
     if (state.isRunning) return;
-    if (!await hasDataUseConsent()) return;
     final settings = await _ref.read(settingsProvider.future);
-    final model = settings.defaultTagModel;
+    // The phone's tag model whenever AI runs on this phone only; in Both,
+    // the cloud one while the phone's isn't downloaded.
+    final model = await resolveTagModel(settings.defaultTagModel);
+    final onPhone = isLocalTagModel(model);
+    // On the phone nothing is sent, so no data-use consent is needed.
+    if (!onPhone && !await hasDataUseConsent()) return;
     final provider = ChatService.providerOf(model);
     if (provider == null) {
       state = const GistBackfillState(error: 'This model isn’t available any more. Pick another tag model first');
       return;
     }
-    if (settings.apiKeyForModel(model, provider).isEmpty) {
+    if (provider.needsKey && settings.apiKeyForModel(model, provider).isEmpty) {
       state = GistBackfillState(error: missingKeyLine(model, provider));
+      return;
+    }
+    if (onPhone && !await LocalLlm.instance.isReady()) {
+      state = const GistBackfillState(error: LocalLlmException.notDownloadedMessage);
       return;
     }
 
@@ -114,7 +127,7 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
 
     final chat = _ref.read(libraryChatServiceProvider);
     state = GistBackfillState(isRunning: true, total: todo.length);
-    unawaited(BackgroundWorkKeeper.begin(jobId, 'Preparing recordings for questions…'));
+    unawaited(BackgroundWorkKeeper.begin(jobId, 'Preparing recordings for questions…', onDevice: onPhone));
     var done = 0;
     var prepared = 0;
     var failed = 0;
@@ -124,12 +137,15 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
       const batchSize = 5;
       for (var i = 0; i < todo.length; i += batchSize) {
         // Data use withdrawn mid-run: no further calls.
-        if (!await hasDataUseConsent()) break;
+        if (!onPhone && !await hasDataUseConsent()) break;
         final batch = todo.skip(i).take(batchSize);
         final results = await Future.wait(batch.map((r) async {
           try {
+            final text = r.transcript!.fullText;
             final reply = await chat.sendMessage(
-              LibraryAsk.gistPrompt(r.transcript!.fullText, language: summaryLanguageForPrompt(settings.summaryLanguage)),
+              // The phone reads an excerpt that fits its 4,096 tokens.
+              LibraryAsk.gistPrompt(onPhone ? localExcerpt(text) : text,
+                  language: summaryLanguageForPrompt(settings.summaryLanguage)),
               '',
               const [],
               model: model,
@@ -146,7 +162,9 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
             if (gist != null) await db.saveGist(r.transcript!.id, gist);
             return (cost: c, ok: gist != null, error: null as String?);
           } catch (e) {
-            return (cost: 0.0, ok: false, error: ChatViewModel.describeFailure(e, provider, modelId: model).title);
+            // A phone failure is already in plain words.
+            final error = e is LocalLlmException ? e.message : ChatViewModel.describeFailure(e, provider, modelId: model).title;
+            return (cost: 0.0, ok: false, error: error);
           }
         }));
         for (final r in results) {

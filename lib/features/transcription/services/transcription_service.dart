@@ -7,6 +7,7 @@ import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/audio/audio_tools.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/local_ai/local_transcription_client.dart';
 import 'package:holo/features/voices/models/voice_matches.dart';
 
 import 'reference_extractor.dart';
@@ -461,7 +462,13 @@ class TranscriptionProgress {
   /// A part is waiting out Gemini's rate limit (a 429 it will resend).
   final bool rateLimited;
 
+  /// The job runs on this phone (1.1.8): [phase] is processing and
+  /// [progress] the whole job's 0..1; nothing is uploaded and no server is
+  /// waited for.
+  final bool onDevice;
+
   static const rateLimitLabel = 'Waiting for Gemini (rate limit)…';
+  static const onDeviceLabel = 'Transcribing on this phone...';
 
   const TranscriptionProgress({
     required this.phase,
@@ -471,6 +478,7 @@ class TranscriptionProgress {
     this.completedChunks = 0,
     this.activeChunks = 0,
     this.rateLimited = false,
+    this.onDevice = false,
   });
 
   /// This progress with [rateLimited] set to [value].
@@ -484,6 +492,7 @@ class TranscriptionProgress {
           completedChunks: completedChunks,
           activeChunks: activeChunks,
           rateLimited: value,
+          onDevice: onDevice,
         );
 
   /// 0..1 across the whole job (for "Transcribing 42%"). [progress] restarts
@@ -493,6 +502,8 @@ class TranscriptionProgress {
   /// remaining band, which the caller can ease through over time.
   double get overallFraction {
     final p = progress.clamp(0.0, 1.0);
+    // The phone reports real progress: kept just under 100 % until done.
+    if (onDevice) return p >= 1.0 ? 1.0 : 0.99 * p;
     switch (phase) {
       case TranscriptionPhase.splitting:
         return 0.03 * p;
@@ -509,7 +520,7 @@ class TranscriptionProgress {
   /// A single-file upload is done and the server is working (no progress
   /// events arrive until it answers).
   bool get isAwaitingServer =>
-      totalChunks <= 1 && phase == TranscriptionPhase.processing && progress < 1.0;
+      !onDevice && totalChunks <= 1 && phase == TranscriptionPhase.processing && progress < 1.0;
 
   /// Where [overallFraction] may drift to, by time alone, while the server
   /// works between events; null when nothing is pending. One file: up to
@@ -525,6 +536,7 @@ class TranscriptionProgress {
 
   String get label {
     if (rateLimited) return rateLimitLabel;
+    if (onDevice) return onDeviceLabel;
     switch (phase) {
       case TranscriptionPhase.splitting:
         return 'Splitting audio...';
@@ -602,6 +614,10 @@ class TranscriptionService {
     TranscriptionStop? stop,
     Map<String, String>? voiceNames,
   }) async {
+    if (client is LocalTranscriptionClient) {
+      return _transcribeOnDevice(audioFilePath, client,
+          database: database, recordingId: recordingId, onProgress: onProgress, stop: stop, voiceNames: voiceNames);
+    }
     final durationSec = durationMs != null
         ? (durationMs / 1000).round()
         : await _getAudioDuration(audioFilePath);
@@ -640,6 +656,32 @@ class TranscriptionService {
     if (voiceNames == null) return (result, null);
     final (named, matches) = VoiceLabelFinalizer.finalize(result, voiceNames);
     return (named, matches);
+  }
+
+  /// The whole recording on the phone in one go (1.1.8): no split, no
+  /// upload, no retries. The client builds the turns itself (CJK-aware), so
+  /// [TranscriptTurns.apply] is skipped; picked people are named as on the
+  /// cloud path ([_finalize]).
+  Future<TranscriptionResult> _transcribeOnDevice(
+    String audioFilePath,
+    LocalTranscriptionClient client, {
+    AppDatabase? database,
+    String? recordingId,
+    void Function(TranscriptionProgress)? onProgress,
+    TranscriptionStop? stop,
+    Map<String, String>? voiceNames,
+  }) async {
+    void report(double fraction) => onProgress
+        ?.call(TranscriptionProgress(phase: TranscriptionPhase.processing, progress: fraction, onDevice: true));
+    final result = await client.transcribeOnDevice(audioFilePath, onProgress: report, stop: stop);
+    final (turns, matches) = _finalize(result, voiceNames);
+    // Deleted meanwhile: nothing is saved.
+    await stop?.throwIfStopped();
+    if (database != null && recordingId != null) {
+      await _saveToDatabase(database, recordingId, turns, voiceMatches: matches);
+    }
+    report(1);
+    return turns;
   }
 
   Future<TranscriptionResult> _transcribeSingle(

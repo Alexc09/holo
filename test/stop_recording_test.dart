@@ -12,6 +12,7 @@ import 'package:holo/features/recording/services/headless_recording_controller.d
 import 'package:holo/features/recording/services/stop_recording.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'support/phone_ai_fakes.dart';
 import 'support/platform_mocks.dart';
 import 'support/app_harness.dart';
 import 'support/seed.dart';
@@ -44,11 +45,12 @@ void main() {
   late ProviderContainer container;
   late _SavingRecorder recorder;
 
-  Future<void> setUpWith({required bool auto, bool consent = true}) async {
+  Future<void> setUpWith({required bool auto, bool consent = true, String? aiPlace, List<Override> extra = const []}) async {
     mockStorage(prefs: {
       PrefKeys.dataUseConsent: consent,
       PrefKeys.autoTranscribe: auto,
       'auto_tag': false,
+      PrefKeys.aiPlace: ?aiPlace,
     }); // no keys: a queued job can't send anything
     db = memoryDb();
     recorder = _SavingRecorder(db)
@@ -63,6 +65,7 @@ void main() {
       headlessRecordingProvider.overrideWith(
         (ref) => recorder..onStopRequested = () async => stopRecordingAndTranscribe(ref.read),
       ),
+      ...extra,
     ]);
   }
 
@@ -105,6 +108,16 @@ void main() {
     expect(r.id, 'rec-1');
     expect(r.transcribing, isTrue);
     expect(queued(), isTrue);
+  });
+
+  group('On this phone only (1.1.8)', () {
+    final ai = PhoneAi.use();
+    test('notification Stop without data-use consent still transcribes: the phone sends nothing', () async {
+      await setUpWith(auto: true, consent: false, aiPlace: 'phone', extra: ai.overrides);
+      await notificationStop();
+      expect(queued(), isTrue);
+      expect(recorder.state.lastEnd?.transcribing, isTrue);
+    });
   });
 
   group('wiring', () {

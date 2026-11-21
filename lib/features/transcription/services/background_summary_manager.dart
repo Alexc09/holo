@@ -10,6 +10,7 @@ import '../../../core/utils/summary_language.dart';
 import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../providers/transcription_provider.dart';
@@ -68,8 +69,9 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
     state = {...state, recordingId: task};
 
     // No data-use consent, nothing sent (Summarize asks first; the
-    // auto-summary just doesn't start).
-    if (!await hasDataUseConsent()) {
+    // auto-summary just doesn't start). Nor while AI runs on this phone
+    // only: the backstop under the screens' locks.
+    if (!await hasDataUseConsent() || await cloudAiOff()) {
       state = Map.of(state)..remove(recordingId);
       return;
     }

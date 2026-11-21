@@ -111,6 +111,8 @@ String transcriptionNotificationText(String title, TranscriptionProgress p, {int
   final q = JobNotifications.quote(title);
   final pct = (p.progress.clamp(0.0, 1.0) * 100).round();
   final overall = percent == null ? '' : ' · $percent%';
+  // A phone job uploads nothing (1.1.8).
+  if (p.onDevice) return 'Transcribing $q on this phone$overall';
   final chunked = p.totalChunks > 1;
   if (p.rateLimited) {
     return chunked

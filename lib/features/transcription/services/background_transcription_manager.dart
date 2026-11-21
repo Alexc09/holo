@@ -19,6 +19,8 @@ import '../../../core/api/speech_traits.dart' show SpeechOptions;
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/config/provider_keys.dart' show ModelNotAvailableException;
+import '../../../core/local_ai/local_transcription_client.dart' show LocalTranscriptionException;
+import '../../../core/services/local_llm_channel.dart' show LocalLlm;
 import '../../../core/database/app_database.dart';
 import '../../../core/router/app_router.dart' show appRouter;
 import '../../../core/router/holo_routes.dart';
@@ -32,6 +34,9 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
 import '../../chat/services/chat_service.dart';
+import '../../local_ai/providers/ai_place.dart' show cloudAiOff, cloudTranscriptionModel, resolveTagModel;
+import '../../local_ai/providers/local_notes.dart' show LocalNote, localNotesProvider;
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel, transcribesOnPhone;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../voices/models/voice_models.dart';
@@ -40,6 +45,7 @@ import '../providers/transcription_provider.dart';
 import 'background_summary_manager.dart';
 import 'tag_service.dart';
 import 'tagging_action.dart';
+import 'phone_transcription_queue.dart';
 import 'progress_ease.dart';
 import 'speech_pipeline.dart';
 import 'transcription_service.dart';
@@ -161,6 +167,9 @@ class TranscriptionTask {
 /// start. Both background managers await this before marking a job running,
 /// so it can never clobber a job started in this session.
 final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
+  // A phone job the app was killed in left its decoded audio behind. Jobs
+  // wait for this provider, so none is running yet.
+  await sweepInterruptedPhoneRuns();
   try {
     return await ref.read(databaseProvider).markInterruptedJobs(
           error: 'Stopped when the app closed. Tap Retry to start again.',
@@ -188,6 +197,8 @@ bool isNetworkFailure(Object error) {
 String describeTranscriptionError(Object error, {required String providerLabel}) {
   var e = error;
   if (e is ChunkedTranscriptionException) e = e.cause;
+  // A phone job words its own failures.
+  if (e is LocalTranscriptionException) return e.message;
 
   if (e is TranscriptionException) {
     final code = e.statusCode;
@@ -316,7 +327,19 @@ class SkippedAutoJobs {
 class _QueuedJob {
   final TranscriptionTask task;
   final Recording recording;
-  _QueuedJob(this.task, this.recording);
+
+  /// Runs on this phone ([PhoneTranscriptionQueue]): offline, one at a time.
+  final bool onDevice;
+
+  /// A cloud transcription model for this job only ("Re-transcribe in the
+  /// cloud"); null = the default.
+  final String? model;
+
+  /// A phone job's cloud follow-ups (cloud tags, the auto-summary), run once
+  /// it has left the phone's job lane; they end the job's background work.
+  Future<void> Function()? afterLane;
+
+  _QueuedJob(this.task, this.recording, {this.onDevice = false, this.model});
 }
 
 class BackgroundTranscriptionManager extends StateNotifier<Map<String, TranscriptionTask>> {
@@ -329,6 +352,31 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   final _queue = <_QueuedJob>[];
   int _running = 0;
+
+  /// Phone jobs: their own line, beside the cloud one, online or not.
+  late final _phoneQueue = PhoneTranscriptionQueue<_QueuedJob>(
+    run: _runTranscription,
+    onStart: (job) => job.task
+      ..phase = TranscriptionJobPhase.running
+      ..queuePosition = null,
+    onWaiting: (job, position) {
+      job.task
+        ..phase = TranscriptionJobPhase.queued
+        ..queuePosition = position;
+      BackgroundWorkKeeper.update(
+        'transcribe:${job.recording.id}',
+        'Waiting to transcribe ${JobNotifications.quote(job.recording.title)} on this phone',
+        queued: true,
+      );
+    },
+    onFinished: (job) {
+      if (mounted) unawaited(syncAudioFileName(_ref.read(databaseProvider), job.recording.id));
+      _notify();
+      final after = job.afterLane;
+      job.afterLane = null;
+      if (after != null) unawaited(after());
+    },
+  );
   bool _online = true;
   late final ConnectivitySource _connectivity;
   StreamSubscription<bool>? _connectivitySub;
@@ -346,6 +394,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     // and "Waiting for a connection…" notification drop it.
     _deletedSub = _ref.read(databaseProvider).deletedRecordings.listen((id) {
       if (mounted) unawaited(cancelQueued(id));
+      if (mounted) unawaited(forgetPhoneNotes(_ref, id));
     });
   }
 
@@ -401,6 +450,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         queued: true,
       );
     }
+    _phoneQueue.pump();
     _notify();
   }
 
@@ -419,17 +469,25 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   /// [voiceProfileIds]: the people picked for it ("Any known speakers?"); non-null is
   /// saved as the recording's pick first, null keeps the stored pick.
-  Future<void> startTranscription(String recordingId, {List<String>? voiceProfileIds}) async {
+  /// [model]: a cloud transcription model for this recording only instead
+  /// of the default ("Re-transcribe in the cloud"), remembered for Retry.
+  /// A job that runs on this phone ([transcribesOnPhone]) asks for no
+  /// consent and no key: nothing is sent.
+  Future<void> startTranscription(String recordingId, {List<String>? voiceProfileIds, String? model}) async {
     if (isTranscribing(recordingId)) return;
 
     // In state before the first await, so a double tap can't start two jobs.
     final task = TranscriptionTask(recordingId: recordingId);
     state = {...state, recordingId: task};
 
+    // Remembered so Retry uses the same model; a plain start forgets it.
+    await setRetryModel(recordingId, model);
+    final onDevice = model == null && await transcribesOnPhone();
+
     // No data-use consent, no upload: tapped actions ask first
     // (ensureDataUseConsent); auto-transcribe and the widget hand-over just
     // don't start, so the row stays "Not transcribed".
-    if (!await hasDataUseConsent()) {
+    if (!onDevice && !await hasDataUseConsent()) {
       state = Map.of(state)..remove(recordingId);
       return;
     }
@@ -472,6 +530,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       'Waiting to transcribe ${JobNotifications.quote(recording.title)}',
       recordingId: recordingId,
       queued: true,
+      onDevice: onDevice,
     );
     try {
       await _ref.read(interruptedJobsRecoveryProvider.future);
@@ -481,18 +540,30 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       if (kDebugMode) debugPrint('[Transcription] could not persist queued job: $e');
     }
 
-    _queue.add(_QueuedJob(task, recording));
-    _pump();
+    if (onDevice) {
+      _phoneQueue.add(_QueuedJob(task, recording, onDevice: true));
+      _notify();
+    } else {
+      _queue.add(_QueuedJob(task, recording, model: model));
+      _pump();
+    }
     // Notifications off: the first start says how to hear when it's done.
     unawaited(NotificationHint.maybeShow(_ref.read(glassToastsProvider)));
   }
 
   /// The Retry pill / button on a failed row. Clears the failure and starts
-  /// over.
+  /// over, with the model the failed job was started with ([retryModelFor]).
   Future<void> retryTranscription(String recordingId, {List<String>? voiceProfileIds}) async {
+    final model = await retryModelFor(recordingId);
     dismissTask(recordingId);
-    await startTranscription(recordingId, voiceProfileIds: voiceProfileIds);
+    await startTranscription(recordingId, voiceProfileIds: voiceProfileIds, model: model);
   }
+
+  /// The cloud model recording [recordingId]'s last transcription was started
+  /// with for that job only, so Retry (also after a restart) uses it again;
+  /// null = the default. Forgotten once a job finishes, on a plain start,
+  /// when the recording is deleted, and while AI runs on this phone only.
+  Future<String?> retryModelFor(String recordingId) => retryModelOf(recordingId);
 
   Future<void> _runTranscription(_QueuedJob job) async {
     final task = job.task;
@@ -526,15 +597,22 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     // ([cancelAllQueued] wakes it at once; any other path is noticed within
     // seconds) or the recording deleted. A Gemini part can wait out a rate
     // limit for up to 24 min; it must never send the audio after either.
+    // A phone job sends nothing, so only a delete stops it (withdrawing data
+    // use doesn't); a cloud job also stops once AI is moved to On this phone.
+    final onDevice = job.onDevice;
     final stop = TranscriptionStop(
-      check: () async => !await hasDataUseConsent() || await db.getRecording(recording.id) == null,
+      check: onDevice
+          ? () async => await db.getRecording(recording.id) == null
+          : () async => !await hasDataUseConsent() || await cloudAiOff() || await db.getRecording(recording.id) == null,
     );
-    _stops[recording.id] = stop;
+    if (!onDevice) _stops[recording.id] = stop;
 
     try {
       // Consent withdrawn while it waited (onboarding replay › Decline):
-      // back to "Not transcribed", nothing sent.
-      if (!await hasDataUseConsent()) {
+      // back to "Not transcribed", nothing sent. So is a cloud job while AI
+      // runs on this phone only (a restored backup's picks, a remembered
+      // cloud Retry).
+      if (!onDevice && (!await hasDataUseConsent() || await cloudAiOff())) {
         task.complete(error: 'Cancelled');
         state = Map.of(state)..remove(recording.id);
         await db.markJobIdle(recording.id);
@@ -547,17 +625,23 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final maxConcurrent = settings.maxConcurrentChunks;
 
       // A stale id (a model dropped by a later build) falls back to the
-      // default (Gemini since 1.1.2).
-      final model = AppConstants.transcriptionModels
-              .any((m) => m.id == settings.defaultTranscriptionModel)
-          ? settings.defaultTranscriptionModel
-          : AppConstants.defaultTranscriptionModel;
+      // default (Gemini since 1.1.2). A phone job runs the phone's model; a
+      // cloud job with the phone picked (Both, its models not downloaded)
+      // runs the cloud model picked last.
+      final model = onDevice
+          ? AppConstants.transcriptionModelLocal
+          : job.model ??
+              (isLocalTranscriptionModel(settings.defaultTranscriptionModel)
+                  ? await cloudTranscriptionModel()
+                  : AppConstants.transcriptionModels.any((m) => m.id == settings.defaultTranscriptionModel)
+                      ? settings.defaultTranscriptionModel
+                      : AppConstants.defaultTranscriptionModel);
       final keys = await loadProviderKeys();
       // Every listed speech model has a speech provider; anything else is an
       // error, never quietly sent to OpenAI.
       final apiProvider = ProviderRegistry.speechProviderOf(model) ?? (throw ModelNotAvailableException(model));
       providerLabel = apiProvider.label;
-      if (!keys.has(apiProvider)) {
+      if (apiProvider.needsKey && !keys.has(apiProvider)) {
         await fail('No $providerLabel key yet. Add one in Settings › API keys.');
         return;
       }
@@ -597,6 +681,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // Nobody → today's path, unchanged.
       final people = await _pickedPeople(recording.id, apiProvider);
       final linkModel = settings.defaultTagModel;
+      final phoneSetup = onDevice ? await _ref.read(phoneSpeechSetupProvider)() : null;
       final SpeechPipeline speech;
       try {
         speech = pipeline = await buildSpeechPipeline(
@@ -610,11 +695,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
               onRateLimitWait: onRateLimitWait,
               stop: stop,
               turnBreaks: turnBreaks,
+              phone: phoneSetup,
             ),
           ),
           workDir: () async => p.join((await getTemporaryDirectory()).path, 'voice_run_${recording.id}'),
           clipPath: (clip) => _ref.read(voiceRepositoryProvider).clipPath(clip),
-          linkModel: linkModel,
+          // A phone job is one piece (no speakers to join), and the phone's
+          // tag model reads too little to join a cloud job's pieces.
+          linkModel: onDevice || isLocalTagModel(linkModel) ? null : linkModel,
           keys: keys,
           stop: stop,
         );
@@ -686,9 +774,12 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         }
       }
       await db.markJobDone(recording.id);
+      await setRetryModel(recording.id, null);
 
       _ref.invalidate(transcriptProvider(recording.id));
       task.noSpeech = hasNoSpeech(result.segments);
+      final missed = await notePhoneTranscript(_ref,
+          recordingId: recording.id, result: result, client: speech.inner, durationMs: recording.durationMs);
       final skipped = task.noSpeech ? null : await _skippedForMissingKey();
       task.complete();
       _notify();
@@ -704,10 +795,35 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         // summary can keep using it (Android 14 won't start a new one from the
         // background).
         final autoSummary = _maybeAutoSummarize(recording.id);
+        final picked = _ref.read(settingsProvider).valueOrNull?.defaultTagModel;
+        // Both falls back to the cloud tag model without the phone's.
+        final tagsOnPhone = picked != null && isLocalTagModel(await resolveTagModel(picked));
+        Future<void> tag() async {
+          // Tags and a gist of a transcript the phone missed would be invented.
+          if (missed) return;
+          final q = JobNotifications.quote(recording.title);
+          BackgroundWorkKeeper.update(jobId, tagsOnPhone ? 'Tagging $q on this phone' : 'Tagging $q…');
+          await _maybeAutoTag(recording.id);
+        }
 
-        BackgroundWorkKeeper.update(jobId, 'Tagging ${JobNotifications.quote(recording.title)}…');
-        await _maybeAutoTag(recording.id);
-        await autoSummary;
+        if (onDevice) {
+          // Phone tags run here, inside the phone's lane; cloud tags and the
+          // summary wait for the network after it is free.
+          if (tagsOnPhone) await tag();
+          job.afterLane = () async {
+            try {
+              if (!tagsOnPhone) await tag();
+              await autoSummary;
+            } catch (e) {
+              if (kDebugMode) debugPrint('[Transcription] ${recording.id} follow-up failed: $e');
+            } finally {
+              BackgroundWorkKeeper.end(jobId);
+            }
+          };
+        } else {
+          await tag();
+          await autoSummary;
+        }
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] ${recording.id} failed: $e');
@@ -725,7 +841,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         }
       } else if (!task.isComplete) {
         progress?.stop();
-        if (isNetworkFailure(e) && !await _checkOnline()) {
+        if (!onDevice && isNetworkFailure(e) && !await _checkOnline()) {
           // Offline, not broken: wait at the front of the line and start
           // again by itself when a network comes back.
           requeued = true;
@@ -752,7 +868,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       progress?.stop();
       await pipeline?.dispose();
       if (identical(_stops[recording.id], stop)) _stops.remove(recording.id);
-      if (!requeued) BackgroundWorkKeeper.end(jobId);
+      // A phone job with cloud follow-ups ends its background work after
+      // them ([_QueuedJob.afterLane]).
+      if (!requeued && job.afterLane == null) BackgroundWorkKeeper.end(jobId);
     }
   }
 
@@ -801,17 +919,19 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         return p == null || keys.hasForModel(model, p) ? null : p;
       }
 
-      final summaryOn = prefs.getBool(PrefKeys.autoSummary) ?? false;
+      // On this phone only, summaries are off: nothing was skipped.
+      final summaryOn = (prefs.getBool(PrefKeys.autoSummary) ?? false) && !await cloudAiOff();
       final tagsOn = settings.autoTag && (settings.configuredTags.isNotEmpty || settings.allowAiSuggestedTags);
+      final tagModel = await resolveTagModel(settings.defaultTagModel);
       final summary = summaryOn ? keyless(settings.defaultSummaryModel) : null;
-      final tags = tagsOn ? keyless(settings.defaultTagModel) : null;
+      final tags = tagsOn ? keyless(tagModel) : null;
       String? nameOf(ApiProvider? p, String model) =>
           p != null && p.perModelKey ? (CustomModelStore.byId(model)?.displayName ?? model) : null;
       return SkippedAutoJobs.of(
         summary: summary,
         tags: tags,
         summaryModel: nameOf(summary, settings.defaultSummaryModel),
-        tagsModel: nameOf(tags, settings.defaultTagModel),
+        tagsModel: nameOf(tags, tagModel),
       );
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] missing-key check failed: $e');
@@ -852,6 +972,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!(prefs.getBool(PrefKeys.autoSummary) ?? false)) return;
+      // On this phone only: summaries are off.
+      if (await cloudAiOff()) return;
 
       final settings = await _ref.read(settingsProvider.future);
       final model = settings.defaultSummaryModel;
@@ -869,18 +991,30 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   Future<void> _maybeAutoTag(String recordingId, {ChatService? chat}) async {
     try {
-      if (!await hasDataUseConsent()) return;
       final settings = _ref.read(settingsProvider).valueOrNull;
       if (settings == null || !settings.autoTag) return;
+      // In Both, the cloud tag model while the phone's isn't downloaded.
+      final model = await resolveTagModel(settings.defaultTagModel);
+      final onPhone = isLocalTagModel(model);
+      // On the phone nothing is sent, so no data-use consent is needed.
+      if (!onPhone && !await hasDataUseConsent()) return;
+      // The tags model isn't on the phone yet: the recording says so, with
+      // a Download button.
+      if (onPhone && !await LocalLlm.instance.isReady()) {
+        await _ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsSkipped, true);
+        return;
+      }
 
       final keys = await loadProviderKeys();
-      if (!ChatService.hasKeyFor(settings.defaultTagModel, keys)) return;
+      if (!ChatService.hasKeyFor(model, keys)) return;
 
       // No allowed tags and AI suggestions off: no call. Replaces the AI tags
       // and the gist of an earlier transcript (even with none: they came
       // from the old text); manual tags stay.
+      final tagSettings = model == settings.defaultTagModel ? settings : settings.copyWith(defaultTagModel: model);
       await TaggingAction(_ref.read(databaseProvider), TagService(chatService: chat))
-          .run(recordingId, settings: settings, keys: keys, withGist: true, cleanup: true);
+          .run(recordingId, settings: tagSettings, keys: keys, withGist: true, cleanup: true);
+      unawaited(_ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsSkipped, false));
     } catch (e) {
       // Tagging is best-effort: log it, never fail the transcript.
       if (kDebugMode) debugPrint('[Transcription] auto-tag failed for $recordingId: $e');
@@ -892,8 +1026,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// out (swipe-delete's Undo puts it back).
   Future<bool> cancelQueued(String recordingId) async {
     final index = _queue.indexWhere((j) => j.recording.id == recordingId);
-    if (index < 0) return false;
-    final job = _queue.removeAt(index);
+    final job = index >= 0 ? _queue.removeAt(index) : _phoneQueue.removeWhere((j) => j.recording.id == recordingId);
+    if (job == null) return false;
     job.task.complete(error: 'Cancelled');
     state = Map.of(state)..remove(recordingId);
     BackgroundWorkKeeper.end('transcribe:$recordingId');
@@ -907,7 +1041,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// waiting goes back to "Not transcribed", and every running one stops
   /// before its next request (a part waiting out a rate limit wakes now and
   /// sends nothing more). A request already on the wire finishes; its
-  /// answer isn't saved and nothing after it (tags, summary) is sent.
+  /// answer isn't saved and nothing after it (tags, summary) is sent. Phone
+  /// jobs send nothing and carry on.
   Future<void> cancelAllQueued() async {
     for (final s in _stops.values) {
       s.stop();
