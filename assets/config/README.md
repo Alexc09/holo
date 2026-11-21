@@ -110,9 +110,19 @@ An id may appear only once across all lists.
 - `price`: text models, in US dollars per 1 million tokens:
   `{"input": 2.00, "output": 10.00}` (output includes thinking). Only for
   openai, anthropic, gemini, openrouter and bedrock models.
-- `cache` (optional): Claude models only, per 1 million tokens:
-  `{"write": 2.50, "read": 0.10}` (5-minute cache write, cache read). A
-  model with `cache` is one holo turns "Save on follow-up questions" on for.
+- `cache` (optional): prompt-cache rates, per 1 million tokens:
+  `{"write": 2.50, "read": 0.10}` (cache write, cache read). Only for
+  anthropic, bedrock and openai models.
+  - Claude (anthropic, bedrock): the 5-minute cache write. A model with
+    `cache` is one holo turns "Save on follow-up questions" on for.
+  - OpenAI: add `"automatic": true`. GPT-5.6 and later cache every prompt
+    of 1,024 tokens or more by themselves, so holo turns nothing on and
+    shows no "Save on follow-up questions"; it only prices the cache tokens
+    each reply reports. `write` is the 30-minute cache write (1.25x input),
+    `read` the "Cached input" price on OpenAI's pricing page.
+  - Cache tokens a reply reports for a model without `cache` are billed at
+    its input rate. The "≈" estimates shown before a job runs (and "About
+    $0.01 per question") leave caching out.
 - `priceChanges` (optional): see "Change a price".
 - `perMinute`: speech models, in US dollars per minute of audio.
 - `note` (optional): where the price was checked and anything not modelled.

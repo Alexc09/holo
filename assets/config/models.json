@@ -7,7 +7,8 @@
       "description": "Newest · deepest reasoning",
       "creature": "dragon",
       "price": {"input": 8.00, "output": 40.00},
-      "note": "Added 2026-11-21; prices checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-astra. Rejects reasoning effort none; holo never sends a reasoning effort. Prompts over 272K input tokens bill 2x input and cache / 1.5x output (not modelled)."
+      "cache": {"write": 10.00, "read": 0.40, "automatic": true},
+      "note": "Added 2026-11-21; prices and cache rates checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-astra. Rejects reasoning effort none; holo never sends a reasoning effort. Prompts over 272K input tokens bill 2x input and cache / 1.5x output (not modelled)."
     },
     {
       "id": "gpt-6-astra",
@@ -16,7 +17,8 @@
       "description": "Deepest reasoning · tricky questions",
       "creature": "dragon",
       "price": {"input": 10.00, "output": 50.00},
-      "note": "Prices checked 2026-11-06 on developers.openai.com. Prompts over 272K input tokens bill 2x input / 1.5x output for the whole request (not modelled)."
+      "cache": {"write": 12.50, "read": 1.00, "automatic": true},
+      "note": "Prices checked 2026-11-06, cache rates 2026-11-21 on developers.openai.com/api/docs/pricing (30-minute cache write 1.25x input). Prompts over 272K input tokens bill 2x input / 1.5x output for the whole request (not modelled)."
     },
     {
       "id": "gpt-6.2-sol",
@@ -25,6 +27,7 @@
       "description": "Newest · best for long meetings",
       "creature": "wolf",
       "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10, "automatic": true},
       "note": "Added 2026-11-21; checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-sol. Also rejects reasoning effort none; holo never sends one."
     },
     {
@@ -33,7 +36,8 @@
       "provider": "openai",
       "description": "Best for long meetings",
       "creature": "wolf",
-      "price": {"input": 2.00, "output": 10.00}
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10, "automatic": true}
     },
     {
       "id": "gpt-6.1-terra",
@@ -41,7 +45,8 @@
       "provider": "openai",
       "description": "Balanced · everyday summaries",
       "creature": "fox",
-      "price": {"input": 1.00, "output": 5.00}
+      "price": {"input": 1.00, "output": 5.00},
+      "cache": {"write": 1.25, "read": 0.05, "automatic": true}
     },
     {
       "id": "gpt-6-luna",
@@ -49,7 +54,8 @@
       "provider": "openai",
       "description": "Fastest · great for tags",
       "creature": "hummingbird",
-      "price": {"input": 0.10, "output": 0.50}
+      "price": {"input": 0.10, "output": 0.50},
+      "cache": {"write": 0.125, "read": 0.01, "automatic": true}
     },
     {
       "id": "claude-fable-5-2",

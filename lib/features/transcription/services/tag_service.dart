@@ -10,10 +10,26 @@ import '../../chat/services/library_ask.dart';
 /// Tags proposed by the model for one recording, before anything is saved.
 /// Callers show them (pre-selected) and then call [TagService.applyAutoTags]
 /// with the ones the user kept.
+/// Tags (and, when asked for, a gist) with the call's token counts; the
+/// cache ones are not in `inputTokens` (see [TagSuggestion]).
+typedef TagReply = ({
+  List<String> tags,
+  String? gist,
+  int inputTokens,
+  int outputTokens,
+  String billedModel,
+  int cacheWriteTokens,
+  int cacheReadTokens,
+});
+
 class TagSuggestion {
   final List<String> tags;
   final int inputTokens;
   final int outputTokens;
+
+  /// Prompt-cache tokens the provider reported; not in [inputTokens].
+  final int cacheWriteTokens;
+  final int cacheReadTokens;
 
   /// The model to price and log this call under (see [ChatReply]).
   final String billedModel;
@@ -23,6 +39,8 @@ class TagSuggestion {
     required this.inputTokens,
     required this.outputTokens,
     required this.billedModel,
+    this.cacheWriteTokens = 0,
+    this.cacheReadTokens = 0,
   });
 }
 
@@ -68,7 +86,7 @@ class TagService {
   /// Suggest-only: asks the model for tags (and, with [withGist], a gist)
   /// and returns them. Nothing is written to the database — see
   /// [applyAutoTags] and `AppDatabase.saveGist`.
-  Future<({List<String> tags, String? gist, int inputTokens, int outputTokens, String billedModel})> generateTags(
+  Future<TagReply> generateTags(
     String transcriptText, {
     required String model,
     ProviderKeys? keys,
@@ -140,6 +158,8 @@ class TagService {
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
       billedModel: result.billedModel,
+      cacheWriteTokens: result.cacheWriteTokens,
+      cacheReadTokens: result.cacheReadTokens,
     );
   }
 
@@ -162,7 +182,14 @@ class TagService {
       allowAiSuggestedTags: allowAiSuggestedTags,
       summary: summary,
     );
-    return TagSuggestion(tags: r.tags, inputTokens: r.inputTokens, outputTokens: r.outputTokens, billedModel: r.billedModel);
+    return TagSuggestion(
+      tags: r.tags,
+      inputTokens: r.inputTokens,
+      outputTokens: r.outputTokens,
+      billedModel: r.billedModel,
+      cacheWriteTokens: r.cacheWriteTokens,
+      cacheReadTokens: r.cacheReadTokens,
+    );
   }
 
   /// Replaces a recording's AI-generated tags with [tags], keeping every tag

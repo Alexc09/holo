@@ -18,6 +18,11 @@ typedef PriceChange = ({String id, DateTime from, double input, double output});
 /// ApiPricing). Speech models are priced per minute instead.
 const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock'};
 
+/// Providers whose clients read prompt-cache tokens from a reply, so a
+/// `cache` block on their models is priced (Claude's marked cache, OpenAI's
+/// automatic one).
+const cachePricedProviders = {'anthropic', 'bedrock', 'openai'};
+
 /// Built-in model providers: every [ApiProvider] but the user's own
 /// OpenAI-compatible address.
 final Set<String> catalogProviders = {
@@ -73,6 +78,7 @@ class ModelCatalog {
     this.tokenPricing = const {},
     this.transcriptionPricing = const {},
     this.promptCachePricing = const {},
+    this.automaticCacheModels = const {},
     this.priceChanges = const [],
     this.unknownSpeechModelPerMinute = 0,
     this.replacements = const {},
@@ -102,8 +108,14 @@ class ModelCatalog {
   /// Per minute of audio, by model id.
   final Map<String, double> transcriptionPricing;
 
-  /// (5-minute cache write, cache read) per 1M tokens, by model id.
+  /// (cache write, cache read) per 1M tokens, by model id.
   final Map<String, (double write, double read)> promptCachePricing;
+
+  /// The models in [promptCachePricing] whose provider caches on its own
+  /// (`"automatic": true`, OpenAI's GPT-5.6 and later): holo marks nothing
+  /// and offers no "Save on follow-up questions", it only prices the cache
+  /// tokens the reply reports.
+  final Set<String> automaticCacheModels;
 
   /// Every model's dated price changes, each model's oldest first.
   final List<PriceChange> priceChanges;
@@ -239,6 +251,7 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
     tokenPricing: Map.unmodifiable({for (final e in p.tokenPricing.entries) e.key: Map<String, (double, double)>.unmodifiable(e.value)}),
     transcriptionPricing: Map.unmodifiable(p.perMinute),
     promptCachePricing: Map.unmodifiable(p.cache),
+    automaticCacheModels: Set.unmodifiable(p.automaticCache),
     priceChanges: List.unmodifiable(p.changes),
     unknownSpeechModelPerMinute: unknownPerMinute ?? 0,
     replacements: Map.unmodifiable(replacements),
@@ -257,6 +270,7 @@ class _Parser {
   final tokenPricing = <String, Map<String, (double, double)>>{};
   final perMinute = <String, double>{};
   final cache = <String, (double, double)>{};
+  final automaticCache = <String>{};
   final changes = <PriceChange>[];
 
   static final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
@@ -290,12 +304,13 @@ class _Parser {
     return null;
   }
 
-  (double, double)? pair(Object? v, String a, String b, String where) {
+  /// [extra] are other keys the object may have (read by the caller).
+  (double, double)? pair(Object? v, String a, String b, String where, {Set<String> extra = const {}}) {
     if (v is! Map<String, dynamic>) {
       report('$where: must be {"$a": …, "$b": …}');
       return null;
     }
-    keys(v, {a, b}, where);
+    keys(v, {a, b, ...extra}, where);
     final x = rate(v[a], '$where.$a');
     final y = rate(v[b], '$where.$b');
     return x == null || y == null ? null : (x, y);
@@ -355,10 +370,15 @@ class _Parser {
       if (rate != null) perMinute[id] = rate;
     }
     if (m['price'] == null && m['perMinute'] == null) unpriced.add(id);
-    if (m['cache'] != null) {
-      final rates = pair(m['cache'], 'write', 'read', '$where cache');
+    final rawCache = m['cache'];
+    if (rawCache != null) {
+      final rates = pair(rawCache, 'write', 'read', '$where cache', extra: const {'automatic'});
       if (price == null) report('$where: "cache" needs a "price"');
+      if (!cachePricedProviders.contains(provider)) report('$where: holo reads no cache tokens from $provider; drop "cache"');
       if (rates != null) cache[id] = rates;
+      final automatic = rawCache is Map<String, dynamic> ? rawCache['automatic'] : null;
+      if (automatic != null && automatic is! bool) report('$where cache: "automatic" must be true or false');
+      if (rates != null && automatic == true) automaticCache.add(id);
     }
     _changes(m['priceChanges'], id, where, hasPrice: price != null);
 

@@ -442,7 +442,7 @@ class _CountingChat extends ChatService {
     bool citations = false,
   }) async {
     calls++;
-    return (text: '["budget"]', inputTokens: 1, outputTokens: 1, billedModel: model);
+    return (text: '["budget"]', inputTokens: 1, outputTokens: 1, billedModel: model, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 }
 

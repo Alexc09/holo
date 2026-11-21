@@ -183,7 +183,8 @@ class ChatService {
   /// any other model it does nothing. With [system], [systemStable] says
   /// how many of its characters are stable. [onCacheUsage] gets the
   /// answer's cache tokens (written, read), reported just before
-  /// [onUsage].
+  /// [onUsage]: Claude's when [cache] is on, and those of a provider that
+  /// caches by itself (OpenAI) whenever it reports some.
   Stream<String> sendMessageStream(
     String message,
     String transcriptContext,
@@ -219,10 +220,13 @@ class ChatService {
         messages: messages,
         cache: caching ? PromptCache(prefixLength: parts.stable, onTokens: onCacheUsage) : null,
       ),
-      onUsage: onUsage == null && onBilledModel == null
+      onUsage: onUsage == null && onBilledModel == null && onCacheUsage == null
           ? null
           : (usage) {
               if (reportsServedModel) onBilledModel?.call(usage.billedModel);
+              if (usage.cacheWriteTokens > 0 || usage.cacheReadTokens > 0) {
+                onCacheUsage?.call(usage.cacheWriteTokens, usage.cacheReadTokens);
+              }
               onUsage?.call(usage.inputTokens, usage.outputTokens);
             },
     );

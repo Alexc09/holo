@@ -29,7 +29,7 @@ class _FakeChat extends ChatService {
   }) async {
     prompt = message;
     context = transcriptContext;
-    return (text: reply, inputTokens: 11, outputTokens: 3, billedModel: model);
+    return (text: reply, inputTokens: 11, outputTokens: 3, billedModel: model, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 }
 

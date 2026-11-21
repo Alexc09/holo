@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/api/gemini_client.dart';
+import '../../../core/api/text_model_client.dart';
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/config/provider_keys.dart';
@@ -199,7 +200,9 @@ Future<SpeechPipeline> buildSpeechPipeline({
             send: (prompt) async {
               await stop?.throwIfStopped();
               final r = await ChatService().sendMessage(prompt, '', [], model: linkModel, keys: keys);
-              return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens);
+              // The linker's usage row has no cache columns yet, so its cache
+              // tokens are priced at the input rate, as before caching was.
+              return (text: r.text, inputTokens: r.promptTokens, outputTokens: r.outputTokens);
             },
           )
         : null;

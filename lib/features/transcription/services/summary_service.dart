@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/gist_style.dart';
@@ -636,6 +637,11 @@ class SummaryResult {
   final int inputTokens;
   final int outputTokens;
 
+  /// Prompt-cache tokens the provider reported (OpenAI caches long prompts
+  /// by itself); not in [inputTokens].
+  final int cacheWriteTokens;
+  final int cacheReadTokens;
+
   /// The model to price and log this summary under (see [ChatReply]).
   final String billedModel;
 
@@ -645,6 +651,8 @@ class SummaryResult {
     required this.inputTokens,
     required this.outputTokens,
     required this.billedModel,
+    this.cacheWriteTokens = 0,
+    this.cacheReadTokens = 0,
   });
 }
 
@@ -691,6 +699,10 @@ class SummaryService {
     var summary = parsed;
     var inputTokens = result.inputTokens;
     var outputTokens = result.outputTokens;
+    var cacheWriteTokens = result.cacheWriteTokens;
+    var cacheReadTokens = result.cacheReadTokens;
+    // Counts the service didn't report stay 0, so the caller estimates them.
+    final inputReported = result.promptTokens > 0;
     final plan = SummaryLanguageRepair.plan(parsed, language: language, names: speakers);
     if (plan != null) {
       try {
@@ -701,7 +713,11 @@ class SummaryService {
           model: model,
           keys: keys,
         );
-        if (inputTokens > 0) inputTokens += fix.inputTokens;
+        if (inputReported) {
+          inputTokens += fix.inputTokens;
+          cacheWriteTokens += fix.cacheWriteTokens;
+          cacheReadTokens += fix.cacheReadTokens;
+        }
         if (outputTokens > 0) outputTokens += fix.outputTokens;
         summary = SummaryLanguageRepair.apply(parsed, plan, fix.text) ?? parsed;
       } catch (_) {
@@ -714,6 +730,8 @@ class SummaryService {
       inputTokens: inputTokens,
       outputTokens: outputTokens,
       billedModel: result.billedModel,
+      cacheWriteTokens: cacheWriteTokens,
+      cacheReadTokens: cacheReadTokens,
     );
   }
 }

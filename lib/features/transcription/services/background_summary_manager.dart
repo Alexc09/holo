@@ -142,14 +142,20 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
       final gist = result.summary.gist == null ? null : LibraryAsk.cleanGist(result.summary.gist!);
       if (gist != null) await db.saveGist(transcript.id, gist);
 
-      final inputTokens = result.inputTokens > 0
+      final inputReported = result.inputTokens > 0 || result.cacheWriteTokens > 0 || result.cacheReadTokens > 0;
+      final inputTokens = inputReported
           ? result.inputTokens
           : ApiPricing.estimateTokens(summaryInput) + ApiPricing.summaryPromptOverheadTokens;
       final outputTokens = result.outputTokens > 0
           ? result.outputTokens
           : ApiPricing.estimateTokens(result.raw);
       await UsageLogger.text(db, UsageOp.summary,
-          billedModel: result.billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
+          billedModel: result.billedModel,
+          inputTokens: inputTokens,
+          outputTokens: outputTokens,
+          cacheWriteTokens: result.cacheWriteTokens,
+          cacheReadTokens: result.cacheReadTokens,
+          recordingId: recordingId);
 
       _ref.invalidate(transcriptProvider(recordingId));
       task.complete();

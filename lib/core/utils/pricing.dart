@@ -75,22 +75,32 @@ class ApiPricing {
   /// Bedrock global inference endpoints (regional ones cost about 10% more).
   static Map<String, (double input, double output)> get bedrockPricing => modelCatalog.tokenPricingFor('bedrock');
 
-  /// Prompt-cache rates (per 1M tokens): (5-minute cache write, cache read)
-  /// for the Claude models holo caches with ("Save on follow-up questions"),
-  /// from models.json `cache`. A model listed here is one holo turns caching
-  /// on for ([supportsPromptCache]).
+  /// Prompt-cache rates (per 1M tokens): (cache write, cache read), from
+  /// models.json `cache`: Claude's 5-minute cache, which holo turns on
+  /// ("Save on follow-up questions", [supportsPromptCache]), and OpenAI's
+  /// 30-minute one, which OpenAI turns on by itself for GPT-5.6 and later
+  /// (`"automatic": true`, [automaticCacheModels]).
   static Map<String, (double write, double read)> get promptCachePricing => modelCatalog.promptCachePricing;
 
+  /// Models whose provider caches on its own: their replies report cache
+  /// tokens without holo asking.
+  static Set<String> get automaticCacheModels => modelCatalog.automaticCacheModels;
+
   /// Claude on Anthropic or Bedrock, where holo can cache the transcript
-  /// for follow-up questions.
-  static bool supportsPromptCache(String modelId) => promptCachePricing.containsKey(modelId);
+  /// for follow-up questions. Not a model that caches automatically: there
+  /// is nothing for holo to turn on.
+  static bool supportsPromptCache(String modelId) =>
+      promptCachePricing.containsKey(modelId) && !automaticCacheModels.contains(modelId);
 
   /// What [written] cache-write and [read] cache-read tokens cost on
-  /// [modelId], in USD; 0 when there are none or the model has no cache rates.
+  /// [modelId], in USD; 0 when there are none. A model without cache rates
+  /// (an OpenRouter model whose reply still reports cached tokens) bills
+  /// them at its input rate, as before caching was priced, so a cost is
+  /// never under-reported.
   static double calculateCacheCost(String modelId, int written, int read) {
     if (written == 0 && read == 0) return 0;
     final rates = promptCachePricing[modelId];
-    if (rates == null) return 0;
+    if (rates == null) return calculateChatCost(modelId, written + read, 0);
     return (written * rates.$1 + read * rates.$2) / 1000000;
   }
 

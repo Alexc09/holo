@@ -402,8 +402,13 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
 
   /// The picks step's row. Across recordings: no one recording (Usage
   /// shows "Across recordings").
-  Future<void> _logUsage(String model, int input, int output) => UsageLogger.text(_db, UsageOp.chat,
-      billedModel: model, inputTokens: input, outputTokens: output, recordingId: null);
+  Future<void> _logUsage(ChatReply reply) => UsageLogger.text(_db, UsageOp.chat,
+      billedModel: reply.billedModel,
+      inputTokens: reply.inputTokens,
+      outputTokens: reply.outputTokens,
+      cacheWriteTokens: reply.cacheWriteTokens,
+      cacheReadTokens: reply.cacheReadTokens,
+      recordingId: null);
 
   Future<void> _send(String text) async {
     final trimmed = text.trim();
@@ -494,9 +499,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
             model: model.id,
             keys: settings.providerKeys,
           );
-          final pickCost = UsageLogger.textCost(reply.billedModel, reply.inputTokens, reply.outputTokens);
-          cost += pickCost;
-          await _logUsage(reply.billedModel, reply.inputTokens, reply.outputTokens);
+          cost += UsageLogger.textCost(reply.billedModel, reply.inputTokens, reply.outputTokens,
+              cacheWriteTokens: reply.cacheWriteTokens, cacheReadTokens: reply.cacheReadTokens);
+          await _logUsage(reply);
           var numbers = LibraryAsk.parsePicks(reply.text, index.length);
           if (numbers == null || numbers.isEmpty) numbers = LibraryAsk.fallbackPicks(index);
           final byNumber = {for (final e in index) e.number: e.recording.id};

@@ -23,7 +23,7 @@ class BedrockText implements TextModelClient {
         maxTokens: r.maxTokens,
         cachePrefix: r.cache?.prefixLength ?? 0,
         onCacheTokens: r.cache?.onTokens);
-    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model);
+    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 
   /// `converse-stream`; if it fails before the first piece, the
@@ -33,7 +33,7 @@ class BedrockText implements TextModelClient {
   @override
   Stream<String> stream(TextRequest r, {void Function(TextReply usage)? onUsage}) async* {
     void report(int input, int output) =>
-        onUsage?.call((text: '', inputTokens: input, outputTokens: output, billedModel: r.model));
+        onUsage?.call((text: '', inputTokens: input, outputTokens: output, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0));
 
     var yieldedText = false;
     try {

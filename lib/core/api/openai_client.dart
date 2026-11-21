@@ -220,7 +220,10 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
 
   static SpeechTraits get _speech => speechFactsOf(ApiProvider.openai);
 
-  Future<({String text, int inputTokens, int outputTokens})> chatCompletion(
+  /// One whole answer. Its `inputTokens` leave out the prompt-cache tokens,
+  /// which come apart as `cacheWriteTokens` and `cacheReadTokens`
+  /// ([promptUsage]).
+  Future<({String text, int inputTokens, int outputTokens, int cacheWriteTokens, int cacheReadTokens})> chatCompletion(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
@@ -261,12 +264,31 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       if (message is! Map) throw _notCompatible();
       final usage = data['usage'];
       unawaited(KeyHealth.reportSuccess(provider));
+      final prompt = promptUsage(usage);
       return (
         text: message['content'] is String ? message['content'] as String : '',
-        inputTokens: usage is Map ? (usage['prompt_tokens'] as num?)?.toInt() ?? 0 : 0,
+        inputTokens: prompt.input,
         outputTokens: usage is Map ? (usage['completion_tokens'] as num?)?.toInt() ?? 0 : 0,
+        cacheWriteTokens: prompt.written,
+        cacheReadTokens: prompt.read,
       );
     }, onError: _handleDioError, policy: RetryPolicy(maxAttempts: maxAttempts));
+  }
+
+  /// A `usage` object's prompt tokens, split by how they bill: [input] at
+  /// the input rate, [written] to the prompt cache and [read] from it.
+  /// OpenAI caches prompts of 1,024 tokens or more on its own (GPT-5.6 and
+  /// later) and reports both in `prompt_tokens_details` (`cache_write_tokens`,
+  /// `cached_tokens`), counted inside `prompt_tokens`. A server that sends
+  /// neither (most OpenAI-compatible ones) gives all of them as [input].
+  static ({int input, int written, int read}) promptUsage(Object? usage) {
+    if (usage is! Map) return (input: 0, written: 0, read: 0);
+    final prompt = (usage['prompt_tokens'] as num?)?.toInt() ?? 0;
+    final details = usage['prompt_tokens_details'];
+    final written = details is Map ? (details['cache_write_tokens'] as num?)?.toInt() ?? 0 : 0;
+    final read = details is Map ? (details['cached_tokens'] as num?)?.toInt() ?? 0 : 0;
+    final uncached = prompt - written - read;
+    return (input: uncached < 0 ? 0 : uncached, written: written, read: read);
   }
 
   OpenAIException _notCompatible() =>
@@ -289,12 +311,15 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
 
   /// [streamUsage] asks for the token counts in the last chunk
   /// (`stream_options.include_usage`); some OpenAI-compatible servers refuse
-  /// the field, so `OpenAICompatibleClient` can leave it out.
+  /// the field, so `OpenAICompatibleClient` can leave it out. [onUsage]'s
+  /// input tokens leave out the prompt-cache ones, which go to
+  /// [onCacheTokens] (written, read) just before ([promptUsage]).
   Stream<String> chatCompletionStream(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(int written, int read)? onCacheTokens,
     bool streamUsage = true,
   }) async* {
     final body = <String, dynamic>{
@@ -349,11 +374,10 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         if (streamError != null) throw streamError;
 
         final usage = json['usage'] as Map<String, dynamic>?;
-        if (usage != null && onUsage != null) {
-          onUsage(
-            (usage['prompt_tokens'] as num?)?.toInt() ?? 0,
-            (usage['completion_tokens'] as num?)?.toInt() ?? 0,
-          );
+        if (usage != null) {
+          final prompt = promptUsage(usage);
+          onCacheTokens?.call(prompt.written, prompt.read);
+          onUsage?.call(prompt.input, (usage['completion_tokens'] as num?)?.toInt() ?? 0);
         }
 
         final choices = json['choices'] as List?;

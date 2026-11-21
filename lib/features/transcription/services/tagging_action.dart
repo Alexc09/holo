@@ -52,7 +52,7 @@ class TaggingAction {
     if (t == null || t.fullText.isEmpty) return null;
 
     final model = settings.defaultTagModel;
-    final ({List<String> tags, String? gist, int inputTokens, int outputTokens, String billedModel}) reply;
+    final TagReply reply;
     if (withGist) {
       reply = await _tags.generateTags(
         t.fullText,
@@ -75,7 +75,15 @@ class TaggingAction {
         allowAiSuggestedTags: scope.allowNew,
         summary: t.summary,
       );
-      reply = (tags: s.tags, gist: null, inputTokens: s.inputTokens, outputTokens: s.outputTokens, billedModel: s.billedModel);
+      reply = (
+        tags: s.tags,
+        gist: null,
+        inputTokens: s.inputTokens,
+        outputTokens: s.outputTokens,
+        billedModel: s.billedModel,
+        cacheWriteTokens: s.cacheWriteTokens,
+        cacheReadTokens: s.cacheReadTokens,
+      );
     }
 
     final change = await TagService.applyAutoTags(_db, recordingId, reply.tags, clearWhenNone: cleanup);
@@ -85,6 +93,8 @@ class TaggingAction {
         billedModel: reply.billedModel,
         inputTokens: reply.inputTokens,
         outputTokens: reply.outputTokens,
+        cacheWriteTokens: reply.cacheWriteTokens,
+        cacheReadTokens: reply.cacheReadTokens,
         recordingId: recordingId);
     return (added: change.added, removed: change.removed, cost: cost);
   }

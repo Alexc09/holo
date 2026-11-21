@@ -90,7 +90,7 @@ class _TagChat extends ChatService {
     bool citations = false,
   }) async {
     prompts.add(message);
-    return (text: reply, inputTokens: 120, outputTokens: 7, billedModel: _billed);
+    return (text: reply, inputTokens: 120, outputTokens: 7, billedModel: _billed, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 }
 

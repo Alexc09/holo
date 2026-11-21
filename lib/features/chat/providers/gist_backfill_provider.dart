@@ -139,6 +139,8 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
                 billedModel: reply.billedModel,
                 inputTokens: reply.inputTokens,
                 outputTokens: reply.outputTokens,
+                cacheWriteTokens: reply.cacheWriteTokens,
+                cacheReadTokens: reply.cacheReadTokens,
                 recordingId: r.recording.id);
             final gist = LibraryAsk.cleanGist(reply.text);
             if (gist != null) await db.saveGist(r.transcript!.id, gist);

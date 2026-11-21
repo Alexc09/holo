@@ -314,7 +314,8 @@ void main() {
       expect(UsageLogger.textCost(_sonnet, 1000, 200, cacheReadTokens: 10000),
           closeTo((1000 * 2 + 200 * 10 + 10000 * 0.1) / 1e6, 1e-12));
       expect(ApiPricing.calculateCacheCost(AppConstants.anthropicFable, 1000000, 1000000), closeTo(10.20, 1e-9));
-      expect(ApiPricing.calculateCacheCost(AppConstants.openAiTextModel, 1000, 1000), 0);
+      // A model without cache rates bills reported cache tokens at its input rate.
+      expect(ApiPricing.calculateCacheCost(AppConstants.geminiHydrogen, 1000, 1000), closeTo(2000 * 1.5 / 1e6, 1e-12));
     });
 
     test('a usage row: all input tokens, the cache-priced cost', () async {

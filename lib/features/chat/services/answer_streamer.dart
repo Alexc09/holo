@@ -46,7 +46,8 @@ class StreamedAnswer {
   final int inputTokens;
   final int outputTokens;
 
-  /// Prompt-cache tokens ("Save on follow-up questions", Claude).
+  /// Prompt-cache tokens: Claude's with "Save on follow-up questions", and
+  /// those OpenAI reports for its automatic cache. Not in [inputTokens].
   final int cacheWriteTokens;
   final int cacheReadTokens;
 
@@ -206,7 +207,9 @@ class AnswerStreamer {
     final stopped = _stopRequested;
     final raw = _buffer.toString();
     final parsed = CitationParser.parse(raw, max: maxCitations);
-    final reported = (_usageInput ?? 0) > 0;
+    // A prompt read wholly from the cache has no uncached input left, but
+    // it was still reported (and billed).
+    final reported = (_usageInput ?? 0) > 0 || _cacheWrite > 0 || _cacheRead > 0;
     return StreamedAnswer._(
       sent: sent,
       stopped: stopped,
@@ -214,7 +217,7 @@ class AnswerStreamer {
       text: parsed.text,
       handles: parsed.handles,
       billedModel: _billedModel,
-      inputTokens: reported ? _usageInput! : estimateInputTokens(),
+      inputTokens: reported ? _usageInput ?? 0 : estimateInputTokens(),
       outputTokens: (_usageOutput ?? 0) > 0 ? _usageOutput! : ApiPricing.estimateTokens(raw),
       cacheWriteTokens: _cacheWrite,
       cacheReadTokens: _cacheRead,

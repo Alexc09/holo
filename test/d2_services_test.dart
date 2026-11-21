@@ -630,7 +630,7 @@ class _TagChat extends ChatService {
     String? summary,
     bool citations = false,
   }) async =>
-      (text: reply, inputTokens: 10, outputTokens: 2, billedModel: model);
+      (text: reply, inputTokens: 10, outputTokens: 2, billedModel: model, cacheWriteTokens: 0, cacheReadTokens: 0);
 }
 
 class _HangingSettings extends SettingsNotifier {

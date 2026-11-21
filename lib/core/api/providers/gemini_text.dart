@@ -19,7 +19,7 @@ class GeminiText implements TextModelClient {
   Future<TextReply> complete(TextRequest r) async {
     assert(r.maxTokens == null, 'GeminiClient has no output cap parameter');
     final reply = await client.generateContent(r.messages, model: r.model, systemPrompt: r.system);
-    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model);
+    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 
   /// Usage arrives on every event; the last call holds the totals.
@@ -32,7 +32,7 @@ class GeminiText implements TextModelClient {
       systemPrompt: r.system,
       onUsage: onUsage == null
           ? null
-          : (input, output) => onUsage((text: '', inputTokens: input, outputTokens: output, billedModel: r.model)),
+          : (input, output) => onUsage((text: '', inputTokens: input, outputTokens: output, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0)),
     );
   }
 }

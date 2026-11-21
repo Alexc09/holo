@@ -118,6 +118,8 @@ void main() {
       'notice',
       'note',
       'cache',
+      'automatic',
+      ...cachePricedProviders,
     ]) {
       expect(words, contains(name), reason: 'assets/config/README.md does not mention "$name"');
     }
@@ -148,6 +150,12 @@ void main() {
       'a bad creature pattern': ('"pattern": "deepseek|', '"pattern": "(deepseek|'),
       'a creature rule with an unknown creature': ('"creature": "owl"}', '"creature": "eagle"}'),
       'a missing cost estimate': ('"tagOutputTokens": 25,', ''),
+      'a cache "automatic" that is not true or false': ('"read": 0.40, "automatic": true}', '"read": 0.40, "automatic": "yes"}'),
+      'an unknown cache key': ('"read": 0.40, "automatic": true}', '"read": 0.40, "ttl": "30m"}'),
+      'cache rates on a provider holo reads no cache tokens from': (
+        '"price": {"input": 3.00, "output": 15.00},\n',
+        '"price": {"input": 3.00, "output": 15.00},\n      "cache": {"write": 3.00, "read": 0.15},\n'
+      ),
       'a cost estimate that is not a whole number': ('"tagOutputTokens": 25', '"tagOutputTokens": 25.5'),
     };
     cases.forEach((name, edit) {

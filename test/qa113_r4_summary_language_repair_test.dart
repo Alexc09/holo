@@ -35,7 +35,7 @@ class _QueueChat extends ChatService {
     messages.add(message);
     final r = replies[messages.length - 1];
     if (r is Exception) throw r;
-    return (text: r as String, inputTokens: 100, outputTokens: 10, billedModel: model);
+    return (text: r as String, inputTokens: 100, outputTokens: 10, billedModel: model, cacheWriteTokens: 0, cacheReadTokens: 0);
   }
 }
 

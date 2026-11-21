@@ -36,7 +36,24 @@ class PromptCache {
 /// One answer, or (as `usage` in [TextModelClient.stream]) the token counts
 /// so far with an empty [text]. [billedModel] is the model to price and log
 /// it under: the requested one, or (Anthropic) the fallback that answered.
-typedef TextReply = ({String text, int inputTokens, int outputTokens, String billedModel});
+///
+/// `cacheWriteTokens` and `cacheReadTokens` are the prompt-cache tokens the
+/// reply itself reports (OpenAI caches long prompts on its own) and are not
+/// in `inputTokens`, as with Claude's. Claude's arrive through
+/// [PromptCache.onTokens] instead, so its replies carry 0 here.
+typedef TextReply = ({
+  String text,
+  int inputTokens,
+  int outputTokens,
+  String billedModel,
+  int cacheWriteTokens,
+  int cacheReadTokens,
+});
+
+/// Every prompt token a [TextReply] counts: input plus cache writes and reads.
+extension TextReplyTokens on TextReply {
+  int get promptTokens => inputTokens + cacheWriteTokens + cacheReadTokens;
+}
 
 /// What a provider's text client does beyond the basics.
 class TextCapabilities {
