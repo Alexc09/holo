@@ -14,6 +14,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'core/config/app_tuning.dart';
 import 'core/config/config_file.dart';
+import 'core/config/phone_model_facts.dart';
 import 'core/config/prompt_texts.dart';
 import 'core/config/provider_facts.dart';
 import 'core/utils/model_catalog.dart';
@@ -26,6 +27,7 @@ List<ConfigFile> get configFiles => [
       ...providerConfigFiles,
       ...appTuningConfigFiles,
       ...promptConfigFiles,
+      ...phoneModelConfigFiles,
     ];
 
 /// Reads every file from the app bundle at once. A missing file is logged

@@ -1,0 +1,145 @@
+// assets/config/phone_models.json: the shipped file reads with no problem,
+// keeps the pack ids a phone may already hold files under, and a bad edit is
+// named and left out instead of stopping holo (an unknown key, a bad
+// address or SHA-256, a duplicate id, a speech model or tags pack that names
+// no pack of its group).
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
+
+final _text = File(phoneModelsAsset).readAsStringSync();
+
+List<String> _problems(String json) {
+  final out = <String>[];
+  parsePhoneModelFacts(json, problem: out.add);
+  return out;
+}
+
+/// The shipped file with [edit] applied to its JSON.
+String _edited(void Function(Map<String, dynamic> root) edit) {
+  final root = jsonDecode(_text) as Map<String, dynamic>;
+  edit(root);
+  return jsonEncode(root);
+}
+
+Map<String, dynamic> _pack(Map<String, dynamic> root, String id) =>
+    (root['packs'] as List).cast<Map<String, dynamic>>().firstWhere((p) => p['id'] == id);
+
+void main() {
+  group('the shipped file', () {
+    test('reads with no problem', () => expect(_problems(_text), isEmpty));
+
+    test('keeps every pack id a phone may already hold files under, in order', () {
+      expect([for (final p in parsePhoneModelFacts(_text).packs) p.id], phoneModelPackIds);
+    });
+
+    test('every file has an https address, a size and a SHA-256', () {
+      for (final pack in parsePhoneModelFacts(_text).packs) {
+        expect(pack.licence.url, startsWith('https://'), reason: pack.id);
+        expect(pack.modelPage, startsWith('https://'), reason: pack.id);
+        expect(pack.credit, isNotEmpty, reason: pack.id);
+        for (final f in pack.files) {
+          expect(f.url, startsWith('https://'), reason: '${pack.id}/${f.name}');
+          expect(f.bytes, greaterThan(0), reason: '${pack.id}/${f.name}');
+          expect(f.sha256, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${pack.id}/${f.name}');
+          expect(f.archiveMember != null, pack.archive != null, reason: '${pack.id}/${f.name}');
+        }
+      }
+    });
+
+    test('X-ASR is the default speech model, SenseVoice is optional, LFM2.5 does tags', () {
+      final facts = parsePhoneModelFacts(_text);
+      expect(facts.speechModels.first.id, 'xasr');
+      expect(facts.speechModels.map((m) => m.packId), ['xasr', 'sensevoice_2024']);
+      expect(facts.pack('sensevoice_2024')!.optional, isTrue);
+      expect(facts.tagsPack!.id, 'lfm25_12b');
+      expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr']);
+    });
+
+    test('the default set downloads about 903 MB', () {
+      final facts = parsePhoneModelFacts(_text);
+      expect(facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes), 903083031);
+    });
+
+    test('names the Galaxy S23 chip', () {
+      expect(parsePhoneModelFacts(_text).socName('sm8550'), 'Snapdragon 8 Gen 2');
+      expect(parsePhoneModelFacts(_text).socName('XYZ1'), 'XYZ1');
+      expect(parsePhoneModelFacts(_text).socName(' '), isNull);
+    });
+
+    test('the README explains every key', () {
+      final readme = File('assets/config/README.md').readAsStringSync();
+      for (final key in ['phone_models.json', 'packs', 'speechModels', 'tagsPack', 'socNames', 'archiveMember', 'sha256']) {
+        expect(readme, contains(key), reason: key);
+      }
+    });
+  });
+
+  group('a bad edit is named and left out', () {
+    test('an unknown key', () {
+      final json = _edited((r) {
+        r['mirror'] = 'https://example.com';
+        _pack(r, 'vad')['size'] = 1;
+      });
+      expect(_problems(json), [
+        'phone_models.json: unknown key "mirror"',
+        'phone_models.json.packs[0]: unknown key "size"',
+      ]);
+    });
+
+    test('a non-https address or a bad SHA-256', () {
+      final json = _edited((r) {
+        final file = (_pack(r, 'diar')['files'] as List).first as Map;
+        file['url'] = 'http://example.com/model.onnx';
+        file['sha256'] = 'ABC';
+      });
+      final problems = _problems(json);
+      expect(problems, hasLength(2));
+      expect(problems.first, contains('"url" must be an https:// address'));
+      expect(problems.last, contains('"sha256" must be 64 lower-case hex digits'));
+    });
+
+    test('a duplicate id', () {
+      final json = _edited((r) => (r['packs'] as List).add(_pack(r, 'vad')));
+      expect(_problems(json), ['phone_models.json.packs[6]: the id "vad" is already used; left out']);
+      expect(parsePhoneModelFacts(json).packs, hasLength(6));
+    });
+
+    test('a speech model or tags pack that names no pack of its group', () {
+      final json = _edited((r) {
+        ((r['speechModels'] as List)[1] as Map)['pack'] = 'diar';
+        r['tagsPack'] = 'xasr';
+      });
+      expect(_problems(json), [
+        'phone_models.json.speechModels[1]: "pack" must name a speech pack, not "diar"; left out',
+        'phone_models.json: "tagsPack" must name a tags pack, not "xasr"',
+      ]);
+      final facts = parsePhoneModelFacts(json);
+      expect(facts.speechModels.map((m) => m.id), ['xasr']);
+      expect(facts.tagsPack, isNull);
+    });
+
+    test('an unknown group, or both a creature and a glyph', () {
+      final json = _edited((r) {
+        _pack(r, 'campplus')['group'] = 'voices';
+        _pack(r, 'vad')['creature'] = 'parrot';
+      });
+      expect(_problems(json), [
+        'phone_models.json.packs[0]: give exactly one of "creature" and "glyph"',
+        'phone_models.json.packs[4]: unknown group "voices" (one of speech, speakers, tags); left out',
+      ]);
+      expect(parsePhoneModelFacts(json).pack('campplus'), isNull);
+    });
+
+    test('a file that is not a JSON object keeps the facts as they were', () {
+      final before = phoneModelFacts;
+      readPhoneModelFacts('"text"');
+      readPhoneModelFacts('{');
+      expect(identical(phoneModelFacts, before), isTrue);
+      expect(phoneModelFacts.packs, isNotEmpty);
+    });
+  });
+}

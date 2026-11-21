@@ -9,7 +9,7 @@ press `R` (hot restart); a plain hot reload (`r`) does not re-read them.
 
 A mistake in a file never stops holo from starting: a bad entry is left out
 or falls back, and the problem is printed in the debug log (lines starting
-`Models:`, `Providers:`, `App:` or `Prompts:`). Run the file's content test after every edit, because that is
+`Models:`, `Providers:`, `App:`, `Prompts:` or `Phone models:`). Run the file's content test after every edit, because that is
 where a typo shows up.
 
 ## prompts/: what holo tells the AI models
@@ -89,6 +89,13 @@ leaves this file, so retire it rather than deleting it.
 - `retiredModels`: replaced models, named and priced only, never offered.
 - `unlistedModels`: models holo calls but never offers, priced only
   (`gpt-4o-transcribe`, used when speaker labels are off).
+- `phoneModels`: the models that run on the phone (provider `local`):
+  `this-phone` (speech to text), `this-phone-lfm` (tags and gists) and
+  `this-phone-notes` (rough notes). They are free, so their `price` or
+  `perMinute` must be 0, and every `local` model belongs here. A menu
+  shows them only on a phone that can run them (arm64, Android 8 or
+  later). Which model file runs is in `phone_models.json`. Their ids are
+  stored in settings, summaries and usage rows: never change them.
 
 An id may appear only once across all lists.
 
@@ -98,7 +105,8 @@ An id may appear only once across all lists.
   settings and usage rows, so changing it means retiring the old id.
 - `name`: the name shown in menus and on usage rows.
 - `provider`: whose key the model needs. One of:
-  openai, anthropic, gemini, openrouter, bedrock, meta, deepgram
+  openai, anthropic, gemini, openrouter, bedrock, meta, deepgram, or
+  local (the phone itself, no key; `phoneModels` only)
 - `description`: the short line under the name in menus, such as
   `Fastest · great for tags`. Use `·` between parts.
 - `creature`: the mascot drawn next to the model; the more capable, the
@@ -109,7 +117,8 @@ An id may appear only once across all lists.
   such as `Ends May 2027` for a model the provider is shutting down.
 - `price`: text models, in US dollars per 1 million tokens:
   `{"input": 2.00, "output": 10.00}` (output includes thinking). Only for
-  openai, anthropic, gemini, openrouter, bedrock and meta models.
+  openai, anthropic, gemini, openrouter, bedrock, meta and local models
+  (local: always 0).
 - `cache` (optional): prompt-cache rates, per 1 million tokens:
   `{"write": 2.50, "read": 0.10}` (cache write, cache read). Only for
   anthropic, bedrock, openai and meta models.
@@ -177,9 +186,14 @@ check the diff shows only what you meant.
 ### `providers`
 
 One entry per provider id: openai, anthropic, gemini, openrouter, bedrock,
-meta, deepgram, openai_compatible (custom models). The ids are fixed; which
-provider offers speech or text, its icon and its default models stay in
-the code.
+meta, deepgram, openai_compatible (custom models), local (the phone
+itself). The ids are fixed; which provider offers speech or text, its icon
+and its default models stay in the code. `local` has no `key` and no `api`
+(nothing is sent anywhere); its `speech` block describes the phone: the
+whole recording is one job (`maxChunkSeconds` one day, `maxUploadMiB` far
+above any recording: nothing is uploaded), one at a time, and the progress
+pace measured on the S23 Ultra (about 6 minutes per hour of audio with
+speakers, bench 2026-11-11).
 
 - `label`: the short name ("OpenAI key stopped working").
 - `longLabel`: the full name in rows and menu groups ("Google Gemini").
@@ -225,7 +239,7 @@ the code.
   - `voiceStrategy`: how picked people are sent: `leadIn` (their clips play
     before the recording), `nativeReferences` (the provider takes named
     clips; OpenAI), `namesFromGeneralModel` (a general model names the
-    speakers; Gemini).
+    speakers; Gemini), `onPhone` (the phone compares voices itself; local).
   - `maxVoicePeople` (optional): how many people one transcription can be
     told about; none means no limit. OpenAI's is also its limit for speaker
     references.
@@ -301,3 +315,100 @@ with `UPDATE_GOLDENS=1` and check the diff.
   confidence below which a lead-in match is not trusted), both 0 to 1.
 - `voicePreview`: `lengthMs` (how much of a voice a long-press plays) and
   `tailMs` (how far past its line it may run).
+- `phoneAi`: phone AI's numbers (holo v2's, from the S23 Ultra bench):
+  - `minAndroidApi`: phone AI is offered from this Android API level on
+    (26: LiteRT-LM's native library). Below it, and on any phone that isn't
+    arm64, holo works as a cloud-only app.
+  - `autoThreadsMax`: "Auto" CPU threads use the fast cores, at most this
+    many.
+  - `voiceDetection` (Silero VAD): `threshold` (speech probability, 0 to
+    1), `minSilenceSeconds` (silence that ends a piece),
+    `minSpeechSeconds` (shorter speech is ignored), `maxSpeechSeconds` (a
+    piece is cut here).
+  - `speakers`: `clusterThreshold` (larger = fewer speakers), `shiftFast`
+    and `shiftThorough` (the window shift of "Fast" and "Thorough"; 0.1 is
+    about five times slower), `minDurationOnSeconds` and
+    `minDurationOffSeconds` (the shortest turn and gap), `pieceDominance`
+    (the share of a transcript piece one speaker needs to own it).
+  - `speakerMerge` (RESEARCH_DIARIZATION §9.7): speakers under
+    `tinySeconds` or `tinyShare` of all speech fold into their nearest;
+    two speakers merge at `bigCosine`, or at `smallCosine` when the
+    smaller has under `smallShare` of all speech.
+  - `embeddingWindows`: a speaker's voiceprint comes from its `maxTurns`
+    longest turns between `minSeconds` and `maxSeconds`.
+  - `progressStages`: the progress bar's share per stage (`decode`,
+    `voiceDetection`, `speech`, `speakers`), `withSpeakers` and
+    `withoutSpeakers`; each set adds up to 1.
+  - `llm` (LiteRT-LM, LFM2.5): `contextTokens`, the most `inputTokens`
+    holo gives it and the longest answer (`outputTokens`; both must fit
+    in the context), and `retagSecondsPerRecording` for Re-tag all's time
+    estimate.
+  - `roughNotes`: part and overview sizes in tokens (`partTokens`,
+    `partOutputTokens`, `overviewInputTokens`, `overviewOutputTokens`),
+    one point per `secondsPerPoint` of audio from `minPoints` to
+    `maxPoints`, and the time estimate (`secondsPerPart` per part plus
+    `extraSeconds`).
+  - `downloads`: `idleTimeoutSeconds` (a silent connection is dropped),
+    `spareMB` (free space kept over a model's size), `quietRetries` (a
+    dropped download is retried this many times before the error shows)
+    and `retryFirstDelaySeconds` (doubling between those tries).
+  - `languageCheck`: a phone transcript with under `minCommonEnglishShare`
+    common English words and under `cjkShare` CJK characters gets the
+    "language the phone doesn't know" note.
+  - `voiceMatch`: naming saved people on a phone transcript: a speaker is
+    named when its best person scores `acceptCosine` or more, it spoke
+    `minSpeakerSeconds` or more, and the best beats the second best by
+    `lookAlikeMargin`. Calibrated on the CAM++ test cases (0.62: no wrong
+    names; lib/core/local_ai/voice_match.dart).
+
+## phone_models.json: the models phone AI downloads
+
+Every model the phone can download (nothing ships inside the app), where
+each file comes from, how big it is and its SHA-256, what it is for and
+who made it. A file is downloaded only after the user taps Download, and
+checked against its `sha256` before it is used.
+
+### Check your edit
+
+```
+flutter test test/phone_models_content_test.dart test/phone_models_golden_test.dart
+```
+
+The content test names any unknown key, group, creature or glyph, a
+missing field, an address that isn't `https://`, a bad SHA-256, a changed
+pack id and a speech model or tags pack that names no pack. Problems also
+show in the debug log as lines starting `Phone models:`. The golden test
+pins today's models; after a wanted change, update it with
+`UPDATE_GOLDENS=1 flutter test test/phone_models_golden_test.dart` and
+check the diff.
+
+### Keys
+
+- `packs`: one entry per model, in the order shown and downloaded:
+  - `id`: the folder the files go in on the phone. **Never change it**: a
+    phone that has the files would download them again. Today: `vad`,
+    `xasr`, `sensevoice_2024`, `diar`, `campplus`, `lfm25_12b`.
+  - `name`, `purpose` (the short line under the name) and `about`
+    (optional: the longer text on Settings › Local inference; `purpose`
+    when absent).
+  - `group`: `speech`, `speakers` or `tags` (the list it is shown in).
+  - `needed` (optional): phone speech can't run without it, so setup ticks
+    and locks it. `optional` (optional): setup leaves it unticked.
+  - `creature` (speech and tags models: a model menu creature) or `glyph`
+    (support models: an icon from assets/icons/ui), exactly one.
+  - `credit`, `licence` (`name` and `url`) and `modelPage`: shown on the
+    Licences page. Keep the model's own name (SenseVoice's licence asks for
+    it) and re-read each licence before a release.
+  - `files`: each file's `name` on the phone, `url`, `bytes` and `sha256`
+    (64 lower-case hex digits). Pin addresses to a fixed commit or release,
+    never `main`.
+  - `archive` (optional): when the files come out of one `.tar.bz2`: its
+    `url`, `bytes` and `sha256`; each file then names its `archiveMember`
+    (its path inside) instead of a `url`.
+- `speechModels`: the phone's speech models in the Speech model menu:
+  `id` (the saved choice: `xasr` or `senseVoice`), the `pack` it needs,
+  `name` and `description`.
+- `tagsPack`: the pack that runs tags, gists and rough notes.
+- `socNames`: a phone chip's code (Android's `Build.SOC_MODEL`, upper case)
+  and the name shown for it after a GPU check ("SM8550": "Snapdragon 8 Gen
+  2"). A chip not listed shows its code.

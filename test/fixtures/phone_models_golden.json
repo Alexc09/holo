@@ -1,0 +1,251 @@
+{
+  "packs": [
+    {
+      "id": "vad",
+      "name": "Silero VAD",
+      "group": "speech",
+      "needed": true,
+      "optional": false,
+      "purpose": "Finds the speech and skips the silence",
+      "about": "Finds where someone is speaking and cuts the audio into speech pieces, skipping silence. X-ASR or SenseVoice then transcribes each piece.",
+      "credit": "Silero VAD by Silero Team. Copyright (c) 2020-present Silero Team.",
+      "licence": {
+        "name": "MIT",
+        "url": "https://github.com/snakers4/silero-vad/blob/master/LICENSE"
+      },
+      "modelPage": "https://github.com/snakers4/silero-vad",
+      "creature": null,
+      "glyph": "waveform",
+      "files": [
+        {
+          "name": "silero_vad.onnx",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+          "bytes": 643854,
+          "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+        }
+      ],
+      "downloadBytes": 643854,
+      "installedBytes": 643854
+    },
+    {
+      "id": "xasr",
+      "name": "X-ASR",
+      "group": "speech",
+      "needed": true,
+      "optional": false,
+      "purpose": "Mandarin and English, with punctuation",
+      "about": "Mandarin and English, with punctuation",
+      "credit": "X-ASR (zh-en) by Gilgamesh-J, converted by k2-fsa/sherpa-onnx.",
+      "licence": {
+        "name": "Apache-2.0",
+        "url": "https://github.com/Gilgamesh-J/X-ASR/blob/main/LICENSE"
+      },
+      "modelPage": "https://huggingface.co/GilgameshWind/X-ASR-zh-en",
+      "creature": "parrot",
+      "glyph": null,
+      "archive": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+        "bytes": 136396739,
+        "sha256": "5d02c36d7b44e886b7c8f0d8e051f8713acab96c264bb6ef9e718be39a6a2224"
+      },
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+          "bytes": 161015713,
+          "sha256": "7f6aa62056efd8af9da13e0faa81cd3f284d2fb2e3b63de56fd2dfd3450910dc",
+          "archiveMember": "sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03/encoder-epoch-99-avg-1.int8.onnx"
+        },
+        {
+          "name": "decoder.onnx",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+          "bytes": 11309084,
+          "sha256": "72f47405d3c1033bebccbef82f90071e7b4ba3e71b9c986f2b74244b25723aed",
+          "archiveMember": "sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03/decoder-epoch-99-avg-1.onnx"
+        },
+        {
+          "name": "joiner.int8.onnx",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+          "bytes": 2581422,
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+          "archiveMember": "sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03/joiner-epoch-99-avg-1.int8.onnx"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
+          "bytes": 58806,
+          "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+          "archiveMember": "sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03/tokens.txt"
+        }
+      ],
+      "downloadBytes": 136396739,
+      "installedBytes": 174965025
+    },
+    {
+      "id": "sensevoice_2024",
+      "name": "SenseVoice",
+      "group": "speech",
+      "needed": false,
+      "optional": true,
+      "purpose": "Adds Japanese, Korean and Cantonese",
+      "about": "Adds Japanese, Korean and Cantonese",
+      "credit": "SenseVoiceSmall by FunASR / FunAudioLLM (Alibaba Group), converted by k2-fsa/sherpa-onnx.",
+      "licence": {
+        "name": "FunASR Model Licence 1.1",
+        "url": "https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE"
+      },
+      "modelPage": "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
+      "creature": "parrot",
+      "glyph": null,
+      "files": [
+        {
+          "name": "model.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
+          "bytes": 239233841,
+          "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/tokens.txt",
+          "bytes": 315894,
+          "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+        }
+      ],
+      "downloadBytes": 239549735,
+      "installedBytes": 239549735
+    },
+    {
+      "id": "diar",
+      "name": "pyannote segmentation 3.0",
+      "group": "speakers",
+      "needed": false,
+      "optional": false,
+      "purpose": "Marks where one voice stops and another starts",
+      "about": "Splits the audio into turns, marking where one voice stops and another starts. INT8: a smaller, faster version.",
+      "credit": "pyannote segmentation-3.0 by CNRS / pyannote, converted by k2-fsa/sherpa-onnx. Copyright (c) 2023 CNRS.",
+      "licence": {
+        "name": "MIT",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE"
+      },
+      "modelPage": "https://huggingface.co/pyannote/segmentation-3.0",
+      "creature": null,
+      "glyph": "split",
+      "files": [
+        {
+          "name": "segmentation.int8.onnx",
+          "url": "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.int8.onnx",
+          "bytes": 1540506,
+          "sha256": "d582f4b4c6b48205de7e0643c57df0df5615a3c176189be3fc461e9d18827b5d"
+        }
+      ],
+      "downloadBytes": 1540506,
+      "installedBytes": 1540506
+    },
+    {
+      "id": "campplus",
+      "name": "3D-Speaker CAM++",
+      "group": "speakers",
+      "needed": false,
+      "optional": false,
+      "purpose": "Groups similar voices into speakers A, B, …",
+      "about": "Turns each turn into a voiceprint. Turns with similar voiceprints are grouped, and each group becomes a speaker (A, B, …).",
+      "credit": "CAM++ (3D-Speaker) by Alibaba Tongyi Lab (iic), converted by k2-fsa/sherpa-onnx.",
+      "licence": {
+        "name": "Apache-2.0",
+        "url": "https://github.com/modelscope/3D-Speaker/blob/main/LICENSE"
+      },
+      "modelPage": "https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
+      "creature": null,
+      "glyph": "users",
+      "files": [
+        {
+          "name": "campplus_zh_en_advanced.onnx",
+          "url": "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/0743f301363dec56491a490f6d6cbc9d67f9a3bf/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+          "bytes": 28281164,
+          "sha256": "aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2"
+        }
+      ],
+      "downloadBytes": 28281164,
+      "installedBytes": 28281164
+    },
+    {
+      "id": "lfm25_12b",
+      "name": "LFM2.5 1.2B",
+      "group": "tags",
+      "needed": false,
+      "optional": false,
+      "purpose": "Tags and the one-line gist",
+      "about": "Tags and the one-line gist",
+      "credit": "LFM2.5-1.2B-Instruct by Liquid AI, LiteRT conversion by litert-community.",
+      "licence": {
+        "name": "LFM Open License v1.0",
+        "url": "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/blob/9319c661d4924d27f0289315da786b29ceefe685/LICENSE"
+      },
+      "modelPage": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct",
+      "creature": "hummingbird",
+      "glyph": null,
+      "files": [
+        {
+          "name": "LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
+          "url": "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/9319c661d4924d27f0289315da786b29ceefe685/LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
+          "bytes": 736220768,
+          "sha256": "8d3a4d73e121166ad377e9c51148d38ee383c223661f4219e01f22a0fe1d4a1a"
+        }
+      ],
+      "downloadBytes": 736220768,
+      "installedBytes": 736220768
+    }
+  ],
+  "speechModels": [
+    {
+      "id": "xasr",
+      "pack": "xasr",
+      "name": "X-ASR",
+      "description": "Mandarin and English · the default"
+    },
+    {
+      "id": "senseVoice",
+      "pack": "sensevoice_2024",
+      "name": "SenseVoice",
+      "description": "Also Japanese, Korean and Cantonese"
+    }
+  ],
+  "tagsPack": "lfm25_12b",
+  "defaultPacks": [
+    "vad",
+    "xasr",
+    "diar",
+    "campplus",
+    "lfm25_12b"
+  ],
+  "defaultDownloadBytes": 903083031,
+  "socNames": {
+    "GS101": "Google Tensor",
+    "GS201": "Google Tensor G2",
+    "MT6983": "Dimensity 9000",
+    "MT6985": "Dimensity 9200",
+    "MT6989": "Dimensity 9300",
+    "MT6991": "Dimensity 9400",
+    "S5E9840": "Exynos 2100",
+    "S5E9925": "Exynos 2200",
+    "S5E9945": "Exynos 2400",
+    "SM6450": "Snapdragon 6 Gen 1",
+    "SM7325": "Snapdragon 778G",
+    "SM7450": "Snapdragon 7 Gen 1",
+    "SM7475": "Snapdragon 7+ Gen 2",
+    "SM7550": "Snapdragon 7 Gen 3",
+    "SM7675": "Snapdragon 7+ Gen 3",
+    "SM8150": "Snapdragon 855",
+    "SM8250": "Snapdragon 865",
+    "SM8350": "Snapdragon 888",
+    "SM8450": "Snapdragon 8 Gen 1",
+    "SM8475": "Snapdragon 8+ Gen 1",
+    "SM8550": "Snapdragon 8 Gen 2",
+    "SM8635": "Snapdragon 8s Gen 3",
+    "SM8650": "Snapdragon 8 Gen 3",
+    "SM8750": "Snapdragon 8 Elite",
+    "SM8850": "Snapdragon 8 Elite Gen 5",
+    "ZUMA": "Google Tensor G3",
+    "ZUMAPRO": "Google Tensor G4"
+  }
+}
