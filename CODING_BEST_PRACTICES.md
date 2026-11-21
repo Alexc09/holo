@@ -12,7 +12,7 @@ These are the rules every change to holo follows, whether written by the main ag
 ## 1. Where code goes
 
 - **Layout:** `lib/core/` holds shared building blocks (api, audio, config, database, services, theme, utils, widgets). `lib/features/<feature>/` uses `providers/`, `screens/`, `services/` and `widgets/` (plus `models/` or `view_models/` where needed).
-- **`core/` never imports `features/`.** No new cycles between features either. `test/architecture_layering_test.dart` enforces both. Its allowed lists are **old debt to pay off, not a pattern to copy**: never add a line to them without a reason in the commit message, and delete a line when you remove the import.
+- **`core/` never imports `features/`.** No new cycles between features either. `test/architecture_layering_test.dart` enforces both. Its allowed lists are **old debt to pay off, not a pattern to copy**: never add a line to them without a reason in the commit message, and delete a line when you remove the import. When a feature needs another feature that already imports it, pass it in: an interface and a provider with a safe default in the needing feature, overridden in `main.dart` by an adapter in the other feature (`AiModelPicks` / `aiPlaceSettingsOverrides`, 1.1.8); a small shared class moves to `core/` (`RecordingHost`).
 - **Widgets only show things and pass on taps.** Database work, AI calls, file and audio work, and pricing go in a service, an actions class or a view model. Examples:
   - `RecordingActions` (transcription/screens/recording_actions.dart);
   - `HomeSelection` and `_HomeActions`;
@@ -88,7 +88,7 @@ Code that does real work must be testable without a phone.
 - **FFmpeg, ffprobe and audio length reads:** go through `AudioTools.instance` (core/audio/audio_tools.dart), or `audioToolsProvider` in widgets. Never call `FFmpegKit`, `FFprobeKit` or a just_audio `AudioPlayer` for a length read directly. Playback may use just_audio.
 - **Command lines stay with their callers.** The fake records the exact commands, so tests prove the real ones.
 - **Time:** new logic that depends on "now" takes a clock (`clockProvider`, `ApiPricing.now`) instead of calling `DateTime.now()` inside the logic.
-- **Preferences and secure storage:** read once per load or job (E13), not once per key. New settings go in `SettingsState` with a `PrefKeys` entry, are included in `SettingsTransfer` (export/import and backup), and skip a stored value of the wrong type.
+- **Preferences and secure storage:** read once per load or job (E13), not once per key. New settings go in `SettingsState` with a `PrefKeys` entry, are included in `SettingsTransfer` (export/import and backup), and skip a stored value of the wrong type. Stated exception (1.1.8): per-phone settings stay out of `SettingsTransfer`, like keys: local AI settings, the GPU check, the model download and paused lists, the mobile-data switch, per-recording phone notes and speech models, and `ai_place` (a restore runs `alignPicksToAiPlace` instead).
 - **Platform channels:** wrap each in a small Dart service in `core/services/` (like `AppRestart` and `DocumentPicker`) with a fallback for other platforms, so widgets never call `MethodChannel` directly.
 - **Statics:** no new mutable global (static) state, except a swappable default instance for a seam, like `AudioTools.instance`. 68 statics existed before the refactor; don't add to them.
 
