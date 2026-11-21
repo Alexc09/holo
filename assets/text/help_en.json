@@ -206,6 +206,11 @@
           "title": "Another language",
           "text": "If the phone couldn’t understand a recording, it may be in another language. Tap Re-transcribe in the cloud, or Get SenseVoice for Japanese, Korean and Cantonese. With AI only on the phone, it offers Change where AI runs instead.",
           "icon": "globe"
+        },
+        {
+          "title": "No speech found",
+          "text": "A recording with no talking in it says No speech found. If someone did speak, tap Transcribe again.",
+          "icon": "info"
         }
       ]
     },
