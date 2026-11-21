@@ -14,9 +14,14 @@ import 'core/config/app_tuning.dart';
 import 'core/config/custom_models.dart';
 import 'core/config/phone_model_facts.dart';
 import 'core/services/document_picker.dart';
+import 'core/services/local_llm_channel.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
+import 'features/local_ai/providers/ai_place.dart' show AiPlace, primeAiPlace, primedAiPlaceProvider;
+import 'features/local_ai/services/common_english_words.dart' show scowlLicense;
+import 'features/local_ai/services/local_ai_lane.dart';
 import 'features/recording/services/recording_notification.dart';
+import 'features/settings/providers/ai_place_settings.dart' show aiPlaceSettingsOverrides;
 import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
 import 'features/transcription/services/audio_share.dart';
 
@@ -67,7 +72,11 @@ void _registerFontLicenses() {
 /// list it; its file holds Apache-2.0 and the notices it bundles). The
 /// models are downloaded, not shipped, but their licences ask for credit
 /// (SenseVoice's FunASR licence §2.2 requires it): one entry per model, from
-/// assets/config/phone_models.json (qa/licences-1.1.8.md).
+/// assets/config/phone_models.json (qa/licences-1.1.8.md). Both libraries'
+/// full third-party notices ship too (Apache-2.0 §4(d) asks for NOTICE
+/// files): onnxruntime's from the 1.28.0 PyPI wheel (no 1.28.2 is published;
+/// sherpa_onnx 2.0.1 bundles 1.28.2), LiteRT-LM's from the 0.19.1 AAR. The
+/// SCOWL word list (the language check) asks for its notice as well.
 void _registerPhoneAiLicenses() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
@@ -78,6 +87,15 @@ void _registerPhoneAiLicenses() {
       ['LiteRT-LM'],
       await rootBundle.loadString('assets/licenses/LiteRT-LM-LICENSE.txt'),
     );
+    yield LicenseEntryWithLineBreaks(
+      ['onnxruntime'],
+      await rootBundle.loadString('assets/licenses/onnxruntime-ThirdPartyNotices.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      ['LiteRT-LM'],
+      await rootBundle.loadString('assets/licenses/LiteRT-LM-THIRD_PARTY_NOTICE.txt'),
+    );
+    yield const LicenseEntryWithLineBreaks(['SCOWL'], scowlLicense);
     for (final pack in phoneModelFacts.packs) {
       yield LicenseEntryWithLineBreaks(
         [pack.name],
@@ -127,8 +145,23 @@ void main() async {
 
   await configFiles;
 
+  // Phone AI (1.1.8): one phone job at a time, LLM calls included (core
+  // can't import the lane), and Where AI runs known from the first frame.
+  // Cloud for anyone upgrading from 1.1.7 (nothing saved yet) and on a phone
+  // that can't run phone AI: holo behaves exactly as before.
+  LocalLlm.instance = LocalLlm(lane: LocalAiLane.instance.run);
+  var aiPlace = AiPlace.cloud;
+  try {
+    aiPlace = await primeAiPlace();
+  } on PlatformException catch (e) {
+    // Prefs or the SDK level unreadable: start in the cloud; the notifier
+    // reads the saved place again.
+    debugPrint('Where AI runs not read at start: $e');
+  }
+
   runApp(
     ProviderScope(
+      overrides: [primedAiPlaceProvider.overrideWithValue(aiPlace), ...aiPlaceSettingsOverrides],
       child: HoloApp(showOnboarding: !onboardingComplete),
     ),
   );

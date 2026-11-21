@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/config/phone_model_facts.dart';
+import 'core/local_ai/phone_ai_support.dart';
 import 'core/services/background_work_keeper.dart';
+import 'core/services/local_llm_channel.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'core/theme/theme_cross_fade.dart';
@@ -10,6 +15,9 @@ import 'core/widgets/toast_host.dart';
 import 'core/widgets/glass_toasts.dart';
 import 'core/router/app_router.dart';
 import 'core/motion/holo_scroll_behavior.dart';
+import 'features/local_ai/providers/ai_place.dart' show aiPlaceProvider;
+import 'features/local_ai/providers/local_gpu.dart' show localGpuCheckProvider;
+import 'features/local_ai/providers/local_models_provider.dart' show localModelsProvider;
 import 'features/recording/screens/open_recorder.dart';
 import 'features/recording/services/headless_recording_controller.dart';
 import 'features/recording/services/recording_journal.dart';
@@ -29,6 +37,7 @@ class HoloApp extends ConsumerStatefulWidget {
 
 class _HoloAppState extends ConsumerState<HoloApp> {
   final _toggleService = WidgetToggleService();
+  StreamSubscription<LocalGpuFallback>? _gpuFallbacks;
 
   @override
   void initState() {
@@ -52,6 +61,31 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     // The Recent recordings widget otherwise only updates when a recording
     // stops; renames, deletes and imports since then show on the next start.
     ref.read(widgetDataServiceProvider).syncRecentRecordings().ignore();
+    unawaited(_startPhoneAi());
+  }
+
+  /// Phone AI (1.1.8), only on a phone that can run it: a model download
+  /// tapped before the app closed resumes on Wi-Fi without another tap;
+  /// Where AI runs is read once; the saved GPU check also hears a GPU that
+  /// fails in a tags job. Elsewhere (and for a 1.1.7 user in the cloud)
+  /// nothing here starts beyond reading what was saved.
+  Future<void> _startPhoneAi() async {
+    if (!await PhoneAiSupport.instance.isAvailable() || !mounted) return;
+    ref.read(localModelsProvider);
+    ref.read(aiPlaceProvider);
+    ref.read(localGpuCheckProvider);
+    // The GPU failed in a tags job, which then ran on the CPU (once: the GPU
+    // isn't offered again; Settings › Local inference keeps saying so).
+    _gpuFallbacks = LocalLlm.instance.gpuFallbacks.where((e) => e.jobFinished).listen((_) {
+      final model = phoneModelFacts.tagsPack?.name ?? 'the tags model';
+      ref.read(glassToastsProvider).show('Tags moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run $model.');
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_gpuFallbacks?.cancel());
+    super.dispose();
   }
 
   void _onOpenRecording(String recordingId) {
