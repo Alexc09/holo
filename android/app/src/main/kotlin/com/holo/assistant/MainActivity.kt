@@ -30,18 +30,23 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
 
-    /// A recording outlives this activity. While Dart says one is running
-    /// (setRecordingActive): finish() (Back at the root, SystemNavigator.pop)
+    /// Work outlives this activity. While Dart says some runs (setKeepAlive,
+    /// sent by RecordingHost: a recording, a phone model download or any
+    /// BackgroundWorkKeeper job, such as a cloud or phone transcription, its
+    /// tags or a summary): finish() (Back at the root, SystemNavigator.pop)
     /// moves holo to the background instead, and a destroyed activity (swiped
-    /// from Recents) leaves its Flutter engine running, so the recorder keeps
-    /// going, kept alive by the microphone foreground service. The next
-    /// MainActivity attaches to that engine (provideFlutterEngine) instead of
-    /// starting a second Dart isolate that knows nothing of the recording.
+    /// from Recents) leaves its Flutter engine running, so the work keeps
+    /// going, kept alive by the foreground service. The next MainActivity
+    /// attaches to that engine (provideFlutterEngine) instead of starting a
+    /// second Dart isolate that knows nothing of the work. Once nothing runs,
+    /// the default returns: the engine ends with its activity.
     companion object {
-        @Volatile private var recordingActive = false
+        @Volatile private var keepAlive = false
+        /// A recording or a model download, which "Restart holo" must not cut off.
+        @Volatile private var restartBlocked = false
         /// The engine the current or last MainActivity used, until it is destroyed.
         private var liveEngine: FlutterEngine? = null
-        /// [liveEngine] has no activity (its last one was destroyed while recording).
+        /// [liveEngine] has no activity (its last one was destroyed while kept alive).
         private var liveEngineDetached = false
         /// [liveEngine]'s Dart side has called dartReady.
         private var liveEngineDartReady = false
@@ -108,26 +113,32 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun provideFlutterEngine(context: android.content.Context): FlutterEngine? {
+        // A destroyed engine is never handed back: its onEngineWillDestroy has
+        // already cleared liveEngine (destroy() runs inside onDetach, on this
+        // same main thread). A detached engine is still running even if its
+        // work has ended since: nothing destroys it later.
         val engine = liveEngine ?: return null
-        // Recording: also take it over from an activity that is still finishing.
-        if (!recordingActive && !liveEngineDetached) return null
+        // Kept alive: also take it over from an activity that is still finishing.
+        if (!keepAlive && !liveEngineDetached) return null
         reusedEngine = true
         return engine
     }
 
-    /// Keep the engine (and the recorder in it) while recording; otherwise the
+    /// Keep the engine (and the work in it) while kept alive; otherwise the
     /// default: it ends with this activity.
-    override fun shouldDestroyEngineWithHost(): Boolean = !recordingActive
+    override fun shouldDestroyEngineWithHost(): Boolean = !keepAlive
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         super.cleanUpFlutterEngine(flutterEngine)
+        // Also set when the engine is destroyed next (not kept alive): its
+        // onEngineWillDestroy then clears liveEngine, so nothing reuses it.
         if (flutterEngine === liveEngine) liveEngineDetached = true
     }
 
-    /// Back at the root or SystemNavigator.pop while recording: to the background,
-    /// like Home, instead of ending the activity.
+    /// Back at the root or SystemNavigator.pop while kept alive: to the
+    /// background, like Home, instead of ending the activity.
     override fun finish() {
-        if (recordingActive) {
+        if (keepAlive) {
             moveTaskToBack(true)
             return
         }
@@ -332,9 +343,10 @@ class MainActivity : FlutterActivity() {
                     deliverPending()
                     result.success(null)
                 }
-                // A recording started (true) or ended (false): see the companion object.
-                "setRecordingActive" -> {
-                    recordingActive = call.arguments as? Boolean == true
+                // Work that must outlive the activity started or ended: see the companion object.
+                "setKeepAlive" -> {
+                    keepAlive = call.argument<Boolean>("keepAlive") == true
+                    restartBlocked = call.argument<Boolean>("restartBlocked") == true
                     result.success(null)
                 }
                 "postJobNotification" -> {
@@ -395,10 +407,12 @@ class MainActivity : FlutterActivity() {
                 }
                 // "Restart holo" after a restore: a new process loads the restored database
                 // (RestartActivity). The old process and this companion state (liveEngine)
-                // die with it. Never while recording (the recorder would die too): false,
-                // and Dart falls back to SystemNavigator.pop.
+                // die with it. Never while recording or downloading a model (it would
+                // die too): false, and Dart falls back to SystemNavigator.pop. A
+                // background job alone doesn't stop it: the restart is what loads the
+                // restored data, and the job ends as if the process had died.
                 "restartApp" -> {
-                    if (recordingActive) {
+                    if (restartBlocked) {
                         result.success(false)
                     } else {
                         try {

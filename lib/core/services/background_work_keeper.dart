@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'android_sdk.dart';
+import 'recording_host.dart';
 
 /// Keeps the Android foreground service alive while long-running jobs
 /// (import, transcription, summarization, auto-tagging) are queued or in
@@ -28,6 +29,11 @@ import 'android_sdk.dart';
 /// job ends the service is stopped after [stopGrace], so a follow-on job
 /// (auto-summary after a transcript, the next file of an import) can reuse it:
 /// Android 14 refuses to START a foreground service from the background.
+///
+/// While any job is registered, MainActivity is also told to keep the
+/// activity and engine alive ([RecordingHost.setBackgroundJobs]): the service
+/// keeps the process, but Back at the root or a swipe from Recents would
+/// still end the Flutter engine and every job in it (1.1.8 QA Bugs 1 and 2).
 class BackgroundWorkKeeper {
   BackgroundWorkKeeper._();
 
@@ -77,6 +83,7 @@ class BackgroundWorkKeeper {
   static Future<void> begin(String jobId, String text,
       {String? recordingId, bool queued = false, bool onDevice = false}) {
     _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice);
+    _tellActivity();
     return _request();
   }
 
@@ -97,6 +104,7 @@ class BackgroundWorkKeeper {
 
   static Future<void> end(String jobId) {
     if (_jobs.remove(jobId) == null) return Future.value();
+    _tellActivity();
     return _request();
   }
 
@@ -156,6 +164,7 @@ class BackgroundWorkKeeper {
   static Future<void> resetForTest() async {
     await _chain;
     _jobs.clear();
+    _tellActivity();
     _recordingActive = false;
     _shownText = null;
     _shownRoute = null;
@@ -166,6 +175,13 @@ class BackgroundWorkKeeper {
     _pendingStop?.cancel();
     _pendingStop = null;
   }
+
+  /// Sent at once, not after [stopGrace]: follow-on work already starts
+  /// before the job it follows ends, to keep the service (afterTranscript
+  /// runs the tags and summary inside the transcription's job;
+  /// stop_recording holds a hand-off job), so the count doesn't pass through
+  /// zero between them.
+  static void _tellActivity() => unawaited(RecordingHost.setBackgroundJobs(_jobs.isNotEmpty));
 
   static Future<void> _request() {
     if (_recordingActive) return Future.value(); // recording owns the service
