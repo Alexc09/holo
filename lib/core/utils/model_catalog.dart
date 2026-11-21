@@ -1,0 +1,420 @@
+// The model catalog: every built-in model, its prices and the remaps for
+// stale ids, read from assets/config/models.json (how to edit it:
+// assets/config/README.md). AppConstants and ApiPricing read it through
+// [modelCatalog]; this file only parses and checks the file.
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/utils/constants.dart';
+
+const modelsAsset = 'assets/config/models.json';
+
+/// A dated price: from the start of [from] (UTC) on, [id] bills these rates.
+typedef PriceChange = ({String id, DateTime from, double input, double output});
+
+/// Providers whose text models carry a token price (each has its table in
+/// ApiPricing). Speech models are priced per minute instead.
+const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock'};
+
+/// Built-in model providers: every [ApiProvider] but the user's own
+/// OpenAI-compatible address.
+final Set<String> catalogProviders = {
+  for (final p in ApiProvider.values)
+    if (p != ApiProvider.openaiCompatible) p.id,
+};
+
+final Map<String, ModelCreature> catalogCreatures = ModelCreature.values.asNameMap();
+
+/// The keys of `costEstimates`, each a whole number of tokens.
+const costEstimateKeys = [
+  'summaryPromptOverheadTokens',
+  'summaryBaseOutputTokens',
+  'tagInputTokens',
+  'tagOutputTokens',
+  'hourSummaryInputTokens',
+  'hourSummaryOutputTokens',
+];
+
+const _topKeys = {
+  'textModels',
+  'speechModels',
+  'fallbackModels',
+  'retiredModels',
+  'unlistedModels',
+  'unknownSpeechModelPerMinute',
+  'replacements',
+  'replacementPrefixes',
+  'creatureRules',
+  'costEstimates',
+};
+
+const _modelKeys = {
+  'id',
+  'name',
+  'provider',
+  'description',
+  'creature',
+  'notice',
+  'price',
+  'cache',
+  'priceChanges',
+  'perMinute',
+  'note',
+};
+
+class ModelCatalog {
+  const ModelCatalog({
+    this.textModels = const [],
+    this.speechModels = const [],
+    this.fallbackModels = const [],
+    this.retiredModels = const [],
+    this.tokenPricing = const {},
+    this.transcriptionPricing = const {},
+    this.promptCachePricing = const {},
+    this.priceChanges = const [],
+    this.unknownSpeechModelPerMinute = 0,
+    this.replacements = const {},
+    this.replacementPrefixes = const [],
+    this.creatureRules = const [],
+    this.costEstimates = const {},
+  });
+
+  /// What holo runs on before the file is read, or if it never could be.
+  static const empty = ModelCatalog();
+
+  /// Offered in the text model menus, in menu order.
+  final List<AIModel> textModels;
+
+  /// Offered in the speech model menu, in menu order.
+  final List<AIModel> speechModels;
+
+  /// Claude server-side fallback targets: named and priced, never offered.
+  final List<AIModel> fallbackModels;
+
+  /// Replaced built-ins: named and priced for old rows, never offered.
+  final List<AIModel> retiredModels;
+
+  /// (input, output) per 1M tokens, by provider id, then model id.
+  final Map<String, Map<String, (double input, double output)>> tokenPricing;
+
+  /// Per minute of audio, by model id.
+  final Map<String, double> transcriptionPricing;
+
+  /// (5-minute cache write, cache read) per 1M tokens, by model id.
+  final Map<String, (double write, double read)> promptCachePricing;
+
+  /// Every model's dated price changes, each model's oldest first.
+  final List<PriceChange> priceChanges;
+
+  /// Rate for a speech model id with no price of its own.
+  final double unknownSpeechModelPerMinute;
+
+  /// Stale id → its replacement.
+  final Map<String, String> replacements;
+
+  /// Stale id prefix → replacement, checked in order after [replacements].
+  final List<(String prefix, String to)> replacementPrefixes;
+
+  /// Creature for a custom model's name; the first match wins.
+  final List<(RegExp, ModelCreature)> creatureRules;
+
+  /// Token counts for the estimates shown before a job runs.
+  final Map<String, int> costEstimates;
+
+  Map<String, (double input, double output)> tokenPricingFor(String provider) => tokenPricing[provider] ?? const {};
+}
+
+ModelCatalog _catalog = ModelCatalog.empty;
+
+/// The catalog as last read by [readModelCatalog].
+ModelCatalog get modelCatalog => _catalog;
+
+/// Reads [json] into [modelCatalog]. A file that can't be read keeps the
+/// catalog as it was, so a broken edit can't stop holo from starting.
+void readModelCatalog(String json) {
+  try {
+    _catalog = parseModelCatalog(json, problem: (p) => debugPrint('Models: $p'));
+  } catch (e) {
+    debugPrint('Models: $modelsAsset could not be read: $e');
+  }
+}
+
+/// Reads the bundled [modelsAsset]; main() awaits it before the first frame.
+Future<void> loadModelCatalog() async {
+  try {
+    readModelCatalog(await rootBundle.loadString(modelsAsset, cache: false));
+  } catch (e) {
+    debugPrint('Models: $modelsAsset is missing: $e');
+  }
+}
+
+/// Turns models JSON into a catalog. [problem] hears each entry that had to
+/// fall back or was left out: an unknown key, provider or creature, a
+/// missing or bad field, a duplicate id, a missing price, a replacement to
+/// an id that isn't offered, a bad pattern. Throws only when [json] is not
+/// a JSON object.
+ModelCatalog parseModelCatalog(String json, {void Function(String problem)? problem}) {
+  final report = problem ?? (_) {};
+  final root = jsonDecode(json) as Map<String, dynamic>;
+  for (final k in root.keys) {
+    if (!_topKeys.contains(k)) report('unknown key "$k"');
+  }
+  final p = _Parser(report);
+  final text = p.models(root, 'textModels', needs: {'name', 'description', 'creature', 'price'});
+  final speech = p.models(root, 'speechModels', needs: {'name', 'description', 'creature', 'perMinute'});
+  final fallback = p.models(root, 'fallbackModels', needs: {'name', 'price'});
+  final retired = p.models(root, 'retiredModels', needs: {'name', 'price'});
+  p.models(root, 'unlistedModels', needs: const {});
+  for (final id in p.unpriced) {
+    report('"$id" has no price, or no perMinute for a speech model');
+  }
+
+  final offered = {for (final m in [...text, ...speech]) m.id};
+  final replacements = <String, String>{};
+  final rawReplacements = root['replacements'];
+  if (rawReplacements is! Map<String, dynamic>) {
+    report('"replacements" must be an object of "old id": "new id"');
+  } else {
+    rawReplacements.forEach((from, to) {
+      if (to is! String || !offered.contains(to)) {
+        report('replacements: "$from" → "$to" is not a text or speech model id');
+      } else {
+        if (offered.contains(from)) report('replacements: "$from" is still offered, so it is never replaced');
+        replacements[from] = to;
+      }
+    });
+  }
+
+  final prefixes = <(String, String)>[];
+  for (final r in p.objects(root, 'replacementPrefixes')) {
+    p.keys(r, {'prefix', 'to'}, 'replacementPrefixes');
+    final prefix = r['prefix'];
+    final to = r['to'];
+    if (prefix is! String || prefix.isEmpty) {
+      report('replacementPrefixes: "prefix" must be some text');
+    } else if (to is! String || !offered.contains(to)) {
+      report('replacementPrefixes: "$prefix" → "$to" is not a text or speech model id');
+    } else {
+      prefixes.add((prefix, to));
+    }
+  }
+
+  final rules = <(RegExp, ModelCreature)>[];
+  for (final r in p.objects(root, 'creatureRules')) {
+    p.keys(r, {'pattern', 'creature'}, 'creatureRules');
+    final creature = catalogCreatures[r['creature']];
+    final pattern = r['pattern'];
+    if (creature == null) {
+      report('creatureRules: unknown creature "${r['creature']}"');
+      continue;
+    }
+    if (pattern is! String || pattern.isEmpty) {
+      report('creatureRules: "pattern" must be some text');
+      continue;
+    }
+    try {
+      rules.add((RegExp(pattern), creature));
+    } on FormatException catch (e) {
+      report('creatureRules: bad pattern "$pattern": ${e.message}');
+    }
+  }
+
+  final estimates = <String, int>{};
+  final rawEstimates = root['costEstimates'];
+  final estimateMap = rawEstimates is Map<String, dynamic> ? rawEstimates : const <String, dynamic>{};
+  if (rawEstimates is! Map<String, dynamic>) report('"costEstimates" must be an object');
+  for (final k in estimateMap.keys) {
+    if (!costEstimateKeys.contains(k)) report('costEstimates: unknown key "$k"');
+  }
+  for (final k in costEstimateKeys) {
+    final v = estimateMap[k];
+    if (v is int && v >= 0) {
+      estimates[k] = v;
+    } else {
+      report('costEstimates: "$k" must be a whole number of 0 or more');
+      estimates[k] = 0;
+    }
+  }
+
+  final unknownPerMinute = p.rate(root['unknownSpeechModelPerMinute'], 'unknownSpeechModelPerMinute');
+
+  return ModelCatalog(
+    textModels: List.unmodifiable(text),
+    speechModels: List.unmodifiable(speech),
+    fallbackModels: List.unmodifiable(fallback),
+    retiredModels: List.unmodifiable(retired),
+    tokenPricing: Map.unmodifiable({for (final e in p.tokenPricing.entries) e.key: Map<String, (double, double)>.unmodifiable(e.value)}),
+    transcriptionPricing: Map.unmodifiable(p.perMinute),
+    promptCachePricing: Map.unmodifiable(p.cache),
+    priceChanges: List.unmodifiable(p.changes),
+    unknownSpeechModelPerMinute: unknownPerMinute ?? 0,
+    replacements: Map.unmodifiable(replacements),
+    replacementPrefixes: List.unmodifiable(prefixes),
+    creatureRules: List.unmodifiable(rules),
+    costEstimates: Map.unmodifiable(estimates),
+  );
+}
+
+class _Parser {
+  _Parser(this.report);
+
+  final void Function(String) report;
+  final ids = <String>{};
+  final unpriced = <String>[];
+  final tokenPricing = <String, Map<String, (double, double)>>{};
+  final perMinute = <String, double>{};
+  final cache = <String, (double, double)>{};
+  final changes = <PriceChange>[];
+
+  static final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  List<Map<String, dynamic>> objects(Map<String, dynamic> root, String key) {
+    final list = root[key];
+    if (list is! List) {
+      report('"$key" must be a list');
+      return const [];
+    }
+    final out = <Map<String, dynamic>>[];
+    for (final (i, e) in list.indexed) {
+      if (e is Map<String, dynamic>) {
+        out.add(e);
+      } else {
+        report('$key[$i] must be an object');
+      }
+    }
+    return out;
+  }
+
+  void keys(Map<String, dynamic> entry, Set<String> allowed, String where) {
+    for (final k in entry.keys) {
+      if (!allowed.contains(k)) report('$where: unknown key "$k"');
+    }
+  }
+
+  double? rate(Object? v, String where) {
+    if (v is num && v.isFinite && v >= 0) return v.toDouble();
+    report('$where: must be a number of 0 or more, not "$v"');
+    return null;
+  }
+
+  (double, double)? pair(Object? v, String a, String b, String where) {
+    if (v is! Map<String, dynamic>) {
+      report('$where: must be {"$a": …, "$b": …}');
+      return null;
+    }
+    keys(v, {a, b}, where);
+    final x = rate(v[a], '$where.$a');
+    final y = rate(v[b], '$where.$b');
+    return x == null || y == null ? null : (x, y);
+  }
+
+  List<AIModel> models(Map<String, dynamic> root, String list, {required Set<String> needs}) {
+    final out = <AIModel>[];
+    for (final m in objects(root, list)) {
+      final model = _model(m, list, needs);
+      if (model != null) out.add(model);
+    }
+    return out;
+  }
+
+  AIModel? _model(Map<String, dynamic> m, String list, Set<String> needs) {
+    final id = m['id'];
+    if (id is! String || id.trim().isEmpty) {
+      report('$list: an entry has no "id"; left out');
+      return null;
+    }
+    final where = '$list "$id"';
+    keys(m, _modelKeys, where);
+    if (!ids.add(id)) {
+      report('$where: the id is already used; left out');
+      return null;
+    }
+    final provider = m['provider'];
+    if (provider is! String || !catalogProviders.contains(provider)) {
+      report('$where: unknown provider "$provider"; left out');
+      return null;
+    }
+    for (final k in needs) {
+      if (m[k] == null) report('$where: no "$k"');
+    }
+    String? text(String key) {
+      final v = m[key];
+      if (v == null) return null;
+      if (v is String && v.trim().isNotEmpty) return v;
+      report('$where: "$key" must be some text');
+      return null;
+    }
+
+    final creatureName = m['creature'];
+    final creature = creatureName == null ? null : catalogCreatures[creatureName];
+    if (creatureName != null && creature == null) report('$where: unknown creature "$creatureName"');
+
+    final price = m['price'] == null ? null : pair(m['price'], 'input', 'output', '$where price');
+    if (price != null) {
+      if (tokenPricedProviders.contains(provider)) {
+        (tokenPricing[provider] ??= {})[id] = price;
+      } else {
+        report('$where: a $provider model has no token price; use "perMinute"');
+      }
+    }
+    if (m['perMinute'] != null) {
+      final rate = this.rate(m['perMinute'], '$where perMinute');
+      if (rate != null) perMinute[id] = rate;
+    }
+    if (m['price'] == null && m['perMinute'] == null) unpriced.add(id);
+    if (m['cache'] != null) {
+      final rates = pair(m['cache'], 'write', 'read', '$where cache');
+      if (price == null) report('$where: "cache" needs a "price"');
+      if (rates != null) cache[id] = rates;
+    }
+    _changes(m['priceChanges'], id, where, hasPrice: price != null);
+
+    return AIModel(
+      id: id,
+      displayName: text('name') ?? id,
+      provider: provider,
+      strength: text('description'),
+      creature: creature,
+      notice: text('notice'),
+    );
+  }
+
+  void _changes(Object? raw, String id, String where, {required bool hasPrice}) {
+    if (raw == null) return;
+    if (raw is! List) {
+      report('$where: "priceChanges" must be a list');
+      return;
+    }
+    if (!hasPrice) report('$where: "priceChanges" needs a "price"');
+    DateTime? last;
+    for (final c in raw) {
+      if (c is! Map<String, dynamic>) {
+        report('$where: each price change must be an object');
+        continue;
+      }
+      keys(c, {'from', 'input', 'output'}, '$where priceChanges');
+      final from = _day(c['from']);
+      if (from == null) {
+        report('$where: price change "from" must be a date like 2027-01-31, not "${c['from']}"');
+        continue;
+      }
+      if (last != null && !from.isAfter(last)) report('$where: list price changes oldest first');
+      last = from;
+      final input = rate(c['input'], '$where priceChanges input');
+      final output = rate(c['output'], '$where priceChanges output');
+      if (input == null || output == null) continue;
+      changes.add((id: id, from: from, input: input, output: output));
+    }
+  }
+
+  static DateTime? _day(Object? v) {
+    final m = v is String ? _date.firstMatch(v) : null;
+    if (m == null) return null;
+    final d = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    // DateTime rolls 2026-13-01 over to 2027-01-01; that's a typo, not a date.
+    return d.toIso8601String().startsWith(v as String) ? d : null;
+  }
+}

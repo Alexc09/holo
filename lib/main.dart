@@ -15,6 +15,7 @@ import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
 import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
+import 'core/utils/model_catalog.dart' show loadModelCatalog;
 import 'features/tutorial/help_pages.dart' show loadHelpPages;
 import 'features/transcription/services/audio_share.dart';
 
@@ -89,7 +90,9 @@ void main() async {
   _registerFontLicenses();
   _registerLucideLicense();
 
-  // Help's wording (assets/help/help_en.json), read while prefs load.
+  // The model catalog (assets/config/models.json) and Help's wording
+  // (assets/help/help_en.json), read while prefs load.
+  final models = loadModelCatalog();
   final help = loadHelpPages();
   bool onboardingComplete = false;
   for (int i = 0; i < 3; i++) {
@@ -106,6 +109,7 @@ void main() async {
     }
   }
 
+  await models;
   await help;
 
   runApp(

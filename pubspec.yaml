@@ -70,6 +70,8 @@ flutter:
     - assets/icons/LICENSE-lucide.txt
     # "How to use holo" wording (how-to: assets/help/README.md, not bundled).
     - assets/help/help_en.json
+    # Models, descriptions and prices (how-to: assets/config/README.md, not bundled).
+    - assets/config/models.json
     # Brand and icon assets.
     - assets/icons/ui/
     - assets/creatures/dragon/

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/model_catalog.dart';
 
 /// A cost estimate shown before an AI job runs. Always presented with "≈";
 /// the exact amount is logged from the API's usage fields when the job ends.
@@ -34,138 +35,51 @@ class CostEstimate {
 class ApiPricing {
   ApiPricing._();
 
-  // OpenAI transcription pricing (per minute of audio). Also the fallback rate
-  // for any transcription model id not listed in [transcriptionPricing].
-  static const double transcriptionPerMinute = 0.006; // gpt-4o-transcribe
+  // Every price lives in assets/config/models.json (how to edit:
+  // assets/config/README.md), read at startup into [modelCatalog].
 
-  // Transcription pricing (per minute of audio), by model id.
-  static const Map<String, double> transcriptionPricing = {
-    AppConstants.transcriptionModel: 0.006,
-    AppConstants.transcriptionModelDiarize: 0.006,
-    // Meta charges $3.00 per 1000 audio-minutes.
-    AppConstants.transcriptionModelMuse: 0.003,
-    // Deepgram Nova-3 Multilingual, pay as you go; speaker labels included
-    // for recorded audio. Verified 2026-11-20 on deepgram.com/pricing.
-    AppConstants.transcriptionModelDeepgram: 0.0052,
-    // Gemini 3.5 Transcribe bills tokens: 25 audio tokens/s at $2.00 per 1M
-    // in, ≈ 175 text tokens/min at $12.00 per 1M out → $0.0051 per minute
-    // (Google's own estimate: ~$0.005/min). Verified 2026-11-07 on
-    // aistudio.google.com/docs/pricing.
-    AppConstants.transcriptionModelGemini: geminiTranscriptionPerMinute,
-  };
+  /// Rate per minute for a transcription model id not in
+  /// [transcriptionPricing] (models.json `unknownSpeechModelPerMinute`).
+  static double get transcriptionPerMinute => modelCatalog.unknownSpeechModelPerMinute;
 
-  static const double geminiTranscriptionPerMinute = (25 * 60 * 2.00 + 175 * 12.00) / 1000000;
+  /// Transcription pricing (per minute of audio), by model id: models.json
+  /// `perMinute`.
+  static Map<String, double> get transcriptionPricing => modelCatalog.transcriptionPricing;
 
-  // Google Gemini pricing (per 1M tokens, text in / out incl. thinking, paid
-  // tier). Verified 2026-11-07 on aistudio.google.com/docs/pricing; Carbon
-  // and Hydrogen 2026-11-13. Announced rises are in [priceChanges].
-  static const Map<String, (double input, double output)> geminiPricing = {
-    AppConstants.geminiCarbon: (2.00, 10.00),
-    AppConstants.geminiPro: (2.00, 10.00),
-    AppConstants.geminiHydrogen: (1.50, 7.50),
-    AppConstants.geminiFlash: (0.75, 3.75),
-    AppConstants.geminiFlashLite: (0.30, 2.50),
-    // Text rate; audio input is $0.50 (holo sends it text only). 2026-11-16.
-    AppConstants.geminiFlashLite31: (0.25, 1.50),
-  };
+  /// Text model prices (per 1M tokens, input / output incl. thinking), by
+  /// provider: models.json `price`.
+  static Map<String, (double input, double output)> get geminiPricing => modelCatalog.tokenPricingFor('gemini');
 
-  /// Announced price changes: from the start of [from] (UTC) on, a request to
-  /// [id] bills these rates instead of its table rate. Usage rows keep the
-  /// cost worked out when they were logged, so past rows keep the old price.
-  /// List a model's changes oldest first; the latest one that has started
-  /// applies.
-  static final List<({String id, DateTime from, double input, double output})> priceChanges = [
-    (id: AppConstants.geminiCarbon, from: DateTime.utc(2026, 12, 1), input: 4.00, output: 20.00),
-    (id: AppConstants.geminiPro, from: DateTime.utc(2026, 12, 1), input: 4.00, output: 20.00),
-    (id: AppConstants.geminiFlash, from: DateTime.utc(2027, 1, 1), input: 1.50, output: 7.50),
-  ];
+  /// Announced price changes (models.json `priceChanges`): from the start of
+  /// [from] (UTC) on, a request to [id] bills these rates instead of its
+  /// table rate. Usage rows keep the cost worked out when they were logged,
+  /// so past rows keep the old price. Each model's changes are oldest first;
+  /// the latest one that has started applies.
+  static List<PriceChange> get priceChanges => modelCatalog.priceChanges;
 
   /// The clock prices are read against (tests set a date).
   @visibleForTesting
   static DateTime Function() now = DateTime.now;
 
-  // OpenRouter built-ins (per 1M tokens). OpenRouter sets these and they
-  // move. Custom OpenRouter models get theirs filled in the custom-model
-  // tray from GET /api/v1/models (OpenRouterClient.fetchModelPricing).
-  // Verified 2026-11-16 against GET openrouter.ai/api/v1/models. The last two are retired built-ins
-  // (AppConstants.retiredModels), kept for a request still on them.
-  static const Map<String, (double input, double output)> openrouterPricing = {
-    AppConstants.openRouterMistralLarge: (0.70, 2.10),
-    AppConstants.openRouterDeepSeek: (0.15, 0.60),
-    AppConstants.openRouterMuseEmber: (0.10, 0.50),
-    'deepseek/deepseek-v4.1-flash': (0.14, 0.42),
-    'meta-llama/llama-4-maverick': (0.35, 1.00),
-  };
+  // OpenRouter sets its prices and they move. Custom OpenRouter models get
+  // theirs filled in the custom-model tray from GET /api/v1/models
+  // (OpenRouterClient.fetchModelPricing).
+  static Map<String, (double input, double output)> get openrouterPricing => modelCatalog.tokenPricingFor('openrouter');
+  static Map<String, (double input, double output)> get openaiPricing => modelCatalog.tokenPricingFor('openai');
 
-  // OpenAI chat pricing (per 1M tokens)
-  static const Map<String, (double input, double output)> openaiPricing = {
-    // Verified 2026-11-06 on developers.openai.com.
-    // Note: prompts over 272K input tokens bill at 2x input / 1.5x output for
-    // the whole request — not modelled here, so very long chats under-report.
-    'gpt-6-astra': (10.00, 50.00),
-    'gpt-6.1-sol': (2.00, 10.00),
-    'gpt-6.1-terra': (1.00, 5.00),
-    'gpt-6-luna': (0.10, 0.50),
-  };
+  /// Claude API direct, including the retired and server-side fallback
+  /// models, priced so a rescued request bills at the rate of the model that
+  /// answered (see [billingModel]).
+  static Map<String, (double input, double output)> get anthropicPricing => modelCatalog.tokenPricingFor('anthropic');
 
-  // Anthropic (Claude API direct) pricing (per 1M tokens). Verified
-  // 2026-11-07 against Anthropic's model list (first-party rates). Not
-  // modelled: Haiku 5.5 bills $0.50/$2.50 above 100K
-  // prompt tokens. Fable 5.2 verified 2026-11-13. Fable 5.1 is retired
-  // (AppConstants.retiredModels), kept for a request still on it. The last
-  // three are server-side fallback targets: never
-  // offered in a picker, only priced so a rescued request bills at the rate
-  // of the model that answered (see [billingModel]).
-  static const Map<String, (double input, double output)> anthropicPricing = {
-    AppConstants.anthropicFable: (8.00, 40.00),
-    'claude-fable-5-1': (10.00, 50.00),
-    AppConstants.anthropicOpus: (4.00, 20.00),
-    AppConstants.anthropicSonnet: (2.00, 10.00),
-    AppConstants.anthropicHaiku: (0.10, 0.50),
-    'claude-opus-5': (5.00, 25.00),
-    'claude-opus-4-8': (5.00, 25.00),
-    'claude-sonnet-5': (2.00, 10.00),
-  };
-
-  // Bedrock pricing (per 1M tokens), global inference endpoints.
-  // Regional (non-global) endpoints carry a ~10% premium over these.
-  // Verified 2026-11-06 against AWS pricing data.
-  static const Map<String, (double input, double output)> bedrockPricing = {
-    // Fable 5.2 verified 2026-11-16 against the AWS Price List API
-    // (ap-southeast-1, global). 5.1 is retired, kept for a request still on it.
-    AppConstants.bedrockFable: (8.00, 40.00),
-    'global.anthropic.claude-fable-5-1': (10.00, 50.00),
-    'global.anthropic.claude-opus-5-5': (4.00, 20.00),
-    'global.anthropic.claude-sonnet-5-5': (2.00, 10.00),
-    // Bills $0.50/$2.50 above 100K prompt tokens — not modelled here.
-    'global.anthropic.claude-haiku-5-5': (0.10, 0.50),
-  };
+  /// Bedrock global inference endpoints (regional ones cost about 10% more).
+  static Map<String, (double input, double output)> get bedrockPricing => modelCatalog.tokenPricingFor('bedrock');
 
   /// Prompt-cache rates (per 1M tokens): (5-minute cache write, cache read)
   /// for the Claude models holo caches with ("Save on follow-up questions"),
-  /// and the server-side fallbacks that can answer for them. A model listed
-  /// here is one holo turns caching on for ([supportsPromptCache]). Writes
-  /// are 1.25x input on every model; reads are 0.025x (Fable 5.2 / 5.1),
-  /// 0.05x (Opus 5.5, Sonnet 5.5) or 0.1x (the rest). Verified 2026-11-21 on
-  /// platform.claude.com/docs/en/about-claude/pricing and, for Bedrock's
-  /// global endpoints (same rates), the AWS Price List API
-  /// (AmazonBedrockFoundationModels, ap-southeast-1). Not modelled: Haiku
-  /// 5.5's $0.625 / $0.05 above 100K prompt tokens, as for its base rates.
-  static const Map<String, (double write, double read)> promptCachePricing = {
-    AppConstants.anthropicFable: (10.00, 0.20),
-    'claude-fable-5-1': (12.50, 0.25),
-    AppConstants.anthropicOpus: (5.00, 0.20),
-    AppConstants.anthropicSonnet: (2.50, 0.10),
-    AppConstants.anthropicHaiku: (0.125, 0.01),
-    'claude-opus-5': (6.25, 0.50),
-    'claude-opus-4-8': (6.25, 0.50),
-    'claude-sonnet-5': (2.50, 0.20),
-    AppConstants.bedrockFable: (10.00, 0.20),
-    'global.anthropic.claude-fable-5-1': (12.50, 0.25),
-    'global.anthropic.claude-opus-5-5': (5.00, 0.20),
-    'global.anthropic.claude-sonnet-5-5': (2.50, 0.10),
-    'global.anthropic.claude-haiku-5-5': (0.125, 0.01),
-  };
+  /// from models.json `cache`. A model listed here is one holo turns caching
+  /// on for ([supportsPromptCache]).
+  static Map<String, (double write, double read)> get promptCachePricing => modelCatalog.promptCachePricing;
 
   /// Claude on Anthropic or Bedrock, where holo can cache the transcript
   /// for follow-up questions.
@@ -323,10 +237,13 @@ class ApiPricing {
 
   /// Fixed overhead a summary request carries beyond the transcript: the
   /// instructions, the output contract and the speaker list.
-  static const int summaryPromptOverheadTokens = 600;
+  static int get summaryPromptOverheadTokens => _estimate('summaryPromptOverheadTokens');
 
   /// Baseline length of a Standard summary; presets scale it.
-  static const int summaryBaseOutputTokens = 700;
+  static int get summaryBaseOutputTokens => _estimate('summaryBaseOutputTokens');
+
+  /// A models.json `costEstimates` token count.
+  static int _estimate(String key) => modelCatalog.costEstimates[key] ?? 0;
 
   /// Cost of summarizing a transcript of [transcriptChars] characters with
   /// [modelId]. [outputFactor] is the preset's length multiplier (Standard 1,
@@ -352,8 +269,8 @@ class ApiPricing {
   /// Tagging reads at most the first 2,000 characters of a transcript (see
   /// `TagService`) plus the instructions and tag list; it writes a short JSON
   /// array.
-  static const int tagInputTokens = 650;
-  static const int tagOutputTokens = 25;
+  static int get tagInputTokens => _estimate('tagInputTokens');
+  static int get tagOutputTokens => _estimate('tagOutputTokens');
 
   /// Cost of tagging one recording with [modelId].
   static CostEstimate estimateTagCost(String modelId) => CostEstimate(
@@ -388,15 +305,15 @@ class ApiPricing {
 
   /// What an hour of audio roughly costs through [modelId]: the per-minute
   /// rate × 60 for transcription models; for text models, one summary of an
-  /// hour-long recording (≈ 12,000 tokens in, 800 out). Null when the id has
-  /// no known rate.
+  /// hour-long recording (models.json `hourSummaryInputTokens` and
+  /// `hourSummaryOutputTokens`). Null when the id has no known rate.
   static double? costPerHour(String modelId) {
     final perMinute = transcriptionPricing[modelId];
     if (perMinute != null) return perMinute * 60;
     final rates = chatRates(modelId);
     if (rates == null) return null;
     final (input, output) = rates;
-    return (12000 * input + 800 * output) / 1000000;
+    return (_estimate('hourSummaryInputTokens') * input + _estimate('hourSummaryOutputTokens') * output) / 1000000;
   }
 
   /// "$0.36/hr", "<1¢/hr", or "" when the rate is unknown.

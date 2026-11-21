@@ -1,0 +1,323 @@
+{
+  "textModels": [
+    {
+      "id": "gpt-6-astra",
+      "name": "GPT-6 Astra",
+      "provider": "openai",
+      "description": "Deepest reasoning · tricky questions",
+      "creature": "dragon",
+      "price": {"input": 10.00, "output": 50.00},
+      "note": "Prices checked 2026-11-06 on developers.openai.com. Prompts over 272K input tokens bill 2x input / 1.5x output for the whole request (not modelled)."
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "provider": "openai",
+      "description": "Best for long meetings",
+      "creature": "wolf",
+      "price": {"input": 2.00, "output": 10.00}
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "name": "GPT-6.1 Terra",
+      "provider": "openai",
+      "description": "Balanced · everyday summaries",
+      "creature": "fox",
+      "price": {"input": 1.00, "output": 5.00}
+    },
+    {
+      "id": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "provider": "openai",
+      "description": "Fastest · great for tags",
+      "creature": "hummingbird",
+      "price": {"input": 0.10, "output": 0.50}
+    },
+    {
+      "id": "claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "provider": "anthropic",
+      "description": "Deepest reasoning · most careful",
+      "creature": "dragon",
+      "price": {"input": 8.00, "output": 40.00},
+      "cache": {"write": 10.00, "read": 0.20},
+      "note": "Prices checked 2026-11-13; cache rates 2026-11-21 on platform.claude.com/docs/en/about-claude/pricing."
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "provider": "anthropic",
+      "description": "Best for long meetings",
+      "creature": "wolf",
+      "price": {"input": 4.00, "output": 20.00},
+      "cache": {"write": 5.00, "read": 0.20}
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "description": "Balanced · great at chat",
+      "creature": "fox",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10}
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "provider": "anthropic",
+      "description": "Fastest · great for tags",
+      "creature": "hummingbird",
+      "price": {"input": 0.10, "output": 0.50},
+      "cache": {"write": 0.125, "read": 0.01},
+      "note": "Above 100K prompt tokens it bills $0.50/$2.50 (cache $0.625/$0.05); not modelled."
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "provider": "gemini",
+      "description": "Strongest Gemini · deep reasoning",
+      "creature": "owl",
+      "price": {"input": 2.00, "output": 10.00},
+      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00}],
+      "note": "Prices checked 2026-11-13 on aistudio.google.com/docs/pricing (paid tier, output includes thinking)."
+    },
+    {
+      "id": "gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "provider": "gemini",
+      "description": "Best for long meetings",
+      "creature": "wolf",
+      "price": {"input": 2.00, "output": 10.00},
+      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00}],
+      "note": "Prices checked 2026-11-07 on aistudio.google.com/docs/pricing."
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "provider": "gemini",
+      "description": "Balanced · everyday summaries",
+      "creature": "fox",
+      "price": {"input": 1.50, "output": 7.50}
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "provider": "gemini",
+      "description": "Fast and low cost",
+      "creature": "fox",
+      "price": {"input": 0.75, "output": 3.75},
+      "priceChanges": [{"from": "2027-01-01", "input": 1.50, "output": 7.50}]
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash-Lite",
+      "provider": "gemini",
+      "description": "Low cost · great for tags",
+      "creature": "hummingbird",
+      "price": {"input": 0.30, "output": 2.50}
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash-Lite",
+      "provider": "gemini",
+      "description": "Cheapest · older model",
+      "creature": "hummingbird",
+      "notice": "Ends May 2027",
+      "price": {"input": 0.25, "output": 1.50},
+      "note": "Added 2026-11-16. Text rate (audio input is $0.50; holo sends text only). Google shuts it down 2027-05-07 at the earliest; then retire it with a replacement to gemini-3.5-flash-lite."
+    },
+    {
+      "id": "mistralai/mistral-large-4-0",
+      "name": "Mistral Large 4",
+      "provider": "openrouter",
+      "description": "Strong all-rounder · long meetings",
+      "creature": "wolf",
+      "price": {"input": 0.70, "output": 2.10},
+      "note": "OpenRouter prices checked 2026-11-16 against GET openrouter.ai/api/v1/models."
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "name": "DeepSeek V4.1 Flash",
+      "provider": "openrouter",
+      "description": "Low cost · careful reasoning",
+      "creature": "owl",
+      "price": {"input": 0.15, "output": 0.60},
+      "note": "The dated snapshot: the undated id bills more."
+    },
+    {
+      "id": "meta/muse-ember",
+      "name": "Meta Muse Ember",
+      "provider": "openrouter",
+      "description": "Balanced · everyday summaries",
+      "creature": "fox",
+      "price": {"input": 0.10, "output": 0.50}
+    },
+    {
+      "id": "global.anthropic.claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "provider": "bedrock",
+      "description": "Deepest reasoning · most careful",
+      "creature": "dragon",
+      "price": {"input": 8.00, "output": 40.00},
+      "cache": {"write": 10.00, "read": 0.20},
+      "note": "Bedrock global endpoints (regional ones cost about 10% more). Checked 2026-11-16 against the AWS Price List API (ap-southeast-1, global)."
+    },
+    {
+      "id": "global.anthropic.claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "provider": "bedrock",
+      "description": "Best for long meetings",
+      "creature": "wolf",
+      "price": {"input": 4.00, "output": 20.00},
+      "cache": {"write": 5.00, "read": 0.20}
+    },
+    {
+      "id": "global.anthropic.claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "bedrock",
+      "description": "Balanced · great at chat",
+      "creature": "fox",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10}
+    },
+    {
+      "id": "global.anthropic.claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "provider": "bedrock",
+      "description": "Fastest · great for tags",
+      "creature": "hummingbird",
+      "price": {"input": 0.10, "output": 0.50},
+      "cache": {"write": 0.125, "read": 0.01},
+      "note": "Above 100K prompt tokens it bills $0.50/$2.50; not modelled."
+    }
+  ],
+  "speechModels": [
+    {
+      "id": "gemini-3.5-transcribe",
+      "name": "Gemini 3.5 Transcribe",
+      "provider": "gemini",
+      "description": "Low cost",
+      "creature": "parrot",
+      "perMinute": 0.0051,
+      "note": "Bills tokens: 25 audio tokens/s at $2.00 per 1M in, about 175 text tokens/min at $12.00 per 1M out = $0.0051/min. Checked 2026-11-07 on aistudio.google.com/docs/pricing."
+    },
+    {
+      "id": "gpt-4o-transcribe-diarize",
+      "name": "GPT-4o Transcribe",
+      "provider": "openai",
+      "description": "Most accurate",
+      "creature": "parrot",
+      "notice": "Ends Feb 2027",
+      "perMinute": 0.006,
+      "note": "OpenAI shuts down all its transcription models on 2027-02-26. Its successor gpt-transcribe returns no speakers, so it isn't offered."
+    },
+    {
+      "id": "muse-voice-transcribe-1.0",
+      "name": "Muse Voice Transcribe 1.0",
+      "provider": "meta",
+      "description": "Cheapest · quick drafts",
+      "creature": "parrot",
+      "perMinute": 0.003,
+      "note": "Meta charges $3.00 per 1,000 audio minutes."
+    },
+    {
+      "id": "deepgram-nova-3-multi",
+      "name": "Deepgram Nova-3",
+      "provider": "deepgram",
+      "description": "Handles mixed languages",
+      "creature": "parrot",
+      "perMinute": 0.0052,
+      "note": "holo's own id, stored in settings and usage rows: never change it. Nova-3 Multilingual, pay as you go, speaker labels included. Checked 2026-11-20 on deepgram.com/pricing."
+    }
+  ],
+  "fallbackModels": [
+    {
+      "id": "claude-opus-5",
+      "name": "Claude Opus 5",
+      "provider": "anthropic",
+      "price": {"input": 5.00, "output": 25.00},
+      "cache": {"write": 6.25, "read": 0.50}
+    },
+    {
+      "id": "claude-opus-4-8",
+      "name": "Claude Opus 4.8",
+      "provider": "anthropic",
+      "price": {"input": 5.00, "output": 25.00},
+      "cache": {"write": 6.25, "read": 0.50}
+    },
+    {
+      "id": "claude-sonnet-5",
+      "name": "Claude Sonnet 5",
+      "provider": "anthropic",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.20}
+    }
+  ],
+  "retiredModels": [
+    {
+      "id": "claude-fable-5-1",
+      "name": "Claude Fable 5.1",
+      "provider": "anthropic",
+      "price": {"input": 10.00, "output": 50.00},
+      "cache": {"write": 12.50, "read": 0.25}
+    },
+    {
+      "id": "global.anthropic.claude-fable-5-1",
+      "name": "Claude Fable 5.1",
+      "provider": "bedrock",
+      "price": {"input": 10.00, "output": 50.00},
+      "cache": {"write": 12.50, "read": 0.25}
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash",
+      "provider": "openrouter",
+      "price": {"input": 0.14, "output": 0.42}
+    },
+    {
+      "id": "meta-llama/llama-4-maverick",
+      "name": "Llama 4 Maverick",
+      "provider": "openrouter",
+      "price": {"input": 0.35, "output": 1.00}
+    }
+  ],
+  "unlistedModels": [
+    {
+      "id": "gpt-4o-transcribe",
+      "provider": "openai",
+      "perMinute": 0.006,
+      "note": "Used when speaker labels are off; never offered in a menu."
+    }
+  ],
+  "unknownSpeechModelPerMinute": 0.006,
+  "replacements": {
+    "gpt-5.6-terra": "gpt-6.1-terra",
+    "gpt-transcribe": "gpt-4o-transcribe-diarize",
+    "claude-fable-5-1": "claude-fable-5-2",
+    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+    "meta-llama/llama-4-maverick": "meta/muse-ember"
+  },
+  "replacementPrefixes": [
+    {"prefix": "global.anthropic.claude-fable-", "to": "global.anthropic.claude-fable-5-2"},
+    {"prefix": "global.anthropic.claude-opus-", "to": "global.anthropic.claude-opus-5-5"},
+    {"prefix": "global.anthropic.claude-sonnet-", "to": "global.anthropic.claude-sonnet-5-5"},
+    {"prefix": "gpt-", "to": "gpt-6-luna"}
+  ],
+  "creatureRules": [
+    {"pattern": "transcri|whisper|\\basr\\b|speech|voice|audio", "creature": "parrot"},
+    {"pattern": "deepseek|\\br1\\b|\\bcarbon\\b", "creature": "owl"},
+    {"pattern": "flash-lite|flash lite", "creature": "hummingbird"},
+    {"pattern": "fable|astra", "creature": "dragon"},
+    {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon", "creature": "wolf"},
+    {"pattern": "sonnet|terra|\\bflash\\b|maverick|hydrogen|\\bember\\b", "creature": "fox"},
+    {"pattern": "haiku|luna|\\bmini\\b|\\bsmall\\b|\\bnano\\b|\\blite\\b", "creature": "hummingbird"}
+  ],
+  "costEstimates": {
+    "summaryPromptOverheadTokens": 600,
+    "summaryBaseOutputTokens": 700,
+    "tagInputTokens": 650,
+    "tagOutputTokens": 25,
+    "hourSummaryInputTokens": 12000,
+    "hourSummaryOutputTokens": 800
+  }
+}
