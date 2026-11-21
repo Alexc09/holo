@@ -7,7 +7,9 @@
 //   chip opens the "Chat model" menu (showRichSelectMenu with the composer as
 //   `bar`): full width less 12 a side, ending 8 dp above the composer and
 //   capped at the room above it, so the long list scrolls; the selected
-//   model (Claude Sonnet 5.5) is centred and snapped to a row edge. It grows
+//   model (Claude Sonnet 5.5) is centred and snapped to a row edge. Under the
+//   list, as for any Claude model, the "Save on follow-up questions" footer
+//   (the real SaveOnFollowUpsFooter). It grows
 //   out of the chip (220 ms ease-out) over a black 28 % scrim. Holding
 //   Claude Haiku 5.5: the row presses to .985 (after the 100 ms in-list
 //   delay); after 450 ms the price bubble fades in (160 ms, rising 4 dp)
@@ -49,6 +51,7 @@ import '../../../core/widgets/grow_from.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../chat/screens/chat_screen.dart' show ChatBar;
 import '../../chat/widgets/chat_composer.dart' show ChatModelChip;
+import '../../chat/widgets/save_on_follow_ups.dart' show SaveOnFollowUpsFooter;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/model_select.dart';
 import '../../transcription/widgets/audio_player_bar.dart' show CostLink;
@@ -510,6 +513,7 @@ class _ChatModelMenuState extends State<_ChatModelMenu> {
               child: Column(key: _column, crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
             ),
           ),
+          const SaveOnFollowUpsFooter(modelId: _selected),
         ],
       ),
     );

@@ -402,12 +402,15 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     ));
   }
 
-  Future<void> _logUsage(String model, int input, int output) => UsageLogger.text(_db, UsageOp.chat,
-      billedModel: model,
-      inputTokens: input,
-      outputTokens: output,
-      // Across recordings: no one recording (Usage shows "Across recordings").
-      recordingId: null);
+  Future<void> _logUsage(String model, int input, int output, {int cacheWrite = 0, int cacheRead = 0}) =>
+      UsageLogger.text(_db, UsageOp.chat,
+          billedModel: model,
+          inputTokens: input,
+          outputTokens: output,
+          cacheWriteTokens: cacheWrite,
+          cacheReadTokens: cacheRead,
+          // Across recordings: no one recording (Usage shows "Across recordings").
+          recordingId: null);
 
   Future<void> _send(String text) async {
     final trimmed = text.trim();
@@ -460,6 +463,8 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     final buffer = StringBuffer();
     int? usageInput;
     int? usageOutput;
+    // Prompt-cache tokens ("Save on follow-up questions", Claude): written, read.
+    var cacheWrite = 0, cacheRead = 0;
     var billedModel = model.id;
 
     try {
@@ -545,7 +550,8 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           if (!failed.contains(m.id))
             {'role': m.role, 'content': m.content.isEmpty && m.stopped ? ChatViewModel.stoppedPlaceholder : m.content},
       ];
-      final system = LibraryAsk.systemPrompt(
+      final cache = settings.saveOnFollowUps && ApiPricing.supportsPromptCache(model.id);
+      final prompt = LibraryAsk.systemPromptParts(
         context.text,
         today: today,
         scopeLabel: scope.label,
@@ -553,7 +559,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
         scopeCount: picked ? scopeCount : null,
         followUp: history.isNotEmpty,
         question: trimmed,
+        cacheable: cache,
       );
+      final system = prompt.text;
 
       final done = Completer<void>();
       _done = done;
@@ -573,6 +581,12 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
             usageOutput = o;
           },
           onBilledModel: (id) => billedModel = id,
+          cache: cache,
+          systemStable: prompt.stable,
+          onCacheUsage: (written, read) {
+            cacheWrite = written;
+            cacheRead = read;
+          },
         );
         _subscription = stream.listen(
           (chunk) {
@@ -606,11 +620,16 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           ? usageInput!
           : ApiPricing.estimateTokens(system) + (historyChars / 4).round() + ApiPricing.estimateTokens(trimmed);
       final outputTokens = (usageOutput ?? 0) > 0 ? usageOutput! : ApiPricing.estimateTokens(raw);
-      final answerCost = sent ? UsageLogger.textCost(billedModel, inputTokens, outputTokens) : 0.0;
+      final answerCost = sent
+          ? UsageLogger.textCost(billedModel, inputTokens, outputTokens,
+              cacheWriteTokens: cacheWrite, cacheReadTokens: cacheRead)
+          : 0.0;
       cost += answerCost;
 
       if (sent && !stopped && parsed.text.trim().isEmpty) {
-        if ((usageInput ?? 0) > 0) await _logUsage(billedModel, inputTokens, outputTokens);
+        if ((usageInput ?? 0) > 0) {
+          await _logUsage(billedModel, inputTokens, outputTokens, cacheWrite: cacheWrite, cacheRead: cacheRead);
+        }
         // Step 1 is logged; its cost stays on the books, not on an answer.
         throw const _LibraryProblem(
             'Empty answer', 'The model returned no answer', 'Try again or pick another model.', ChatErrorFix.retry);
@@ -628,7 +647,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
         lookedIn: Value(parts.length),
         createdAt: Value(DateTime.now()),
       ));
-      if (sent) await _logUsage(billedModel, inputTokens, outputTokens);
+      if (sent) await _logUsage(billedModel, inputTokens, outputTokens, cacheWrite: cacheWrite, cacheRead: cacheRead);
 
       final updated = await _db.getLibraryMessages();
       final resolved = await _resolveSources(updated);

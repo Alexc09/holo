@@ -57,6 +57,8 @@ class SettingsTransfer {
     'ask_who_was_speaking',
     // Storage & backup › Recording quality (E9): 'standard' / 'high'.
     'recording_quality',
+    // Chat model menu › Save on follow-up questions (E10).
+    'save_on_follow_ups',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -86,6 +88,7 @@ class SettingsTransfer {
         'summary_language': '',
         'ask_who_was_speaking': true,
         'recording_quality': RecordingQuality.fallback.id,
+        'save_on_follow_ups': true,
       };
 
   static const _settingsFileVersion = 1;
@@ -219,6 +222,9 @@ class SettingsTransfer {
       // build's id, a wrong type that would break the String read) keeps
       // what this phone has, Standard when it has none.
       if (key == 'recording_quality' && !RecordingQuality.values.any((q) => q.id == value)) continue;
+      // A switch: anything but true / false (a string would break the bool
+      // read) keeps what this phone has.
+      if (key == 'save_on_follow_ups' && value is! bool) continue;
 
       if (value is bool) {
         await prefs.setBool(key, value);

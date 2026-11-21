@@ -39,6 +39,12 @@ class PrefKeys {
   /// label, or '' / unset for "Same as the recording". Exported.
   static const summaryLanguage = 'summary_language';
   static const defaultTagModel = 'default_tag_model';
+
+  /// bool, default true. The Chat model menu's "Save on follow-up
+  /// questions" (Claude models only): cache the transcript so questions
+  /// within 5 minutes cost less. One app-wide switch for the recording
+  /// chat and Ask across recordings. Exported.
+  static const saveOnFollowUps = 'save_on_follow_ups';
   static const defaultTranscriptionModel = 'default_transcription_model';
   static const customModels = 'custom_models';
 

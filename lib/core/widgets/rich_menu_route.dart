@@ -18,6 +18,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
     this.searchHint,
     this.place,
     this.canAddKey = false,
+    this.footer,
   });
 
   final Rect field;
@@ -38,6 +39,9 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
 
   /// The caller handles "Add key" ([RichSelect.onAddKey]).
   final bool canAddKey;
+
+  /// Pinned under the list (`showRichSelectMenu` `footer`).
+  final Widget? footer;
 
   @override
   Color? get barrierColor => null; // the scrim below fades with its own curve
@@ -69,6 +73,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
       },
       onAddKey: canAddKey ? (i) => Navigator.of(context).pop(_Picked(items[i].value, addKey: true)) : null,
       pickDelay: reduceMotion ? Duration.zero : const Duration(milliseconds: 190),
+      footer: footer,
     );
     return capturedThemes.wrap(
       _MenuPlacement(
@@ -295,6 +300,7 @@ class _RichMenu<T> extends StatefulWidget {
     required this.pickDelay,
     this.searchHint,
     this.onAddKey,
+    this.footer,
   });
 
   final List<RichSelectItem<T>> items;
@@ -309,6 +315,10 @@ class _RichMenu<T> extends StatefulWidget {
 
   /// Non-null: the filter field ([RichSelect.searchHint]).
   final String? searchHint;
+
+  /// Under the list, outside its scroll (the Chat model menu's "Save on
+  /// follow-up questions"). It draws its own top line.
+  final Widget? footer;
 
   @override
   State<_RichMenu<T>> createState() => _RichMenuState<T>();
@@ -760,6 +770,7 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
             )
           else
             Flexible(child: list),
+          ?widget.footer,
         ],
       ),
     );

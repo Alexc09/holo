@@ -53,6 +53,11 @@ class SettingsState {
   /// (mono 64 kbps, the default) or High (stereo 128 kbps).
   final RecordingQuality recordingQuality;
 
+  /// The Chat model menu's "Save on follow-up questions": with a Claude
+  /// model, the transcript is cached for follow-up questions (Anthropic
+  /// and Bedrock prompt caching). Default on.
+  final bool saveOnFollowUps;
+
   /// Structured default (D-R1): the Summary tab renders overview / key points /
   /// decisions / action items. The app appends its JSON output contract after
   /// this text at run time (`SummaryPromptBuilder.outputContract`), so the
@@ -132,6 +137,7 @@ class SettingsState {
     this.summaryLanguage = '',
     this.askWhoWasSpeaking = true,
     this.recordingQuality = RecordingQuality.fallback,
+    this.saveOnFollowUps = true,
   });
 
   /// The saved key for [p], '' when none.
@@ -167,6 +173,7 @@ class SettingsState {
     String? summaryLanguage,
     bool? askWhoWasSpeaking,
     RecordingQuality? recordingQuality,
+    bool? saveOnFollowUps,
   }) {
     return SettingsState(
       apiKeys: apiKeys ?? this.apiKeys,
@@ -189,6 +196,7 @@ class SettingsState {
       summaryLanguage: summaryLanguage ?? this.summaryLanguage,
       askWhoWasSpeaking: askWhoWasSpeaking ?? this.askWhoWasSpeaking,
       recordingQuality: recordingQuality ?? this.recordingQuality,
+      saveOnFollowUps: saveOnFollowUps ?? this.saveOnFollowUps,
     );
   }
 }
@@ -350,6 +358,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       askWhoWasSpeaking: prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true,
       // Unset or unknown: Standard.
       recordingQuality: RecordingQuality.fromId(prefs.getString(PrefKeys.recordingQuality)),
+      saveOnFollowUps: prefs.getBool(PrefKeys.saveOnFollowUps) ?? true,
     );
   }
 
@@ -522,6 +531,14 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setBool(PrefKeys.askWhoWasSpeaking, value);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(askWhoWasSpeaking: value));
+  }
+
+  /// Used from the next question sent.
+  Future<void> setSaveOnFollowUps(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(PrefKeys.saveOnFollowUps, value);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(saveOnFollowUps: value));
   }
 
   /// Used from the next recording that starts.

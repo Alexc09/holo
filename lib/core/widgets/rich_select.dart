@@ -436,6 +436,9 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
 /// control, so it never covers the bar; it still grows from [anchor].
 ///
 /// [onAddKey]: see [RichSelect.onAddKey]; the menu then completes with null.
+///
+/// [footer]: pinned under the list, outside its scroll (it draws its own
+/// top line); the menu stays open while it is used.
 Future<T?> showRichSelectMenu<T>(
   BuildContext context, {
   required Rect anchor,
@@ -446,6 +449,7 @@ Future<T?> showRichSelectMenu<T>(
   bool fullWidth = true,
   Rect? bar,
   ValueChanged<T>? onAddKey,
+  Widget? footer,
 }) async {
   final nav = Navigator.of(context);
   final navBox = nav.context.findRenderObject();
@@ -467,6 +471,7 @@ Future<T?> showRichSelectMenu<T>(
       canAddKey: onAddKey != null,
       capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
       fullWidth: fullWidth,
+      footer: footer,
     ),
   );
   if (picked != null && picked.addKey) {

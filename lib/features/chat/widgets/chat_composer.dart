@@ -14,6 +14,7 @@ import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/model_select.dart';
+import 'save_on_follow_ups.dart';
 
 /// The chat composer: a strong-glass pill with the
 /// model chip, a growing text field and the send (or Stop) button. Owns its
@@ -305,6 +306,10 @@ class _ChatModelChipState extends ConsumerState<ChatModelChip> {
       semanticLabel: 'Chat model',
       // A model without a key is greyed; its Add key opens the key tray.
       onAddKey: (m) => openAddKey(context, m, origin: context),
+      // Claude only: cache the transcript for follow-up questions.
+      footer: current != null && ApiPricing.supportsPromptCache(current.id)
+          ? SaveOnFollowUpsFooter(modelId: current.id)
+          : null,
     );
     _open = false;
     if (!mounted || picked == null || picked == current) return;

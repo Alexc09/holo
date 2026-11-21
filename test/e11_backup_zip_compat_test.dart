@@ -19,6 +19,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
+import 'package:holo/features/backup/services/settings_transfer.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
 import 'support/platform_mocks.dart';
 import 'support/seed.dart';
@@ -137,7 +138,25 @@ void main() {
     }
     final before = (jsonDecode(fixture.readAsStringSync()) as List).cast<Map<String, dynamic>>();
     expect(now.map((e) => e['name']).toList(), before.map((e) => e['name']).toList(), reason: 'entry names and order');
-    expect(jsonEncode(now), jsonEncode(before));
+    // settings.json's text is SettingsTransfer's settings map, which grows a
+    // line with each new exported setting (E10: save_on_follow_ups). Every
+    // other entry, and settings.json's place, name and compression, must
+    // match the fixture exactly.
+    Map<String, Object?> withoutSettingsText(Map<String, Object?> e) =>
+        e['name'] == 'settings.json' ? ({...e}..remove('text')) : e;
+    expect(jsonEncode(now.map(withoutSettingsText).toList()), jsonEncode(before.map(withoutSettingsText).toList()));
+    // settings.json holds exactly what SettingsTransfer builds from the same
+    // prefs, written the same way (2-space indent)...
+    final settingsNow = now.firstWhere((e) => e['name'] == 'settings.json')['text'] as String;
+    final built = const JsonEncoder.withIndent('  ').convert(await SettingsTransfer().buildSettingsMap());
+    expect(settingsNow, _blanked('settings.json', built));
+    // ...and still every setting the fixture had, same value, same order.
+    final oldMap = jsonDecode(before.firstWhere((e) => e['name'] == 'settings.json')['text'] as String) as Map;
+    final newMap = jsonDecode(settingsNow) as Map;
+    expect([for (final k in newMap.keys) if (oldMap.containsKey(k)) k], oldMap.keys.toList());
+    for (final k in oldMap.keys) {
+      expect(newMap[k], oldMap[k], reason: k as String);
+    }
     expect(now.firstWhere((e) => e['name'] == AppDatabase.fileName)['matchesDatabaseFile'], isTrue);
   });
 

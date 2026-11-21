@@ -482,6 +482,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     final buffer = StringBuffer();
     int? usageInput;
     int? usageOutput;
+    // Prompt-cache tokens ("Save on follow-up questions", Claude): written, read.
+    var cacheWrite = 0, cacheRead = 0;
     // The requested model unless the stream reports a fallback answered.
     var billedModel = model.id;
     _stopRequested = false;
@@ -519,6 +521,11 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           usageOutput = output;
         },
         onBilledModel: (id) => billedModel = id,
+        cache: settings.saveOnFollowUps,
+        onCacheUsage: (written, read) {
+          cacheWrite = written;
+          cacheRead = read;
+        },
       );
 
       // A subscription (not `await for`) so [stop] can cancel it; the
@@ -574,7 +581,10 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       final outputTokens = (usageOutput != null && usageOutput! > 0)
           ? usageOutput!
           : ApiPricing.estimateTokens(raw);
-      final cost = sent ? UsageLogger.textCost(billedModel, inputTokens, outputTokens) : 0.0;
+      final cost = sent
+          ? UsageLogger.textCost(billedModel, inputTokens, outputTokens,
+              cacheWriteTokens: cacheWrite, cacheReadTokens: cacheRead)
+          : 0.0;
 
       // The stream ended (a dropped connection can close it cleanly) with no
       // text and no stop: not an answer. The question stays "Not answered"
@@ -583,7 +593,12 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       if (sent && !stopped && parsed.text.trim().isEmpty) {
         if ((usageInput ?? 0) > 0) {
           await UsageLogger.text(_db, UsageOp.chat,
-              billedModel: billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
+              billedModel: billedModel,
+              inputTokens: inputTokens,
+              outputTokens: outputTokens,
+              cacheWriteTokens: cacheWrite,
+              cacheReadTokens: cacheRead,
+              recordingId: recordingId);
         }
         throw const _EmptyAnswer();
       }
@@ -605,7 +620,12 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
 
       if (sent) {
         await UsageLogger.text(_db, UsageOp.chat,
-            billedModel: billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
+            billedModel: billedModel,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            cacheWriteTokens: cacheWrite,
+            cacheReadTokens: cacheRead,
+            recordingId: recordingId);
       }
 
       final updatedMessages = await _db.getChatMessages(recordingId);
