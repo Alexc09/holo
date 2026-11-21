@@ -553,9 +553,13 @@ class SettingsBanner extends StatelessWidget {
     required this.body,
     this.action,
     this.bottom = HoloSpace.s5,
+    this.leading,
   });
 
   final HoloIcons icon;
+
+  /// Drawn instead of [icon] (22 dp), e.g. a glyph not in [HoloIcons].
+  final Widget? leading;
   final String title;
   final String body;
   final Widget? action;
@@ -575,7 +579,7 @@ class SettingsBanner extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HoloIcon(icon, size: 22, color: h.warning),
+              leading ?? HoloIcon(icon, size: 22, color: h.warning),
               const SizedBox(width: HoloSpace.s3),
               Expanded(
                 child: Column(

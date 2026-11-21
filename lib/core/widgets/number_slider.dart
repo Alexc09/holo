@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../motion/motion.dart';
 import '../theme/holo_theme_ext.dart';
 import '../theme/holo_tokens.dart' show HoloPalette;
+import 'rolling_ticker.dart';
 
 /// Number slider, style A "track" (D-S1: A only, no ruler, no
 /// style toggle).
@@ -39,6 +40,10 @@ class NumberSlider extends StatefulWidget {
     this.showRange = true,
     this.focusNode,
     this.powerUp = false,
+    this.format,
+    this.caption,
+    this.ends,
+    this.semanticHint,
   }) : assert(max > min && step > 0);
 
   final int value;
@@ -67,6 +72,22 @@ class NumberSlider extends StatefulWidget {
   /// the normal bar; below [max] it fades back; nothing is stored, so leaving
   /// the screen resets it. Off by default, so other sliders are unchanged.
   final bool powerUp;
+
+  /// The number as shown (bubble, live line, semantics), e.g. tenths as
+  /// "0.5"; default the plain integer.
+  final String Function(int value)? format;
+
+  /// Effect words for a value ("Balanced"). When set, the row above the
+  /// track is the live line "0.5 · Balanced" (digits roll) instead of
+  /// [label] and the range, and the semantics value carries the words.
+  final String Function(int value)? caption;
+
+  /// Low / high labels under the track; each brightens (opacity 0.55 → 1)
+  /// over the last 60 % of travel toward its end.
+  final (String, String)? ends;
+
+  /// What the setting does, read after the value (the slider's description).
+  final String? semanticHint;
 
   @override
   State<NumberSlider> createState() => _NumberSliderState();
@@ -255,7 +276,9 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
     return KeyEventResult.handled;
   }
 
-  String _text(int v) => widget.unit == null ? '$v' : '$v ${widget.unit}';
+  String _num(int v) => widget.format?.call(v) ?? '$v';
+  String _text(int v) => widget.unit == null ? _num(v) : '${_num(v)} ${widget.unit}';
+  String _said(int v) => widget.caption == null ? _text(v) : '${_text(v)}, ${widget.caption!(v)}';
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +287,25 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
     final up = _snap(_value + widget.step);
     final down = _snap(_value - widget.step);
 
-    final header = Padding(
+    final header = widget.caption != null
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: HoloSpace.s1),
+            child: Text.rich(
+              TextSpan(children: [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: RollingTicker(
+                    _text(_value),
+                    style: type.secondary.copyWith(color: h.text, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextSpan(text: ' · ${widget.caption!(_value)}'),
+              ]),
+              style: type.secondary.copyWith(color: h.textMuted),
+            ),
+          )
+        : Padding(
       padding: const EdgeInsets.only(bottom: HoloSpace.s2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -300,7 +341,7 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
               dragT: _dragCurve.value,
               fx: fx,
               bubble: _Bubble(
-                value: _value,
+                text: _num(_value),
                 unit: widget.unit,
                 direction: _rollDir,
               ),
@@ -328,7 +369,35 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
     Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: [header, track],
+      children: [
+        header,
+        track,
+        if (widget.ends != null)
+          Padding(
+            padding: const EdgeInsets.only(top: HoloSpace.s1),
+            child: AnimatedBuilder(
+              animation: _pos.animation,
+              builder: (context, _) {
+                final f = _pos.value.clamp(0.0, 1.0);
+                final style = type.caption.copyWith(fontWeight: FontWeight.w400);
+                double o(double toward) => 0.55 + 0.45 * ((toward - 0.4) / 0.6).clamp(0.0, 1.0);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Opacity(opacity: o(1 - f), child: Text(widget.ends!.$1, style: style))),
+                    const SizedBox(width: HoloSpace.s3),
+                    Expanded(
+                      child: Opacity(
+                        opacity: o(f),
+                        child: Text(widget.ends!.$2, style: style, textAlign: TextAlign.end),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
     );
     if (_focused) {
       body = DecoratedBox(
@@ -351,9 +420,10 @@ class _NumberSliderState extends State<NumberSlider> with TickerProviderStateMix
       slider: true,
       enabled: _enabled,
       label: widget.label,
-      value: _text(_value),
-      increasedValue: up != _value ? _text(up) : null,
-      decreasedValue: down != _value ? _text(down) : null,
+      hint: widget.semanticHint,
+      value: _said(_value),
+      increasedValue: up != _value ? _said(up) : null,
+      decreasedValue: down != _value ? _said(down) : null,
       onIncrease: _enabled && up != _value ? () => _stepBy(widget.step) : null,
       onDecrease: _enabled && down != _value ? () => _stepBy(-widget.step) : null,
       child: ExcludeSemantics(
@@ -539,9 +609,9 @@ class _DotsPainter extends CustomPainter {
 
 /// The glass value bubble; its number rolls (up when the value grows).
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.value, required this.unit, required this.direction});
+  const _Bubble({required this.text, required this.unit, required this.direction});
 
-  final int value;
+  final String text;
   final String? unit;
   final int direction;
 
@@ -559,7 +629,7 @@ class _Bubble extends StatelessWidget {
         switchOutCurve: const FlippedCurve(HoloMotion.out),
         layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
         transitionBuilder: (child, anim) {
-          final incoming = child.key == ValueKey(value);
+          final incoming = child.key == ValueKey(text);
           final from = incoming ? 0.6 * direction : -0.6 * direction;
           return FadeTransition(
             opacity: anim,
@@ -569,7 +639,7 @@ class _Bubble extends StatelessWidget {
             ),
           );
         },
-        child: Text('$value', key: ValueKey(value), style: numStyle),
+        child: Text(text, key: ValueKey(text), style: numStyle),
       ),
     );
     Widget content = Container(
