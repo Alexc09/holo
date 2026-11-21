@@ -38,7 +38,9 @@ Future<String?> showRenameTray(BuildContext context, {required String current, B
 /// Rename a speaker (legend chip, edit-mode name tap, ⋮ › Rename speakers).
 /// [onSaveVoice]: a "Save voice to a profile" row under the name; a tap
 /// closes the tray (null) and runs it. [matchedName]: the person this
-/// speaker was named from, for "Add more of Sarah’s voice".
+/// speaker was named from, for "Add more of Sarah’s voice". [current] is the
+/// stored label, which is the speaker's id while unnamed, so it stands in
+/// for both ([TranscriptContext.nameFor]).
 Future<String?> showSpeakerRenameTray(
   BuildContext context, {
   required String current,
@@ -51,15 +53,33 @@ Future<String?> showSpeakerRenameTray(
     origin: origin,
     step: TrayStep(
       title: 'Rename speaker',
-      builder: (ctx) => _TextStep(
-        initial: current,
-        hint: 'Name',
-        help: 'Used everywhere in this recording.',
-        action: 'Rename',
+      builder: (ctx) => _speakerNameStep(
+        speakerId: current,
+        label: current,
         onDone: (v) => MorphingTray.of(ctx).close(v),
         extra: onSaveVoice == null ? null : _SaveVoiceRow(matchedName: matchedName, onTap: onSaveVoice),
       ),
     ),
+  );
+}
+
+/// The Rename speaker field. An unnamed speaker's reads "Speaker B", as the
+/// chips and toasts do, never the bare "B" (QA 1b-B2). Rename on that
+/// unchanged text gives back [label], so the caller renames nothing.
+Widget _speakerNameStep({
+  required String speakerId,
+  required String label,
+  required ValueChanged<String> onDone,
+  Widget? extra,
+}) {
+  final shown = TranscriptContext.nameFor(speakerId, label);
+  return _TextStep(
+    initial: shown,
+    hint: 'Name',
+    help: 'Used everywhere in this recording.',
+    action: 'Rename',
+    onDone: (v) => onDone(v == shown ? label : v),
+    extra: extra,
   );
 }
 
@@ -150,11 +170,9 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
                 semanticHint: onPreview == null ? null : 'Long-press to hear this voice',
                 onTap: playing && onPreview != null ? () => onPreview(e.key) : () => MorphingTray.of(ctx).go(TrayStep(
                   title: 'Rename speaker',
-                  builder: (c2) => _TextStep(
-                    initial: e.value,
-                    hint: 'Name',
-                    help: 'Used everywhere in this recording.',
-                    action: 'Rename',
+                  builder: (c2) => _speakerNameStep(
+                    speakerId: e.key,
+                    label: e.value,
                     onDone: (v) => MorphingTray.of(c2).close((speakerId: e.key, name: v)),
                     extra: onSaveVoice == null
                         ? null

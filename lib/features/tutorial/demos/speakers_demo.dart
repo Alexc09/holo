@@ -13,7 +13,8 @@
 //   the pulsing dot, and the toast says "Playing Ben · 5 s". After the clip
 //   the player pauses and goes back to where it was.
 // - Tap Speaker B: the rename tray rises from below (trayOpen spring) over
-//   the strong scrim with "B" selected; "Ben" is typed over it.
+//   the strong scrim with "Speaker B" selected (an unnamed speaker's field
+//   reads as its chip, never a bare "B"); "Ben" is typed over it.
 // - Rename: the tray sinks and its scrim lifts (160 ms); a beat later the
 //   "Same person?" dialog fades and scales in (.96 → 1, 220 ms) over its
 //   own scrim.
@@ -177,9 +178,9 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
         ? t.span(_dialogIn, _dialogIn + HoloMotion.s.inMilliseconds)
         : 1 - t.span(mergeUp, mergeUp + HoloMotion.xs.inMilliseconds);
 
-    // The field: "B" selected as the tray opens, then "Ben" typed over it.
+    // The field: "Speaker B" selected as the tray opens, then "Ben" typed over it.
     final selected = t.ms < _typeA;
-    final typed = selected ? 'B' : _typed.substring(0, (1 + (t.ms - _typeA) ~/ 200).clamp(1, _typed.length));
+    final typed = selected ? 'Speaker B' : _typed.substring(0, (1 + (t.ms - _typeA) ~/ 200).clamp(1, _typed.length));
 
     return Stack(
       children: [
