@@ -551,7 +551,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       if (answer.sent) await answer.logUsage(_db, recordingId: recordingId);
 
       final updatedMessages = await _db.getChatMessages(recordingId);
-      final updatedState = state.valueOrNull;
+      // A chat freed meanwhile (not rebuilt) has no state to update.
+      final updatedState = _disposed ? null : state.valueOrNull;
       if (updatedState != null) {
         state = AsyncData(updatedState.copyWith(
           messages: updatedMessages,
@@ -561,7 +562,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         ));
       }
     } catch (e) {
-      final currentState = state.valueOrNull;
+      final currentState = _disposed ? null : state.valueOrNull;
       if (currentState != null) {
         // The question stays, marked "Not answered" with Retry.
         final failure = describeFailure(e, ChatService.providerOf(model.id), modelId: model.id);
@@ -580,7 +581,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
 
   /// The answer so far, while it streams ([AnswerStreamer.onText]).
   void _showStreaming(String text) {
-    final live = state.valueOrNull;
+    final live = _disposed ? null : state.valueOrNull;
     if (live != null) state = AsyncData(live.copyWith(streamingText: () => text));
   }
 

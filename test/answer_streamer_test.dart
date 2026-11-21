@@ -217,11 +217,13 @@ void main() {
       expect((answer.sent, answer.stopped, answer.raw, answer.inputTokens), (true, false, 'Fresh.', 5));
     });
 
-    test('dispose drops a pending update and lets the stream go', () async {
-      unawaited(collect());
+    test('dispose drops a pending update, lets the stream go and ends collect like a stop', () async {
+      final done = collect();
       source.add('Half');
       await _deliver();
       streamer.dispose();
+      final answer = await done.timeout(const Duration(seconds: 1), onTimeout: () => fail('collect never returned'));
+      expect((answer.sent, answer.stopped, answer.raw), (true, true, 'Half'));
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(shown, isEmpty);
       expect(source.hasListener, isFalse);

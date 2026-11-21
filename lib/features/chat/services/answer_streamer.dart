@@ -233,10 +233,15 @@ class AnswerStreamer {
     if (_done != null && !_done!.isCompleted) _done!.complete();
   }
 
-  /// The chat is gone: no more text, and the stream is let go.
+  /// The chat is gone (or rebuilt by an invalidate): no more text, and the
+  /// stream is let go. The answer is cut like a [stop], so [collect] returns
+  /// (the send ends, its keepAlive closes) and what arrived is kept.
   void dispose() {
+    _stopRequested = true;
     _cancelFlush();
     _subscription?.cancel();
+    _subscription = null;
+    if (_done != null && !_done!.isCompleted) _done!.complete();
   }
 
   void _flush() {
