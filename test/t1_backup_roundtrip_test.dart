@@ -323,6 +323,44 @@ void main() {
     expect(prefs.getString('default_tag_model'), 'muse-ember-1.0');
   });
 
+  test('the Rough notes prompt (1.1.8) goes out and back in; Where AI runs stays on the phone', () async {
+    SharedPreferences.setMockInitialValues({'rough_notes_prompt': 'Three points, plain words.', 'ai_place': 'both'});
+    await seed();
+    final zip = await service.exportBackup(db);
+    final settings = jsonDecode(text(unzip(zip), 'settings.json')) as Map<String, dynamic>;
+    expect(settings['rough_notes_prompt'], 'Three points, plain words.');
+    expect(settings.containsKey('ai_place'), isFalse, reason: 'per phone, like keys');
+
+    SharedPreferences.setMockInitialValues({});
+    expect((await service.importBackup(zip, db: db)).isComplete, isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('rough_notes_prompt'), 'Three points, plain words.');
+    expect(prefs.getString('ai_place'), isNull);
+  });
+
+  test('an old backup without the Rough notes prompt restores as before: this phone keeps its own', () async {
+    await seed();
+    final zip = await service.exportBackup(db);
+    // A 1.1.7 backup: the same zip with settings.json minus the new key.
+    final a = unzip(zip);
+    final old = jsonDecode(text(a, 'settings.json')) as Map<String, dynamic>..remove('rough_notes_prompt');
+    final rewritten = Archive();
+    for (final f in a.files) {
+      rewritten.addFile(f.name == 'settings.json'
+          ? ArchiveFile.string('settings.json', jsonEncode(old))
+          : ArchiveFile(f.name, f.size, f.readBytes()!));
+    }
+    final oldZip = File(p.join(root.path, 'old.zip'))..writeAsBytesSync(ZipEncoder().encode(rewritten));
+
+    SharedPreferences.setMockInitialValues({'rough_notes_prompt': 'Mine.', 'auto_tag': true});
+    expect((await service.importBackup(oldZip.path, db: db)).isComplete, isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('rough_notes_prompt'), 'Mine.');
+    expect(prefs.getBool('auto_tag'), isFalse, reason: 'the rest of settings.json restored');
+  });
+
   test('Ask across recordings (1.1.3): library chats and gists come back with a restore', () async {
     await seed();
     await db.saveGist('ta', 'Ann says hello.');

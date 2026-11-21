@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/utils/constants.dart';
+import '../../local_ai/providers/ai_place.dart' show alignPicksToAiPlace;
 import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
 import 'backup_errors.dart';
 import 'backup_saver.dart';
@@ -59,6 +60,13 @@ class SettingsTransfer {
     'recording_quality',
     // Chat model menu › Save on follow-up questions (E10).
     'save_on_follow_ups',
+    // Settings › Prompts › Rough notes prompt (1.1.8); '' = the default.
+    // Deliberately NOT exported (per phone, like keys; CODING_BEST_PRACTICES
+    // §6): ai_place and the phone AI settings, GPU check, model downloads,
+    // mobile-data switch and per-recording phone notes. Applying a file
+    // puts its speech and tag picks in line with this phone's Where AI runs
+    // instead ([alignPicksToAiPlace]).
+    'rough_notes_prompt',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -89,6 +97,7 @@ class SettingsTransfer {
         'ask_who_was_speaking': true,
         'recording_quality': RecordingQuality.fallback.id,
         'save_on_follow_ups': true,
+        'rough_notes_prompt': '',
       };
 
   static const _settingsFileVersion = 1;
@@ -206,8 +215,11 @@ class SettingsTransfer {
       if (!data.containsKey(key)) continue;
       var value = data[key];
 
-      // Files exported before a model-list upgrade carry retired ids.
-      if (modelKeys.contains(key) && value is String && !validModelIds.contains(value)) {
+      // Files exported before a model-list upgrade carry retired ids. The
+      // phone's tag model is valid for the tag pick: it is put in line with
+      // this phone's Where AI runs below.
+      final isPhoneTagModel = key == 'default_tag_model' && value == AppConstants.tagModelLocal;
+      if (modelKeys.contains(key) && value is String && !validModelIds.contains(value) && !isPhoneTagModel) {
         value = AppConstants.replacementModelId(
           value,
           key == 'default_chat_model'
@@ -248,5 +260,10 @@ class SettingsTransfer {
     // has a key on this phone keeps it, any other shows "Needs a key"; keys
     // of addresses no imported model uses are deleted.
     await CustomModelKeys.prune(CustomModelStore.models);
+    // Where AI runs stays as it was on this phone: the file's speech and tag
+    // picks follow it (never the cloud while it is On this phone; never the
+    // phone where phone AI is off). Writes nothing for a cloud user with
+    // cloud picks.
+    await alignPicksToAiPlace();
   }
 }
