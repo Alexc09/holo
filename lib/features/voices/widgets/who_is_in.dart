@@ -38,6 +38,7 @@ import 'who_person_chip.dart';
 
 export '../services/who_is_in_rules.dart'
     show
+        canNameSpeakers,
         currentSpeechModel,
         shouldAskWhoWasSpeaking,
         speechChunkSecondsFor,
@@ -46,9 +47,10 @@ export '../services/who_is_in_rules.dart'
         whoIsInSpeechModel;
 
 /// Asks who is in [recordingId]. Null = cancelled; [] = nobody picked. With
-/// no voice profiles it completes with [] at once and shows nothing. When a
-/// tray is already open, it morphs into this step. [model]: the cloud speech
-/// model this run uses instead of the usual one ([whoIsInSpeechModel]).
+/// no voice profiles, or on the phone without speaker detection
+/// ([canNameSpeakers]), it completes with [] at once and shows nothing.
+/// When a tray is already open, it morphs into this step. [model]: the cloud
+/// speech model this run uses instead of the usual one ([whoIsInSpeechModel]).
 Future<List<String>?> askWhoIsIn(
   BuildContext context,
   WidgetRef ref, {
@@ -56,8 +58,9 @@ Future<List<String>?> askWhoIsIn(
   BuildContext? origin,
   String? model,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final people = await ref.read(voiceRepositoryProvider).getPeople();
-  if (people.isEmpty) return const <String>[];
+  if (people.isEmpty || !await canNameSpeakers(container, model: model)) return const <String>[];
   if (!context.mounted) return null;
   return MorphingTray.show<List<String>>(
     context,
@@ -80,10 +83,15 @@ TrayStep whoIsInStep({required String recordingId, required void Function(List<S
 /// After a stop: asks for known speakers, then starts the transcription
 /// itself with the picked people. Skip, closing the sheet and Don't ask again
 /// all start it with nobody; Don't ask again also turns the Ask for known
-/// speakers switch off (toast with Undo).
+/// speakers switch off (toast with Undo). On the phone without speaker
+/// detection ([canNameSpeakers]) it asks nothing and starts with nobody.
 Future<void> showWhoWasSpeakingSheet(BuildContext context, {required String recordingId}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final toasts = GlassToasts.of(context);
+  if (!await canNameSpeakers(container)) {
+    return _startUnlessStarted(container, recordingId, const <String>[]);
+  }
+  if (!context.mounted) return;
   var never = false;
   final picked = await MorphingTray.show<List<String>>(
     context,
@@ -108,12 +116,15 @@ Future<void> showWhoWasSpeakingSheet(BuildContext context, {required String reco
       undo: () => unawaited(settings.setAskWhoWasSpeaking(true)),
     );
   }
-  // Deleted meanwhile, or started some other way (Transcribe on its page).
+  await _startUnlessStarted(container, recordingId, picked ?? const <String>[]);
+}
+
+/// Starts [recordingId]'s transcription with [people], unless it was
+/// deleted meanwhile or started some other way (Transcribe on its page).
+Future<void> _startUnlessStarted(ProviderContainer container, String recordingId, List<String> people) async {
   if (await container.read(databaseProvider).getRecording(recordingId) == null) return;
   if (container.read(backgroundTranscriptionProvider).containsKey(recordingId)) return;
-  await container
-      .read(backgroundTranscriptionProvider.notifier)
-      .startTranscription(recordingId, voiceProfileIds: picked ?? const <String>[]);
+  await container.read(backgroundTranscriptionProvider.notifier).startTranscription(recordingId, voiceProfileIds: people);
 }
 
 // ---------------------------------------------------------------------------

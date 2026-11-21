@@ -894,7 +894,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         List<String>? people;
         if (settings.apiKeyFor(currentSpeechModel(settings).provider).isNotEmpty) {
           if (!mounted) return;
-          people = await askWhoIsIn(context, ref, recordingId: id, origin: key.currentContext);
+          // A Retry of a cloud re-transcribe runs that model: its wording and limit.
+          final retryModel = await ref.read(backgroundTranscriptionProvider.notifier).retryModelFor(id);
+          if (!mounted) return;
+          people = await askWhoIsIn(context, ref, recordingId: id, origin: key.currentContext, model: retryModel);
           if (people == null || !mounted) return;
         }
         if (!mounted || !await ensureDataUseConsent(context) || !mounted) return;

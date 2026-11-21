@@ -392,6 +392,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       ref,
       recordingId: widget.recordingId,
       origin: origin != null && origin.mounted ? origin : null,
+      // A Retry of a cloud re-transcribe: that model's wording and limit.
+      model: cloudModel,
     );
     if (ids == null || !mounted) return null;
     // Data use declined or never agreed: the disclosure, nothing sent on Decline.

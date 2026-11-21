@@ -121,7 +121,7 @@ class PhoneAiActions {
       icon: HoloIcons.waveform,
     );
     if (!ok || !context.mounted) return;
-    final ids = await askWhoIsIn(context, ref, recordingId: recordingId, origin: from());
+    final ids = await askWhoIsIn(context, ref, recordingId: recordingId, origin: from(), model: model);
     if (ids == null || !context.mounted) return;
     if (!await ensureDataUseConsent(context) || !context.mounted) return;
     await _actions.resetTranscription();

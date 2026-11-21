@@ -2,14 +2,18 @@
 // it, which speech model a transcription will use, and the cost line under
 // the chips. Plain functions, no widgets.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/api/provider_registry.dart';
 import '../../../core/config/api_provider.dart';
+import '../../../core/local_ai/local_transcription_client.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
-import '../../local_ai/providers/ai_place.dart' show JobPlace;
+import '../../local_ai/providers/ai_place.dart' show JobPlace, aiRoutingProvider;
 import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../transcription/services/gemini_voice_names_client.dart';
+import '../../transcription/services/phone_transcription_queue.dart' show phoneSpeechSetupProvider;
 import '../../transcription/services/voice_lead_in_client.dart' show VoiceReferencesClient;
 import '../models/voice_models.dart';
 import '../voice_limits.dart';
@@ -57,6 +61,18 @@ bool shouldAskWhoWasSpeaking({
   if (speechPlace != JobPlace.cloud) return (model: AppConstants.transcriptionModelLocal, provider: ApiProvider.local);
   if (cloudPick != null && isLocalTranscriptionModel(settings.defaultTranscriptionModel)) return cloud(cloudPick);
   return currentSpeechModel(settings);
+}
+
+/// False when this transcription runs on the phone ([whoIsInSpeechModel]:
+/// no cloud [model], speech on the phone) without speaker detection (Detect
+/// speakers off, or its models not on the phone): the phone can't tell
+/// voices apart, so nobody could be named and "Any known speakers?" isn't
+/// asked. It asks what the job itself will ([phoneSpeechSetupProvider],
+/// [LocalTranscriptionClient.speakersReady]). Always true in the cloud.
+Future<bool> canNameSpeakers(ProviderContainer container, {String? model}) async {
+  if (model != null || container.read(aiRoutingProvider).speech == JobPlace.cloud) return true;
+  final setup = await container.read(phoneSpeechSetupProvider)();
+  return LocalTranscriptionClient.fromSetup(setup).speakersReady;
 }
 
 /// The longest piece of a recording one request to [p] takes (the same
