@@ -224,7 +224,11 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
       if (_life.isAnimating) _life.stop();
       return;
     }
-    if (_life.isAnimating || _life.value <= 0) return;
+    // Only a finished timer stays put. Flutter empties the ring one frame
+    // before it reports the end (dismissed, which closes the toast), so a
+    // pause in that frame leaves it at 0 unfinished: resume it like any other
+    // (QA 1.1.8 bug 3: such a toast stayed for 16 minutes, Undo and all).
+    if (_life.isAnimating || _life.isDismissed) return;
     final ms = widget.toast.duration.inMilliseconds;
     // Never resume with less than 400 ms left.
     final floor = ms <= 0 ? 0.0 : (400 / ms).clamp(0.0, 1.0);
