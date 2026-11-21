@@ -323,6 +323,35 @@
       "price": {"input": 0.10, "output": 0.50}
     }
   ],
+  "phoneModels": [
+    {
+      "id": "this-phone",
+      "name": "On this phone",
+      "provider": "local",
+      "description": "Free · offline · Mandarin and English",
+      "creature": "parrot",
+      "perMinute": 0,
+      "note": "Speech to text on the phone (X-ASR or SenseVoice, phone_models.json). holo's own id, stored in settings and usage rows: never change it. Nothing is billed."
+    },
+    {
+      "id": "this-phone-lfm",
+      "name": "On this phone",
+      "provider": "local",
+      "description": "Free · offline · LFM2.5 1.2B",
+      "creature": "parrot",
+      "price": {"input": 0, "output": 0},
+      "note": "Tags and gists on the phone (LFM2.5 1.2B, phone_models.json). holo's own id: never change it. Nothing is billed."
+    },
+    {
+      "id": "this-phone-notes",
+      "name": "On this phone",
+      "provider": "local",
+      "description": "Free · offline · rough notes with LFM2.5 1.2B",
+      "creature": "parrot",
+      "price": {"input": 0, "output": 0},
+      "note": "Rough notes written on the phone. holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
+    }
+  ],
   "unlistedModels": [
     {
       "id": "gpt-4o-transcribe",

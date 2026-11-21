@@ -87,6 +87,23 @@ void main() {
     }
   });
 
+  test('the phone models are in phoneModels, free, and in no menu list', () {
+    final phone = {for (final m in AppConstants.phoneModels) m.id};
+    expect(phone, {AppConstants.transcriptionModelLocal, AppConstants.tagModelLocal, AppConstants.roughNotesModelLocal});
+    final menus = {for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels]) m.id};
+    expect(menus.intersection(phone), isEmpty, reason: 'phone rows stay hidden until a menu adds them');
+    for (final id in phone) {
+      expect(ApiPricing.knownProvider(id), ApiProvider.local.id, reason: id);
+      expect(ApiPricing.isFree(id), isTrue, reason: id);
+      expect(ApiPricing.formatCostPerHour(id), ApiPricing.freeLabel, reason: id);
+      expect(ApiPricing.costUnknown(id), isFalse, reason: id);
+    }
+    expect(ApiPricing.transcriptionPricing[AppConstants.transcriptionModelLocal], 0);
+    expect(ApiPricing.chatRates(AppConstants.tagModelLocal), (0.0, 0.0));
+    expect(ApiPricing.isFree('${AppConstants.transcriptionModelLocal}#senseVoice'), isTrue);
+    expect(ApiPricing.isFree(AppConstants.geminiFlashLite), isFalse);
+  });
+
   test('every offered model has a price the app can find', () {
     for (final m in AppConstants.availableModels) {
       expect(ApiPricing.chatRates(m.id), isNotNull, reason: m.id);
@@ -108,6 +125,7 @@ void main() {
       'speechModels',
       'fallbackModels',
       'retiredModels',
+      'phoneModels',
       'unlistedModels',
       'unknownSpeechModelPerMinute',
       'replacements',
@@ -157,6 +175,13 @@ void main() {
         '"price": {"input": 3.00, "output": 15.00},\n      "cache": {"write": 3.00, "read": 0.15},\n'
       ),
       'a cost estimate that is not a whole number': ('"tagOutputTokens": 25', '"tagOutputTokens": 25.5'),
+      'a phone model with a price': ('"price": {"input": 0, "output": 0},', '"price": {"input": 0.1, "output": 0},'),
+      'a phone model that costs per minute': ('"perMinute": 0,', '"perMinute": 0.001,'),
+      'a phone model of another provider': ('"provider": "local",', '"provider": "gemini",'),
+      'a local model in a menu list': (
+        '"provider": "gemini",\n      "description": "Low cost",',
+        '"provider": "local",\n      "description": "Low cost",'
+      ),
     };
     cases.forEach((name, edit) {
       test(name, () => expect(_problems(_edit(json, edit.$1, edit.$2)), isNotEmpty));

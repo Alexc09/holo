@@ -39,6 +39,8 @@ void main() {
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.meta), AppConstants.transcriptionModelMuse);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.deepgram), AppConstants.transcriptionModelDeepgram);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.anthropic), AppConstants.transcriptionModelGemini);
+      // The phone has no default of its own: cloud stays the default (1.1.8).
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.local), AppConstants.transcriptionModelGemini);
       // Text: Gemini 3.5 Flash-Lite for new installs; OpenAI's pick is still Luna.
       for (final id in [AppConstants.defaultChatModel, AppConstants.defaultSummaryModel, AppConstants.defaultTagModel]) {
         expect(id, AppConstants.geminiFlashLite);
@@ -61,13 +63,19 @@ void main() {
       expect(modelSubLine(openai, needsKey: true), 'Needs a key · Ends Feb 2027 · ${openai.strengthLabel}');
       expect(modelSubLine(gemini), gemini.strengthLabel);
       final items = modelSelectItems(AppConstants.transcriptionModels,
-          groups: kSpeechModelGroups, needsKey: (m) => m.apiProvider != ApiProvider.gemini);
+          groups: kSpeechModelGroups, needsKey: (m) => m.apiProvider != ApiProvider.gemini && m.apiProvider.needsKey);
       expect({for (final i in items) i.value.provider: i.sub}, {
         'gemini': gemini.strengthLabel,
         'openai': 'Needs a key · Ends Feb 2027 · ${openai.strengthLabel}',
         'meta': 'Needs a key · Cheapest · quick drafts',
         'deepgram': 'Needs a key · Handles mixed languages',
       });
+      // The phone's model never needs a key (it is in no menu yet).
+      final phone = AppConstants.phoneModels.firstWhere((m) => m.id == AppConstants.transcriptionModelLocal);
+      expect(
+        modelSelectItems([phone], needsKey: (m) => m.apiProvider != ApiProvider.gemini && m.apiProvider.needsKey).single.sub,
+        'Free · offline · Mandarin and English',
+      );
     });
   });
 

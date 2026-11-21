@@ -209,6 +209,31 @@ class AppConstants {
   /// default are kept on it (SettingsNotifier.loadSettings).
   static const String defaultTranscriptionModel = transcriptionModelGemini;
 
+  // The phone's own models ([ApiProvider.local], models.json `phoneModels`).
+  // holo's ids, stored in settings, summaries and usage rows: never change
+  // them. Which speech model or file runs is phone_models.json's business.
+
+  /// Speech to text on the phone (X-ASR or SenseVoice).
+  static const String transcriptionModelLocal = 'this-phone';
+
+  /// Tags and the one-line gist on the phone (LFM2.5 1.2B).
+  static const String tagModelLocal = 'this-phone-lfm';
+
+  /// Rough notes written on the phone (LFM2.5 1.2B).
+  static const String roughNotesModelLocal = 'this-phone-notes';
+
+  /// The Transcription menu lists each phone speech model under a menu-only
+  /// id, "this-phone#" and the model ("this-phone#senseVoice"); the saved
+  /// pick stays [transcriptionModelLocal]. This maps such an id back (for
+  /// prices and groups); any other id is returned as it is.
+  static String menuBaseId(String id) =>
+      id.startsWith('$transcriptionModelLocal#') ? transcriptionModelLocal : id;
+
+  /// The phone's models (models.json `phoneModels`): never in
+  /// [availableModels] or [transcriptionModels]; a menu adds them only where
+  /// `PhoneAiSupport` says this phone can run them.
+  static List<AIModel> get phoneModels => modelCatalog.phoneModels;
+
   static String _noticeOf(String id) {
     for (final m in [...availableModels, ...transcriptionModels]) {
       if (m.id == id) return m.notice ?? '';

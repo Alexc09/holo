@@ -475,6 +475,47 @@
       "forModel": "parrot"
     }
   ],
+  "phoneModels": [
+    {
+      "id": "this-phone",
+      "displayName": "On this phone",
+      "provider": "local",
+      "strength": "Free · offline · Mandarin and English",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Free · offline · Mandarin and English",
+      "providerLabel": "This phone",
+      "apiProvider": "local",
+      "forModel": "parrot"
+    },
+    {
+      "id": "this-phone-lfm",
+      "displayName": "On this phone",
+      "provider": "local",
+      "strength": "Free · offline · LFM2.5 1.2B",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Free · offline · LFM2.5 1.2B",
+      "providerLabel": "This phone",
+      "apiProvider": "local",
+      "forModel": "parrot"
+    },
+    {
+      "id": "this-phone-notes",
+      "displayName": "On this phone",
+      "provider": "local",
+      "strength": "Free · offline · rough notes with LFM2.5 1.2B",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Free · offline · rough notes with LFM2.5 1.2B",
+      "providerLabel": "This phone",
+      "apiProvider": "local",
+      "forModel": "parrot"
+    }
+  ],
   "named": {
     "geminiCarbon": "gemini-4-carbon",
     "geminiPro": "gemini-4-argon",
@@ -501,7 +542,10 @@
     "transcriptionModelDeepgram": "deepgram-nova-3-multi",
     "transcriptionModelGemini": "gemini-3.5-transcribe",
     "openAiTranscriptionNotice": "Ends Feb 2027",
-    "defaultTranscriptionModel": "gemini-3.5-transcribe"
+    "defaultTranscriptionModel": "gemini-3.5-transcribe",
+    "transcriptionModelLocal": "this-phone",
+    "tagModelLocal": "this-phone-lfm",
+    "roughNotesModelLocal": "this-phone-notes"
   },
   "defaultsFor": {
     "openai": {
@@ -540,6 +584,11 @@
       "transcription": "deepgram-nova-3-multi"
     },
     "openai_compatible": {
+      "text": "gemini-3.5-flash-lite",
+      "tag": "gemini-3.5-flash-lite",
+      "transcription": "gemini-3.5-transcribe"
+    },
+    "local": {
       "text": "gemini-3.5-flash-lite",
       "tag": "gemini-3.5-flash-lite",
       "transcription": "gemini-3.5-transcribe"
@@ -582,6 +631,7 @@
     "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
     "meta-llama/llama-4-maverick": "muse-ember-1.0",
     "meta/muse-ember": "muse-ember-1.0",
+    "this-phone": "FALLBACK",
     "gpt-4o-transcribe": "gpt-6-luna",
     "gpt-5.6-terra": "gpt-6.1-terra",
     "gpt-5.6-luna": "gpt-6-luna",
@@ -605,7 +655,10 @@
     "nova-3": "FALLBACK",
     "mistralai/unknown": "FALLBACK",
     "something-else": "FALLBACK",
-    "": "FALLBACK"
+    "": "FALLBACK",
+    "this-phone-lfm": "FALLBACK",
+    "this-phone-notes": "FALLBACK",
+    "this-phone#senseVoice": "FALLBACK"
   },
   "creatureForName": {
     "gpt-6.2-astra": "dragon",
@@ -644,6 +697,7 @@
     "deepseek/deepseek-v4.1-flash": "owl",
     "meta-llama/llama-4-maverick": "fox",
     "meta/muse-ember": "fox",
+    "this-phone": "blob",
     "gpt-4o-transcribe": "parrot",
     "gpt-5.6-terra": "fox",
     "gpt-5.6-luna": "hummingbird",
@@ -668,6 +722,9 @@
     "mistralai/unknown": "blob",
     "something-else": "blob",
     "": "blob",
+    "this-phone-lfm": "blob",
+    "this-phone-notes": "blob",
+    "this-phone#senseVoice": "parrot",
     "my whisper model": "parrot",
     "Audio Large": "parrot",
     "deepseek r1 distill": "owl",
@@ -698,7 +755,8 @@
     "gemini-3.5-transcribe": 0.0051,
     "gpt-4o-transcribe": 0.006,
     "gpt-4o-transcribe-diarize": 0.006,
-    "muse-voice-transcribe-1.0": 0.003
+    "muse-voice-transcribe-1.0": 0.003,
+    "this-phone": 0.0
   },
   "geminiPricing": {
     "gemini-3.1-flash-lite": [
@@ -832,6 +890,16 @@
     "global.anthropic.claude-sonnet-5-5": [
       2.0,
       10.0
+    ]
+  },
+  "phonePricing": {
+    "this-phone-lfm": [
+      0.0,
+      0.0
+    ],
+    "this-phone-notes": [
+      0.0,
+      0.0
     ]
   },
   "promptCachePricing": {
@@ -968,6 +1036,8 @@
       "costPerHour": 0.128,
       "formatCostPerHour": "$0.13/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6.2-astra",
       "billingModelServed": "gpt-6.2-astra",
       "billingModelRequested": "gpt-6.2-astra",
       "chatRatesNow": [
@@ -1064,6 +1134,8 @@
       "costPerHour": 0.16,
       "formatCostPerHour": "$0.16/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6-astra",
       "billingModelServed": "gpt-6-astra",
       "billingModelRequested": "gpt-6-astra",
       "chatRatesNow": [
@@ -1160,6 +1232,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6.2-sol",
       "billingModelServed": "gpt-6.2-sol",
       "billingModelRequested": "gpt-6.2-sol",
       "chatRatesNow": [
@@ -1256,6 +1330,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6.1-sol",
       "billingModelServed": "gpt-6.1-sol",
       "billingModelRequested": "gpt-6.1-sol",
       "chatRatesNow": [
@@ -1352,6 +1428,8 @@
       "costPerHour": 0.016,
       "formatCostPerHour": "$0.02/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6.1-terra",
       "billingModelServed": "gpt-6.1-terra",
       "billingModelRequested": "gpt-6.1-terra",
       "chatRatesNow": [
@@ -1448,6 +1526,8 @@
       "costPerHour": 0.0016,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6-luna",
       "billingModelServed": "gpt-6-luna",
       "billingModelRequested": "gpt-6-luna",
       "chatRatesNow": [
@@ -1544,6 +1624,8 @@
       "costPerHour": 0.128,
       "formatCostPerHour": "$0.13/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-fable-5-2",
       "billingModelServed": "claude-fable-5-2",
       "billingModelRequested": "claude-fable-5-2",
       "chatRatesNow": [
@@ -1640,6 +1722,8 @@
       "costPerHour": 0.064,
       "formatCostPerHour": "$0.06/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-opus-5-5",
       "billingModelServed": "claude-opus-5-5",
       "billingModelRequested": "claude-opus-5-5",
       "chatRatesNow": [
@@ -1736,6 +1820,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-sonnet-5-5",
       "billingModelServed": "claude-sonnet-5-5",
       "billingModelRequested": "claude-sonnet-5-5",
       "chatRatesNow": [
@@ -1832,6 +1918,8 @@
       "costPerHour": 0.0016,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-haiku-5-5",
       "billingModelServed": "claude-haiku-5-5",
       "billingModelRequested": "claude-haiku-5-5",
       "chatRatesNow": [
@@ -1928,6 +2016,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-4-carbon",
       "billingModelServed": "gemini-4-carbon",
       "billingModelRequested": "gemini-4-carbon",
       "chatRatesNow": [
@@ -2024,6 +2114,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-4-argon",
       "billingModelServed": "gemini-4-argon",
       "billingModelRequested": "gemini-4-argon",
       "chatRatesNow": [
@@ -2120,6 +2212,8 @@
       "costPerHour": 0.048,
       "formatCostPerHour": "$0.05/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-4-neon",
       "billingModelServed": "gemini-4-neon",
       "billingModelRequested": "gemini-4-neon",
       "chatRatesNow": [
@@ -2216,6 +2310,8 @@
       "costPerHour": 0.024,
       "formatCostPerHour": "$0.02/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-4-hydrogen",
       "billingModelServed": "gemini-4-hydrogen",
       "billingModelRequested": "gemini-4-hydrogen",
       "chatRatesNow": [
@@ -2312,6 +2408,8 @@
       "costPerHour": 0.012,
       "formatCostPerHour": "$0.01/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-3.8-flash",
       "billingModelServed": "gemini-3.8-flash",
       "billingModelRequested": "gemini-3.8-flash",
       "chatRatesNow": [
@@ -2408,6 +2506,8 @@
       "costPerHour": 0.0056,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-3.5-flash-lite",
       "billingModelServed": "gemini-3.5-flash-lite",
       "billingModelRequested": "gemini-3.5-flash-lite",
       "chatRatesNow": [
@@ -2504,6 +2604,8 @@
       "costPerHour": 0.0042,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-3.1-flash-lite",
       "billingModelServed": "gemini-3.1-flash-lite",
       "billingModelRequested": "gemini-3.1-flash-lite",
       "chatRatesNow": [
@@ -2600,6 +2702,8 @@
       "costPerHour": 0.01008,
       "formatCostPerHour": "$0.01/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "mistralai/mistral-large-4-0",
       "billingModelServed": "mistralai/mistral-large-4-0",
       "billingModelRequested": "mistralai/mistral-large-4-0",
       "chatRatesNow": [
@@ -2696,6 +2800,8 @@
       "costPerHour": 0.00228,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "deepseek/deepseek-v4.1-flash-1017",
       "billingModelServed": "deepseek/deepseek-v4.1-flash-1017",
       "billingModelRequested": "deepseek/deepseek-v4.1-flash-1017",
       "chatRatesNow": [
@@ -2792,6 +2898,8 @@
       "costPerHour": 0.128,
       "formatCostPerHour": "$0.13/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-fable-5-2",
       "billingModelServed": "global.anthropic.claude-fable-5-2",
       "billingModelRequested": "global.anthropic.claude-fable-5-2",
       "chatRatesNow": [
@@ -2888,6 +2996,8 @@
       "costPerHour": 0.064,
       "formatCostPerHour": "$0.06/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-opus-5-5",
       "billingModelServed": "global.anthropic.claude-opus-5-5",
       "billingModelRequested": "global.anthropic.claude-opus-5-5",
       "chatRatesNow": [
@@ -2984,6 +3094,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-sonnet-5-5",
       "billingModelServed": "global.anthropic.claude-sonnet-5-5",
       "billingModelRequested": "global.anthropic.claude-sonnet-5-5",
       "chatRatesNow": [
@@ -3080,6 +3192,8 @@
       "costPerHour": 0.0016,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-haiku-5-5",
       "billingModelServed": "global.anthropic.claude-haiku-5-5",
       "billingModelRequested": "global.anthropic.claude-haiku-5-5",
       "chatRatesNow": [
@@ -3176,6 +3290,8 @@
       "costPerHour": 0.0016,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "muse-ember-1.0",
       "billingModelServed": "muse-ember-1.0",
       "billingModelRequested": "muse-ember-1.0",
       "chatRatesNow": [
@@ -3272,6 +3388,8 @@
       "costPerHour": 0.30600000000000005,
       "formatCostPerHour": "$0.31/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-3.5-transcribe",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gemini-3.5-transcribe",
       "chatRatesNow": null,
@@ -3347,6 +3465,8 @@
       "costPerHour": 0.36,
       "formatCostPerHour": "$0.36/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-4o-transcribe-diarize",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-4o-transcribe-diarize",
       "chatRatesNow": null,
@@ -3422,6 +3542,8 @@
       "costPerHour": 0.18,
       "formatCostPerHour": "$0.18/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "muse-voice-transcribe-1.0",
       "billingModelServed": "requested-x",
       "billingModelRequested": "muse-voice-transcribe-1.0",
       "chatRatesNow": null,
@@ -3497,6 +3619,8 @@
       "costPerHour": 0.312,
       "formatCostPerHour": "$0.31/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "deepgram-nova-3-multi",
       "billingModelServed": "requested-x",
       "billingModelRequested": "deepgram-nova-3-multi",
       "chatRatesNow": null,
@@ -3572,6 +3696,8 @@
       "costPerHour": 0.08,
       "formatCostPerHour": "$0.08/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-opus-5",
       "billingModelServed": "claude-opus-5",
       "billingModelRequested": "claude-opus-5",
       "chatRatesNow": [
@@ -3668,6 +3794,8 @@
       "costPerHour": 0.08,
       "formatCostPerHour": "$0.08/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-opus-4-8",
       "billingModelServed": "claude-opus-4-8",
       "billingModelRequested": "claude-opus-4-8",
       "chatRatesNow": [
@@ -3764,6 +3892,8 @@
       "costPerHour": 0.032,
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-sonnet-5",
       "billingModelServed": "claude-sonnet-5",
       "billingModelRequested": "claude-sonnet-5",
       "chatRatesNow": [
@@ -3860,6 +3990,8 @@
       "costPerHour": 0.16,
       "formatCostPerHour": "$0.16/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-fable-5-1",
       "billingModelServed": "claude-fable-5-1",
       "billingModelRequested": "claude-fable-5-1",
       "chatRatesNow": [
@@ -3956,6 +4088,8 @@
       "costPerHour": 0.16,
       "formatCostPerHour": "$0.16/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-fable-5-1",
       "billingModelServed": "global.anthropic.claude-fable-5-1",
       "billingModelRequested": "global.anthropic.claude-fable-5-1",
       "chatRatesNow": [
@@ -4052,6 +4186,8 @@
       "costPerHour": 0.0007569599999999999,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "deepseek/deepseek-v4.1-flash",
       "billingModelServed": "deepseek/deepseek-v4.1-flash",
       "billingModelRequested": "deepseek/deepseek-v4.1-flash",
       "chatRatesNow": [
@@ -4148,6 +4284,8 @@
       "costPerHour": 0.005,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "meta-llama/llama-4-maverick",
       "billingModelServed": "meta-llama/llama-4-maverick",
       "billingModelRequested": "meta-llama/llama-4-maverick",
       "chatRatesNow": [
@@ -4244,6 +4382,8 @@
       "costPerHour": 0.0016,
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "meta/muse-ember",
       "billingModelServed": "meta/muse-ember",
       "billingModelRequested": "meta/muse-ember",
       "chatRatesNow": [
@@ -4328,6 +4468,83 @@
         "label": "≈ $0.01"
       }
     },
+    "this-phone": {
+      "knownProvider": "local",
+      "getProvider": "local",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.0,
+      "transcriptionCost37s": 0.0,
+      "costPerHour": 0.0,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone",
+      "billingModelServed": "requested-x",
+      "billingModelRequested": "this-phone",
+      "chatRatesNow": null,
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": null,
+        "2026-11-30T23:59:59.000Z": null,
+        "2026-12-01T00:00:00.000Z": null,
+        "2026-12-31T23:59:59.000Z": null,
+        "2027-01-01T00:00:00.000Z": null,
+        "2027-06-01T00:00:00.000Z": null
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
     "gpt-4o-transcribe": {
       "knownProvider": null,
       "getProvider": "openai",
@@ -4340,6 +4557,8 @@
       "costPerHour": 0.36,
       "formatCostPerHour": "$0.36/hr",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-4o-transcribe",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-4o-transcribe",
       "chatRatesNow": null,
@@ -4415,6 +4634,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-5.6-terra",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-5.6-terra",
       "chatRatesNow": null,
@@ -4490,6 +4711,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-5.6-luna",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-5.6-luna",
       "chatRatesNow": null,
@@ -4565,6 +4788,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-5-nano",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-5-nano",
       "chatRatesNow": null,
@@ -4640,6 +4865,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-4o",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-4o",
       "chatRatesNow": null,
@@ -4715,6 +4942,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-4o-mini-transcribe",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-4o-mini-transcribe",
       "chatRatesNow": null,
@@ -4790,6 +5019,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-transcribe",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gpt-transcribe",
       "chatRatesNow": null,
@@ -4865,6 +5096,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "whisper-1",
       "billingModelServed": "requested-x",
       "billingModelRequested": "whisper-1",
       "chatRatesNow": null,
@@ -4940,6 +5173,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-fable-5-0",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-fable-5-0",
       "chatRatesNow": null,
@@ -5015,6 +5250,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-fable-9",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-fable-9",
       "chatRatesNow": null,
@@ -5090,6 +5327,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-opus-4-6-v1",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-opus-4-6-v1",
       "chatRatesNow": null,
@@ -5165,6 +5404,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-opus-5",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-opus-5",
       "chatRatesNow": null,
@@ -5240,6 +5481,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-sonnet-4-6",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-sonnet-4-6",
       "chatRatesNow": null,
@@ -5315,6 +5558,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-sonnet-5",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-sonnet-5",
       "chatRatesNow": null,
@@ -5390,6 +5635,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-haiku-4-5",
       "billingModelServed": "requested-x",
       "billingModelRequested": "global.anthropic.claude-haiku-4-5",
       "chatRatesNow": null,
@@ -5465,6 +5712,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "us.anthropic.claude-sonnet-5-5-v1:0",
       "billingModelServed": "requested-x",
       "billingModelRequested": "us.anthropic.claude-sonnet-5-5-v1:0",
       "chatRatesNow": null,
@@ -5540,6 +5789,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-opus-4-6",
       "billingModelServed": "requested-x",
       "billingModelRequested": "claude-opus-4-6",
       "chatRatesNow": null,
@@ -5615,6 +5866,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-haiku-4-5",
       "billingModelServed": "requested-x",
       "billingModelRequested": "claude-haiku-4-5",
       "chatRatesNow": null,
@@ -5690,6 +5943,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-2.5-pro",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gemini-2.5-pro",
       "chatRatesNow": null,
@@ -5765,6 +6020,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-unknown",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gemini-unknown",
       "chatRatesNow": null,
@@ -5840,6 +6097,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "nova-3",
       "billingModelServed": "requested-x",
       "billingModelRequested": "nova-3",
       "chatRatesNow": null,
@@ -5915,6 +6174,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "mistralai/unknown",
       "billingModelServed": "requested-x",
       "billingModelRequested": "mistralai/unknown",
       "chatRatesNow": null,
@@ -5990,6 +6251,8 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "something-else",
       "billingModelServed": "requested-x",
       "billingModelRequested": "something-else",
       "chatRatesNow": null,
@@ -6065,8 +6328,283 @@
       "costPerHour": null,
       "formatCostPerHour": "",
       "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "",
       "billingModelServed": "requested-x",
       "billingModelRequested": "",
+      "chatRatesNow": null,
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": null,
+        "2026-11-30T23:59:59.000Z": null,
+        "2026-12-01T00:00:00.000Z": null,
+        "2026-12-31T23:59:59.000Z": null,
+        "2027-01-01T00:00:00.000Z": null,
+        "2027-06-01T00:00:00.000Z": null
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "this-phone-lfm": {
+      "knownProvider": "local",
+      "getProvider": "local",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone-lfm",
+      "billingModelServed": "this-phone-lfm",
+      "billingModelRequested": "this-phone-lfm",
+      "chatRatesNow": [
+        0.0,
+        0.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "this-phone-notes": {
+      "knownProvider": "local",
+      "getProvider": "local",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone-notes",
+      "billingModelServed": "this-phone-notes",
+      "billingModelRequested": "this-phone-notes",
+      "chatRatesNow": [
+        0.0,
+        0.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "this-phone#senseVoice": {
+      "knownProvider": null,
+      "getProvider": "openai",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": null,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone",
+      "billingModelServed": "requested-x",
+      "billingModelRequested": "this-phone#senseVoice",
       "chatRatesNow": null,
       "chatRatesAt": {
         "2026-11-13T00:00:00.000Z": null,

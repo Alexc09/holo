@@ -78,6 +78,17 @@ class ApiPricing {
   /// Meta Model API, Standard mode (Muse Ember).
   static Map<String, (double input, double output)> get metaPricing => modelCatalog.tokenPricingFor('meta');
 
+  /// The phone's text models: always 0 (models.json `phoneModels`).
+  static Map<String, (double input, double output)> get phonePricing => modelCatalog.tokenPricingFor('local');
+
+  /// True for a model that runs on the phone: nothing is billed, so a cost
+  /// line says [freeLabel], never "$0.00" or [costUnknownLabel].
+  static bool isFree(String modelId) =>
+      AppConstants.phoneModels.any((m) => m.id == AppConstants.menuBaseId(modelId));
+
+  /// What a cost line says for an [isFree] model.
+  static const freeLabel = 'Free';
+
   /// Prompt-cache rates (per 1M tokens): (cache write, cache read), from
   /// models.json `cache`: Claude's 5-minute cache, which holo turns on
   /// ("Save on follow-up questions", [supportsPromptCache]), and the ones
@@ -143,6 +154,7 @@ class ApiPricing {
         openrouterPricing[modelId] ??
         bedrockPricing[modelId] ??
         metaPricing[modelId] ??
+        phonePricing[modelId] ??
         customPricing[modelId];
   }
 
@@ -194,7 +206,7 @@ class ApiPricing {
   }
 
   /// Provider id ('openai' / 'anthropic' / 'gemini' / 'openrouter' / 'bedrock' / 'meta' / 'deepgram' /
-  /// 'openai_compatible')
+  /// 'openai_compatible' / 'local')
   /// of a model holo knows: built-ins by their price table or model list,
   /// custom models by the provider they were saved with. Null for anything
   /// else (a deleted custom model, an id from an older build): such an id is
@@ -210,11 +222,12 @@ class ApiPricing {
     if (openrouterPricing.containsKey(modelId)) return 'openrouter';
     if (bedrockPricing.containsKey(modelId)) return 'bedrock';
     if (metaPricing.containsKey(modelId)) return 'meta';
+    if (phonePricing.containsKey(modelId)) return 'local';
     final custom = CustomModelStore.providerOf(modelId);
     if (custom != null) return custom;
     if (modelId == AppConstants.transcriptionModelMuse) return 'meta';
     if (modelId == AppConstants.transcriptionModelDeepgram) return 'deepgram';
-    for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels]) {
+    for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels, ...AppConstants.phoneModels]) {
       if (m.id == modelId) return m.provider;
     }
     return null;
@@ -331,8 +344,10 @@ class ApiPricing {
     return (_estimate('hourSummaryInputTokens') * input + _estimate('hourSummaryOutputTokens') * output) / 1000000;
   }
 
-  /// "$0.36/hr", "<1¢/hr", or "" when the rate is unknown.
+  /// "$0.36/hr", "<1¢/hr", [freeLabel] on the phone, or "" when the rate
+  /// is unknown.
   static String formatCostPerHour(String modelId) {
+    if (isFree(modelId)) return freeLabel;
     final perHour = costPerHour(modelId);
     if (perHour == null) return '';
     if (perHour < 0.01) return '<1¢/hr';

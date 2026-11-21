@@ -16,7 +16,11 @@ typedef PriceChange = ({String id, DateTime from, double input, double output});
 
 /// Providers whose text models carry a token price (each has its table in
 /// ApiPricing). Speech models are priced per minute instead.
-const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta'};
+const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta', _phone};
+
+/// The phone's provider id (`ApiProvider.local`): its models are free and
+/// listed only in `phoneModels`.
+const _phone = 'local';
 
 /// Providers whose clients read prompt-cache tokens from a reply, so a
 /// `cache` block on their models is priced (Claude's marked cache, OpenAI's
@@ -47,6 +51,7 @@ const _topKeys = {
   'speechModels',
   'fallbackModels',
   'retiredModels',
+  'phoneModels',
   'unlistedModels',
   'unknownSpeechModelPerMinute',
   'replacements',
@@ -75,6 +80,7 @@ class ModelCatalog {
     this.speechModels = const [],
     this.fallbackModels = const [],
     this.retiredModels = const [],
+    this.phoneModels = const [],
     this.tokenPricing = const {},
     this.transcriptionPricing = const {},
     this.promptCachePricing = const {},
@@ -101,6 +107,11 @@ class ModelCatalog {
 
   /// Replaced built-ins: named and priced for old rows, never offered.
   final List<AIModel> retiredModels;
+
+  /// The models that run on the phone (provider `local`, free). Not in
+  /// [textModels] or [speechModels]: a menu adds them only where
+  /// `PhoneAiSupport` says this phone can run them.
+  final List<AIModel> phoneModels;
 
   /// (input, output) per 1M tokens, by provider id, then model id.
   final Map<String, Map<String, (double input, double output)>> tokenPricing;
@@ -169,7 +180,18 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
   final speech = p.models(root, 'speechModels', needs: {'name', 'description', 'creature', 'perMinute'});
   final fallback = p.models(root, 'fallbackModels', needs: {'name', 'price'});
   final retired = p.models(root, 'retiredModels', needs: {'name', 'price'});
+  final phone = p.models(root, 'phoneModels', needs: {'name', 'description', 'creature'});
   p.models(root, 'unlistedModels', needs: const {});
+  for (final m in phone) {
+    if (m.provider != _phone) report('phoneModels "${m.id}": provider must be "$_phone"');
+    final price = p.tokenPricingFor(_phone)[m.id];
+    final perMinute = p.perMinute[m.id];
+    final isFree = (price == null || (price.$1 == 0 && price.$2 == 0)) && (perMinute == null || perMinute == 0);
+    if (!isFree) report('phoneModels "${m.id}": the phone is free, so its price must be 0');
+  }
+  for (final m in [...text, ...speech, ...fallback, ...retired]) {
+    if (m.provider == _phone) report('"${m.id}": a "$_phone" model belongs in phoneModels');
+  }
   for (final id in p.unpriced) {
     report('"$id" has no price, or no perMinute for a speech model');
   }
@@ -248,6 +270,7 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
     speechModels: List.unmodifiable(speech),
     fallbackModels: List.unmodifiable(fallback),
     retiredModels: List.unmodifiable(retired),
+    phoneModels: List.unmodifiable(phone),
     tokenPricing: Map.unmodifiable({for (final e in p.tokenPricing.entries) e.key: Map<String, (double, double)>.unmodifiable(e.value)}),
     transcriptionPricing: Map.unmodifiable(p.perMinute),
     promptCachePricing: Map.unmodifiable(p.cache),
@@ -272,6 +295,8 @@ class _Parser {
   final cache = <String, (double, double)>{};
   final automaticCache = <String>{};
   final changes = <PriceChange>[];
+
+  Map<String, (double, double)> tokenPricingFor(String provider) => tokenPricing[provider] ?? const {};
 
   static final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 

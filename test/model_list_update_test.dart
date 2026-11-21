@@ -130,6 +130,9 @@ void main() {
         ('Muse Voice Transcribe 1.0', 'Cheapest · quick drafts', '\$0.18/hr'),
         ('Deepgram Nova-3', 'Handles mixed languages', '\$0.31/hr'),
       ]);
+      // The phone's models are in no menu yet; their price reads "Free".
+      expect(items.map((i) => i.value.id), isNot(contains(AppConstants.transcriptionModelLocal)));
+      expect(ApiPricing.formatCostPerHour(AppConstants.transcriptionModelLocal), ApiPricing.freeLabel);
       expect(ApiPricing.transcriptionPricing.keys, isNot(contains('gpt-transcribe')));
       // Defaults are unchanged.
       expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);

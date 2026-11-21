@@ -75,6 +75,8 @@ List<String> _ids() => {
       'mistralai/unknown',
       'something-else',
       '',
+      for (final m in AppConstants.phoneModels) m.id,
+      'this-phone#senseVoice',
     }.toList();
 
 final _dates = [
@@ -95,6 +97,7 @@ String _capture() {
     'anthropicFallbackModels': [for (final m in AppConstants.anthropicFallbackModels) _model(m)],
     'retiredModels': [for (final m in AppConstants.retiredModels) _model(m)],
     'transcriptionModels': [for (final m in AppConstants.transcriptionModels) _model(m)],
+    'phoneModels': [for (final m in AppConstants.phoneModels) _model(m)],
     'named': {
       'geminiCarbon': AppConstants.geminiCarbon,
       'geminiPro': AppConstants.geminiPro,
@@ -122,6 +125,9 @@ String _capture() {
       'transcriptionModelGemini': AppConstants.transcriptionModelGemini,
       'openAiTranscriptionNotice': AppConstants.openAiTranscriptionNotice,
       'defaultTranscriptionModel': AppConstants.defaultTranscriptionModel,
+      'transcriptionModelLocal': AppConstants.transcriptionModelLocal,
+      'tagModelLocal': AppConstants.tagModelLocal,
+      'roughNotesModelLocal': AppConstants.roughNotesModelLocal,
     },
     'defaultsFor': {
       for (final p in ApiProvider.values)
@@ -168,6 +174,7 @@ String _capture() {
     'openaiPricing': _sorted(ApiPricing.openaiPricing, _pair),
     'anthropicPricing': _sorted(ApiPricing.anthropicPricing, _pair),
     'bedrockPricing': _sorted(ApiPricing.bedrockPricing, _pair),
+    'phonePricing': _sorted(ApiPricing.phonePricing, _pair),
     'promptCachePricing': _sorted(ApiPricing.promptCachePricing, _pair),
     'priceChanges': [
       for (final c in ApiPricing.priceChanges)
@@ -194,6 +201,8 @@ String _capture() {
           'costPerHour': ApiPricing.costPerHour(id),
           'formatCostPerHour': ApiPricing.formatCostPerHour(id),
           'costUnknown': ApiPricing.costUnknown(id),
+          'isFree': ApiPricing.isFree(id),
+          'menuBaseId': AppConstants.menuBaseId(id),
           'billingModelServed': ApiPricing.billingModel('requested-x', id),
           'billingModelRequested': ApiPricing.billingModel(id, null),
           'chatRatesNow': ApiPricing.chatRates(id) == null ? null : _pair(ApiPricing.chatRates(id)!),
