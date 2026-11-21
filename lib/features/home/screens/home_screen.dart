@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
 
+import '../../../core/audio/audio_tools.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
@@ -34,6 +33,7 @@ import '../../voices/widgets/who_is_in.dart' show askWhoIsIn, currentSpeechModel
 import '../providers/recordings_provider.dart';
 import '../../../core/services/device_storage.dart';
 import '../providers/sort_order_provider.dart';
+import '../services/duration_repair.dart';
 import '../widgets/date_sections.dart';
 import '../widgets/folder_chip_rail.dart';
 import '../widgets/holo_context_sheet.dart';
@@ -112,7 +112,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   String? _hoverRow;
   bool _dragging = false;
   bool _routeVisible = true;
-  bool _durationRepairDone = false;
+  DurationRepair? _durationRepair;
   Animation<double>? _secondary;
   @override
   List<RecordingRow> _rows = const [];
@@ -234,30 +234,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   // ---------------------------------------------------------------------------
 
   void _repairZeroDurations(List<Recording> recordings) {
-    if (_durationRepairDone) return;
-    _durationRepairDone = true;
-    final zero = recordings.where((r) => r.durationMs <= 0 && r.jobStatus != JobStatus.importing).toList();
-    if (zero.isNotEmpty) _repairDurationsAsync(zero);
-  }
-
-  Future<void> _repairDurationsAsync(List<Recording> recordings) async {
-    final db = ref.read(databaseProvider);
-    var any = false;
-    for (final r in recordings) {
-      if (!await File(r.audioFilePath).exists()) continue;
-      final player = AudioPlayer();
-      try {
-        final d = await player.setFilePath(r.audioFilePath).timeout(const Duration(seconds: 5), onTimeout: () => null);
-        if (d != null && d.inMilliseconds > 0) {
-          await db.updateRecording(RecordingsCompanion(id: Value(r.id), durationMs: Value(d.inMilliseconds)));
-          any = true;
-        }
-      } catch (_) {
-      } finally {
-        await player.dispose();
-      }
-    }
-    if (any && mounted) ref.invalidate(recordingsProvider);
+    final repair = _durationRepair ??= DurationRepair(ref.read(databaseProvider), ref.read(audioToolsProvider));
+    repair.runOnce(recordings).then((any) {
+      if (any && mounted) ref.invalidate(recordingsProvider);
+    });
   }
 
   // ---------------------------------------------------------------------------
