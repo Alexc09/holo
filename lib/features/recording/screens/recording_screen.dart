@@ -288,7 +288,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
           bumpFolderLastUsed(prefs.getString(PrefKeys.folderLastUsed), folder, DateTime.now().millisecondsSinceEpoch),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+      // Only next time's folder order is lost; the recording is saved.
+    }
     container.invalidate(deviceStorageProvider);
     // Cause, then effect: the toast starts when the ghost lands in the pill.
     final wait = const Duration(milliseconds: 300) - DateTime.now().difference(started);
@@ -389,7 +391,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
         _ghostClosing = true;
       });
       _ghost.duration = RecorderGhost.closeDuration;
-      ghost = _ghost.forward(from: 0).orCancel.catchError((Object _) {});
+      ghost = _ghost.forward(from: 0).orCancel.catchError((Object _) {
+        // The recorder was torn down mid-close: nothing is left to wait for.
+      }, test: (e) => e is TickerCanceled);
     }
     if (_sheet.isAttached) {
       await (exit == _Exit.sink ? _sheet.close(sinkBy: 72, fade: true) : _sheet.close());
@@ -412,7 +416,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
           current: ref.read(headlessRecordingProvider).folder,
         );
       });
-    } catch (_) {}
+    } catch (e) {
+      // The folder list keeps what it has; logged so a failing read shows up.
+      if (kDebugMode) debugPrint('[Recorder] folders not loaded: $e');
+    }
   }
 
   void _toggleSize() {

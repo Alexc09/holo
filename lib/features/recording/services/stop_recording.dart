@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,12 +47,18 @@ Future<({String? id, bool transcribing, bool askPeople})> stopRecordingAndTransc
     auto = prefs.getBool(PrefKeys.autoTranscribe) ?? false;
     askPref = prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true;
     consent = auto && await hasDataUseConsent();
-  } catch (_) {}
+  } catch (e) {
+    // Unreadable settings: the recording is still saved, just not transcribed by itself.
+    if (kDebugMode) debugPrint('[StopRecording] settings not read: $e');
+  }
   var people = 0;
   if (canAskPeople && auto && consent && askPref) {
     try {
       people = await read(voiceRepositoryProvider).countPeople();
-    } catch (_) {}
+    } catch (e) {
+      // No count: holo just doesn't ask who was speaking.
+      if (kDebugMode) debugPrint('[StopRecording] voice profiles not counted: $e');
+    }
   }
   final ask = shouldAskWhoWasSpeaking(
     autoTranscribe: auto,
