@@ -13,6 +13,7 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/add_key.dart';
+import '../../settings/widgets/model_select.dart';
 
 /// The chat composer: a strong-glass pill with the
 /// model chip, a growing text field and the send (or Stop) button. Owns its

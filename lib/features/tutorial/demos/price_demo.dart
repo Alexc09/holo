@@ -50,6 +50,7 @@ import '../../../core/widgets/rich_select.dart';
 import '../../chat/screens/chat_screen.dart' show ChatBar;
 import '../../chat/widgets/chat_composer.dart' show ChatModelChip;
 import '../../settings/providers/custom_models_provider.dart';
+import '../../settings/widgets/model_select.dart';
 import '../../transcription/widgets/audio_player_bar.dart' show CostLink;
 import '../../transcription/widgets/recording_trays.dart' show CostBreakdown;
 import 'chat_demo.dart' show DemoChatComposer, DemoChatMessages, DemoFind;

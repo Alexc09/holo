@@ -8,8 +8,8 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/holo_icon.dart';
 import 'package:holo/core/widgets/creature.dart';
-import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 
 import 'support/app_harness.dart';
 

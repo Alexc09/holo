@@ -28,6 +28,7 @@ import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable, 
 import 'package:holo/core/widgets/holo_icon.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 import 'package:holo/features/transcription/widgets/transcript_states.dart' show HoloPrimaryButton;
 import 'package:shared_preferences/shared_preferences.dart';
 

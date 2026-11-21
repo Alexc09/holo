@@ -28,6 +28,7 @@ import 'package:holo/features/chat/widgets/report_ai_tray.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/providers/retag_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 import 'package:holo/features/transcription/providers/transcription_provider.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/widgets/summarize_tray.dart';

@@ -20,6 +20,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 

@@ -23,6 +23,7 @@ import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/add_key.dart';
+import '../../settings/widgets/model_select.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
 import '../services/summary_service.dart';

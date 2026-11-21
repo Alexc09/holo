@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 
 import 'support/app_harness.dart';
 

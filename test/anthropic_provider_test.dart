@@ -14,8 +14,8 @@ import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
-import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
 class _FakeAdapter implements HttpClientAdapter {

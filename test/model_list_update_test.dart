@@ -19,9 +19,9 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/model_names.dart';
 import 'package:holo/core/utils/pricing.dart';
-import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 import 'support/app_harness.dart';
 
 class _FakeAdapter implements HttpClientAdapter {

@@ -21,6 +21,7 @@ import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/custom_models_page.dart';
 import 'package:holo/features/settings/screens/models_page.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 
 import 'support/app_harness.dart';
 import 'support/platform_mocks.dart';

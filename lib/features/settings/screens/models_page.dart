@@ -25,6 +25,7 @@ import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/data_use_disclosure.dart';
 import '../widgets/key_tray.dart';
+import '../widgets/model_select.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 

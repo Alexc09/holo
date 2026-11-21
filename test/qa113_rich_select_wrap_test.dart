@@ -9,6 +9,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/summary_language.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/screens/models_page.dart' show summaryLanguageItems;
+import 'package:holo/features/settings/widgets/model_select.dart';
 
 import 'support/app_harness.dart';
 

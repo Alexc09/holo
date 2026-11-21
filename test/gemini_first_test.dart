@@ -11,8 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/utils/constants.dart';
-import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/settings/widgets/model_select.dart';
 
 Future<SettingsState> _load({Map<String, Object> prefs = const {}, Map<String, String> keys = const {}}) async {
   SharedPreferences.setMockInitialValues(prefs);
