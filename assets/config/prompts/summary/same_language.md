@@ -1,0 +1,1 @@
+Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.

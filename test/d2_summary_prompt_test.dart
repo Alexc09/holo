@@ -5,7 +5,7 @@ import 'package:holo/features/transcription/services/summary_service.dart';
 /// What the Summarize tray's step 2 shows, and what is sent, for the saved
 /// Settings summary prompt.
 void main() {
-  const def = SettingsState.defaultSummaryPrompt;
+  final def = SettingsState.defaultSummaryPrompt;
   const defaultInstructions =
       'Write a short overview (one to three sentences), then the key points, the decisions that were made, '
       'and the action items with the person responsible for each. Use the speakers\' names. '

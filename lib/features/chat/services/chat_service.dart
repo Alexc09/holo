@@ -2,6 +2,7 @@ import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/core/utils/script_hint.dart';
@@ -63,19 +64,6 @@ class CitationParser {
 }
 
 class ChatService {
-  /// Base instructions for a question about one recording.
-  static const _chatInstructions =
-      'You are a helpful assistant answering questions about one recorded conversation. '
-      'Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. '
-      'Refer to speakers by the names used in the transcript. '
-      'A speaker written as "Speaker B" or "Unknown speaker" has not been named: write them exactly that way, '
-      'never as a bare letter, and do not give them a name, even one mentioned in the conversation.';
-
-  /// Asks the model to cite the lines it used, in the form the parser reads.
-  static const _citationInstructions =
-      'Each transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, '
-      'cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, '
-      'and only lines that exist. Do not cite the summary.';
 
   /// Builds the system prompt. [transcriptContext] is the transcript text
   /// (plain or with handles); [summary] is the recording's summary, if any;
@@ -104,10 +92,12 @@ class ChatService {
     String question = '',
   }) {
     if (transcriptContext.isEmpty) {
-      return (text: 'You are a helpful assistant. Follow the user\'s instructions exactly.', stable: 0);
+      return (text: Prompts.chatNeutral.text, stable: 0);
     }
-    final b = StringBuffer(_chatInstructions);
-    if (citations) b.write('\n$_citationInstructions');
+    // Base instructions, then (with handles) how to cite in the form the
+    // parser reads.
+    final b = StringBuffer(Prompts.chatRecording.text);
+    if (citations) b.write('\n${Prompts.chatCitations.text}');
     if (summary != null && summary.trim().isNotEmpty) {
       b.write('\n\nSummary:\n${summary.trim()}');
     }
@@ -172,8 +162,8 @@ class ChatService {
     await client.complete(TextRequest(
       model: model,
       system: systemPrompt(''),
-      messages: const [
-        {'role': 'user', 'content': 'Reply with OK'},
+      messages: [
+        {'role': 'user', 'content': Prompts.checkModel.text},
       ],
       maxTokens: checkMaxTokens,
     ));

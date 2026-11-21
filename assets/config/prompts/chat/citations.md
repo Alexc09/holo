@@ -1,0 +1,1 @@
+Each transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.

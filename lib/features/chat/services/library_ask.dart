@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:intl/intl.dart';
 
+import '../../../core/config/prompt_texts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/gist_style.dart';
 import '../../../core/utils/markdown_text.dart';
@@ -491,26 +492,24 @@ class LibraryAsk {
 
   /// See [kGistStyle]: the same words in the tag call, the summary contract
   /// and [gistPrompt].
-  static const gistStyle = kGistStyle;
+  static String get gistStyle => kGistStyle;
 
   /// The backfill's one call per recording (neutral system prompt).
   /// [language]: Settings › Summary language (`summaryLanguageForPrompt`),
   /// which replaces the transcript's own language and the script hint.
   static String gistPrompt(String transcript, {String? language}) {
     if (language != null) {
-      return 'Transcript:\n$transcript\n\n'
-          'Write a gist of this recording: $gistStyle. Write it in $language. Reply with only that sentence.';
+      return Prompts.libraryGistInLanguage.fill({'transcript': transcript, 'gist_style': gistStyle, 'language': language});
     }
     final hint = transcriptLanguageHint(transcript, what: 'the gist');
-    return 'Transcript:\n$transcript\n\n'
-        'Write a gist of this recording: $gistStyle. Write it in the same language as the transcript; $gistMixedClause '
-        'Reply with only that sentence.${hint == null ? '' : '\n$hint'}';
+    final prompt =
+        Prompts.libraryGist.fill({'transcript': transcript, 'gist_style': gistStyle, 'mixed_language': gistMixedClause});
+    return hint == null ? prompt : '$prompt\n$hint';
   }
 
   /// After "the same language as …;" in every gist instruction (QA-113 r3:
   /// a 50/50 recording's gist flipped language between runs).
-  static const gistMixedClause =
-      'if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist.';
+  static String get gistMixedClause => Prompts.gistMixedLanguage.text;
 
   /// A model's gist as one plain line: the whole sentence, up to the
   /// [kGistMaxWidth] safety cap in display width ([gistWidth]); Home
@@ -601,23 +600,12 @@ class LibraryAsk {
 
   /// Step 1's message (sent with the neutral system prompt).
   static String pickPrompt(String question, List<LibraryIndexEntry> index, {required DateTime today}) {
-    final b = StringBuffer()
-      ..writeln('Below is an index of the user\'s recordings, one per line, each starting with a number like #3.')
-      ..writeln('Today is ${day(today)}.')
-      ..writeln()
-      ..writeln('Question: "${question.trim()}"')
-      ..writeln()
-      ..writeln('Pick the recordings whose transcripts are most likely to answer the question, at most $maxPicks, '
-          'best first. Use the titles, dates, tags, speakers, gists and keyword hits. For a question about a time '
-          '("last week", "in October"), use the dates.')
-      ..writeln('Reply with ONLY a JSON object like {"recordings": [3, 7]} and nothing else. '
-          'If none look relevant, reply {"recordings": []}.')
-      ..writeln()
-      ..writeln('Index:');
-    for (final e in index) {
-      b.writeln(e.line);
-    }
-    return b.toString().trimRight();
+    return Prompts.libraryPick.fill({
+      'today': day(today),
+      'question': question.trim(),
+      'max_picks': '$maxPicks',
+      'index': [for (final e in index) e.line].join('\n'),
+    }).trimRight();
   }
 
   /// Recording numbers from step 1's reply, best first, de-duplicated, only
@@ -679,23 +667,6 @@ class LibraryAsk {
     return out;
   }
 
-  static const _instructions =
-      'You are a helpful assistant answering questions about the user\'s recorded conversations. '
-      'Answer only from the transcripts below; if the answer is not there, say so. '
-      'Answer every part of the question fully from these transcripts: when it asks about several things '
-      '(for example who said what and the budget), answer each one. '
-      'Each transcript starts with a line naming the recording and its date. When it helps, say which recording '
-      'something comes from, by its title. '
-      'Refer to speakers by the names used in the transcripts. '
-      'A speaker written as "Speaker B" or "Unknown speaker" has not been named: write them exactly that way, '
-      'never as a bare letter, and do not give them a name, even one mentioned in the conversation. '
-      'The same letter in two recordings is not necessarily the same person.';
-
-  static const _citations =
-      'Each transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, '
-      'cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, '
-      'and only lines that exist.';
-
   /// The answer step's system prompt. [lookedIn] / [scopeCount] are given when
   /// holo picked a few recordings out of a bigger scope. The model may add one
   /// sentence about the recordings it didn't read, only on a thread's first
@@ -735,21 +706,11 @@ class LibraryAsk {
     String question = '',
     bool cacheable = false,
   }) {
-    final b = StringBuffer(_instructions)
-      ..write(' Today is ${day(today)}.')
-      ..write('\n$_citations');
+    final b = StringBuffer(Prompts.libraryAnswer.fill({'today': day(today)}));
     String? note;
     if (lookedIn != null && scopeCount != null && lookedIn < scopeCount) {
-      final n = StringBuffer('You were given $lookedIn of the $scopeCount recordings in "$scopeLabel", the ones that '
-          'looked most relevant. Do not mention this or add notes about which recordings you were given');
-      if (followUp) {
-        n.write('.');
-      } else {
-        n.write(', unless the question asks about all or every recording, how many there are, a list of them, or '
-            'a comparison over time. Only then, after the full answer, add one short sentence saying you read '
-            '$lookedIn of the $scopeCount recordings.');
-      }
-      note = n.toString();
+      note = (followUp ? Prompts.libraryPickedNoteFollowUp : Prompts.libraryPickedNote)
+          .fill({'looked_in': '$lookedIn', 'scope_count': '$scopeCount', 'scope': scopeLabel});
     }
     if (note != null && !cacheable) b.write('\n$note');
     b.write('\n\nTranscripts:\n$context');

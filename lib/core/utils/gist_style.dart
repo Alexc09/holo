@@ -5,6 +5,8 @@
 /// all with these words, so every path writes the same kind of line.
 library;
 
+import 'package:holo/core/config/prompt_texts.dart';
+
 /// The length a gist prompt asks for. A Home row line on a 384 dp wide
 /// phone at normal text size fits 49-50 Latin characters but only ~24
 /// Chinese ones; Home ellipsizes a longer gist and the recording page shows
@@ -17,9 +19,6 @@ const kGistMaxChars = 45;
 /// other fullwidth ones count 2, the rest 1). See LibraryAsk.cleanGist.
 const kGistMaxWidth = 120;
 
-/// What a gist is (each caller adds which language to write it in).
-const kGistStyle =
-    'one plain sentence of at most $kGistMaxChars characters (about 22 Chinese, Japanese or Korean characters) '
-    'with the concrete outcome or topic, naming the '
-    'people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, '
-    '“This recording” or the like, and use no quotes';
+/// What a gist is (each caller adds which language to write it in):
+/// assets/config/prompts/library/gist_style.md.
+String get kGistStyle => Prompts.gistStyle.fill({'max_chars': '$kGistMaxChars'});

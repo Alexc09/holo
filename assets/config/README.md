@@ -12,6 +12,14 @@ or falls back, and the problem is printed in the debug log (lines starting
 `Models:`). Run the file's content test after every edit, because that is
 where a typo shows up.
 
+## prompts/: what holo tells the AI models
+
+One Markdown file per prompt, in a folder per part of the app (summary,
+tags, library, chat, language, speakers), with `{{name}}` placeholders holo
+fills in. How to edit them, and what to watch for with the Settings ›
+Prompts defaults: `prompts/README.md`. Problems show in the debug log on
+lines starting `Prompts:`.
+
 ## models.json: models, descriptions and prices
 
 Every built-in model holo knows, what the menus show for it, what it costs,

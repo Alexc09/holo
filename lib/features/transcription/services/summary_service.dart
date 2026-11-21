@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/utils/gist_style.dart';
 import 'package:holo/core/utils/markdown_text.dart';
@@ -19,38 +20,27 @@ enum SummaryPreset {
     label: 'Standard',
     help: 'Overview, key points, decisions and action items',
     outputFactor: 1,
-    // Standard uses the Settings › Prompts summary prompt (see SummaryPromptParts).
-    instructions: null,
   ),
   brief(
     label: 'Brief',
     help: 'Three lines and the action items',
     outputFactor: 0.7,
-    instructions:
-        'Three lines on what this was about, then the action items with their owners.',
   ),
   detailed(
     label: 'Detailed',
     help: 'Longer key points with quotes',
     outputFactor: 1.5,
-    instructions:
-        'A full overview, then longer key points with short quotes and their times, '
-        'the decisions and the action items.',
   ),
   minutes(
     label: 'Meeting minutes',
     help: 'Attendees, decisions, owners and dates',
     outputFactor: 1.25,
-    instructions:
-        'Meeting minutes: who attended, each topic discussed, the decisions, '
-        'and action items with owners and dates.',
   );
 
   const SummaryPreset({
     required this.label,
     required this.help,
     required this.outputFactor,
-    required this.instructions,
   });
 
   final String label;
@@ -59,8 +49,15 @@ enum SummaryPreset {
   /// Multiplier on the Standard output length, for the cost estimate.
   final double outputFactor;
 
-  /// Preset instructions, or null for Standard (which uses the saved prompt).
-  final String? instructions;
+  /// Preset instructions (assets/config/prompts/summary/preset_*.md), or
+  /// null for Standard, which uses the Settings › Prompts summary prompt (see
+  /// [SummaryPromptParts]).
+  String? get instructions => switch (this) {
+        standard => null,
+        brief => Prompts.summaryPresetBrief.text,
+        detailed => Prompts.summaryPresetDetailed.text,
+        minutes => Prompts.summaryPresetMinutes.text,
+      };
 
   /// Stored id (`transcripts.summaryPreset`).
   String get id => name;
@@ -94,7 +91,7 @@ class SummaryPromptParts {
   const SummaryPromptParts._(this.prefix, this.instructions, this.suffix);
 
   /// First line of `SettingsState.defaultSummaryPrompt`.
-  static const defaultIntro = 'You are summarizing a recorded conversation.';
+  static String get defaultIntro => Prompts.summaryDefault.text.split('\n').first;
 
   static final _token = RegExp(r'\{\{\s*\w+\s*\}\}');
   static final _paragraphBreak = RegExp(r'\n[ \t]*\n');
@@ -421,7 +418,7 @@ class SummaryPromptBuilder {
   /// Appended after the user's instructions. Says it overrides earlier
   /// formatting instructions because v1's default prompt asked for "no
   /// headings, no markdown".
-  static const outputContract = '$_contractBase\n$_sameLanguageRule';
+  static String get outputContract => '$_contractBase\n${Prompts.summarySameLanguage.text}';
 
   /// The contract for a run: [outputContract], or, with a Summary language
   /// picked (`summaryLanguageForPrompt`), the same shape ending in "Write
@@ -430,24 +427,10 @@ class SummaryPromptBuilder {
       language == null ? outputContract : '$_contractBase\n${pickedLanguageRule(language)}';
 
   /// The last line of the contract when a Summary language is picked.
-  static String pickedLanguageRule(String language) =>
-      'Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, '
-      'the points, the decisions, the action items\' text and the gist) in $language.';
+  static String pickedLanguageRule(String language) => Prompts.summaryPickedLanguage.fill({'language': language});
 
-  static const _contractBase =
-      'Output format (this overrides any earlier formatting instruction): reply with one JSON object '
-      'and nothing else — no markdown, no code fence, no text before or after it. Shape:\n'
-      '{"overview": "<1–3 sentences>", "points": ["<key point>", ...], '
-      '"decisions": ["<decision>", ...], "actions": [{"owner": "<speaker name or null>", "text": "<what to do>"}, ...], '
-      '"gist": "<one sentence>"}\n'
-      'Use the speakers\' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\n'
-      'The "gist" is $kGistStyle.';
-
-  static const _sameLanguageRule =
-      'Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, '
-      'the points, the decisions, the action items\' text and the gist) in the same language as the transcript; '
-      'if the transcript mixes languages, use the one most of the talking is in. '
-      'Use ONE language for every value, including the action items and the gist.';
+  /// The contract without its last line (the language rule).
+  static String get _contractBase => Prompts.summaryOutputFormat.fill({'gist_style': kGistStyle});
 
   /// The template to run with:
   /// - no tray edit: the preset's text, or (Standard) the whole saved
@@ -583,22 +566,16 @@ class SummaryLanguageRepair {
       if (plan.actions.isNotEmpty) 'actions': [for (final i in plan.actions) s.actions[i].text],
       if (plan.gist) 'gist': s.gist,
     };
-    final b = StringBuffer()
-      ..writeln(
-        'Rewrite these lines from a meeting summary in ${plan.language}. Translate the meaning only; keep '
-        'names, numbers and dates as they are.',
-      );
+    final extra = StringBuffer();
     if (plan.language.contains(' or another ')) {
-      b.writeln('Use the same language as this overview: ${s.overview}');
+      extra.writeln(Prompts.summaryLanguageRepairOverview.fill({'overview': s.overview}));
     }
-    if (plan.gist) b.writeln('The "gist" is $kGistStyle.');
-    b
-      ..writeln(
-        'Reply with one JSON object and nothing else — no markdown, no code fence — with the same keys and '
-        'the same number of items in the same order.',
-      )
-      ..write(jsonEncode(items));
-    return b.toString();
+    if (plan.gist) extra.writeln(Prompts.summaryLanguageRepairGist.fill({'gist_style': kGistStyle}));
+    return Prompts.summaryLanguageRepair.fill({
+      'language': plan.language,
+      'extra_lines': extra.toString(),
+      'items': jsonEncode(items),
+    });
   }
 
   /// [s] with the rewritten values from [reply], or null when the reply

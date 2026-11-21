@@ -1,3 +1,4 @@
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/utils/duration_formatter.dart';
 
@@ -72,10 +73,7 @@ class TranscriptContext {
     final who = unnamed.length == 1
         ? unnamed.first
         : '${unnamed.sublist(0, unnamed.length - 1).join(', ')} and ${unnamed.last}';
-    final verb = unnamed.length == 1 ? 'has' : 'have';
-    return '$who $verb not been named. Write ${unnamed.length == 1 ? 'that' : 'each'} exactly as shown, '
-        'never as a bare letter, and do not give ${unnamed.length == 1 ? 'them a name' : 'them names'}, '
-        'even one mentioned in the conversation.';
+    return (unnamed.length == 1 ? Prompts.unnamedSpeakerOne : Prompts.unnamedSpeakerMany).fill({'who': who});
   }
 
   /// A speaker-attributed transcript like:

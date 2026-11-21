@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/script_hint.dart';
@@ -50,17 +51,19 @@ class TagService {
   /// Appended when [generateTags] also wants a gist: the one-line "what
   /// this recording is about" that "Ask across recordings" indexes, got
   /// from the tagging call already being made (no extra call).
-  static const gistInstruction =
-      'Also write a gist of this recording: ${LibraryAsk.gistStyle}. Write it in the same language as the text above; '
-      '${LibraryAsk.gistMixedClause} $_gistReply';
-
-  static const _gistReply =
-      'Reply with ONLY a JSON object instead of a bare array: {"tags": [the tags], "gist": "the sentence"}';
+  static String get gistInstruction => Prompts.tagsGist.fill({
+        'gist_style': LibraryAsk.gistStyle,
+        'mixed_language': LibraryAsk.gistMixedClause,
+        'reply': Prompts.tagsGistReply.text,
+      });
 
   /// [gistInstruction] with a Summary language picked: "Write it in
   /// [language]." instead of the text’s own language (no script hint).
-  static String gistInstructionIn(String language) =>
-      'Also write a gist of this recording: ${LibraryAsk.gistStyle}. Write it in $language. $_gistReply';
+  static String gistInstructionIn(String language) => Prompts.tagsGistInLanguage.fill({
+        'gist_style': LibraryAsk.gistStyle,
+        'language': language,
+        'reply': Prompts.tagsGistReply.text,
+      });
 
   /// Suggest-only: asks the model for tags (and, with [withGist], a gist)
   /// and returns them. Nothing is written to the database — see
@@ -89,7 +92,7 @@ class TagService {
       // `{{tags}}` is the v1 spelling, still accepted for stored prompts.
       final wantsTags = tagTokens.any(customPrompt.contains);
       if (wantsTags && (allowedTags == null || allowedTags.isEmpty)) {
-        prompt = '${labelled}Based on the $noun above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
+        prompt = '$labelled${Prompts.tagsNoList.fill({'source': noun})}';
       } else {
         String expanded = customPrompt;
         if (allowedTags != null && allowedTags.isNotEmpty) {
@@ -103,11 +106,10 @@ class TagService {
       }
     } else {
       if (allowedTags != null && allowedTags.isNotEmpty) {
-        prompt = allowAiSuggestedTags
-            ? '${labelled}Based on the $noun above, select 0-5 tags that best categorize the content. Prefer tags from this list: [${allowedTags.join(", ")}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]'
-            : '${labelled}Based on the $noun above, select 0-5 tags from this list that best categorize the content: [${allowedTags.join(", ")}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]';
+        final builtIn = allowAiSuggestedTags ? Prompts.tagsPreferList : Prompts.tagsPickFromList;
+        prompt = '$labelled${builtIn.fill({'source': noun, 'allowed_tags': tagList(allowedTags)})}';
       } else {
-        prompt = '${labelled}Based on the $noun above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]';
+        prompt = '$labelled${Prompts.tagsNoList.fill({'source': noun})}';
       }
     }
 

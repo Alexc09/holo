@@ -26,7 +26,7 @@ const _tid = 't1';
 void main() {
   group('contract and parser', () {
     test('the contract asks for a gist with the shared rule, in the transcript’s language', () {
-      const c = SummaryPromptBuilder.outputContract;
+      final c = SummaryPromptBuilder.outputContract;
       expect(c, contains('"gist": "<one sentence>"}'));
       expect(c, contains('The "gist" is $kGistStyle.'));
       expect(c, contains('at most 45 characters'));

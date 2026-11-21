@@ -6,6 +6,8 @@
 /// the major Latin-script languages by counting common function words.
 library;
 
+import 'package:holo/core/config/prompt_texts.dart';
+
 /// A non-Latin script "dominates" at this share of a text's word-like units
 /// or more; below it (mixed, mostly Latin) there is no hint and the contract's
 /// "use the one most of the talking is in" decides.
@@ -89,7 +91,7 @@ String? latinLanguage(String text, {int minHits = kTranscriptMinHits}) {
 /// language." for the summary contract; null when there is no hint.
 String? transcriptLanguageHint(String transcript, {String what = 'every value'}) {
   final lang = mainLanguage(transcript);
-  return lang == null ? null : 'The transcript is mainly in $lang; write $what in that language.';
+  return lang == null ? null : Prompts.transcriptLanguageHint.fill({'language': lang, 'what': what});
 }
 
 /// Chat's last line (QA-113 r3): answer in the question's language, even when
@@ -98,13 +100,14 @@ String? transcriptLanguageHint(String transcript, {String what = 'every value'})
 /// English."). A Latin-script question holo can't place is "English or
 /// another Latin-script language".
 String answerLanguageRule(String question) {
-  const rule = 'Answer in the language of the user\'s question, even when the summary or transcripts are in another '
-      'language.';
+  final rule = Prompts.answerLanguage.text;
   final lang = mainLanguage(question, minHits: 1) ??
       (latinShare(question) >= kScriptHintShare ? 'English or another Latin-script language' : null);
   if (lang == null) return rule;
-  final answer = lang.contains(' or another ') ? 'that same language' : lang;
-  return '$rule The user\'s question is in $lang; answer in $answer.';
+  // A script family ("Russian or another Cyrillic-script language") can't be
+  // answered in by name.
+  final named = lang.contains(' or another ') ? Prompts.answerLanguageSame : Prompts.answerLanguageNamed;
+  return '$rule ${named.fill({'language': lang})}';
 }
 
 (Map<_Script, int>, int) _units(String text) {

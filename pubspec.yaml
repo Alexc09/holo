@@ -72,6 +72,12 @@ flutter:
     # what the app runs on, and the words people read. Each folder's README
     # rides along (a few KB). A subfolder needs its own line here.
     - assets/config/
+    - assets/config/prompts/chat/
+    - assets/config/prompts/language/
+    - assets/config/prompts/library/
+    - assets/config/prompts/speakers/
+    - assets/config/prompts/summary/
+    - assets/config/prompts/tags/
     - assets/text/
     # Brand and icon assets.
     - assets/icons/ui/

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/config/api_provider.dart';
 import '../../../core/config/custom_models.dart';
+import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
@@ -656,8 +657,9 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     if (live != null) state = AsyncData(live.copyWith(streamingText: () => text));
   }
 
-  /// What the model is told an empty stopped answer said.
-  static const stoppedPlaceholder = '(The user stopped this answer before it began.)';
+  /// What the model is told an empty stopped answer said
+  /// (assets/config/prompts/chat/stopped_answer.md).
+  static String get stoppedPlaceholder => Prompts.chatStoppedAnswer.text;
 }
 
 /// The service a recording's chat sends through (routed by the

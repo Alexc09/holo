@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 
 /// A custom model at an OpenAI-compatible address the user entered (Groq,
 /// Together, Mistral, DeepSeek, a self-hosted server…): OpenAI's
@@ -95,8 +96,8 @@ class OpenAICompatibleClient extends OpenAIClient {
   /// answered in the OpenAI shape (any text, even none: a thinking model can
   /// spend the cap before writing); throws the client's exception otherwise.
   Future<void> testConnection(String model) => chatCompletion(
-        const [
-          {'role': 'user', 'content': 'Reply with OK'},
+        [
+          {'role': 'user', 'content': Prompts.checkModel.text},
         ],
         model: model,
         maxTokens: testMaxTokens,

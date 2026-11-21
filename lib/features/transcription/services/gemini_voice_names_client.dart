@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals
 import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
@@ -216,23 +217,15 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   ) {
     final labels = [for (var i = 0; i < people.length; i++) labelFor(i)];
     return [
-      {'text': 'Voice samples of known people. Each sample is one person speaking alone.'},
+      {'text': Prompts.voiceNamesIntro.text},
       for (var i = 0; i < people.length; i++)
         for (var j = 0; j < clipParts[i].length; j++) ...[
-          {'text': 'Voice sample ${j + 1} of ${labels[i]}:'},
+          {'text': Prompts.voiceNamesSample.fill({'number': '${j + 1}', 'person': labels[i]})},
           clipParts[i][j],
         ],
-      {'text': 'The recording to transcribe:'},
+      {'text': Prompts.voiceNamesRecording.text},
       piecePart,
-      {
-        'text':
-            'Transcribe the recording verbatim in its original language(s), split into speaker turns (a new '
-            'turn whenever the speaker changes). Label each turn with the person\'s label (${labels.join(', ')}) when '
-            'the voice matches that person\'s samples. Anyone whose voice does not match a sample gets "Unknown 1", '
-            '"Unknown 2" and so on. Not every known person necessarily speaks; never give a person\'s label to a voice that '
-            'doesn\'t match its samples. start and end are seconds from the start of the recording (not counting '
-            'the samples).',
-      },
+      {'text': Prompts.voiceNamesInstructions.fill({'labels': labels.join(', ')})},
     ];
   }
 

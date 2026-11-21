@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
 
 /// Long recordings are transcribed in chunks, and every provider labels the
@@ -602,30 +603,15 @@ class SpeakerLinker {
       final shown = displayLabel(l, names);
       if (!known.contains(shown)) known.add(shown);
     }
-    return 'A recording was transcribed in parts. Each part labels its speakers A, B, C… on its own, '
-        'so the same letter can be a different person in the two parts, and the same person can have a '
-        'different letter. Part 2 starts exactly where part 1 ends (possibly mid-sentence).\n\n'
-        'Decide which speaker in part 2 is which speaker in part 1.\n\n'
-        '${known.isEmpty ? '' : 'Speakers shown by name (${known.join(', ')}) were recognised by their voice and are '
-            'the same person in both parts: never map them and never use them as a label. Only map the '
-            'lettered speakers.\n\n'}'
-        'Only these count as evidence:\n'
-        '- handoff: someone passes the word to a named person ("over to you, Elena") and that person '
-        'speaks next.\n'
-        '- named: a speaker is called or addressed by name, so you can tell who they are in both parts.\n'
-        '- answer: a reply that directly answers a question put to a specific person.\n'
-        'Matching words, phrases, topics, opinions or responsibilities prove NOTHING about who is '
-        'speaking: people repeat, quote and agree with each other. Never use them.\n\n'
-        'List every cue you used, each with a few words copied exactly from the transcript as "quote". '
-        'With fewer than three such cues, still give your best guess, but set confidence to 0.5 or less. '
-        'If a part-2 speaker is clearly a new person, list them under "new".\n\n'
-        'PART 1 (speakers: $prevSp) — last ${tail.length} turns:\n${tail.join('\n')}\n\n'
-        'PART 2 (speakers: $nextSp) — first ${head.length} turns:\n${head.join('\n')}\n\n'
-        'Reply with one JSON object only, no other text:\n'
-        '{"mapping": {"<part-2 label>": "<part-1 label>", ...}, "new": ["<part-2 label>", ...], '
-        '"cues": [{"type": "handoff|named|answer", "part2": "<part-2 label>", "part1": "<part-1 label>", '
-        '"quote": "<exact words from one turn>"}, ...], '
-        '"confidence": <0 to 1>, "evidence": "<one sentence>"}';
+    return Prompts.speakerLinking.fill({
+      'known_voices': known.isEmpty ? '' : '${Prompts.speakerLinkingKnown.fill({'names': known.join(', ')})}\n\n',
+      'part1_speakers': prevSp,
+      'part1_count': '${tail.length}',
+      'part1_turns': tail.join('\n'),
+      'part2_speakers': nextSp,
+      'part2_count': '${head.length}',
+      'part2_turns': head.join('\n'),
+    });
   }
 
   static String _norm(String text) => text

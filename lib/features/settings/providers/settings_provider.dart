@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
@@ -37,8 +38,12 @@ class SettingsState {
   final List<String> configuredTags;
   final bool allowAiSuggestedTags;
   final int maxConcurrentChunks;
-  final String summaryPrompt;
-  final String tagPrompt;
+  /// The Settings › Prompts texts: the user's saved prompt, else the default
+  /// file's (a const constructor can't hold a text read at startup).
+  String get summaryPrompt => _summaryPrompt ?? defaultSummaryPrompt;
+  final String? _summaryPrompt;
+  String get tagPrompt => _tagPrompt ?? defaultTagPrompt;
+  final String? _tagPrompt;
   final bool autoSummary;
 
   /// Settings › Summary language: a `kSummaryLanguages` label for summaries
@@ -63,19 +68,14 @@ class SettingsState {
   /// this text at run time (`SummaryPromptBuilder.outputContract`), so the
   /// prompt only has to say what to cover. `{{speakers}}` and `{{transcript}}`
   /// are filled in; the Prompts page shows them as `{speakers}` / `{transcript}`.
-  static const defaultSummaryPrompt =
-      'You are summarizing a recorded conversation.\n\n'
-      'Speakers: {{speakers}}\n\n'
-      'Write a short overview (one to three sentences), then the key points, the decisions that were made, '
-      'and the action items with the person responsible for each. Use the speakers\' names. '
-      'Do not invent facts; if something is unclear, leave it out.\n\n'
-      'Transcript:\n{{transcript}}';
+  /// assets/config/prompts/summary/default.md.
+  static String get defaultSummaryPrompt => Prompts.summaryDefault.text;
 
   /// v1's default. `loadSettings` auto-persisted it for every install, so a
   /// stored prompt equal to this text is not a user edit and is upgraded to
   /// [defaultSummaryPrompt]. Anything else the user typed is left alone.
-  static const legacyDefaultSummaryPrompt =
-      'Please provide a concise summary (under 50 words) of the following transcript, covering the key points and any decisions or action items. Output only the summary text itself — no titles, headings, labels, or markdown formatting.\n\n{{transcript}}';
+  /// assets/config/prompts/summary/default_v1.md.
+  static String get legacyDefaultSummaryPrompt => Prompts.summaryDefaultV1.text;
 
   /// The tag prompt's list token before 2026-11-07; TagService still fills
   /// it, and settings loads rewrite it to `{{allowed_tags}}`.
@@ -86,21 +86,20 @@ class SettingsState {
 
   /// `{{transcript}}` holds the recording's summary, or the whole
   /// transcript when it has none (TagService.input).
-  static const defaultTagPrompt =
-      'Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
+  /// assets/config/prompts/tags/default.md.
+  static String get defaultTagPrompt => Prompts.tagsDefault.text;
 
-  static const defaultTagPromptWithSuggestions =
-      'Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}';
+  /// assets/config/prompts/tags/default_suggest.md.
+  static String get defaultTagPromptWithSuggestions => Prompts.tagsDefaultSuggest.text;
 
   /// The defaults before tagging read the summary (2026-11-10), each paired
   /// with its replacement. Saved on every install, so a stored copy is not a
   /// user edit and is upgraded on load; anything else is left alone.
-  static const legacyDefaultTagPrompts = {
-    'Based on the following transcript, select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}':
-        defaultTagPrompt,
-    'Based on the following transcript, select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update"]\n\n{{transcript}}':
-        defaultTagPromptWithSuggestions,
-  };
+  /// assets/config/prompts/tags/default_v1.md and default_suggest_v1.md.
+  static Map<String, String> get legacyDefaultTagPrompts => {
+        Prompts.tagsDefaultV1.text: defaultTagPrompt,
+        Prompts.tagsDefaultSuggestV1.text: defaultTagPromptWithSuggestions,
+      };
 
   /// True for a stored tag prompt that is not the user's own text: empty or
   /// either default. loadSettings saves the strict default on every install,
@@ -131,8 +130,8 @@ class SettingsState {
     this.configuredTags = const [],
     this.allowAiSuggestedTags = true,
     this.maxConcurrentChunks = 15,
-    this.summaryPrompt = defaultSummaryPrompt,
-    this.tagPrompt = defaultTagPrompt,
+    this._summaryPrompt,
+    this._tagPrompt,
     this.autoSummary = false,
     this.summaryLanguage = '',
     this.askWhoWasSpeaking = true,

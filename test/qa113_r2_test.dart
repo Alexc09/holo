@@ -31,7 +31,7 @@ const _zh = 'Megan：我们决定把发布推迟到五月十二日，因为质�
 void main() {
   group('summary language', () {
     test('only the key names are fixed; every value follows the transcript, and that rule comes last', () {
-      const c = SummaryPromptBuilder.outputContract;
+      final c = SummaryPromptBuilder.outputContract;
       expect(c, isNot(contains('Keep the JSON keys exactly as shown above, in English.')));
       final keys = c.indexOf('Only the key names are fixed: keep them exactly as shown, in English.');
       final values = c.indexOf('Write every value (the overview, the points, the decisions, the action items\' text '
