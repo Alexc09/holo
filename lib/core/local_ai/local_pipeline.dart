@@ -9,6 +9,7 @@ import '../api/transcription_client.dart';
 import '../config/app_tuning.dart';
 import '../config/phone_ai_tuning.dart';
 import 'embedding_math.dart';
+import 'voice_match.dart' show PhoneSpeakerVoice;
 
 /// One diarizer turn: [speaker] talks from [start] to [end] (seconds).
 class DiarSeg {
@@ -211,13 +212,14 @@ String speakerLetter(int speaker) {
 
 /// Joins consecutive pieces of one speaker into transcript turns within
 /// [limits] (TranscriptTurns' gap, length and characters), CJK-aware
-/// ([joinText]: no spaces inside Chinese).
-List<TranscriptionSegment> buildTurns(List<Piece> pieces, TurnLimits limits) {
+/// ([joinText]: no spaces inside Chinese). A speaker in [labels] (a voice
+/// match's `vp:` / `vpx:` label) gets that label instead of its letter.
+List<TranscriptionSegment> buildTurns(List<Piece> pieces, TurnLimits limits, {Map<int, String> labels = const {}}) {
   final out = <TranscriptionSegment>[];
   for (final p in pieces) {
     final text = p.text.trim();
     if (text.isEmpty) continue;
-    final speaker = speakerLetter(p.speaker);
+    final speaker = labels[p.speaker] ?? speakerLetter(p.speaker);
     if (out.isNotEmpty && out.last.speaker == speaker) {
       final turn = out.last;
       final joined = joinText(turn.text, text);
@@ -338,15 +340,33 @@ Map<int, int> mergeSpeakersTiered({
 /// Two turns of one speaker this close (seconds) are one turn.
 const _touchingSeconds = 0.01;
 
-/// Applies [mapping] and renumbers speakers 0, 1, 2… in order of first
-/// appearance. Adjacent turns of the same speaker are joined.
-List<DiarSeg> relabel(List<DiarSeg> diar, [Map<int, int>? mapping]) {
-  final sorted = [...diar]..sort((a, b) => a.start.compareTo(b.start));
+/// [diar] by start time; two turns that start together by speaker, so
+/// every sort of the same turns numbers speakers the same way (Dart's sort
+/// isn't stable).
+List<DiarSeg> _byStart(List<DiarSeg> diar) => [...diar]..sort((a, b) {
+    final byStart = a.start.compareTo(b.start);
+    return byStart != 0 ? byStart : a.speaker.compareTo(b.speaker);
+  });
+
+/// Each raw speaker of [diar] → its number after [mapping], counted 0, 1,
+/// 2… in order of first appearance (what [relabel] numbers them).
+Map<int, int> firstAppearanceIds(List<DiarSeg> diar, [Map<int, int>? mapping]) {
   final order = <int, int>{};
+  return {
+    for (final d in _byStart(diar))
+      d.speaker: order.putIfAbsent(mapping?[d.speaker] ?? d.speaker, () => order.length),
+  };
+}
+
+/// Applies [mapping] and renumbers speakers 0, 1, 2… in order of first
+/// appearance ([firstAppearanceIds]). Adjacent turns of the same speaker are
+/// joined.
+List<DiarSeg> relabel(List<DiarSeg> diar, [Map<int, int>? mapping]) {
+  final sorted = _byStart(diar);
+  final ids = firstAppearanceIds(diar, mapping);
   final out = <DiarSeg>[];
   for (final d in sorted) {
-    final m = mapping?[d.speaker] ?? d.speaker;
-    final id = order.putIfAbsent(m, () => order.length);
+    final id = ids[d.speaker]!;
     if (out.isNotEmpty && out.last.speaker == id && d.start <= out.last.end + _touchingSeconds) {
       final l = out.removeLast();
       out.add(DiarSeg(l.start, math.max(l.end, d.end), id));
@@ -374,6 +394,57 @@ List<(double, double)> embeddingWindows(List<DiarSeg> diar, int speaker, PhoneEm
   ];
 }
 
+/// The speakers of a phone transcript: the diarizer's turns after the
+/// merge, numbered by first appearance ([relabel]), and each speaker's voice
+/// for matching saved people ([PhoneSpeakerVoice]: all their speech, and
+/// the time-weighted centroid of the raw speakers merged into them, as the
+/// merge itself weighs them). A speaker none of whose raw speakers has a
+/// centroid has no voice.
+typedef MergedSpeakers = ({List<DiarSeg> turns, Map<int, PhoneSpeakerVoice> voices});
+
+/// [diar] and [centroids] (raw speaker id → centroid) as [MergedSpeakers],
+/// merged when [mergeSpeakers] (the count is Auto). Empty for no turns.
+MergedSpeakers mergedSpeakers(List<DiarSeg> diar, {Map<int, List<double>> centroids = const {}, bool mergeSpeakers = true}) {
+  if (diar.isEmpty) return (turns: const [], voices: const {});
+  final rawSeconds = speechSecondsBySpeaker(diar);
+  final mapping = mergeSpeakers ? mergeSpeakersTiered(seconds: rawSeconds, centroids: centroids) : null;
+  final turns = relabel(diar, mapping);
+  final ids = firstAppearanceIds(diar, mapping);
+  final weighted = <int, List<double>>{};
+  for (final MapEntry(key: raw, value: seconds) in rawSeconds.entries) {
+    final centroid = centroids[raw];
+    if (centroid == null || centroid.isEmpty) continue;
+    final sum = weighted.putIfAbsent(ids[raw]!, () => List<double>.filled(centroid.length, 0));
+    final unit = normalizedVector(centroid);
+    for (var i = 0; i < sum.length && i < unit.length; i++) {
+      sum[i] += unit[i] * seconds;
+    }
+  }
+  return (
+    turns: turns,
+    voices: {
+      for (final MapEntry(key: speaker, value: seconds) in speechSecondsBySpeaker(turns).entries)
+        speaker: PhoneSpeakerVoice(
+          vectors: [if (weighted[speaker] case final sum?) normalizedVector(sum)],
+          speechSeconds: seconds,
+        ),
+    },
+  );
+}
+
+/// The transcript from the ASR text and the final [speakers] turns
+/// ([mergedSpeakers]; empty = one speaker), joined into turns within
+/// [limits]; speakers in [labels] carry that label ([buildTurns]).
+TranscriptionResult transcriptOf(
+  List<AsrSeg> asr,
+  List<DiarSeg> speakers, {
+  required TurnLimits limits,
+  Map<int, String> labels = const {},
+}) {
+  final turns = buildTurns(speakerPieces(asr, speakers), limits, labels: labels);
+  return TranscriptionResult(fullText: joinAll(turns.map((t) => t.text)), segments: turns);
+}
+
 /// The transcript from the engine's output: speakers merged (when the count
 /// is Auto) and put on the ASR text, joined into turns within [limits].
 /// [diar] null = speaker detection off or failed: one speaker.
@@ -383,13 +454,9 @@ TranscriptionResult localTranscript(
   List<DiarSeg>? diar,
   Map<int, List<double>> centroids = const {},
   bool mergeSpeakers = true,
-}) {
-  final speakers = diar == null || diar.isEmpty
-      ? const <DiarSeg>[]
-      : relabel(
-          diar,
-          mergeSpeakers ? mergeSpeakersTiered(seconds: speechSecondsBySpeaker(diar), centroids: centroids) : null,
-        );
-  final turns = buildTurns(speakerPieces(asr, speakers), limits);
-  return TranscriptionResult(fullText: joinAll(turns.map((t) => t.text)), segments: turns);
-}
+}) =>
+    transcriptOf(
+      asr,
+      mergedSpeakers(diar ?? const [], centroids: centroids, mergeSpeakers: mergeSpeakers).turns,
+      limits: limits,
+    );

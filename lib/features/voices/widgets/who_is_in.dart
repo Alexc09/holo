@@ -22,8 +22,11 @@ import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
+import '../../local_ai/providers/ai_place.dart' show JobPlace, aiRoutingProvider;
+import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/model_select.dart' show showTranscriptionModelMenu;
+import '../../transcription/providers/phone_ai_view.dart' show cloudSpeechModelProvider;
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../transcription/services/gemini_voice_names_client.dart';
 import '../../transcription/services/voice_lead_in_client.dart' show VoiceReferencesClient;
@@ -59,6 +62,28 @@ bool shouldAskWhoWasSpeaking({
   return (model: model, provider: ProviderRegistry.speechProviderOf(model) ?? ApiProvider.openai);
 }
 
+/// The speech model "Any known speakers?" is about, where the job will run
+/// (the manager's rule, [transcribesOnPhone]): [model] when the caller runs
+/// that cloud model (Re-transcribe in the cloud); this phone's while speech
+/// runs here ([speechPlace] not cloud; On this phone with its model missing
+/// too, where the job says what to download); else the cloud pick, which in
+/// Phone and cloud is the remembered [cloudPick] ([cloudTranscriptionModel])
+/// while the phone model is the pick. Only the phone's is free and has no
+/// limit on people.
+({String model, ApiProvider provider}) whoIsInSpeechModel(
+  SettingsState settings, {
+  required JobPlace speechPlace,
+  String? model,
+  String? cloudPick,
+}) {
+  ({String model, ApiProvider provider}) cloud(String id) =>
+      (model: id, provider: ProviderRegistry.speechProviderOf(id) ?? ApiProvider.openai);
+  if (model != null) return cloud(model);
+  if (speechPlace != JobPlace.cloud) return (model: AppConstants.transcriptionModelLocal, provider: ApiProvider.local);
+  if (cloudPick != null && isLocalTranscriptionModel(settings.defaultTranscriptionModel)) return cloud(cloudPick);
+  return currentSpeechModel(settings);
+}
+
 /// The longest piece of a recording one request to [p] takes (the same
 /// number as the client's own `maxChunkSeconds`).
 int speechChunkSecondsFor(ApiProvider p) => ProviderRegistry.speechTraits(p).maxChunkSeconds;
@@ -69,8 +94,8 @@ String whoIsInCostSentence(ApiProvider provider) => switch (voiceStrategyFor(pro
       VoiceStrategy.namesFromGeneralModel => 'Asks Gemini Flash who’s speaking in each piece',
       VoiceStrategy.nativeReferences => 'Sends one short clip per person with each piece',
       VoiceStrategy.leadIn => 'Adds up to 30 s of audio per person (plus short gaps) to each piece',
-      // The user's wording (2026-11-21; reviewed later). Never shown before
-      // V2_PORT_PLAN P2b: no phone model is offered until then.
+      // The user's wording (2026-11-21, approved for 1.1.8): only while the
+      // job runs on the phone ([whoIsInSpeechModel]).
       VoiceStrategy.onPhone => 'Matched on this phone · free',
     };
 
@@ -128,12 +153,14 @@ String whoIsInCostLine({
 
 /// Asks who is in [recordingId]. Null = cancelled; [] = nobody picked. With
 /// no voice profiles it completes with [] at once and shows nothing. When a
-/// tray is already open, it morphs into this step.
+/// tray is already open, it morphs into this step. [model]: the cloud speech
+/// model this run uses instead of the usual one ([whoIsInSpeechModel]).
 Future<List<String>?> askWhoIsIn(
   BuildContext context,
   WidgetRef ref, {
   required String recordingId,
   BuildContext? origin,
+  String? model,
 }) async {
   final people = await ref.read(voiceRepositoryProvider).getPeople();
   if (people.isEmpty) return const <String>[];
@@ -144,6 +171,7 @@ Future<List<String>?> askWhoIsIn(
     step: _peopleStep(
       recordingId: recordingId,
       auto: false,
+      model: model,
       onGo: (ctx, ids) => MorphingTray.of(ctx).close(ids),
     ),
   );
@@ -151,8 +179,9 @@ Future<List<String>?> askWhoIsIn(
 
 /// The same question as a step of another tray; [onGo] gets the picked ids
 /// ([] for "Nobody I've saved"). It doesn't close the tray: the caller does.
-TrayStep whoIsInStep({required String recordingId, required void Function(List<String> ids) onGo}) =>
-    _peopleStep(recordingId: recordingId, auto: false, onGo: (_, ids) => onGo(ids));
+/// [model] as in [askWhoIsIn].
+TrayStep whoIsInStep({required String recordingId, required void Function(List<String> ids) onGo, String? model}) =>
+    _peopleStep(recordingId: recordingId, auto: false, model: model, onGo: (_, ids) => onGo(ids));
 
 /// After a stop: asks for known speakers, then starts the transcription
 /// itself with the picked people. Skip, closing the sheet and Don't ask again
@@ -201,12 +230,13 @@ TrayStep _peopleStep({
   required void Function(BuildContext ctx, List<String> ids) onGo,
   void Function(BuildContext ctx)? onSkip,
   void Function(BuildContext ctx)? onNever,
+  String? model,
 }) {
   final flow = WhoPick(recordingId);
   final transcribe = _FocusSlot();
   return TrayStep(
     title: 'Any known speakers?',
-    builder: (ctx) => _WhoBody(flow: flow, transcribe: transcribe),
+    builder: (ctx) => _WhoBody(flow: flow, transcribe: transcribe, model: model),
     footer: (ctx) => Consumer(
       builder: (context, ref, _) {
         final people = ref.watch(voicePeopleProvider).valueOrNull ?? const <VoicePerson>[];
@@ -286,9 +316,12 @@ class _TranscribeButtonState extends State<_TranscribeButton> {
 }
 
 class _WhoBody extends ConsumerStatefulWidget {
-  const _WhoBody({required this.flow, required this.transcribe});
+  const _WhoBody({required this.flow, required this.transcribe, this.model});
   final WhoPick flow;
   final _FocusSlot transcribe;
+
+  /// The cloud speech model this run uses, when the caller chose one.
+  final String? model;
 
   @override
   ConsumerState<_WhoBody> createState() => _WhoBodyState();
@@ -332,7 +365,14 @@ class _WhoBodyState extends ConsumerState<_WhoBody> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull ?? const SettingsState();
-    final speech = currentSpeechModel(settings);
+    final speech = whoIsInSpeechModel(
+      settings,
+      speechPlace: ref.watch(aiRoutingProvider.select((r) => r.speech)),
+      model: widget.model,
+      cloudPick: isLocalTranscriptionModel(settings.defaultTranscriptionModel)
+          ? ref.watch(cloudSpeechModelProvider).valueOrNull
+          : null,
+    );
     final cap = maxVoicePeopleFor(speech.provider);
     final people = ref.watch(voicePeopleProvider).valueOrNull ?? const <VoicePerson>[];
     _flow.load(ProviderScope.containerOf(context, listen: false), cap);

@@ -7,8 +7,10 @@ import '../../../core/api/text_model_client.dart';
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/config/provider_keys.dart';
+import '../../../core/local_ai/local_transcription_client.dart';
 import '../../chat/services/chat_service.dart';
 import '../../voices/models/voice_models.dart';
+import '../../voices/services/phone_voice_labels.dart';
 import '../../voices/services/voice_lead_in.dart';
 import '../../voices/voice_limits.dart';
 import 'gemini_voice_names_client.dart';
@@ -51,8 +53,9 @@ class SpeechPipeline {
     this.voiceDir,
   });
 
-  /// What TranscriptionService gets: [leadInClient], [names], a
-  /// [VoiceReferencesClient] over [inner], or [inner] itself.
+  /// What TranscriptionService gets: [leadInClient], [names], the phone's
+  /// client naming the people, a [VoiceReferencesClient] over [inner], or
+  /// [inner] itself.
   final TranscriptionClient client;
 
   /// The provider's own client.
@@ -101,7 +104,10 @@ class SpeechPipeline {
 /// - native references (OpenAI): one clip per person as known speakers
 ///   ([VoiceReferencesClient]), when the client takes references;
 /// - names from the general model (Gemini): [GeminiVoiceNamesClient.flash]
-///   over a [GeminiClient].
+///   over a [GeminiClient];
+/// - on the phone: the phone's client matches each person's clips to the
+///   speakers itself ([LocalTranscriptionClient.withVoices]); nothing is
+///   sent and nothing costs.
 /// [speech] makes the provider client with the given turn breaks.
 /// [workDir] (asked only when there are voices) is where the run's clips go.
 /// A clip that can't be read: no voices rather than no transcript. Throws
@@ -129,6 +135,7 @@ Future<SpeechPipeline> buildSpeechPipeline({
   VoiceLeadIn? leadIn;
   List<VoiceReference>? references;
   List<VoiceNamesPerson>? namesPeople;
+  List<({String profileId, List<String> clipPaths})>? phonePeople;
   try {
     if (strategy != null) {
       voiceDir = Directory(await workDir());
@@ -155,10 +162,10 @@ Future<SpeechPipeline> buildSpeechPipeline({
                 ),
             ];
           case VoiceStrategy.onPhone:
-            // The phone's own voice matching is wired in V2_PORT_PLAN P2b.
-            // No phone model is offered before then; if one ever got here,
-            // the catch below transcribes without voices.
-            throw UnsupportedError('Voice matching on the phone is not wired yet');
+            phonePeople = [
+              for (final person in people)
+                (profileId: person.id, clipPaths: [for (final c in person.clips) await clipPath(c)]),
+            ];
         }
       } catch (e) {
         // A clip that can't be read: transcribed without voices rather
@@ -167,6 +174,7 @@ Future<SpeechPipeline> buildSpeechPipeline({
         leadIn = null;
         references = null;
         namesPeople = null;
+        phonePeople = null;
       }
     }
     final voiceLeadIn = leadIn;
@@ -183,14 +191,20 @@ Future<SpeechPipeline> buildSpeechPipeline({
     final names = namesPeople != null && namesPeople.isNotEmpty && inner is GeminiClient
         ? GeminiVoiceNamesClient.flash(inner, namesPeople)
         : null;
+    final phone = phonePeople;
+    final phoneNames = phone != null && phone.isNotEmpty && inner is LocalTranscriptionClient
+        ? inner.withVoices(PhoneVoiceRequest(people: phone, labelFor: phoneVoiceLabel))
+        : null;
     final refs = references;
     final TranscriptionClient client = leadInClient ??
         names ??
+        phoneNames ??
         (refs != null && refs.isNotEmpty && inner is SpeakerReferenceTranscriptionClient
             ? VoiceReferencesClient(inner, refs)
             : inner);
-    // Names for the people actually sent (profile id → name).
-    final voiceNames = leadInClient != null || names != null || client is VoiceReferencesClient
+    // Names for the people actually sent, or matched on the phone (profile
+    // id → name).
+    final voiceNames = leadInClient != null || names != null || phoneNames != null || client is VoiceReferencesClient
         ? {for (final person in people) person.id: person.name}
         : null;
 

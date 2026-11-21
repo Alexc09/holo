@@ -20,6 +20,7 @@ import 'local_ai_settings.dart';
 import 'local_model_store.dart';
 import 'local_pipeline.dart';
 import 'local_speech_engine.dart';
+import 'voice_match.dart';
 
 /// A phone transcription failed, worded for the recording page ([message]);
 /// [detail] is for logs.
@@ -61,6 +62,21 @@ class PhoneSpeechSetup {
   final LocalSpeechEngine engine;
 }
 
+/// The people picked in "Any known speakers?" for one phone job, matched by
+/// voice on the phone ([matchVoices]): no upload, no cost.
+@immutable
+class PhoneVoiceRequest {
+  const PhoneVoiceRequest({required this.people, required this.labelFor});
+
+  /// Each person's voice clips (audio files, any format FFmpeg reads).
+  final List<({String profileId, List<String> clipPaths})> people;
+
+  /// A speaker's label for its verdict: the pipeline's `vp:` / `vpx:` labels
+  /// (features' `phoneVoiceLabel`; core can't import VoiceLabels), null to
+  /// keep the speaker's letter.
+  final String? Function(PhoneVoiceVerdict verdict) labelFor;
+}
+
 /// `<temp>/local_asr`: where a phone job keeps its decoded audio while it
 /// runs (holo v2's folder).
 Future<Directory> localWorkDir() async => Directory('${(await getTemporaryDirectory()).path}/local_asr');
@@ -75,6 +91,7 @@ class LocalTranscriptionClient implements TranscriptionClient {
     this.engine = const SherpaSpeechEngine(),
     this.stop,
     this.stopPoll = const Duration(seconds: 1),
+    this.voices,
   });
 
   /// The client [setup] describes, stopped by [stop].
@@ -103,6 +120,23 @@ class LocalTranscriptionClient implements TranscriptionClient {
 
   /// How often a running job asks [TranscriptionStop.shouldStop].
   final Duration stopPoll;
+
+  /// The people to name by voice; null (or nobody) = no clips decoded or
+  /// embedded and nothing matched.
+  final PhoneVoiceRequest? voices;
+
+  /// This client, naming [request]'s people (`buildSpeechPipeline`).
+  LocalTranscriptionClient withVoices(PhoneVoiceRequest request) => LocalTranscriptionClient(
+        store: store,
+        settings: settings,
+        workDir: workDir,
+        threads: threads,
+        turnLimits: turnLimits,
+        engine: engine,
+        stop: stop,
+        stopPoll: stopPoll,
+        voices: request,
+      );
 
   static const notDownloadedMessage = 'Download the speech models first, in Settings › Local inference.';
   static const failedMessage =
@@ -164,12 +198,16 @@ class LocalTranscriptionClient implements TranscriptionClient {
     final tag = DateTime.now().microsecondsSinceEpoch;
     final pcm = File('${workDir.path}/local_$tag.pcm');
     final stopFlag = File('${workDir.path}/local_$tag.stop');
+    // The picked people's clips, decoded like the recording; only when the
+    // speakers are found (nobody to name otherwise).
+    final clipFiles = <File>[];
     Timer? poll;
     try {
       onProgress?.call(0);
       if (!await AudioTools.instance.decodePcmFile(audioPath, pcm.path, sampleRate: localSampleRate)) {
         throw const LocalTranscriptionException(unreadableMessage, detail: 'FFmpeg could not decode it');
       }
+      final voiceClips = speakers ? await _decodeVoiceClips(tag, clipFiles) : const <String, List<String>>{};
       onProgress?.call(report(LocalStage.decode, 1));
       await stop?.throwIfStopped();
 
@@ -182,7 +220,8 @@ class LocalTranscriptionClient implements TranscriptionClient {
       }
       final LocalSpeechOutput out;
       try {
-        out = await engine.run(_job(pcm, stopFlag, speakers: speakers), (s, f) => onProgress?.call(report(s, f)));
+        out = await engine.run(
+            _job(pcm, stopFlag, speakers: speakers, voiceClips: voiceClips), (s, f) => onProgress?.call(report(s, f)));
       } catch (e) {
         throw LocalTranscriptionException(failedMessage, detail: '$e');
       }
@@ -190,18 +229,66 @@ class LocalTranscriptionClient implements TranscriptionClient {
       if (out.speakerError != null) {
         debugPrint('[LocalTranscription] speaker detection failed, one speaker: ${out.speakerError}');
       }
-      final result = localTranscript(out.asr, limits: turnLimits, diar: out.diar, centroids: out.centroids);
+      if (out.clipError != null) debugPrint('[LocalTranscription] voice clips not embedded: ${out.clipError}');
+      final found = mergedSpeakers(out.diar ?? const [], centroids: out.centroids);
+      final result = transcriptOf(out.asr, found.turns, limits: turnLimits, labels: _voiceLabels(found, out));
       onProgress?.call(1);
       return result;
     } finally {
       poll?.cancel();
-      for (final f in [pcm, stopFlag]) {
+      for (final f in [pcm, stopFlag, ...clipFiles]) {
         _deleteQuietly(f);
       }
     }
   }
 
-  LocalSpeechJob _job(File pcm, File stopFlag, {required bool speakers}) {
+  /// Decodes [voices]' clips to PCM next to the recording's
+  /// (`local_<tag>_voice_<n>.pcm`, so [sweepStaleFiles] finds them after a kill), listing
+  /// each file in [files] for clean-up. A clip FFmpeg can't read is left out.
+  Future<Map<String, List<String>>> _decodeVoiceClips(int tag, List<File> files) async {
+    final out = <String, List<String>>{};
+    for (final person in voices?.people ?? const <({String profileId, List<String> clipPaths})>[]) {
+      for (final clip in person.clipPaths) {
+        final file = File('${workDir.path}/local_${tag}_voice_${files.length}.pcm');
+        files.add(file);
+        if (await AudioTools.instance.decodePcmFile(clip, file.path, sampleRate: localSampleRate)) {
+          (out[person.profileId] ??= []).add(file.path);
+        } else {
+          debugPrint('[LocalTranscription] a voice clip could not be decoded; matching goes on without it');
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Speaker → `vp:` / `vpx:` label for the speakers [voices]' people were
+  /// matched to ([matchVoices], app.json `phoneAi.voiceMatch`); empty when
+  /// nobody was picked.
+  Map<int, String> _voiceLabels(MergedSpeakers found, LocalSpeechOutput out) {
+    final request = voices;
+    if (request == null || request.people.isEmpty) return const {};
+    final verdicts = matchVoices(
+      speakers: found.voices,
+      people: [
+        for (final p in request.people)
+          PhonePersonVoice(profileId: p.profileId, clipVectors: out.clipVectors[p.profileId] ?? const []),
+      ],
+      options: PhoneVoiceMatchOptions.fromTuning(appTuning.phoneAi.voiceMatch),
+    );
+    if (kDebugMode) {
+      for (final MapEntry(key: speaker, value: v) in verdicts.entries) {
+        debugPrint('[LocalTranscription] speaker ${speakerLetter(speaker)}: ${v.runtimeType} '
+            '${{for (final s in v.scores.entries) s.key: s.value.mean.toStringAsFixed(3)}}');
+      }
+    }
+    return {
+      for (final MapEntry(key: speaker, value: verdict) in verdicts.entries)
+        speaker: ?request.labelFor(verdict),
+    };
+  }
+
+  LocalSpeechJob _job(File pcm, File stopFlag,
+      {required bool speakers, required Map<String, List<String>> voiceClips}) {
     final tuning = appTuning.phoneAi;
     return LocalSpeechJob(
       pcmPath: pcm.path,
@@ -225,6 +312,7 @@ class LocalTranscriptionClient implements TranscriptionClient {
       minDurationOn: tuning.speakers.minDurationOnSeconds,
       minDurationOff: tuning.speakers.minDurationOffSeconds,
       embeddingWindows: tuning.embeddingWindows,
+      voiceClips: voiceClips,
     );
   }
 

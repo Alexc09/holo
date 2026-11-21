@@ -46,6 +46,7 @@ class LocalSpeechJob {
     this.segmentationModel,
     this.embeddingModel,
     this.numSpeakers = autoSpeakerCount,
+    this.voiceClips = const {},
   });
 
   /// [numSpeakers] for "let the clustering decide".
@@ -83,6 +84,12 @@ class LocalSpeechJob {
   /// Which turns make a speaker's voiceprint.
   final PhoneEmbeddingWindows embeddingWindows;
 
+  /// The voice clips of the people picked in "Any known speakers?": profile
+  /// id → their clips as PCM files like [pcmPath]. Each whole clip is
+  /// embedded with [embeddingModel] after speaker detection
+  /// ([LocalSpeechOutput.clipVectors]). Empty (nobody picked) costs nothing.
+  final Map<String, List<String>> voiceClips;
+
   bool get speakers => segmentationModel != null && embeddingModel != null;
 
   Map<String, Object?> toMap() => {
@@ -106,6 +113,7 @@ class LocalSpeechJob {
         'windowTurns': embeddingWindows.maxTurns,
         'windowMin': embeddingWindows.minSeconds,
         'windowMax': embeddingWindows.maxSeconds,
+        'clips': voiceClips,
       };
 }
 
@@ -116,12 +124,24 @@ class LocalSpeechOutput {
     this.centroids = const {},
     this.speakerError,
     this.stopped = false,
+    this.clipVectors = const {},
+    this.clipError,
   });
   final List<AsrSeg> asr;
 
   /// Null when speaker detection was off or failed ([speakerError]).
   final List<DiarSeg>? diar;
+
+  /// Raw diarizer speaker id → the centroid of its embedding windows; only
+  /// when the speaker count is Auto.
   final Map<int, List<double>> centroids;
+
+  /// Profile id → one embedding per voice clip ([LocalSpeechJob.voiceClips])
+  /// that was long enough to embed; empty when speaker detection didn't run.
+  final Map<String, List<List<double>>> clipVectors;
+
+  /// The voice clips couldn't be embedded (the speakers are kept).
+  final String? clipError;
   final String? speakerError;
 
   /// The stop flag was seen: nothing else is meaningful.
@@ -150,6 +170,13 @@ class SherpaSpeechEngine implements LocalSpeechEngine {
           int.parse(e.key as String): [for (final x in e.value as List) (x as num).toDouble()],
       },
       speakerError: r['speakerError'] as String?,
+      clipVectors: {
+        for (final e in ((r['clipVectors'] as Map?) ?? const {}).entries)
+          e.key as String: [
+            for (final v in e.value as List) [for (final x in v as List) (x as num).toDouble()],
+          ],
+      },
+      clipError: r['clipError'] as String?,
     );
   }
 }
@@ -221,6 +248,7 @@ void _entry(List<Object?> msg) {
 
     List<DiarSeg>? diar;
     Map<String, List<double>> centroids = const {};
+    Map<String, List<List<double>>> clipVectors = const {};
     String? speakerError;
     if (a['seg'] != null && a['emb'] != null) {
       try {
@@ -234,11 +262,24 @@ void _entry(List<Object?> msg) {
         speakerError = '$e';
       }
     }
+    String? clipError;
+    if (diar != null) {
+      try {
+        clipVectors = _clipEmbeddings(a, threads, check);
+      } on _Stopped {
+        rethrow;
+      } catch (e) {
+        // The speakers are kept; nobody is named after a voice.
+        clipError = '$e';
+      }
+    }
     port.send({
       'r': {
         'asr': [for (final s in asr) s.toJson()],
         'diar': diar == null ? null : [for (final d in diar) d.toJson()],
         'centroids': centroids,
+        'clipVectors': clipVectors,
+        'clipError': clipError,
         'speakerError': speakerError,
       },
     });
@@ -476,4 +517,41 @@ const _diarizerShare = 0.9;
     }
   }
   return (raw, centroids);
+}
+
+/// One embedding per picked person's voice clip (`clips`: profile id → PCM
+/// paths), each whole clip at once, with the same CAM++ model as the
+/// speakers (the calibration embedded whole clips too). A clip too short to
+/// embed is left out. Nobody picked: the model isn't even loaded.
+Map<String, List<List<double>>> _clipEmbeddings(Map<String, Object?> a, int threads, void Function() check) {
+  final clips = ((a['clips'] as Map?) ?? const {}).cast<String, List>();
+  if (clips.isEmpty) return const {};
+  final ex = so.SpeakerEmbeddingExtractor(
+      config: so.SpeakerEmbeddingExtractorConfig(model: a['emb'] as String, numThreads: threads, debug: false));
+  final out = <String, List<List<double>>>{};
+  try {
+    for (final MapEntry(key: profileId, value: paths) in clips.entries) {
+      for (final path in paths.cast<String>()) {
+        check();
+        final raf = File(path).openSync();
+        final Float32List samples;
+        try {
+          samples = _readFloats(raf, 0, raf.lengthSync() ~/ _bytesPerSample);
+        } finally {
+          raf.closeSync();
+        }
+        final stream = ex.createStream();
+        try {
+          stream.acceptWaveform(samples: samples, sampleRate: localSampleRate);
+          stream.inputFinished();
+          if (ex.isReady(stream)) (out[profileId] ??= []).add(List<double>.from(ex.compute(stream)));
+        } finally {
+          stream.free();
+        }
+      }
+    }
+  } finally {
+    ex.free();
+  }
+  return out;
 }
