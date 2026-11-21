@@ -219,7 +219,7 @@ class TranscribeCta extends StatelessWidget {
     final t = holo.textStyles;
     // Name the provider once: "Deepgram Nova-3", not "Deepgram · Deepgram Nova-3".
     final model = modelLabel.startsWith(providerLabel) ? modelLabel : '$providerLabel · $modelLabel';
-    return _StateCard(
+    return StateCard(
       icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
       title: 'Not transcribed yet',
       body: 'Turn the audio into text with $model'
@@ -248,7 +248,7 @@ class TranscriptionFailedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
-    return _StateCard(
+    return StateCard(
       danger: true,
       icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
       title: 'Transcription didn’t finish',
@@ -281,7 +281,7 @@ class NoSpeechCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
-    return _StateCard(
+    return StateCard(
       icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
       title: 'No speech found in this recording',
       body: body ?? 'It may be silent, or too quiet to make out. You can transcribe it again.',
@@ -300,7 +300,7 @@ class TranscriptionOfflineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _StateCard(
+    return StateCard(
       icon: HoloIcon(HoloIcons.upload, size: 24, color: context.holo.text),
       title: 'Waiting to upload',
       body: 'You’re offline. This recording is safe on your phone and starts transcribing on its own when you’re back online.',
@@ -314,7 +314,7 @@ class TabWaitsForTranscript extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _StateCard(
+    return StateCard(
       icon: HoloLogo(gradient: true, thinking: transcribing, size: 24),
       title: transcribing ? 'Available when the transcript is ready' : 'Needs a transcript first',
       body: transcribing
@@ -324,8 +324,13 @@ class TabWaitsForTranscript extends StatelessWidget {
   }
 }
 
-class _StateCard extends StatelessWidget {
-  const _StateCard({
+/// The centred card of the tabs' empty and waiting states: a round icon, a
+/// title, a body and an optional action. Public for the phone-AI cards
+/// (cloud_lock.dart, local_recording_notes.dart).
+class StateCard extends StatelessWidget {
+  const StateCard({
+    super.key,
+    this.iconFill,
     required this.icon,
     required this.title,
     required this.body,
@@ -340,6 +345,9 @@ class _StateCard extends StatelessWidget {
   final Widget? action;
   final bool danger;
   final TextStyle? titleStyle;
+
+  /// The icon circle's fill (default: accent soft).
+  final Color? iconFill;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +366,7 @@ class _StateCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: danger ? holo.danger.withValues(alpha: .12) : holo.accentSoft,
+              color: danger ? holo.danger.withValues(alpha: .12) : iconFill ?? holo.accentSoft,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
