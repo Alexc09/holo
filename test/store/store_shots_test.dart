@@ -10,7 +10,9 @@
 // Run (evening time zone, render lock):
 //   HOLO_SHOTS_DIR=/abs/dir ./test/screens/run_screens.sh test/store/store_shots_test.dart
 // One kind only: add `--plain-name '(tab10)'` (test names are `<name> (<kind>)`).
-// The Play listing set is composed from these by store_listing/screenshots/src/.
+// The Play listing set is composed from these by store_listing/screenshots/src/;
+// the landing page's 1.1.8 still (local-inference.webp) from 12-local-inference-tall
+// by holo-landing/tools/compose_still.py.
 @Tags(['screens'])
 library;
 
@@ -39,6 +41,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../screens/fixtures.dart';
 import '../screens/harness.dart';
+import 'phone_ai_store_setup.dart';
 
 /// Status bar and gesture strip of a current phone, in dp.
 const double _top = 30;
@@ -425,6 +428,15 @@ void main() {
     // API keys with one Gemini key (holo's recommended start); the other
     // providers wait for a key. Demo key ends in a made-up 5e8d.
     final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.settingsPage(SettingsPage.keys), seedExtra: _oneGeminiKey);
+    await fit(h);
+    await shot(h);
+  });
+
+  store('12-local-inference', (tester, fit, shot) async {
+    // 1.1.8: Settings › Local inference on a phone that runs phone AI, with
+    // every model but the optional SenseVoice downloaded.
+    usePhoneAiPhone(addTearDown);
+    final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, route: HoloRoutes.settingsPage(SettingsPage.phone), overrides: phoneAiOverrides());
     await fit(h);
     await shot(h);
   });
