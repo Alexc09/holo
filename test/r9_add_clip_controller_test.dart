@@ -16,6 +16,7 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/morphing_tray.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/voices/models/voice_models.dart' show VoiceUndo;
 import 'package:holo/features/voices/services/add_clip_controller.dart';
 import 'package:holo/features/voices/services/voice_clip_store.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
@@ -301,6 +302,42 @@ void main() {
     expect(await repo.getPerson(r.profileId), isNull);
   });
 
+  test('a window that starts in the second passage saves where it starts in the recording', () async {
+    await seedRecording();
+    final sarah = await seedPerson('Sarah', [5000]);
+    final c = controller();
+    await c.begin(const AddClipFromSegments(recordingId: 'r1', speakerId: 'B', segmentIds: [2, 4]));
+    await ready(c);
+    // The cut is 4.0–7.2 s then 9.0–12.8 s back to back; 4.0 s into it is
+    // 0.8 s into the second passage.
+    c.setWindow(c.window.move(TrimHandle.start, 4000));
+    expect(c.window.startMs, 4000);
+    await c.trimNext(tray);
+    c.pickTarget(sarah);
+    await c.saveToNext(tray);
+    await c.commit();
+    final clips = (await repo.getPerson(sarah))!.clips;
+    expect(clips.last.sourceStartMs, 9800);
+  });
+
+  test('saved, but removing the Make room picks fails: the new clip is taken back out', () async {
+    await seedRecording();
+    final sarah = await seedPerson('Sarah', [25000]);
+    final old = (await repo.getPerson(sarah))!.clips.single.id;
+    repo = _FailingDropRepo(db, store: repo.store, failOn: old);
+    final c = controller();
+    await c.begin(const AddClipFromSegments(recordingId: 'r1', speakerId: 'B', segmentIds: [2, 4]));
+    await ready(c);
+    await c.trimNext(tray);
+    c.pickTarget(sarah);
+    await c.saveToNext(tray);
+    final before = (await repo.getPerson(sarah))!.clips.map((x) => x.id).toList();
+    c.toggleDrop(old);
+    await c.commit();
+    expect((await repo.getPerson(sarah))!.clips.map((x) => x.id).toList(), before);
+    expect(toasts.toasts.last.message, 'The clip wasn’t saved');
+  });
+
   test('Make room: over 30 s goes to Make room; the picks go on save; Undo brings them back', () async {
     await seedRecording();
     final sarah = await seedPerson('Sarah', [9000, 7000, 8000]);
@@ -419,4 +456,16 @@ void main() {
     expect(toasts.toasts.single.message, 'The clip wasn’t saved');
     expect(await repo.countPeople(), 0);
   });
+}
+
+/// Removing [failOn] throws, as a failed database write would.
+class _FailingDropRepo extends VoiceProfileRepository {
+  _FailingDropRepo(super.db, {super.store, required this.failOn});
+  final String failOn;
+
+  @override
+  Future<VoiceUndo> removeClips(List<String> clipIds) {
+    if (clipIds.contains(failOn)) throw StateError('write failed');
+    return super.removeClips(clipIds);
+  }
 }

@@ -698,7 +698,6 @@ class AddClipController extends ChangeNotifier {
         profileId = target!;
         profileName = targetPerson?.name ?? people.firstWhere((x) => x.id == target).name;
       }
-      final firstPicked = segments.where((s) => picked.contains(s.id)).firstOrNull;
       final saved = await repo.addClip(
         profileId,
         audioPath: audio.path,
@@ -714,12 +713,24 @@ class AddClipController extends ChangeNotifier {
           AddClipSource.file => pickedName,
           _ => null,
         },
-        sourceStartMs: source == AddClipSource.recording && firstPicked != null ? firstPicked.startMs + window.startMs : null,
+        sourceStartMs: source == AddClipSource.recording ? _keptStartInRecording() : null,
       );
       audioPath = null; // moved into the store
       createdId = null;
       final removed = drop.length;
-      final dropUndo = drop.isEmpty || created ? null : await repo.removeClips(drop.toList());
+      VoiceUndo? dropUndo;
+      if (drop.isNotEmpty && !created) {
+        try {
+          dropUndo = await repo.removeClips(drop.toList());
+        } catch (_) {
+          // Take the new clip back out, so "wasn't saved" is true and
+          // Try again doesn't add a second copy.
+          try {
+            await repo.removeClips([saved.id]);
+          } catch (_) {}
+          rethrow;
+        }
+      }
       Future<void> undo() async {
         if (created) {
           await repo.deletePerson(profileId);
@@ -737,7 +748,8 @@ class AddClipController extends ChangeNotifier {
         undo: undo,
       );
       unawaited(HoloHaptics.success());
-      final after = await repo.getPerson(profileId);
+      // Saved by now: a failed re-read only drops the toast's sub line.
+      final after = await repo.getPerson(profileId).catchError((_) => null);
       tray?.close(result);
       if (showSavedToast) {
         toasts.undo(
@@ -764,6 +776,22 @@ class AddClipController extends ChangeNotifier {
           sub: 'holo couldn’t write the audio',
           action: ToastAction('Try again', () => unawaited(commit())));
     }
+  }
+
+  /// Where the kept window starts in the recording. The picked passages are
+  /// cut and joined back to back (in transcript order), so [window]'s start
+  /// is walked through them; null when nothing is picked.
+  int? _keptStartInRecording() {
+    var offset = window.startMs;
+    int? lastEnd;
+    for (final s in segments) {
+      if (!picked.contains(s.id) || s.endMs <= s.startMs) continue;
+      final len = s.endMs - s.startMs;
+      if (offset < len) return s.startMs + offset;
+      offset -= len;
+      lastEnd = s.endMs;
+    }
+    return lastEnd;
   }
 
   /// Trim an existing clip: new audio for the same clip, with Undo.
