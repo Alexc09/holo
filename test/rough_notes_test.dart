@@ -9,12 +9,17 @@
 // hangs). Names: common American first names only (user rule).
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/app_tuning.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
+import 'package:holo/core/local_ai/local_ai_settings.dart';
+import 'package:holo/core/local_ai/local_model_store.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/local_ai/services/rough_notes.dart';
 import 'package:holo/features/transcription/services/rough_notes_manager.dart';
@@ -311,6 +316,64 @@ void main() {
       expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
     });
 
+    group('on the phone (PhoneText through the registry, a fake native side)', () {
+      late Directory root;
+      late LocalLlm before;
+      setUp(() {
+        root = Directory.systemTemp.createTempSync('rough');
+        before = LocalLlm.instance;
+      });
+      tearDown(() {
+        LocalLlm.instance = before;
+        root.deleteSync(recursive: true);
+      });
+
+      void usePhone(_Engine engine, {bool downloaded = true}) {
+        final store = LocalModelStore(Directory('${root.path}/models'));
+        if (downloaded) File('${store.dirOf(phoneModelFacts.tagsPack!).path}/.ok').createSync(recursive: true);
+        LocalLlm.instance = LocalLlm(
+            engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 1));
+      }
+
+      test('a run: the notes model, the system line, app.json\'s caps; saved', () async {
+        final engine = _Engine();
+        usePhone(engine);
+        final c = dbContainer(db);
+        addTearDown(c.dispose);
+        await c.read(roughNotesProvider.notifier).start('r');
+        expect(engine.calls.map((a) => a['maxOutput']), [384, 160]);
+        expect(engine.calls.first['system'], "You are a helpful assistant. Follow the user's instructions exactly.");
+        expect(engine.calls.first['prompt'], startsWith('Here is part 1 of 1 of a recorded conversation'));
+        expect((await db.getTranscriptForRecording('r'))!.summaryModel, AppConstants.roughNotesModelLocal);
+      });
+
+      test('Cancel ends the native call: no error, nothing saved', () async {
+        final engine = _Engine()..hold = Completer<void>();
+        usePhone(engine);
+        final c = dbContainer(db);
+        addTearDown(c.dispose);
+        final notifier = c.read(roughNotesProvider.notifier);
+        final run = notifier.start('r');
+        while (engine.calls.isEmpty) {
+          await pumpEventQueue();
+        }
+        notifier.cancel('r');
+        await run;
+        expect(engine.cancelled, hasLength(1));
+        expect(engine.calls, hasLength(1), reason: 'the run stopped at the cancelled call');
+        expect(c.read(roughNotesProvider)['r'], isNull, reason: 'no "didn’t finish" message');
+        expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
+      });
+
+      test('the model not downloaded: the phone\'s own reason', () async {
+        usePhone(_Engine(), downloaded: false);
+        final c = dbContainer(db);
+        addTearDown(c.dispose);
+        await c.read(roughNotesProvider.notifier).start('r');
+        expect(c.read(roughNotesProvider)['r']!.error, LocalLlmException.notDownloadedMessage);
+      });
+    });
+
     test('a failure stays with its message until dismissed; a second start while running does nothing', () async {
       var calls = 0;
       final release = Completer<void>();
@@ -339,6 +402,40 @@ void main() {
       expect(c.read(roughNotesProvider)['r'], isNull);
     });
   });
+}
+
+/// The native side: answers part prompts with a point and the overview with
+/// two lines; with [hold], waits until cancelled (then answers cancelled).
+class _Engine implements LocalLlmEngine {
+  final calls = <Map<String, Object?>>[];
+  final cancelled = <int>[];
+  Completer<void>? hold;
+
+  @override
+  Future<Map<String, Object?>> generate(Map<String, Object?> args) async {
+    calls.add(args);
+    if (hold != null) {
+      await hold!.future;
+      return {'text': '', 'cancelled': true, 'fellBackToCpu': false};
+    }
+    final prompt = args['prompt'] as String;
+    return {
+      'text': _isOverview(prompt) ? 'Overview: Emily plans the launch.\nGist: Launch plan' : '- Emily plans the launch',
+      'fellBackToCpu': false,
+    };
+  }
+
+  @override
+  Future<GpuInfo> gpuStatus() async => GpuInfo.none;
+
+  @override
+  Future<void> cancel(int callId) async {
+    cancelled.add(callId);
+    if (!(hold?.isCompleted ?? true)) hold!.complete();
+  }
+
+  @override
+  Future<void> clearCrash() async {}
 }
 
 class _NoService implements ForegroundServiceBackend {

@@ -12,12 +12,14 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/provider_registry.dart';
+import '../../../core/api/providers/phone_text.dart';
 import '../../../core/api/text_model_client.dart';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
+import '../../../core/services/local_llm_channel.dart' show LocalLlmCancelled, LocalLlmException;
 import '../../../core/utils/constants.dart';
 import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
@@ -37,23 +39,31 @@ typedef RoughRun = ({RoughCall call, void Function() cancel});
 
 /// The phone's model, through [ProviderRegistry.text] (a one-off request,
 /// the system line from phone/rough_notes_system.md). The registry's phone
-/// client runs each call in the one-job-at-a-time phone lane.
+/// client ([PhoneText]) runs each call in the one-job-at-a-time phone lane;
+/// its cancel ends only this run's call, also one still waiting its turn.
 RoughRun phoneRoughRun() {
   final client = ProviderRegistry.text(AppConstants.roughNotesModelLocal, ProviderKeys.none);
+  if (client is! PhoneText) {
+    throw StateError('${AppConstants.roughNotesModelLocal} must route to PhoneText, got ${client.runtimeType}');
+  }
   return (
     call: (prompt, maxOutputTokens) async {
-      final reply = await client.complete(TextRequest(
-        model: AppConstants.roughNotesModelLocal,
-        system: Prompts.phoneRoughNotesSystem.text,
-        messages: [
-          {'role': 'user', 'content': prompt},
-        ],
-        maxTokens: maxOutputTokens,
-        oneOff: true,
-      ));
-      return reply.text;
+      try {
+        final reply = await client.complete(TextRequest(
+          model: AppConstants.roughNotesModelLocal,
+          system: Prompts.phoneRoughNotesSystem.text,
+          messages: [
+            {'role': 'user', 'content': prompt},
+          ],
+          maxTokens: maxOutputTokens,
+          oneOff: true,
+        ));
+        return reply.text;
+      } on LocalLlmCancelled {
+        throw const RoughNotesCancelled();
+      }
     },
-    cancel: () {},
+    cancel: () => unawaited(client.cancel()),
   );
 }
 
@@ -145,7 +155,8 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       // Stopped by the user: nothing saved, nothing to say.
     } catch (e) {
       // A failure that raced a Cancel says nothing either.
-      if (!task.cancelled) task.error = roughNotesFailedMessage;
+      // The phone's own reason ("Download the … model first") when it has one.
+      if (!task.cancelled) task.error = e is LocalLlmException ? e.message : roughNotesFailedMessage;
       if (kDebugMode) debugPrint('[RoughNotes] $e');
     } finally {
       _runs.remove(recordingId);
