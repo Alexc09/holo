@@ -5,8 +5,8 @@
 // `cached_tokens`) and counted inside `prompt_tokens`. holo now reads both,
 // takes them out of the input tokens and prices them at the model's
 // models.json `cache` rates (`"automatic": true`), as it does Claude's
-// (E10). It sends nothing new: the request bodies are pinned unchanged by
-// text_golden_requests_test.
+// (E10). Chat sends nothing new; one-off requests (summaries, tags) opt out
+// of the cache (one_off_no_cache_test), pinned in text_golden_requests_test.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';

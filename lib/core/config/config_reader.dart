@@ -126,6 +126,15 @@ class ConfigReader {
     return const [];
   }
 
+  /// A JSON object as it is in the file (any values), for fields holo
+  /// copies into a request body unchanged.
+  Map<String, Object?> jsonObject(String key) {
+    final v = _json[key];
+    if (v is Map<String, dynamic> && v.isNotEmpty) return Map.unmodifiable(v);
+    report('$where: "$key" must be an object with at least one field');
+    return const {};
+  }
+
   /// A JSON object of text values.
   Map<String, String> textMap(String key) {
     final v = _json[key];

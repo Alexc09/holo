@@ -125,7 +125,10 @@ class ChatService {
   Future<void> testCompatible(String baseUrl, String apiKey, String model) =>
       OpenAICompatibleClient(baseUrl: baseUrl, apiKey: apiKey).testConnection(model);
 
-  /// One answer. Pass [keys] (`settings.providerKeys` / `loadProviderKeys()`).
+  /// One answer to a one-off request (a summary, tags, a gist, the pick
+  /// step of Ask across recordings, the speaker linker): nothing reuses its
+  /// prompt, so it is never cached ([TextRequest.oneOff]). Chat answers use
+  /// [sendMessageStream]. Pass [keys] (`settings.providerKeys` / `loadProviderKeys()`).
   /// Throws [MissingKeyException] when the model's key isn't saved and
   /// [ModelNotAvailableException] when holo doesn't know the model (see
   /// [ProviderRegistry.text]).
@@ -145,7 +148,8 @@ class ChatService {
       {'role': 'user', 'content': message},
     ];
 
-    return ProviderRegistry.text(model, keys).complete(TextRequest(model: model, system: prompt, messages: messages));
+    return ProviderRegistry.text(model, keys)
+        .complete(TextRequest(model: model, system: prompt, messages: messages, oneOff: true));
   }
 
   /// Output cap for [checkModel]. Not tiny: an always-thinking model (Opus
@@ -169,6 +173,7 @@ class ChatService {
         {'role': 'user', 'content': Prompts.checkModel.text},
       ],
       maxTokens: checkMaxTokens,
+      oneOff: true,
     ));
   }
 

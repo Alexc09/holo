@@ -53,6 +53,7 @@ Before the refactor, adding Deepgram touched 19 files. Now each fact about a pro
 - **A cost shown to the user must match the provider's billing.** Verify new pricing against the official page (the E10 cache-read rates are 2.5%, 5% or 10% depending on the model, not "10% everywhere").
 - A pretend or offline path must price exactly like the live path.
 
+- **Only chat caches (user decision, 2026-11-21).** A one-off request (summary and its language repair, tags, gists, the Ask-across-recordings pick step, the speaker linker, the model check) sets `TextRequest.oneOff` (`ChatService.sendMessage` and `checkModel` do it), so it never pays a cache write. Claude caches only what `TextRequest.cache` marks (chat with "Save on follow-up questions"); OpenAI's own cache is switched off per request by providers.json `noCacheFields`, only for models.json `"automatic": true` models (older OpenAI models answer 400 to the field). Never send a provider field its docs don't list: OpenAI-compatible servers get none.
 - **Cache tokens are never free by accident.** Any OpenAI-shaped reply (OpenAI, OpenRouter, a custom server) can report `cached_tokens`. A model without cache rates in models.json prices them at its input rate, never $0. Automatic caches (OpenAI, `"automatic": true`) bill writes at 1.25× input; estimates shown before a job leave caching out.
 
 ## 4. State (Riverpod 2.6)

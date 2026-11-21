@@ -222,18 +222,21 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
 
   /// One whole answer. Its `inputTokens` leave out the prompt-cache tokens,
   /// which come apart as `cacheWriteTokens` and `cacheReadTokens`
-  /// ([promptUsage]).
+  /// ([promptUsage]). [extraFields] go into the body as they are (a one-off
+  /// request's cache opt-out, `OpenAiText`).
   Future<({String text, int inputTokens, int outputTokens, int cacheWriteTokens, int cacheReadTokens})> chatCompletion(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     int? maxTokens,
     int? maxAttempts,
+    Map<String, Object?> extraFields = const {},
   }) async {
     final body = <String, dynamic>{
       'model': model,
       'messages': buildMessages(messages, systemPrompt: systemPrompt),
       'max_tokens': ?maxTokens,
+      ...extraFields,
     };
 
     // Retries transient failures (timeouts, dropped connections, 408/429/5xx)
@@ -314,6 +317,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// the field, so `OpenAICompatibleClient` can leave it out. [onUsage]'s
   /// input tokens leave out the prompt-cache ones, which go to
   /// [onCacheTokens] (written, read) just before ([promptUsage]).
+  /// [extraFields] as in [chatCompletion].
   Stream<String> chatCompletionStream(
     List<Map<String, String>> messages, {
     required String model,
@@ -321,12 +325,14 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(int written, int read)? onCacheTokens,
     bool streamUsage = true,
+    Map<String, Object?> extraFields = const {},
   }) async* {
     final body = <String, dynamic>{
       'model': model,
       'stream': true,
       if (streamUsage) 'stream_options': {'include_usage': true},
       'messages': buildMessages(messages, systemPrompt: systemPrompt),
+      ...extraFields,
     };
 
     Response<ResponseBody> response;

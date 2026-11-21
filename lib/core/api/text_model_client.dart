@@ -3,7 +3,14 @@ import 'package:holo/core/config/api_provider.dart';
 /// One text request: [messages] are OpenAI-style `{'role', 'content'}` turns
 /// (`user` / `assistant`), [system] the system prompt.
 class TextRequest {
-  const TextRequest({required this.model, required this.messages, this.system, this.maxTokens, this.cache});
+  const TextRequest({
+    required this.model,
+    required this.messages,
+    this.system,
+    this.maxTokens,
+    this.cache,
+    this.oneOff = false,
+  }) : assert(!oneOff || cache == null, 'a one-off request is never cached');
 
   final String model;
   final String? system;
@@ -16,6 +23,15 @@ class TextRequest {
   /// Prompt caching (Claude on Anthropic and Bedrock); null = none. Only
   /// set for a model `ApiPricing.supportsPromptCache` lists.
   final PromptCache? cache;
+
+  /// Nothing will reuse this prompt (a summary and its language repair,
+  /// tags, a gist, the pick step of Ask across recordings, a model check),
+  /// so it must not pay for a cache write. Only chat caches (user decision,
+  /// 2026-11-21). A provider that caches long prompts by itself and bills
+  /// the write (OpenAI GPT-5.6 and later, also through OpenRouter) is told
+  /// not to: providers.json `noCacheFields`. The others cache only what
+  /// [cache] asks for, so they need nothing.
+  final bool oneOff;
 }
 
 /// Caches the start of [TextRequest.system] (the instructions and the

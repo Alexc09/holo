@@ -4,7 +4,10 @@
 // error. Recorded on the code before ChatService forwarded to
 // ProviderRegistry; the golden file must not change. The one intended change:
 // Meta / Deepgram (speech only) used to be sent to OpenAI with their own key
-// and are now a "Model not found" error. Key values are masked (`<key:…>`),
+// and are now a "Model not found" error. 2026-11-21: send/openai (a one-off
+// request to gpt-6-luna) gains `prompt_cache_options: {"mode": "explicit"}`,
+// so it pays no cache write (one_off_no_cache_test); nothing else changed.
+// Key values are masked (`<key:…>`),
 // so the file says which header carries which key, never a key.
 //
 // Regenerate (only for an intended change): UPDATE_GOLDENS=1 flutter test

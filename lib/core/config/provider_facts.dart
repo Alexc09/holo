@@ -39,7 +39,8 @@ class KeyFacts {
 
 /// One provider's API: its address, named paths and full URLs (`{model}`
 /// and `{region}` are filled in by the caller), version header values,
-/// extra headers, regions and named waits.
+/// extra headers, regions, named waits, and the fields that keep a one-off
+/// request out of the provider's own prompt cache.
 @immutable
 class ApiFacts {
   const ApiFacts({
@@ -51,6 +52,8 @@ class ApiFacts {
     this.headers = const {},
     this.regions = const [],
     this.waits = const {},
+    this.noCacheFields = const {},
+    this.noCacheModelPrefix = '',
   });
 
   final String baseUrl;
@@ -61,6 +64,15 @@ class ApiFacts {
   final Map<String, String> headers;
   final List<String> regions;
   final Map<String, Duration> waits;
+
+  /// Added to the body of a one-off request (a summary, tags: nothing will
+  /// reuse its prompt) to a model that caches by itself and bills the
+  /// write. Empty for a provider with no such switch.
+  final Map<String, Object?> noCacheFields;
+
+  /// How the provider names those models: "openai/" on OpenRouter, "" for
+  /// OpenAI itself.
+  final String noCacheModelPrefix;
 
   String path(String name) => paths[name] ?? '';
   String url(String name) => urls[name] ?? '';
@@ -144,6 +156,7 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
     'seconds.transcribeReceiveTimeout',
+    'noCacheFields',
   },
   ApiProvider.anthropic: {
     'baseUrl',
@@ -172,7 +185,7 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.rateLimitWaitPerPart',
     'seconds.rateLimitDelay',
   },
-  ApiProvider.openrouter: {'baseUrl', 'paths.chat', 'paths.key', 'paths.models', 'headers'},
+  ApiProvider.openrouter: {'baseUrl', 'paths.chat', 'paths.key', 'paths.models', 'headers', 'noCacheFields', 'noCacheModelPrefix'},
   ApiProvider.bedrock: {
     'urls.converse',
     'urls.converseStream',
@@ -308,6 +321,8 @@ ApiFacts _api(ApiProvider p, ConfigReader r) {
     waits: waits == null
         ? const {}
         : Map.unmodifiable({for (final n in wantedWaits) n: waits.seconds(n, fallback: _safeWait(n))}),
+    noCacheFields: needs.contains('noCacheFields') ? r.jsonObject('noCacheFields') : const {},
+    noCacheModelPrefix: needs.contains('noCacheModelPrefix') ? r.text('noCacheModelPrefix', fallback: '') : '',
   );
 }
 

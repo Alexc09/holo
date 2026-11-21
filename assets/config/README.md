@@ -119,7 +119,10 @@ An id may appear only once across all lists.
     of 1,024 tokens or more by themselves, so holo turns nothing on and
     shows no "Save on follow-up questions"; it only prices the cache tokens
     each reply reports. `write` is the 30-minute cache write (1.25x input),
-    `read` the "Cached input" price on OpenAI's pricing page.
+    `read` the "Cached input" price on OpenAI's pricing page. One-off
+    requests (summaries, tags, gists, the model check) to these models opt
+    out of the cache (providers.json `noCacheFields`), so only chat writes
+    it. Leave `automatic` off an older OpenAI model: it refuses that field.
   - Cache tokens a reply reports for a model without `cache` are billed at
     its input rate. The "≈" estimates shown before a job runs (and "About
     $0.01 per question") leave caching out.
@@ -203,6 +206,14 @@ the code.
     `rateLimitWaitPerPart` (per part, when more) bound how long a part
     answered 429 keeps trying; `rateLimitDelay` is the wait when Google
     names none.
+  - `noCacheFields` (openai, openrouter): fields added as they are to a
+    one-off request's body (a summary, tags, a gist: nothing reuses its
+    prompt) to a model with `"automatic": true` in models.json, so it pays
+    no cache write. Today `{"prompt_cache_options": {"mode": "explicit"}}`:
+    explicit mode with no breakpoints neither caches nor writes (OpenAI's
+    prompt-caching guide; OpenRouter documents the same for its OpenAI
+    models). Chat never gets it. `noCacheModelPrefix` (openrouter):
+    `"openai/"`, how OpenRouter names those models.
 - `speech` (speech providers only):
   - `maxChunkSeconds`: the longest piece of a recording per request.
   - `maxConcurrentRequests`, `maxUploadMiB` (1 MiB = 1,048,576 bytes): the

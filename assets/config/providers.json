@@ -21,7 +21,8 @@
           "transcribe": "/v1/audio/transcriptions",
           "models": "/v1/models"
         },
-        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200}
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200},
+        "noCacheFields": {"prompt_cache_options": {"mode": "explicit"}}
       },
       "speech": {
         "maxChunkSeconds": 300,
@@ -126,7 +127,9 @@
           "key": "/key",
           "models": "/models"
         },
-        "headers": {"X-Title": "holo"}
+        "headers": {"X-Title": "holo"},
+        "noCacheFields": {"prompt_cache_options": {"mode": "explicit"}},
+        "noCacheModelPrefix": "openai/"
       }
     },
     "bedrock": {
