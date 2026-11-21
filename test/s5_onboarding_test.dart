@@ -238,7 +238,7 @@ void main() {
       h.n.pickText(ApiProvider.bedrock);
       // Not offered for that job: ignored.
       h.n.pickVoice(ApiProvider.bedrock);
-      h.n.pickText(ApiProvider.meta);
+      h.n.pickText(ApiProvider.deepgram);
       expect(h.s.keyProviders, [ApiProvider.meta, ApiProvider.bedrock]);
       expect(h.s.jobsFor(ApiProvider.meta), 'transcripts');
       expect(h.s.jobsFor(ApiProvider.bedrock), 'summaries, chat and tags');
@@ -507,6 +507,7 @@ void main() {
         ApiProvider.gemini,
         ApiProvider.openrouter,
         ApiProvider.bedrock,
+        ApiProvider.meta,
       ]);
       expect(voiceProviders, isNot(contains(ApiProvider.anthropic)), reason: 'Anthropic is text only');
       expect(providerName(ApiProvider.bedrock), 'AWS Bedrock');

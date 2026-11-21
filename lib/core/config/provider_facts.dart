@@ -193,7 +193,14 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
   },
-  ApiProvider.meta: {'baseUrl', 'paths.transcribe', 'seconds.connectTimeout', 'seconds.transcribeReceiveTimeout'},
+  ApiProvider.meta: {
+    'baseUrl',
+    'paths.chat',
+    'paths.transcribe',
+    'seconds.connectTimeout',
+    'seconds.receiveTimeout',
+    'seconds.transcribeReceiveTimeout',
+  },
   ApiProvider.deepgram: {
     'baseUrl',
     'paths.listen',

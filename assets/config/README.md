@@ -109,10 +109,10 @@ An id may appear only once across all lists.
   such as `Ends May 2027` for a model the provider is shutting down.
 - `price`: text models, in US dollars per 1 million tokens:
   `{"input": 2.00, "output": 10.00}` (output includes thinking). Only for
-  openai, anthropic, gemini, openrouter and bedrock models.
+  openai, anthropic, gemini, openrouter, bedrock and meta models.
 - `cache` (optional): prompt-cache rates, per 1 million tokens:
   `{"write": 2.50, "read": 0.10}` (cache write, cache read). Only for
-  anthropic, bedrock and openai models.
+  anthropic, bedrock, openai and meta models.
   - Claude (anthropic, bedrock): the 5-minute cache write. A model with
     `cache` is one holo turns "Save on follow-up questions" on for.
   - OpenAI: add `"automatic": true`. GPT-5.6 and later cache every prompt
@@ -123,6 +123,10 @@ An id may appear only once across all lists.
     requests (summaries, tags, gists, the model check) to these models opt
     out of the cache (providers.json `noCacheFields`), so only chat writes
     it. Leave `automatic` off an older OpenAI model: it refuses that field.
+  - Meta: `"automatic": true` too. Meta caches prompt prefixes by itself,
+    bills no cache write (so `write` is the input price) and has no
+    opt-out, so one-off requests send nothing extra. `read` is the "Cached
+    input" price on dev.meta.ai/docs/pricing-rate-limits.
   - Cache tokens a reply reports for a model without `cache` are billed at
     its input rate. The "≈" estimates shown before a job runs (and "About
     $0.01 per question") leave caching out.

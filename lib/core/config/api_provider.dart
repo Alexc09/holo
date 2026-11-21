@@ -51,8 +51,9 @@ enum ApiProvider {
   meta(
     'meta',
     speech: true,
-    text: false,
+    text: true,
     icon: HoloIcons.captions,
+    defaultTextModel: AppConstants.metaMuseEmber,
     defaultSpeechModel: AppConstants.transcriptionModelMuse,
   ),
   deepgram(

@@ -624,16 +624,16 @@
       "label": "Meta",
       "longLabel": "Meta",
       "speech": true,
-      "text": false,
+      "text": true,
       "icon": "captions",
-      "defaultTextModel": null,
+      "defaultTextModel": "muse-ember-1.0",
       "defaultSpeechModel": "muse-voice-transcribe-1.0",
       "keyLabel": "Meta API key",
       "keyPlaceholder": "Paste key",
-      "keyHelp": "Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.",
+      "keyHelp": "Optional. For Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
       "keyWhere": "Create one at dev.meta.ai.",
       "keyUrl": "https://dev.meta.ai",
-      "keyNoneHint": "Not added · Muse Voice Transcribe",
+      "keyNoneHint": "Not added · Muse Ember and Muse Voice Transcribe",
       "keyRejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
       "keyForms": [
         {
@@ -1010,7 +1010,8 @@
       "anthropic",
       "gemini",
       "openrouter",
-      "bedrock"
+      "bedrock",
+      "meta"
     ]
   },
   "apiConfig": {
@@ -1019,7 +1020,9 @@
     "openAiReceiveTimeout": "300000 ms",
     "openAiTranscribeReceiveTimeout": "1200000 ms",
     "metaBaseUrl": "https://api.meta.ai",
+    "metaChatPath": "/v1/chat/completions",
     "metaConnectTimeout": "30000 ms",
+    "metaReceiveTimeout": "300000 ms",
     "metaTranscribeReceiveTimeout": "1200000 ms",
     "deepgramBaseUrl": "https://api.deepgram.com",
     "deepgramConnectTimeout": "30000 ms",

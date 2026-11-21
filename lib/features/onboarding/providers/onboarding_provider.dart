@@ -100,7 +100,7 @@ List<ApiProvider> get voiceProviders => [
     ];
 
 /// Summaries / chat / tags choices (OpenAI · Anthropic · Google Gemini ·
-/// OpenRouter · AWS Bedrock). OpenRouter never does speech to text.
+/// OpenRouter · AWS Bedrock · Meta). OpenRouter never does speech to text.
 List<ApiProvider> get textProviders => ApiProvider.textProviders;
 
 /// Transcription model saved when [p] does speech to text (P1's defaults).

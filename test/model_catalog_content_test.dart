@@ -53,7 +53,7 @@ void main() {
       AppConstants.geminiFlashLite31,
       AppConstants.openRouterMistralLarge,
       AppConstants.openRouterDeepSeek,
-      AppConstants.openRouterMuseEmber,
+      AppConstants.metaMuseEmber,
       AppConstants.anthropicFable,
       AppConstants.anthropicOpus,
       AppConstants.anthropicSonnet,

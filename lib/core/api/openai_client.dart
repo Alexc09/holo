@@ -62,8 +62,9 @@ class OpenAIException extends AiProviderException {
 }
 
 /// OpenAI, and any OpenAI-compatible chat endpoint (OpenRouter, see
-/// `OpenRouterClient`): [baseUrl], [chatPath], the extra [headers] and the
-/// [provider] reported to `KeyHealth` are the only differences.
+/// `OpenRouterClient`; Meta, see `MetaText`): [baseUrl], [chatPath], the
+/// extra [headers], the timeouts and the [provider] reported to `KeyHealth`
+/// are the only differences.
 class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   final Dio _dio;
   final String _apiKey;
@@ -83,6 +84,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     this.provider = ApiProvider.openai,
     Map<String, String> headers = const {},
     String? chatPath,
+    Duration? connectTimeout,
+    Duration? receiveTimeout,
   })  : chatPath = chatPath ?? ApiConfig.openAiChatPath,
         _dio = AiHttp.dio(
           baseUrl: baseUrl ?? ApiConfig.openAiBaseUrl,
@@ -92,8 +95,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
             if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
             ...headers,
           },
-          connectTimeout: ApiConfig.openAiConnectTimeout,
-          receiveTimeout: ApiConfig.openAiReceiveTimeout,
+          connectTimeout: connectTimeout ?? ApiConfig.openAiConnectTimeout,
+          receiveTimeout: receiveTimeout ?? ApiConfig.openAiReceiveTimeout,
         ),
         _apiKey = apiKey;
 

@@ -57,7 +57,7 @@ void main() {
   }
 
   ChatState state() => container.read(chatViewModelProvider(_rid)).requireValue;
-  AIModel openRouterModel() => AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMuseEmber);
+  AIModel openRouterModel() => AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMistralLarge);
 
   // QA fix1 re-test: sends marked "Not answered" with no toast. Every send
   // that ends without an answer gives exactly one new error.
@@ -239,7 +239,7 @@ void main() {
       final f = ChatViewModel.describeFailure(
         OpenAIException('x is not a valid model ID', statusCode: 400),
         ApiProvider.openrouter,
-        modelId: AppConstants.openRouterMuseEmber,
+        modelId: AppConstants.openRouterMistralLarge,
       );
       expect(f.title, 'OpenRouter doesn’t recognise this model');
       expect(f.detail, 'Pick another model and try again.');

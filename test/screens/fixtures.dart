@@ -39,7 +39,7 @@ final modelIds = <String, String>{
   'Gemini 3 Flash-Lite': AppConstants.geminiFlashLite,
   'Mistral Large 3': AppConstants.openRouterMistralLarge,
   'DeepSeek V4': AppConstants.openRouterDeepSeek,
-  'Meta Muse Ember': AppConstants.openRouterMuseEmber,
+  'Meta Muse Ember': AppConstants.metaMuseEmber,
   'Claude Fable 5.2': AppConstants.bedrockFable,
   'Claude Opus 5.5': 'global.anthropic.claude-opus-5-5',
   'Claude Sonnet 5.5': 'global.anthropic.claude-sonnet-5-5',

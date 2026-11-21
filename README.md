@@ -116,9 +116,9 @@ holo uses API keys you get from each provider and paste in yourself. You need at
 |---|---|---|
 | OpenAI | Transcripts, summaries, chat, tags | GPT-4o Transcribe; GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Luna |
 | Google Gemini | Transcripts, summaries, chat, tags | Gemini 3.5 Transcribe; Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
-| Meta | Transcripts | Muse Voice Transcribe 1.0 |
+| Meta | Transcripts, summaries, chat, tags | Muse Voice Transcribe 1.0; Meta Muse Ember |
 | Anthropic | Summaries, chat, tags | Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 |
-| OpenRouter | Summaries, chat, tags | Mistral Large 4, DeepSeek V4.1 Flash, Llama 4 Maverick, plus any model you add |
+| OpenRouter | Summaries, chat, tags | Mistral Large 4, DeepSeek V4.1 Flash, plus any model you add |
 | AWS Bedrock | Summaries, chat, tags | The four Claude models, plus any model you add |
 
 You can add custom models that run on AWS Bedrock or OpenRouter in Settings › Custom models.

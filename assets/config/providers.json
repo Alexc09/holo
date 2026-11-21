@@ -161,18 +161,18 @@
       "key": {
         "label": "Meta API key",
         "placeholder": "Paste key",
-        "help": "Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.",
+        "help": "Optional. For Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
         "where": "Create one at dev.meta.ai.",
         "pageUrl": "https://dev.meta.ai",
-        "noneHint": "Not added · Muse Voice Transcribe",
+        "noneHint": "Not added · Muse Ember and Muse Voice Transcribe",
         "rejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
         "forms": [{"prefix": "", "minLength": 12}],
         "formatIsStrict": true
       },
       "api": {
         "baseUrl": "https://api.meta.ai",
-        "paths": {"transcribe": "/v1/asr/transcribe"},
-        "seconds": {"connectTimeout": 30, "transcribeReceiveTimeout": 1200}
+        "paths": {"chat": "/v1/chat/completions", "transcribe": "/v1/asr/transcribe"},
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200}
       },
       "speech": {
         "maxChunkSeconds": 540,

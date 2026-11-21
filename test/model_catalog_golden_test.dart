@@ -105,7 +105,7 @@ String _capture() {
       'geminiFlashLite31Notice': AppConstants.geminiFlashLite31Notice,
       'openRouterMistralLarge': AppConstants.openRouterMistralLarge,
       'openRouterDeepSeek': AppConstants.openRouterDeepSeek,
-      'openRouterMuseEmber': AppConstants.openRouterMuseEmber,
+      'metaMuseEmber': AppConstants.metaMuseEmber,
       'anthropicFable': AppConstants.anthropicFable,
       'anthropicOpus': AppConstants.anthropicOpus,
       'anthropicSonnet': AppConstants.anthropicSonnet,

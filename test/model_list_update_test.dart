@@ -55,7 +55,9 @@ const _old = {
   'claude-fable-5-1': 'claude-fable-5-2',
   'global.anthropic.claude-fable-5-1': 'global.anthropic.claude-fable-5-2',
   'deepseek/deepseek-v4.1-flash': 'deepseek/deepseek-v4.1-flash-1017',
-  'meta-llama/llama-4-maverick': 'meta/muse-ember',
+  'meta-llama/llama-4-maverick': AppConstants.metaMuseEmber,
+  // Straight to Meta since 2026-11-21.
+  'meta/muse-ember': AppConstants.metaMuseEmber,
 };
 
 List<AIModel> _of(String provider) => AppConstants.availableModels.where((m) => m.provider == provider).toList();
@@ -108,12 +110,12 @@ void main() {
       expect(AppConstants.defaultTextModelFor(ApiProvider.gemini), AppConstants.geminiFlashLite);
     });
 
-    test('OpenRouter:Mistral Large 4, the dated DeepSeek snapshot (default) and Meta Muse Ember', () {
+    test('OpenRouter: Mistral Large 4 and the dated DeepSeek snapshot (default); Meta Muse Ember is Meta’s own', () {
       expect([for (final m in _of('openrouter')) (m.id, m.displayName)], [
         ('mistralai/mistral-large-4-0', 'Mistral Large 4'),
         ('deepseek/deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash'),
-        ('meta/muse-ember', 'Meta Muse Ember'),
       ]);
+      expect([for (final m in _of('meta')) (m.id, m.displayName)], [(AppConstants.metaMuseEmber, 'Meta Muse Ember')]);
       expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.15, 0.60));
       expect(ApiPricing.chatRates('meta/muse-ember'), (0.10, 0.50));
       expect(AppConstants.defaultTextModelFor(ApiProvider.openrouter), 'deepseek/deepseek-v4.1-flash-1017');
@@ -184,14 +186,20 @@ void main() {
       addTearDown(c.dispose);
       final s = await c.read(settingsProvider.future);
       expect((s.defaultChatModel, s.defaultSummaryModel, s.defaultTagModel),
-          ('claude-fable-5-2', 'global.anthropic.claude-fable-5-2', 'meta/muse-ember'));
+          ('claude-fable-5-2', 'global.anthropic.claude-fable-5-2', AppConstants.metaMuseEmber));
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(PrefKeys.defaultTagModel), 'meta/muse-ember');
+      expect(prefs.getString(PrefKeys.defaultTagModel), AppConstants.metaMuseEmber);
 
       SharedPreferences.setMockInitialValues({PrefKeys.defaultChatModel: 'deepseek/deepseek-v4.1-flash'});
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);
       expect((await c2.read(settingsProvider.future)).defaultChatModel, 'deepseek/deepseek-v4.1-flash-1017');
+
+      // Muse Ember picked on OpenRouter before 2026-11-21 moves to Meta's own.
+      SharedPreferences.setMockInitialValues({PrefKeys.defaultSummaryModel: 'meta/muse-ember'});
+      final c3 = ProviderContainer();
+      addTearDown(c3.dispose);
+      expect((await c3.read(settingsProvider.future)).defaultSummaryModel, AppConstants.metaMuseEmber);
     });
 
     test('a settings import with replaced ids lands on the new ones', () async {

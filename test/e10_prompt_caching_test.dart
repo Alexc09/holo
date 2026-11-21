@@ -284,7 +284,10 @@ void main() {
   group('pricing', () {
     test('cache rates: writes 1.25x input on every model; reads per Anthropic’s table', () {
       for (final MapEntry(key: id, value: (write, _)) in ApiPricing.promptCachePricing.entries) {
-        expect(write, closeTo(ApiPricing.chatRates(id)!.$1 * 1.25, 1e-9), reason: id);
+        // Meta bills no cache write (dev.meta.ai/docs/prompt-caching): its
+        // write rate is the input rate.
+        final writeShare = ApiPricing.knownProvider(id) == 'meta' ? 1.0 : 1.25;
+        expect(write, closeTo(ApiPricing.chatRates(id)!.$1 * writeShare, 1e-9), reason: id);
       }
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicFable), closeTo(0.025, 1e-9));
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicOpus), closeTo(0.05, 1e-9));

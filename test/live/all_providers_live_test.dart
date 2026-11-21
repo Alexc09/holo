@@ -386,8 +386,8 @@ void main() {
       (ApiProvider.anthropic, ApiProvider.anthropic.defaultTextModel!),
       (ApiProvider.bedrock, ApiProvider.bedrock.defaultTextModel!),
       (ApiProvider.openrouter, ApiProvider.openrouter.defaultTextModel!),
-      // Meta's text model: holo offers it through OpenRouter only.
-      (ApiProvider.openrouter, AppConstants.openRouterMuseEmber),
+      // Meta's text model, straight to Meta since 2026-11-21.
+      (ApiProvider.meta, ApiProvider.meta.defaultTextModel!),
     ];
 
     for (final (provider, model) in models) {

@@ -248,19 +248,6 @@
       "forModel": "owl"
     },
     {
-      "id": "meta/muse-ember",
-      "displayName": "Meta Muse Ember",
-      "provider": "openrouter",
-      "strength": "Balanced · everyday summaries",
-      "creature": "fox",
-      "notice": null,
-      "tier": 2,
-      "strengthLabel": "Balanced · everyday summaries",
-      "providerLabel": "OpenRouter",
-      "apiProvider": "openrouter",
-      "forModel": "fox"
-    },
-    {
       "id": "global.anthropic.claude-fable-5-2",
       "displayName": "Claude Fable 5.2",
       "provider": "bedrock",
@@ -311,6 +298,19 @@
       "providerLabel": "AWS Bedrock",
       "apiProvider": "bedrock",
       "forModel": "hummingbird"
+    },
+    {
+      "id": "muse-ember-1.0",
+      "displayName": "Meta Muse Ember",
+      "provider": "meta",
+      "strength": "Balanced · everyday summaries",
+      "creature": "fox",
+      "notice": null,
+      "tier": 2,
+      "strengthLabel": "Balanced · everyday summaries",
+      "providerLabel": "Meta",
+      "apiProvider": "meta",
+      "forModel": "fox"
     }
   ],
   "anthropicFallbackModels": [
@@ -406,6 +406,19 @@
       "providerLabel": "OpenRouter",
       "apiProvider": "openrouter",
       "forModel": "fox"
+    },
+    {
+      "id": "meta/muse-ember",
+      "displayName": "Meta Muse Ember",
+      "provider": "openrouter",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 2,
+      "strengthLabel": "Your OpenRouter model",
+      "providerLabel": "OpenRouter",
+      "apiProvider": "openrouter",
+      "forModel": "fox"
     }
   ],
   "transcriptionModels": [
@@ -472,7 +485,7 @@
     "geminiFlashLite31Notice": "Ends May 2027",
     "openRouterMistralLarge": "mistralai/mistral-large-4-0",
     "openRouterDeepSeek": "deepseek/deepseek-v4.1-flash-1017",
-    "openRouterMuseEmber": "meta/muse-ember",
+    "metaMuseEmber": "muse-ember-1.0",
     "anthropicFable": "claude-fable-5-2",
     "anthropicOpus": "claude-opus-5-5",
     "anthropicSonnet": "claude-sonnet-5-5",
@@ -517,8 +530,8 @@
       "transcription": "gemini-3.5-transcribe"
     },
     "meta": {
-      "text": "gemini-3.5-flash-lite",
-      "tag": "gemini-3.5-flash-lite",
+      "text": "muse-ember-1.0",
+      "tag": "muse-ember-1.0",
       "transcription": "muse-voice-transcribe-1.0"
     },
     "deepgram": {
@@ -552,11 +565,11 @@
     "gemini-3.1-flash-lite": "FALLBACK",
     "mistralai/mistral-large-4-0": "FALLBACK",
     "deepseek/deepseek-v4.1-flash-1017": "FALLBACK",
-    "meta/muse-ember": "FALLBACK",
     "global.anthropic.claude-fable-5-2": "global.anthropic.claude-fable-5-2",
     "global.anthropic.claude-opus-5-5": "global.anthropic.claude-opus-5-5",
     "global.anthropic.claude-sonnet-5-5": "global.anthropic.claude-sonnet-5-5",
     "global.anthropic.claude-haiku-5-5": "FALLBACK",
+    "muse-ember-1.0": "FALLBACK",
     "gemini-3.5-transcribe": "FALLBACK",
     "gpt-4o-transcribe-diarize": "gpt-6-luna",
     "muse-voice-transcribe-1.0": "FALLBACK",
@@ -567,7 +580,8 @@
     "claude-fable-5-1": "claude-fable-5-2",
     "global.anthropic.claude-fable-5-1": "global.anthropic.claude-fable-5-2",
     "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
-    "meta-llama/llama-4-maverick": "meta/muse-ember",
+    "meta-llama/llama-4-maverick": "muse-ember-1.0",
+    "meta/muse-ember": "muse-ember-1.0",
     "gpt-4o-transcribe": "gpt-6-luna",
     "gpt-5.6-terra": "gpt-6.1-terra",
     "gpt-5.6-luna": "gpt-6-luna",
@@ -613,11 +627,11 @@
     "gemini-3.1-flash-lite": "hummingbird",
     "mistralai/mistral-large-4-0": "wolf",
     "deepseek/deepseek-v4.1-flash-1017": "owl",
-    "meta/muse-ember": "fox",
     "global.anthropic.claude-fable-5-2": "dragon",
     "global.anthropic.claude-opus-5-5": "wolf",
     "global.anthropic.claude-sonnet-5-5": "fox",
     "global.anthropic.claude-haiku-5-5": "hummingbird",
+    "muse-ember-1.0": "fox",
     "gemini-3.5-transcribe": "parrot",
     "gpt-4o-transcribe-diarize": "parrot",
     "muse-voice-transcribe-1.0": "parrot",
@@ -629,6 +643,7 @@
     "global.anthropic.claude-fable-5-1": "dragon",
     "deepseek/deepseek-v4.1-flash": "owl",
     "meta-llama/llama-4-maverick": "fox",
+    "meta/muse-ember": "fox",
     "gpt-4o-transcribe": "parrot",
     "gpt-5.6-terra": "fox",
     "gpt-5.6-luna": "hummingbird",
@@ -895,6 +910,10 @@
     "gpt-6.2-sol": [
       2.5,
       0.1
+    ],
+    "muse-ember-1.0": [
+      0.1,
+      0.004
     ]
   },
   "priceChanges": [
@@ -2761,102 +2780,6 @@
         "label": "≈ $0.01"
       }
     },
-    "meta/muse-ember": {
-      "knownProvider": "openrouter",
-      "getProvider": "openrouter",
-      "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.0066321,
-      "cacheCostWriteOnly": 0.0003,
-      "transcriptionCostHour": 0.36,
-      "transcriptionCost37s": 0.0037,
-      "costPerHour": 0.0016,
-      "formatCostPerHour": "<1¢/hr",
-      "costUnknown": false,
-      "billingModelServed": "meta/muse-ember",
-      "billingModelRequested": "meta/muse-ember",
-      "chatRatesNow": [
-        0.1,
-        0.5
-      ],
-      "chatRatesAt": {
-        "2026-11-13T00:00:00.000Z": [
-          0.1,
-          0.5
-        ],
-        "2026-11-30T23:59:59.000Z": [
-          0.1,
-          0.5
-        ],
-        "2026-12-01T00:00:00.000Z": [
-          0.1,
-          0.5
-        ],
-        "2026-12-31T23:59:59.000Z": [
-          0.1,
-          0.5
-        ],
-        "2027-01-01T00:00:00.000Z": [
-          0.1,
-          0.5
-        ],
-        "2027-06-01T00:00:00.000Z": [
-          0.1,
-          0.5
-        ]
-      },
-      "chatCostAt": {
-        "2026-11-13T00:00:00.000Z": 0.0162906,
-        "2026-11-30T23:59:59.000Z": 0.0162906,
-        "2026-12-01T00:00:00.000Z": 0.0162906,
-        "2026-12-31T23:59:59.000Z": 0.0162906,
-        "2027-01-01T00:00:00.000Z": 0.0162906,
-        "2027-06-01T00:00:00.000Z": 0.0162906
-      },
-      "chatCostNow": 0.00045,
-      "summary": {
-        "in": 12600,
-        "out": 700,
-        "usd": 0.00161,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "summaryDetailedPrompt": {
-        "in": 2933,
-        "out": 1050,
-        "usd": 0.0008183,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "summaryBrief": {
-        "in": 600,
-        "out": 490,
-        "usd": 0.000305,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "tag": {
-        "in": 650,
-        "out": 25,
-        "usd": 0.0000775,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "retag": {
-        "in": 11050,
-        "out": 425,
-        "usd": 0.0013175,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "retagPast": {
-        "in": 1950,
-        "out": 75,
-        "usd": 0.0126,
-        "unknown": false,
-        "label": "≈ $0.01"
-      }
-    },
     "global.anthropic.claude-fable-5-2": {
       "knownProvider": "bedrock",
       "getProvider": "bedrock",
@@ -3159,6 +3082,102 @@
       "costUnknown": false,
       "billingModelServed": "global.anthropic.claude-haiku-5-5",
       "billingModelRequested": "global.anthropic.claude-haiku-5-5",
+      "chatRatesNow": [
+        0.1,
+        0.5
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.1,
+          0.5
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0162906,
+        "2026-11-30T23:59:59.000Z": 0.0162906,
+        "2026-12-01T00:00:00.000Z": 0.0162906,
+        "2026-12-31T23:59:59.000Z": 0.0162906,
+        "2027-01-01T00:00:00.000Z": 0.0162906,
+        "2027-06-01T00:00:00.000Z": 0.0162906
+      },
+      "chatCostNow": 0.00045,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.00161,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0008183,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.000305,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0000775,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0013175,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "muse-ember-1.0": {
+      "knownProvider": "meta",
+      "getProvider": "meta",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.04,
+      "cacheCost": 0.0014172840000000002,
+      "cacheCostWriteOnly": 0.0003,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0016,
+      "formatCostPerHour": "<1¢/hr",
+      "costUnknown": false,
+      "billingModelServed": "muse-ember-1.0",
+      "billingModelRequested": "muse-ember-1.0",
       "chatRatesNow": [
         0.1,
         0.5
@@ -4202,6 +4221,102 @@
         "in": 11050,
         "out": 425,
         "usd": 0.0042924999999999994,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "meta/muse-ember": {
+      "knownProvider": "openrouter",
+      "getProvider": "openrouter",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0066321,
+      "cacheCostWriteOnly": 0.0003,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0016,
+      "formatCostPerHour": "<1¢/hr",
+      "costUnknown": false,
+      "billingModelServed": "meta/muse-ember",
+      "billingModelRequested": "meta/muse-ember",
+      "chatRatesNow": [
+        0.1,
+        0.5
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.1,
+          0.5
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.1,
+          0.5
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0162906,
+        "2026-11-30T23:59:59.000Z": 0.0162906,
+        "2026-12-01T00:00:00.000Z": 0.0162906,
+        "2026-12-31T23:59:59.000Z": 0.0162906,
+        "2027-01-01T00:00:00.000Z": 0.0162906,
+        "2027-06-01T00:00:00.000Z": 0.0162906
+      },
+      "chatCostNow": 0.00045,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.00161,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0008183,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.000305,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0000775,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0013175,
         "unknown": false,
         "label": "<$0.01"
       },

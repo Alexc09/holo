@@ -75,10 +75,13 @@ class ApiPricing {
   /// Bedrock global inference endpoints (regional ones cost about 10% more).
   static Map<String, (double input, double output)> get bedrockPricing => modelCatalog.tokenPricingFor('bedrock');
 
+  /// Meta Model API, Standard mode (Muse Ember).
+  static Map<String, (double input, double output)> get metaPricing => modelCatalog.tokenPricingFor('meta');
+
   /// Prompt-cache rates (per 1M tokens): (cache write, cache read), from
   /// models.json `cache`: Claude's 5-minute cache, which holo turns on
-  /// ("Save on follow-up questions", [supportsPromptCache]), and OpenAI's
-  /// 30-minute one, which OpenAI turns on by itself for GPT-5.6 and later
+  /// ("Save on follow-up questions", [supportsPromptCache]), and the ones
+  /// OpenAI (GPT-5.6 and later) and Meta turn on by themselves
   /// (`"automatic": true`, [automaticCacheModels]).
   static Map<String, (double write, double read)> get promptCachePricing => modelCatalog.promptCachePricing;
 
@@ -139,6 +142,7 @@ class ApiPricing {
         geminiPricing[modelId] ??
         openrouterPricing[modelId] ??
         bedrockPricing[modelId] ??
+        metaPricing[modelId] ??
         customPricing[modelId];
   }
 
@@ -205,6 +209,7 @@ class ApiPricing {
     if (geminiPricing.containsKey(modelId)) return 'gemini';
     if (openrouterPricing.containsKey(modelId)) return 'openrouter';
     if (bedrockPricing.containsKey(modelId)) return 'bedrock';
+    if (metaPricing.containsKey(modelId)) return 'meta';
     final custom = CustomModelStore.providerOf(modelId);
     if (custom != null) return custom;
     if (modelId == AppConstants.transcriptionModelMuse) return 'meta';

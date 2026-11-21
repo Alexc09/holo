@@ -30,7 +30,7 @@ void main() {
       );
       final vm = h.container.read(chatViewModelProvider('r1').notifier);
       // The demo set has no OpenRouter key.
-      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMuseEmber));
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openRouterMistralLarge));
       final before = (await tester.runAsync(() => h.db.getChatMessages('r1')))!.length;
 
       Future<void> waitForToastToGo() async {

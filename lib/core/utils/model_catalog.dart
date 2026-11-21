@@ -16,12 +16,12 @@ typedef PriceChange = ({String id, DateTime from, double input, double output});
 
 /// Providers whose text models carry a token price (each has its table in
 /// ApiPricing). Speech models are priced per minute instead.
-const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock'};
+const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'bedrock', 'meta'};
 
 /// Providers whose clients read prompt-cache tokens from a reply, so a
 /// `cache` block on their models is priced (Claude's marked cache, OpenAI's
-/// automatic one).
-const cachePricedProviders = {'anthropic', 'bedrock', 'openai'};
+/// and Meta's automatic ones).
+const cachePricedProviders = {'anthropic', 'bedrock', 'openai', 'meta'};
 
 /// Built-in model providers: every [ApiProvider] but the user's own
 /// OpenAI-compatible address.

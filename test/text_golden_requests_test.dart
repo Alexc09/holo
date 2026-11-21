@@ -7,6 +7,10 @@
 // and are now a "Model not found" error. 2026-11-21: send/openai (a one-off
 // request to gpt-6-luna) gains `prompt_cache_options: {"mode": "explicit"}`,
 // so it pays no cache write (one_off_no_cache_test); nothing else changed.
+// 2026-11-21: Meta Muse Ember goes straight to Meta (send/meta, stream/meta
+// added); in routing/table its id is muse-ember-1.0 (Meta) instead of
+// meta/muse-ember (OpenRouter). Muse Voice Transcribe stays a "Model not
+// found" error as text, though Meta now offers text.
 // Key values are masked (`<key:…>`),
 // so the file says which header carries which key, never a key.
 //
@@ -432,6 +436,8 @@ void main() {
         [_bedrockAnswer()], keys: const ProviderKeys(bedrock: 'ABSKgoldenbedrock0000')));
     test('Bedrock custom model', () => send('send/bedrock-custom', _nova.id, [_bedrockAnswer()]));
     test('Gemini', () => send('send/gemini', AppConstants.geminiFlashLite, [_geminiAnswer()]));
+    test('Meta Muse Ember (no cache opt-out: Meta has none)',
+        () => send('send/meta', AppConstants.metaMuseEmber, [_openAiAnswer()]));
   });
 
   group('stream', () {
@@ -454,6 +460,7 @@ void main() {
     test('Bedrock: a failure after the first token is not retried',
         () => stream('stream/bedrock-fail-after-first', AppConstants.bedrockFable, [_bedrockStream(failAfterFirst: true)]));
     test('Gemini (usage on every event)', () => stream('stream/gemini', AppConstants.geminiFlashLite, [_geminiStream()]));
+    test('Meta Muse Ember', () => stream('stream/meta', AppConstants.metaMuseEmber, [_openAiStream()]));
   });
 
   group('checkModel', () {
@@ -490,8 +497,9 @@ void main() {
         () => send('error/compatible-no-key-send', _keyless.id, [_openAiAnswer()]));
     test('OpenAI-compatible model without its key: stream',
         () => stream('error/compatible-no-key-stream', _keyless.id, [_openAiStream()]));
-    // Speech-only providers have no text models: R3 made these an error
-    // instead of a request to OpenAI signed with the Meta / Deepgram key.
+    // Speech models are no text models: R3 made these an error instead of
+    // a request to OpenAI signed with the Meta / Deepgram key. Meta offers
+    // text too (Muse Ember), but its speech model still isn't one.
     test('Meta (speech only): send', () => send('error/meta-send', AppConstants.transcriptionModelMuse, [_openAiAnswer()]));
     test('Meta (speech only): stream',
         () => stream('error/meta-stream', AppConstants.transcriptionModelMuse, [_openAiStream()]));
@@ -509,7 +517,7 @@ void main() {
         AppConstants.bedrockFable,
         AppConstants.geminiFlashLite,
         AppConstants.openRouterDeepSeek,
-        AppConstants.openRouterMuseEmber,
+        AppConstants.metaMuseEmber,
         _llama.id,
         _keyless.id,
         _nova.id,
@@ -535,6 +543,7 @@ void main() {
       AppConstants.bedrockFable: (ApiProvider.bedrock, false, true),
       AppConstants.geminiFlashLite: (ApiProvider.gemini, false, true),
       AppConstants.openRouterDeepSeek: (ApiProvider.openrouter, false, true),
+      AppConstants.metaMuseEmber: (ApiProvider.meta, false, true),
       _llama.id: (ApiProvider.openaiCompatible, false, false),
     };
     cases.forEach((id, want) {

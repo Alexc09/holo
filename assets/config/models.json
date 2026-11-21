@@ -178,14 +178,6 @@
       "note": "The dated snapshot: the undated id bills more."
     },
     {
-      "id": "meta/muse-ember",
-      "name": "Meta Muse Ember",
-      "provider": "openrouter",
-      "description": "Balanced · everyday summaries",
-      "creature": "fox",
-      "price": {"input": 0.10, "output": 0.50}
-    },
-    {
       "id": "global.anthropic.claude-fable-5-2",
       "name": "Claude Fable 5.2",
       "provider": "bedrock",
@@ -222,6 +214,16 @@
       "price": {"input": 0.10, "output": 0.50},
       "cache": {"write": 0.125, "read": 0.01},
       "note": "Above 100K prompt tokens it bills $0.50/$2.50; not modelled."
+    },
+    {
+      "id": "muse-ember-1.0",
+      "name": "Meta Muse Ember",
+      "provider": "meta",
+      "description": "Balanced · everyday summaries",
+      "creature": "fox",
+      "price": {"input": 0.10, "output": 0.50},
+      "cache": {"write": 0.10, "read": 0.004, "automatic": true},
+      "note": "Straight to Meta since 2026-11-21 (was meta/muse-ember on OpenRouter). Checked that day on dev.meta.ai/docs/pricing-rate-limits (Standard mode, up to 200K input tokens). Meta caches prompt prefixes by itself with no write fee and no opt-out (dev.meta.ai/docs/prompt-caching), so write = input. Requests over 200K input tokens bill $0.30 / $1.50 / cached $0.012 for the whole request (not modelled). Reasoning effort defaults to max; holo sends none."
     }
   ],
   "speechModels": [
@@ -312,6 +314,12 @@
       "name": "Llama 4 Maverick",
       "provider": "openrouter",
       "price": {"input": 0.35, "output": 1.00}
+    },
+    {
+      "id": "meta/muse-ember",
+      "name": "Meta Muse Ember",
+      "provider": "openrouter",
+      "price": {"input": 0.10, "output": 0.50}
     }
   ],
   "unlistedModels": [
@@ -328,7 +336,8 @@
     "gpt-transcribe": "gpt-4o-transcribe-diarize",
     "claude-fable-5-1": "claude-fable-5-2",
     "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
-    "meta-llama/llama-4-maverick": "meta/muse-ember"
+    "meta-llama/llama-4-maverick": "muse-ember-1.0",
+    "meta/muse-ember": "muse-ember-1.0"
   },
   "replacementPrefixes": [
     {"prefix": "global.anthropic.claude-fable-", "to": "global.anthropic.claude-fable-5-2"},

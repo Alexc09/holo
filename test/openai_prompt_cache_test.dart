@@ -150,7 +150,8 @@ void main() {
         expect(ApiPricing.automaticCacheModels, contains(m.id), reason: m.id);
         expect(ApiPricing.supportsPromptCache(m.id), isFalse, reason: m.id);
       }
-      expect(ApiPricing.automaticCacheModels.every((id) => ApiPricing.knownProvider(id) == 'openai'), isTrue);
+      // Meta caches by itself too (Muse Ember, meta_muse_ember_test).
+      expect(ApiPricing.automaticCacheModels.every((id) => {'openai', 'meta'}.contains(ApiPricing.knownProvider(id))), isTrue);
     });
 
     test('cache hits bill 5% of input on Astra 6.2, Sol 6.2, Sol 6.1 and Terra 6.1, 10% on Astra 6 and Luna', () {

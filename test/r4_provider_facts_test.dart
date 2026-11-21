@@ -153,7 +153,7 @@ void main() {
         ApiProvider.gemini: 'gemini-3.5-flash-lite',
         ApiProvider.openrouter: 'deepseek/deepseek-v4.1-flash-1017',
         ApiProvider.bedrock: 'global.anthropic.claude-haiku-5-5',
-        ApiProvider.meta: 'gemini-3.5-flash-lite',
+        ApiProvider.meta: 'muse-ember-1.0',
         ApiProvider.deepgram: 'gemini-3.5-flash-lite',
         ApiProvider.openaiCompatible: 'gemini-3.5-flash-lite',
       });

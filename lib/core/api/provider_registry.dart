@@ -5,6 +5,7 @@ import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/providers/anthropic_text.dart';
 import 'package:holo/core/api/providers/bedrock_text.dart';
 import 'package:holo/core/api/providers/gemini_text.dart';
+import 'package:holo/core/api/providers/meta_text.dart';
 import 'package:holo/core/api/providers/openai_compatible_text.dart';
 import 'package:holo/core/api/providers/openai_text.dart';
 import 'package:holo/core/api/providers/openrouter_text.dart';
@@ -46,13 +47,15 @@ class ProviderRegistry {
 
   /// The client for [model], signed with the key it needs from [keys] (none
   /// when null). Throws [ModelNotAvailableException] for a model holo
-  /// doesn't know or whose provider has no text models (Meta, Deepgram:
-  /// speech only), and [MissingKeyException] when the key isn't saved.
+  /// doesn't know, whose provider has no text models (Deepgram: speech
+  /// only) or that is a speech model (Muse Voice Transcribe: Meta offers
+  /// both), and [MissingKeyException] when the key isn't saved.
   /// Nothing is sent until the client is used.
   static TextModelClient text(String model, ProviderKeys? keys) {
     final merged = keys ?? ProviderKeys.none;
     final provider = providerOf(model);
-    if (provider == null || !provider.text) throw ModelNotAvailableException(model);
+    final isSpeechModel = speechProviderOf(model) != null;
+    if (provider == null || !provider.text || isSpeechModel) throw ModelNotAvailableException(model);
     final key = merged.forModel(model, provider);
     if (key == null) throw MissingKeyException.forModel(model, provider);
     return _client(provider, key, merged, model);
@@ -81,8 +84,9 @@ class ProviderRegistry {
         ApiProvider.gemini => GeminiText(key),
         ApiProvider.openrouter => OpenRouterText(key),
         ApiProvider.bedrock => BedrockText(key, region: keys.bedrockRegion),
+        ApiProvider.meta => MetaText(key),
         ApiProvider.openaiCompatible => OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key),
-        ApiProvider.meta || ApiProvider.deepgram => throw ModelNotAvailableException(model),
+        ApiProvider.deepgram => throw ModelNotAvailableException(model),
       };
 
   /// The provider of the listed speech model [model], or null for any other

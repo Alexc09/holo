@@ -116,7 +116,10 @@ class AppConstants {
   // OpenRouter ids are `maker/model`.
   static const String openRouterMistralLarge = 'mistralai/mistral-large-4-0';
   static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash-1017';
-  static const String openRouterMuseEmber = 'meta/muse-ember';
+
+  /// Meta Muse Ember on Meta Model API (Meta's own id; it was
+  /// `meta/muse-ember` on OpenRouter until 2026-11-21).
+  static const String metaMuseEmber = 'muse-ember-1.0';
 
   // Anthropic (Claude API direct) ids: bare, no `global.` prefix and no
   // date suffix.

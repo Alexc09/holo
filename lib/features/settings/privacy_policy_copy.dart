@@ -109,8 +109,8 @@ final privacyPolicySections = <PolicySection>[
       lead: 'Voice clips, for naming speakers',
     ),
     PolicyLine.bullet(
-      ': goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter or AWS '
-      'Bedrock. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. '
+      ': goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter, AWS '
+      'Bedrock or Meta. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. '
       'Your question, your prompt and your list of allowed tags go with it.',
       lead: 'Transcript text, for summaries, chat, tags and speaker matching',
     ),
@@ -134,7 +134,7 @@ final privacyPolicySections = <PolicySection>[
       'parts of a long recording.',
       lead: 'Sent on its own after a transcript',
     ),
-    PolicyLine('Meta and Deepgram only ever get audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only '
+    PolicyLine('Deepgram only ever gets audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-compatible addresses only '
         'ever get text. OpenRouter passes your request on to the company that runs the model you picked.'),
     PolicyLine('Each provider handles what you send under its own privacy policy and the terms of your account '
         'with it.'),
@@ -143,7 +143,7 @@ final privacyPolicySections = <PolicySection>[
     PolicyLine.bullet(' (audio and text, api.openai.com): https://openai.com/policies/privacy-policy', lead: 'OpenAI'),
     PolicyLine.bullet(' (audio and text, generativelanguage.googleapis.com): https://policies.google.com/privacy',
         lead: 'Google Gemini'),
-    PolicyLine.bullet(' (audio, api.meta.ai): https://www.facebook.com/privacy/policy/', lead: 'Meta'),
+    PolicyLine.bullet(' (audio and text, api.meta.ai): https://www.facebook.com/privacy/policy/', lead: 'Meta'),
     PolicyLine.bullet(' (audio, api.deepgram.com): https://deepgram.com/privacy', lead: 'Deepgram'),
     PolicyLine.bullet(' (text, api.anthropic.com): https://www.anthropic.com/legal/privacy', lead: 'Anthropic'),
     PolicyLine.bullet(' (text, openrouter.ai): https://openrouter.ai/privacy', lead: 'OpenRouter'),

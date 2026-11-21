@@ -31,10 +31,13 @@ class ApiConfig {
   // response byte, not just gaps between bytes.
   static Duration get openAiTranscribeReceiveTimeout => _openAi.wait('transcribeReceiveTimeout');
 
-  // Meta Muse Voice Transcribe
+  // Meta Model API: Muse Voice Transcribe, and Muse Ember on its
+  // OpenAI-compatible Chat Completions endpoint.
   static String get metaBaseUrl => _meta.baseUrl;
+  static String get metaChatPath => _meta.path('chat');
   static String get metaTranscribePath => _meta.path('transcribe');
   static Duration get metaConnectTimeout => _meta.wait('connectTimeout');
+  static Duration get metaReceiveTimeout => _meta.wait('receiveTimeout');
   // Same reasoning as openAiTranscribeReceiveTimeout: diarizing a multi-minute
   // chunk takes long enough server-side that the generic limit is not enough.
   static Duration get metaTranscribeReceiveTimeout => _meta.wait('transcribeReceiveTimeout');
