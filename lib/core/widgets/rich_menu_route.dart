@@ -19,6 +19,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
     this.place,
     this.canAddKey = false,
     this.footer,
+    this.note,
   });
 
   final Rect field;
@@ -42,6 +43,9 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
 
   /// Pinned under the list (`showRichSelectMenu` `footer`).
   final Widget? footer;
+
+  /// Under the title (`showRichSelectMenu` `note`).
+  final String? note;
 
   @override
   Color? get barrierColor => null; // the scrim below fades with its own curve
@@ -74,6 +78,7 @@ class _RichMenuRoute<T> extends PopupRoute<_Picked<T>> {
       onAddKey: canAddKey ? (i) => Navigator.of(context).pop(_Picked(items[i].value, addKey: true)) : null,
       pickDelay: reduceMotion ? Duration.zero : const Duration(milliseconds: 190),
       footer: footer,
+      note: note,
     );
     return capturedThemes.wrap(
       _MenuPlacement(
@@ -301,6 +306,7 @@ class _RichMenu<T> extends StatefulWidget {
     this.searchHint,
     this.onAddKey,
     this.footer,
+    this.note,
   });
 
   final List<RichSelectItem<T>> items;
@@ -319,6 +325,9 @@ class _RichMenu<T> extends StatefulWidget {
   /// Under the list, outside its scroll (the Chat model menu's "Save on
   /// follow-up questions"). It draws its own top line.
   final Widget? footer;
+
+  /// A line under the title (`.vp-rs-note`), e.g. that the pick is app-wide.
+  final String? note;
 
   @override
   State<_RichMenu<T>> createState() => _RichMenuState<T>();
@@ -732,6 +741,15 @@ class _RichMenuState<T> extends State<_RichMenu<T>> with SingleTickerProviderSta
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Text(widget.title!, style: type.barTitle.copyWith(fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          // `.vp-rs-note`: 12/400/1.5 text-2, s5 sides, s2 below.
+          if (widget.note != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s2),
+              child: Text(
+                widget.note!,
+                style: type.caption.copyWith(fontWeight: FontWeight.w400, height: 1.5, color: h.textMuted),
+              ),
             ),
           if (hint != null)
             _SearchField(controller: _query, focusNode: _searchFocus, hint: hint, onSubmitted: () => _choose(_active, byKey: true)),

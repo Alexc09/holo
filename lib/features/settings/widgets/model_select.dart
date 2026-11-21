@@ -1,13 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/provider_registry.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/creature.dart';
+import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../providers/custom_models_provider.dart';
+import '../providers/settings_provider.dart';
 import 'add_key.dart';
 
 /// Group headings in menu order (short provider names, shown upper-case):
@@ -188,4 +191,47 @@ class ModelSelect extends ConsumerWidget {
       onAddKey: (m) => openAddKey(context, m, origin: context),
     );
   }
+}
+
+/// The toast after a model menu pick, the same everywhere a default model is
+/// saved: "Model saved" · "Gemini 3.5 Transcribe · Gemini".
+void showModelSavedToast(BuildContext context, AIModel m) =>
+    showHoloToast(context, 'Model saved', kind: ToastKind.success, sub: '${m.displayName} · ${m.providerLabel}');
+
+/// The Transcription model menu of Settings › Models & defaults (the same
+/// items, groups, greyed keyless rows and Add key), opened from any control
+/// at [anchor] (its GLOBAL rect): "Any known speakers?"'s Change model (D3
+/// notes 17–19). A pick writes the same app-wide setting as the Settings row
+/// and shows the same "Model saved" toast; completes with the new model, or
+/// null when dismissed, unchanged or sent to Add key. Only cloud models are
+/// listed: a model on the phone would change where AI runs (D3 note 19).
+Future<AIModel?> showTranscriptionModelMenu(
+  BuildContext context,
+  WidgetRef ref, {
+  required Rect anchor,
+  required String current,
+  String? note,
+}) async {
+  final models = [
+    for (final m in AppConstants.transcriptionModels)
+      if (ProviderRegistry.speechProviderOf(m.id) != null) m,
+  ];
+  final keyless = {
+    for (final p in ApiProvider.keyed)
+      if (!ref.read(hasKeyProvider(p))) p,
+  };
+  final picked = await showRichSelectMenu<AIModel>(
+    context,
+    anchor: anchor,
+    items: modelSelectItems(models, needsKey: (m) => modelNeedsKey(m, keyless), groups: kSpeechModelGroups),
+    value: matchModel(models, AIModel(id: current, displayName: '', provider: '')),
+    title: 'Transcription model',
+    semanticLabel: 'Transcription model',
+    note: note,
+    onAddKey: (m) => openAddKey(context, m, origin: context),
+  );
+  if (picked == null || picked.id == current || !context.mounted) return null;
+  await ref.read(settingsProvider.notifier).setTranscriptionModel(picked.id);
+  if (context.mounted) showModelSavedToast(context, picked);
+  return picked;
 }

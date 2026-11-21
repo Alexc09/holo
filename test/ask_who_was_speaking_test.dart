@@ -5,9 +5,9 @@
 //   nothing queued, askPeople; the widget and notification Stop
 //   (canAskPeople: false) transcribe at once.
 // - The cost line ("… to each piece · about $0.02 more").
-// - The sheet: saved people as chips, OpenAI's 5th chip off with "OpenAI
-//   takes at most 4 people", Skip starts the job, Don't ask again turns the
-//   switch off with Undo.
+// - The sheet: saved people as chips, OpenAI's 5th chip faded with "That’s
+//   4, the most OpenAI allows." (the limit's states: who_openai_limit_test),
+//   Skip starts the job, Don't ask again turns the switch off with Undo.
 // - QA1 B3: the "Saved to Default · Open" toast shown at Stop, just before
 //   the sheet opens, moves above the sheet instead of covering Skip /
 //   Transcribe.
@@ -310,8 +310,8 @@ void main() {
           expect(find.text(n), findsOneWidget, reason: n);
         }
         expect(tester.widget<HoloPressable>(chip('Sarah')).selected, isTrue);
-        expect(tester.widget<HoloPressable>(chip('Chris')).onTap, isNull, reason: 'a 5th person is off on OpenAI');
-        expect(find.text('OpenAI takes at most 4 people'), findsOneWidget);
+        expect(tester.widget<HoloPressable>(chip('Chris')).onTap, isNotNull, reason: 'a 5th person still takes a tap');
+        expect(find.text('That’s 4, the most OpenAI allows.'), findsOneWidget);
         expect(find.textContaining('Sends one short clip per person with each piece'), findsOneWidget);
         expect(find.text('Don’t ask again'), findsOneWidget);
         expect(find.text('Why?'), findsNothing, reason: '"Why?" is only for Gemini');
@@ -349,7 +349,8 @@ void main() {
       try {
         final (h, _) = await open(tester, gemini: true);
         expect(find.textContaining('Asks Gemini Flash who’s speaking in each piece'), findsOneWidget);
-        expect(find.text('OpenAI takes at most 4 people'), findsNothing);
+        expect(find.text('That’s 4, the most OpenAI allows.'), findsNothing);
+        expect(find.textContaining('OpenAI takes up to'), findsNothing);
         final why = find.bySemanticsLabel('Why Gemini Flash costs more');
         expect(why, findsOneWidget);
         expect(tester.getSemantics(why), isSemantics(label: 'Why Gemini Flash costs more', isButton: true));

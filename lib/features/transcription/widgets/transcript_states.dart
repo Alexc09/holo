@@ -56,6 +56,7 @@ class HoloPrimaryButton extends StatelessWidget {
     this.leading,
     this.expand = false,
     this.enabled = true,
+    this.focusNode,
   });
 
   final String label;
@@ -64,6 +65,9 @@ class HoloPrimaryButton extends StatelessWidget {
   final Widget? leading;
   final bool expand;
   final bool enabled;
+
+  /// To move focus here (Transcribe after Change model, D3 note 18).
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +101,7 @@ class HoloPrimaryButton extends StatelessWidget {
       child: HoloPressable(
         onTap: enabled ? onTap : null,
         semanticLabel: label,
+        focusNode: focusNode,
         focusRadius: HoloRadius.pill,
         child: child,
       ),
@@ -106,13 +111,25 @@ class HoloPrimaryButton extends StatelessWidget {
 
 /// Quiet tonal button (surface fill).
 class HoloTonalButton extends StatelessWidget {
-  const HoloTonalButton({super.key, required this.label, required this.onTap, this.icon, this.danger = false, this.expand = false});
+  const HoloTonalButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.danger = false,
+    this.expand = false,
+    this.autofocus = false,
+  });
 
   final String label;
   final VoidCallback? onTap;
   final HoloIcons? icon;
   final bool danger;
   final bool expand;
+
+  /// Takes focus when shown, so Escape and Enter work at once (the "Why
+  /// Gemini Flash?" step's Back).
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +138,7 @@ class HoloTonalButton extends StatelessWidget {
     return HoloPressable(
       onTap: onTap,
       semanticLabel: label,
+      autofocus: autofocus,
       focusRadius: HoloRadius.pill,
       child: Container(
         constraints: const BoxConstraints(minHeight: HoloSpace.touchTargetMin),

@@ -439,6 +439,9 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
 ///
 /// [footer]: pinned under the list, outside its scroll (it draws its own
 /// top line); the menu stays open while it is used.
+///
+/// [note]: a line under the title (`.vp-rs-note`: 12/400/1.5 text-2), e.g.
+/// "Also changes Settings › Models & defaults." when the pick is app-wide.
 Future<T?> showRichSelectMenu<T>(
   BuildContext context, {
   required Rect anchor,
@@ -450,6 +453,7 @@ Future<T?> showRichSelectMenu<T>(
   Rect? bar,
   ValueChanged<T>? onAddKey,
   Widget? footer,
+  String? note,
 }) async {
   final nav = Navigator.of(context);
   final navBox = nav.context.findRenderObject();
@@ -472,6 +476,7 @@ Future<T?> showRichSelectMenu<T>(
       capturedThemes: InheritedTheme.capture(from: context, to: nav.context),
       fullWidth: fullWidth,
       footer: footer,
+      note: note,
     ),
   );
   if (picked != null && picked.addKey) {

@@ -1,12 +1,14 @@
 // "Any known speakers?" before a transcription (Transcribe, Transcribe
 // again, Retry), and again after the recorder stops with Auto-transcribe
 // on. Design: v2-voice.js vpPeopleStep / vpCostLine,
-// v2-voice.css .vp-who*, v2-home.js dvAskWho, HANDOFF §6.15, FOR_CODE_AGENT D1
-// notes 13–17 and 30.
+// v2-voice.css .vp-who*, v2-home.js dvAskWho, HANDOFF §6.15 and §6.16,
+// FOR_CODE_AGENT D1 notes 13–17 and 30, D3 notes 16–22 (OpenAI's limit and
+// Change model: who_limit_note.dart).
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/provider_registry.dart';
@@ -18,20 +20,21 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
-import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/model_select.dart' show showTranscriptionModelMenu;
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../transcription/services/gemini_voice_names_client.dart';
 import '../../transcription/services/voice_lead_in_client.dart' show VoiceReferencesClient;
-import '../../transcription/widgets/recording_trays.dart' show SpeakerAvatar;
 import '../../transcription/widgets/transcript_states.dart'
     show HoloLogoLeading, HoloPrimaryButton, HoloTonalButton, HoloTextButton;
 import '../models/voice_models.dart';
 import '../providers/voice_providers.dart';
 import '../services/who_pick.dart';
 import '../voice_limits.dart';
+import 'who_limit_note.dart';
+import 'who_person_chip.dart';
 
 /// Whether a stop should ask "Any known speakers?" instead of transcribing
 /// at once: Auto-transcribe on, data use agreed, the Ask for known speakers
@@ -194,18 +197,14 @@ TrayStep _peopleStep({
   void Function(BuildContext ctx)? onNever,
 }) {
   final flow = WhoPick(recordingId);
+  final transcribe = _FocusSlot();
   return TrayStep(
     title: 'Any known speakers?',
-    builder: (ctx) => _WhoBody(flow: flow),
+    builder: (ctx) => _WhoBody(flow: flow, transcribe: transcribe),
     footer: (ctx) => Consumer(
       builder: (context, ref, _) {
         final people = ref.watch(voicePeopleProvider).valueOrNull ?? const <VoicePerson>[];
-        final go = HoloPrimaryButton(
-          label: 'Transcribe',
-          expand: true,
-          leading: HoloLogoLeading(color: context.holo.onGradient),
-          onTap: () => onGo(context, flow.idsIn(people)),
-        );
+        final go = _TranscribeButton(slot: transcribe, onTap: () => onGo(context, flow.idsIn(people)));
         if (!auto) {
           return _Actions(
             left: HoloTonalButton(label: 'Nobody I’ve saved', expand: true, onTap: () => onGo(context, const [])),
@@ -238,28 +237,113 @@ TrayStep _peopleStep({
   );
 }
 
-class _WhoBody extends ConsumerWidget {
-  const _WhoBody({required this.flow});
-  final WhoPick flow;
+/// Where the footer's Transcribe button puts its focus node, so the body can
+/// move focus there after Change model (D3 note 18).
+class _FocusSlot {
+  FocusNode? node;
+}
+
+/// The step's Transcribe: the primary button, its focus node in [slot].
+class _TranscribeButton extends StatefulWidget {
+  const _TranscribeButton({required this.slot, required this.onTap});
+  final _FocusSlot slot;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  State<_TranscribeButton> createState() => _TranscribeButtonState();
+}
+
+class _TranscribeButtonState extends State<_TranscribeButton> {
+  final _focus = FocusNode(debugLabel: 'Transcribe');
+
+  @override
+  void initState() {
+    super.initState();
+    widget.slot.node = _focus;
+  }
+
+  @override
+  void dispose() {
+    if (widget.slot.node == _focus) widget.slot.node = null;
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => HoloPrimaryButton(
+        label: 'Transcribe',
+        expand: true,
+        focusNode: _focus,
+        leading: HoloLogoLeading(color: context.holo.onGradient),
+        onTap: widget.onTap,
+      );
+}
+
+class _WhoBody extends ConsumerStatefulWidget {
+  const _WhoBody({required this.flow, required this.transcribe});
+  final WhoPick flow;
+  final _FocusSlot transcribe;
+
+  @override
+  ConsumerState<_WhoBody> createState() => _WhoBodyState();
+}
+
+class _WhoBodyState extends ConsumerState<_WhoBody> {
+  /// Taps past the provider's limit so far: each one shakes the chip and
+  /// flashes the notice.
+  int _nudges = 0;
+
+  WhoPick get _flow => widget.flow;
+
+  /// A 5th person on OpenAI: nothing is ticked; the chip shakes, a light
+  /// haptic, the notice flashes and is read out again (D3, HANDOFF §6.16).
+  void _toggle(String id, int? cap, ApiProvider provider) {
+    if (_flow.toggle(id, cap) != PickTap.overLimit) return;
+    unawaited(HoloHaptics.light());
+    setState(() => _nudges++);
+    unawaited(SemanticsService.sendAnnouncement(
+      View.of(context),
+      whoLimitReachedAnnouncement(provider, cap!),
+      Directionality.of(context),
+    ));
+  }
+
+  /// Change model: the Settings › Models & defaults › Transcription menu over
+  /// the tray. The pick is app-wide (D3 note 17); the picker redraws from the
+  /// setting, then focus moves to Transcribe (note 18).
+  Future<void> _changeModel(Rect anchor, String current) async {
+    final picked = await showTranscriptionModelMenu(
+      context,
+      ref,
+      anchor: anchor,
+      current: current,
+      note: 'Also changes Settings › Models & defaults.',
+    );
+    if (picked == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.transcribe.node?.requestFocus());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull ?? const SettingsState();
     final speech = currentSpeechModel(settings);
     final cap = maxVoicePeopleFor(speech.provider);
     final people = ref.watch(voicePeopleProvider).valueOrNull ?? const <VoicePerson>[];
-    flow.load(ProviderScope.containerOf(context, listen: false), cap);
+    _flow.load(ProviderScope.containerOf(context, listen: false), cap);
 
     return ListenableBuilder(
-      listenable: flow,
+      listenable: _flow,
       builder: (context, _) => WhoIsInBody(
         people: people,
-        picked: flow.picked,
+        picked: _flow.picked,
         model: speech.model,
         provider: speech.provider,
-        recordingSec: flow.recordingSec ?? 0,
-        onToggle: (id) => flow.toggle(id, cap),
+        recordingSec: _flow.recordingSec ?? 0,
+        onToggle: (id) => _toggle(id, cap, speech.provider),
         onWhy: () => MorphingTray.of(context).go(_whyFlashStep()),
+        overLimitId: _flow.overLimitTap,
+        nudges: _nudges,
+        onChangeModel: (anchor) => unawaited(_changeModel(anchor, speech.model)),
       ),
     );
   }
@@ -278,6 +362,9 @@ class WhoIsInBody extends StatelessWidget {
     required this.recordingSec,
     this.onToggle,
     this.onWhy,
+    this.overLimitId,
+    this.nudges = 0,
+    this.onChangeModel,
   });
 
   final List<VoicePerson> people;
@@ -289,6 +376,16 @@ class WhoIsInBody extends StatelessWidget {
 
   /// Gemini's "Why?" link.
   final VoidCallback? onWhy;
+
+  /// The person last tapped past the provider's limit ([WhoPick.overLimitTap]):
+  /// their chip shakes on each new [nudges] value.
+  final String? overLimitId;
+
+  /// Taps past the limit so far ([WhoLimitNote.nudges]).
+  final int nudges;
+
+  /// The notice's Change model, with the button's GLOBAL rect.
+  final void Function(Rect anchor)? onChangeModel;
 
   @override
   Widget build(BuildContext context) {
@@ -329,16 +426,20 @@ class WhoIsInBody extends StatelessWidget {
             spacing: HoloSpace.s2,
             children: [
               for (final p in people)
-                _PersonChip(
-                  person: p,
-                  on: picked.contains(p.id),
-                  enabled: picked.contains(p.id) || !full,
-                  onTap: () => onToggle?.call(p.id),
+                WhoChipShake(
+                  nudge: p.id == overLimitId ? nudges : null,
+                  child: WhoPersonChip(
+                    person: p,
+                    on: picked.contains(p.id),
+                    available: picked.contains(p.id) || !full,
+                    onTap: () => onToggle?.call(p.id),
+                  ),
                 ),
             ],
           ),
         ),
-        if (cap != null) _CapNote(full: full, cap: cap),
+        if (cap != null)
+          WhoLimitNote(provider: provider, cap: cap, ticked: ids.length, nudges: nudges, onChangeModel: onChangeModel),
         // `.legal.vp-cost`: 12 text-3, s3 above. For Gemini a "Why?"
         // link after it opens [_whyFlashStep].
         Padding(
@@ -357,90 +458,6 @@ class WhoIsInBody extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// `.chip.vp-chip`: a 36 dp pill in a 44 dp target, 6 dp before a 28 dp
-/// avatar; ticked = `text` fill with `bg` ink and a check; off (OpenAI's cap
-/// reached) at 60 %.
-class _PersonChip extends StatelessWidget {
-  const _PersonChip({required this.person, required this.on, required this.enabled, required this.onTap});
-  final VoicePerson person;
-  final bool on;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final spk = h.speakerColorAt(person.profile.colorIndex);
-    final ink = on ? h.onPill : h.textMuted;
-    final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 120);
-    return Opacity(
-      opacity: enabled ? 1 : .6,
-      child: HoloPressable(
-        semanticLabel: person.name,
-        // As the folder chips: the flag plus a spoken "selected" (QA2: the
-        // flag alone may not be read out by TalkBack).
-        semanticValue: on ? 'selected' : null,
-        selected: on,
-        onTap: enabled ? onTap : null,
-        scale: .96,
-        focusRadius: HoloRadius.pill,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: AnimatedContainer(
-            duration: dur,
-            curve: HoloMotion.out,
-            constraints: const BoxConstraints(minHeight: 36, maxWidth: 240),
-            padding: const EdgeInsets.fromLTRB(6, 4, HoloSpace.s4, 4),
-            decoration: BoxDecoration(
-              color: on ? h.pill : h.surface,
-              borderRadius: BorderRadius.circular(HoloRadius.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      // `[aria-pressed] .avatar`: the colour at 30 % over bg.
-                      color: on ? Color.lerp(h.background, spk, .30) : h.speakerTint(spk),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      SpeakerAvatar.initialOf(person.name),
-                      style: TextStyle(
-                        fontFamily: HoloFonts.body,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: h.speakerInk(spk),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    person.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: h.textStyles.secondary.copyWith(color: ink, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                if (on) ...[
-                  const SizedBox(width: 6),
-                  HoloIcon(HoloIcons.check, size: 18, color: ink),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -470,7 +487,8 @@ class _WhyLink extends StatelessWidget {
 
 /// Why picking people on Gemini asks Flash too (live test 2026-11-21,
 /// qa/voice-mech/out/report.md): matches the Help tip "How it knows who’s who".
-/// A side trip: ← and Back return with the picks kept (the flow lives on).
+/// A side trip: Back, ←, × and Escape return with the picks kept (the flow
+/// lives on).
 TrayStep _whyFlashStep() => TrayStep(
       title: 'Why Gemini Flash?',
       closeGoesBack: true,
@@ -494,42 +512,11 @@ TrayStep _whyFlashStep() => TrayStep(
           ],
         );
       },
-      footer: (ctx) => HoloTonalButton(label: 'Back', expand: true, onTap: () => MorphingTray.of(ctx).back()),
+      // Focused on arrival so Escape goes back at once, as in the prototype
+      // (the tray's Escape needs focus inside it).
+      footer: (ctx) =>
+          HoloTonalButton(label: 'Back', expand: true, autofocus: true, onTap: () => MorphingTray.of(ctx).back()),
     );
-
-/// `.vp-who-cap`: "OpenAI takes at most 4 people", text-3; once the cap is
-/// reached it turns `text` 500 with an accent icon.
-class _CapNote extends StatelessWidget {
-  const _CapNote({required this.full, required this.cap});
-  final bool full;
-  final int cap;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    return Padding(
-      padding: const EdgeInsets.only(top: HoloSpace.s3),
-      child: Semantics(
-        liveRegion: true,
-        child: Row(
-          children: [
-            HoloIcon(HoloIcons.info, size: 18, color: full ? h.accentInk : h.textSubtle),
-            const SizedBox(width: HoloSpace.s2),
-            Expanded(
-              child: Text(
-                'OpenAI takes at most $cap people',
-                style: h.textStyles.secondary.copyWith(
-                  color: full ? h.text : h.textSubtle,
-                  fontWeight: full ? FontWeight.w500 : FontWeight.w400,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// `.tray-actions` for this step: two equal halves (min-width 0), gap s2.
 class _Actions extends StatelessWidget {

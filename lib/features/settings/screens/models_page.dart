@@ -80,8 +80,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     }
   }
 
-  void _modelSaved(AIModel m) =>
-      showHoloToast(context, 'Model saved', kind: ToastKind.success, sub: '${m.displayName} · ${m.providerLabel}');
+  void _modelSaved(AIModel m) => showModelSavedToast(context, m);
 
   Future<void> _toggleAutoTranscribe(bool on, SettingsState s) async {
     final n = ref.read(settingsProvider.notifier);
