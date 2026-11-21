@@ -782,8 +782,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                                     if (mounted) _exitSelection();
                                   },
                                   onTag: () async {
-                                    await showTagTray(context, ref, recordings: _selectedRecordings());
-                                    if (mounted) _exitSelection();
+                                    // Cancel keeps the selection (QA B4).
+                                    final changed = await showTagTray(context, ref, recordings: _selectedRecordings());
+                                    if (changed && mounted) _exitSelection();
                                   },
                                   onDelete: () => _deleteRecordings(_selectedRecordings()),
                                 )
