@@ -19,7 +19,9 @@ import '../../chat/services/library_ask.dart';
 import '../../chat/widgets/library_scope_chips.dart';
 import '../../library/services/folder_service.dart';
 import '../../transcription/services/summary_service.dart';
+import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
 import '../../transcription/providers/tag_provider.dart';
+import '../../transcription/widgets/cloud_lock.dart' show CloudLockCard;
 import '../providers/recordings_provider.dart';
 import 'holo_context_sheet.dart';
 import 'home_empty_state.dart';
@@ -826,7 +828,7 @@ class HomeSearchResults extends StatelessWidget {
 /// line under it says where it looks: "Across all recordings, with
 /// sources"; with nothing transcribed it says so. Before typing ([query]
 /// null) it reads just "Ask holo".
-class _AskRow extends StatelessWidget {
+class _AskRow extends ConsumerWidget {
   const _AskRow({required this.query, required this.target, required this.scope, required this.onTap});
   final String? query;
   final String? target;
@@ -834,7 +836,11 @@ class _AskRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 1.1.8: no cloud key for Ask (or AI runs on this phone only): the row
+    // says so; the Ask page it opens explains, with Add key. Never in the
+    // cloud (1.1.7).
+    final locked = ref.watch(cloudLockProvider) != null;
     final h = context.holo;
     final type = h.textStyles;
     final t = target;
@@ -845,7 +851,9 @@ class _AskRow extends StatelessWidget {
       child: HoloPressable(
         semanticLabel: t == null
             ? '$ask. Transcribe a recording first to ask about it'
-            : '$ask. ${scope.across}, with sources',
+            : locked
+                ? '$ask. ${CloudLockCard.askTitle}'
+                : '$ask. ${scope.across}, with sources',
         onTap: onTap,
         scale: .98,
         focusRadius: HoloRadius.panel,
@@ -905,6 +913,7 @@ class _AskRow extends StatelessWidget {
                     () {
                       final style = type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted);
                       if (t == null) return Text('Transcribe a recording first to ask about it', style: style);
+                      if (locked) return Text(CloudLockCard.askTitle, style: style);
                       // One text run that wraps, so large text can't cut it
                       // into "Across all… , with sources".
                       return Text('${scope.across}, with sources', maxLines: 2, overflow: TextOverflow.ellipsis, style: style);

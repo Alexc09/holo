@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -12,10 +13,28 @@ import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/rolling_ticker.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
+import '../../transcription/providers/phone_ai_view.dart' show AiPlace, JobPlace, aiPlaceProvider, speechPlaceProvider;
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../transcription/services/summary_service.dart';
+import '../providers/recordings_provider.dart' show databaseProvider;
 import 'home_formatting.dart';
 import 'row_swipe.dart' show RowSwipeActive;
+
+/// Ids of recordings whose latest transcript was made on the phone (Home's
+/// " · On this phone", 1.1.8): one live query for the whole list, from the
+/// usage rows, like the recording page's RecordingPhoneWork. Nothing is
+/// queried on a phone that can't run phone AI (every 1.1.7 phone in the
+/// cloud stays as it was).
+final phoneTranscribedIdsProvider = StreamProvider<Set<String>>((ref) {
+  if (!(ref.watch(phoneAiSupportProvider).valueOrNull ?? false)) return Stream.value(const <String>{});
+  return ref.watch(databaseProvider).watchLatestTranscriptionModels().map(
+        (models) => {
+          for (final e in models.entries)
+            if (isLocalTranscriptionModel(e.value)) e.key,
+        },
+      );
+});
 
 /// Hold gestures the Home list wires to the drag / overlay logic.
 class RowHoldCallbacks {
@@ -75,6 +94,7 @@ class RecordingListTile extends ConsumerWidget {
   /// Hold still this long for the row's hold.
   static const holdDelay = Duration(milliseconds: 400);
   static const double _retrySlot = 87;
+  static const _onPhoneMarker = ' · On this phone';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,8 +111,14 @@ class RecordingListTile extends ConsumerWidget {
       transcript: t,
       status: status,
       hasKey: hasKey,
+      speech: ref.watch(speechPlaceProvider),
     );
     final progress = _progressFor(status, t);
+    // 1.1.8: " · On this phone" on a transcript made on the phone, but not
+    // when AI runs only on the phone (every row would say it).
+    final onPhone = recording.isTranscribed &&
+        ref.watch(phoneTranscribedIdsProvider.select((ids) => ids.valueOrNull?.contains(recording.id) ?? false)) &&
+        ref.watch(aiPlaceProvider) != AiPlace.phone;
 
     Widget content = Padding(
       padding: EdgeInsets.fromLTRB(
@@ -111,12 +137,15 @@ class RecordingListTile extends ConsumerWidget {
           children: [
             _Title(title: recording.title, highlight: highlight, style: type.rowTitle),
             const SizedBox(height: 2),
-            Text(
-              rowMeta(recording),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: HoloType.tabular(type.meta),
-            ),
+            if (onPhone)
+              _MetaWithMarker(meta: rowMeta(recording), marker: _onPhoneMarker, style: HoloType.tabular(type.meta))
+            else
+              Text(
+                rowMeta(recording),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: HoloType.tabular(type.meta),
+              ),
             const SizedBox(height: 2),
             // The status line sizes itself (design .r-line inherits 1.5 → ~21;
             // the running rows' logo mark inflates it to ~26).
@@ -190,6 +219,7 @@ class RecordingListTile extends ConsumerWidget {
 
     final semanticsLabel = StringBuffer(recording.title)
       ..write(', ${rowMeta(recording)}')
+      ..write(onPhone ? ', On this phone' : '')
       ..write(', ${line.semanticsText}');
 
     return Semantics(
@@ -245,6 +275,38 @@ class RecordingListTile extends ConsumerWidget {
   }
 }
 
+/// The meta line with " · On this phone" after it (HANDOFF 6.13). One line
+/// high: when both don't fit, the marker drops out of sight whole (it wraps
+/// onto a clipped second line) instead of squeezing the date. Screen
+/// readers still hear it (the row's label).
+class _MetaWithMarker extends StatelessWidget {
+  const _MetaWithMarker({required this.meta, required this.marker, required this.style});
+  final String meta;
+  final String marker;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineHeight = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) * (style.height ?? 1.2);
+    return ClipRect(
+      child: SizedBox(
+        height: lineHeight,
+        width: double.infinity,
+        child: OverflowBox(
+          alignment: AlignmentDirectional.topStart,
+          maxHeight: double.infinity,
+          child: Wrap(
+            children: [
+              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+              Text(marker, key: const ValueKey('row-on-phone'), maxLines: 1, style: style),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Title extends StatelessWidget {
   const _Title({required this.title, required this.highlight, required this.style});
   final String title;
@@ -294,12 +356,20 @@ class _StatusLine extends StatelessWidget {
     required this.transcript,
     required this.status,
     required this.hasKey,
+    required this.speech,
   });
 
   final Recording recording;
   final TranscriptBrief? transcript;
   final TranscriptionStatus status;
   final bool hasKey;
+
+  /// Where a new transcript runs (1.1.8): on the phone no key is needed; On
+  /// this phone without the speech models it waits for them. The cloud for
+  /// a 1.1.7 user.
+  final JobPlace speech;
+
+  static const waitingForModels = 'Waiting for the phone models';
 
   String get semanticsText {
     if (status.isQueued || status.isWaitingForNetwork) return status.rowLabel ?? 'Waiting';
@@ -319,7 +389,8 @@ class _StatusLine extends StatelessWidget {
     if (overview != null) return overview;
     if (t?.summaryStatus == SummaryStatus.failed) return 'Transcribed, summary didn’t finish';
     if (recording.isTranscribed) return 'Transcribed, no summary yet';
-    return hasKey ? 'Not transcribed' : 'Add a key to transcribe';
+    if (speech == JobPlace.none) return waitingForModels;
+    return hasKey || speech == JobPlace.phone ? 'Not transcribed' : 'Add a key to transcribe';
   }
 
   /// The row's text: the gist when there is one (1.1.3, the line "Ask
@@ -413,7 +484,11 @@ class _StatusLine extends StatelessWidget {
     if (recording.isTranscribed) {
       return Text('Transcribed · no summary yet', maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
-    if (!hasKey) {
+    if (speech == JobPlace.none) {
+      return iconText(HoloIcon(HoloIcons.download, size: 16, color: h.textSubtle), waitingForModels,
+          color: h.textSubtle);
+    }
+    if (!hasKey && speech != JobPlace.phone) {
       return iconText(HoloIcon(HoloIcons.key, size: 16, color: h.textSubtle), 'Add a key to transcribe',
           color: h.textSubtle);
     }
