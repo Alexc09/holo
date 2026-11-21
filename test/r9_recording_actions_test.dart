@@ -74,8 +74,8 @@ void main() {
     expect(log, [recordingsProvider, foldersProvider]);
   });
 
-  test('speaker rename: every line, the voice match goes; Undo puts both back, then the clip', () async {
-    final undo = await actions.renameSpeaker(_tid, 'A', from: 'Sarah', to: 'Sally', alsoUndo: () async => log.add('clip'));
+  test('speaker rename: every line, the voice match goes; Undo puts both back', () async {
+    final undo = await actions.renameSpeaker(_tid, 'A', from: 'Sarah', to: 'Sally');
     expect(await rows(), [
       ('A', 'Sally', 'Hi all.'),
       ('B', 'B', 'Morning.'),
@@ -92,7 +92,7 @@ void main() {
       ('A', 'Sarah', 'So about the launch.'),
     ]);
     expect(VoiceMatches.decode((await db.getTranscriptForRecording(_rid))!.voiceMatches).matched['A']?.name, 'Sarah');
-    expect(log, ['clip', transcriptProvider(_rid)]);
+    expect(log, [transcriptProvider(_rid)]);
   });
 
   test('speaker merge folds B into A (one turn); Undo restores, refreshes only while the page is open', () async {
@@ -101,7 +101,6 @@ void main() {
       (await db.getTranscriptForRecording(_rid))!,
       from: 'B',
       to: 'A',
-      alsoUndo: () async => log.add('clip'),
       stillOpen: () => open,
     );
     expect(await rows(), [('A', 'Sarah', 'Hi all. Morning. So about the launch.')]);
@@ -115,7 +114,7 @@ void main() {
       ('B', 'B', 'Morning.'),
       ('A', 'Sarah', 'So about the launch.'),
     ]);
-    expect(log, ['clip']);
+    expect(log, isEmpty);
   });
 
   test('line edit writes the text and refreshes', () async {

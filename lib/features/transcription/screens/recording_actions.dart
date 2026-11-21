@@ -54,14 +54,13 @@ class RecordingActions {
 
   /// Renames [speakerId] to [to] everywhere in the transcript; a rename
   /// means a voice-profile match (or "sounded alike") was wrong, so that
-  /// goes too. Returns the Undo: the old name [from], the match, then
-  /// [alsoUndo] (a voice save's clip), then a refresh.
+  /// goes too. Returns the Undo: the old name [from], the match, then a
+  /// refresh. After a voice save the Undo leaves the clip (D3.4).
   Future<Future<void> Function()> renameSpeaker(
     String transcriptId,
     String speakerId, {
     required String from,
     required String to,
-    Future<void> Function()? alsoUndo,
   }) async {
     final service = TranscriptEditService(db);
     await service.renameSpeaker(transcriptId, speakerId, to);
@@ -70,20 +69,18 @@ class RecordingActions {
     return () async {
       await service.renameSpeaker(transcriptId, speakerId, from);
       await restoreMatch?.call();
-      await alsoUndo?.call();
       invalidate(transcriptProvider(recordingId));
     };
   }
 
   /// D23: [from] is the same person as [to]. Same code path as Match
   /// speakers' "Same person as …" ([SpeakerMatchService.mergeInto]); also
-  /// drops [from]'s voice-profile match. Returns the Undo: the merge, then
-  /// [alsoUndo] (a voice save's clip), then a refresh while [stillOpen].
+  /// drops [from]'s voice-profile match. Returns the Undo: the merge, then a
+  /// refresh while [stillOpen].
   Future<Future<void> Function()> mergeSpeakerInto(
     Transcript transcript, {
     required String from,
     required String to,
-    Future<void> Function()? alsoUndo,
     bool Function()? stillOpen,
   }) async {
     final service = SpeakerMatchService(db, transcript.id);
@@ -91,7 +88,6 @@ class RecordingActions {
     invalidate(transcriptProvider(recordingId));
     return () async {
       await undo();
-      await alsoUndo?.call();
       if (stillOpen?.call() ?? true) invalidate(transcriptProvider(recordingId));
     };
   }

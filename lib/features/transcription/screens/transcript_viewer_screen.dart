@@ -48,7 +48,6 @@ import '../widgets/export_format_sheet.dart';
 import '../widgets/recording_more_menu.dart';
 import '../widgets/recording_player.dart';
 import '../services/speaker_linker.dart';
-import '../services/rename_after_voice_save.dart';
 import '../services/speaker_match_service.dart';
 import '../services/voice_preview.dart';
 import '../widgets/match_speakers_tray.dart';
@@ -59,6 +58,7 @@ import '../widgets/tag_chips.dart';
 import '../widgets/transcript_states.dart';
 import '../widgets/transcript_tab.dart';
 import '../widgets/waveform_scrubber.dart';
+import 'after_voice_save.dart';
 import 'recording_actions.dart';
 import 'recording_bars.dart';
 import 'recording_header.dart';
@@ -520,8 +520,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   // ------------------------------------------------ voice profiles (D1)
 
   /// "Save voice to a profile" (Rename speaker tray) or, with [segmentIds],
-  /// "Save as voice clip" (select mode): the add-a-clip flow, then the
-  /// speaker takes the person's name ([_afterVoiceSaved]).
+  /// "Save as voice clip" (select mode): the add-a-clip flow, then holo asks
+  /// whether to rename the speaker to the person ([AfterVoiceSave]).
   Future<void> _saveVoice(TranscriptData data, String speakerId, {List<int>? segmentIds, BuildContext? origin}) async {
     final saved = await showAddClipFlow(
       context,
@@ -534,32 +534,17 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     );
     if (saved == null || !mounted) return;
     if (segmentIds != null) _modes.exitSelect();
-    await _afterVoiceSaved(data, speakerId, saved);
+    await AfterVoiceSave(
+      actions: _actions,
+      transcript: data.transcript,
+      askRename: (offer) => askRenameAfterVoiceSave(context, offer),
+      askSamePerson: ({required was, required into}) => askSamePerson(context, was: was, into: into),
+      toast: (message, {sub, undo}) => _toast(message, sub: sub, undo: undo),
+      stillOpen: () => mounted,
+    ).run(speakerId, saved);
   }
 
-  /// After a save (user decision): the speaker is renamed to the person
-  /// straight away, through [_applySpeakerRename] (so a name another
-  /// speaker has asks "Same person?"); the toast's Undo takes back the
-  /// rename and the clip. Already called that: just the saved toast.
-  Future<void> _afterVoiceSaved(TranscriptData data, String speakerId, AddClipResult saved) async {
-    final segments = await _actions.segments(data.transcript.id);
-    if (!mounted) return;
-    final offer = renameOfferAfterVoiceSave(segments, speakerId: speakerId, personName: saved.profileName);
-    if (offer == null) {
-      _toast(_savedMessage(saved), undo: () => saved.undo());
-      return;
-    }
-    await _applySpeakerRename(data, speakerId, offer.fromLabel, offer.to, saved: saved);
-  }
-
-  /// "Clip saved to Sarah", or "Sarah saved" for a new person (as the
-  /// add-a-clip flow's own toast).
-  static String _savedMessage(AddClipResult saved) =>
-      saved.newPerson ? '${saved.profileName.trim()} saved' : 'Clip saved to ${saved.profileName.trim()}';
-
-  /// [saved]: the rename follows a voice save ([_afterVoiceSaved]); its
-  /// toast says both and its Undo also takes the clip back.
-  Future<void> _applySpeakerRename(TranscriptData data, String speakerId, String from, String to, {AddClipResult? saved}) async {
+  Future<void> _applySpeakerRename(TranscriptData data, String speakerId, String from, String to) async {
     // D23: the name is another speaker's here already (trimmed, any case)?
     // Offer to merge the two; "Keep separate" renames as before.
     final actions = _actions;
@@ -571,42 +556,26 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     if (twin != null && self != null) {
       final was = TranscriptContext.displayName(self);
       final into = TranscriptContext.displayName(twin);
-      final merge = await showConfirmDialog(
-        context,
-        title: 'Same person?',
-        message: '“$into” is already a speaker here. Merge $was into $into so the transcript shows one person?',
-        confirmLabel: 'Merge',
-        cancelLabel: 'Keep separate',
-        icon: HoloIcons.merge,
-      );
+      final answer = await askSamePerson(context, was: was, into: into);
       if (!mounted) return;
-      if (merge) return _mergeSpeakerInto(data, from: speakerId, to: twin.speakerId, was: was, into: into, saved: saved);
+      if (answer == SamePersonAnswer.merge) {
+        return _mergeSpeakerInto(data, from: speakerId, to: twin.speakerId, was: was, into: into);
+      }
     }
-    final shownAs = self == null ? from : TranscriptContext.displayName(self);
     // A rename means a voice-profile match (or "sounded alike") was wrong.
-    final undo = await actions.renameSpeaker(data.transcript.id, speakerId, from: from, to: to, alsoUndo: saved?.undo);
+    final undo = await actions.renameSpeaker(data.transcript.id, speakerId, from: from, to: to);
     if (!mounted) return;
-    _toast(
-      saved == null ? '“$from” is now “$to”' : _savedMessage(saved),
-      sub: saved == null ? 'Everywhere in this recording' : '$shownAs is now $to',
-      undo: undo,
-    );
+    _toast('“$from” is now “$to”', sub: 'Everywhere in this recording', undo: undo);
   }
 
   /// D23: [from] is the same person as [to]. Same code path as Match
   /// speakers' "Same person as …" ([SpeakerMatchService.mergeInto]).
-  /// [saved]: the merge follows a voice save (its Undo takes the clip back too).
   Future<void> _mergeSpeakerInto(TranscriptData data,
-      {required String from, required String to, required String was, required String into, AddClipResult? saved}) async {
+      {required String from, required String to, required String was, required String into}) async {
     // Also drops [from]'s voice-profile match; Undo puts it back.
-    final undo = await _actions.mergeSpeakerInto(data.transcript,
-        from: from, to: to, alsoUndo: saved?.undo, stillOpen: () => mounted);
+    final undo = await _actions.mergeSpeakerInto(data.transcript, from: from, to: to, stillOpen: () => mounted);
     if (!mounted) return;
-    _toast(
-      saved == null ? '$was merged into $into' : _savedMessage(saved),
-      sub: saved == null ? 'One person in this transcript now' : '$was merged into $into',
-      undo: undo,
-    );
+    _toast('$was merged into $into', sub: 'One person in this transcript now', undo: undo);
   }
 
   Map<String, String> _speakerNames(TranscriptData data) {

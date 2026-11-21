@@ -52,24 +52,49 @@ Future<bool> showConfirmDialog(
   bool destructive = false,
   HoloIcons? icon,
   bool barrierDismissible = true,
-}) async {
-  final r = await _pushDialog<bool>(
-    context,
-    _DialogRoute<bool>(
-      dismissible: barrierDismissible,
-      scrim: context.holo.scrim,
-      child: ConfirmDialog(
-        title: title,
-        message: message,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        destructive: destructive,
-        icon: icon,
+}) async =>
+    await showConfirmDialogAnswer(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: destructive,
+      icon: icon,
+      barrierDismissible: barrierDismissible,
+    ) ??
+    false;
+
+/// [showConfirmDialog] for when the cancel button is an answer of its own:
+/// true for [confirmLabel], false for [cancelLabel], null when the dialog
+/// was closed without an answer (a scrim tap or Back). E.g. after a
+/// voice save, "Same person?" closed unanswered renames nothing, while Keep
+/// separate renames (D3.5).
+Future<bool?> showConfirmDialogAnswer(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required String confirmLabel,
+  String cancelLabel = 'Cancel',
+  bool destructive = false,
+  HoloIcons? icon,
+  bool barrierDismissible = true,
+}) =>
+    _pushDialog<bool>(
+      context,
+      _DialogRoute<bool>(
+        dismissible: barrierDismissible,
+        scrim: context.holo.scrim,
+        child: ConfirmDialog(
+          title: title,
+          message: message,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+          destructive: destructive,
+          icon: icon,
+        ),
       ),
-    ),
-  );
-  return r ?? false;
-}
+    );
 
 /// Pushes [route] and completes once it is popped AND has faded to 10 %
 /// (~45 ms into its exit), not at the pop itself. So what the answer does
