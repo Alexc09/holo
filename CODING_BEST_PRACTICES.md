@@ -1,0 +1,144 @@
+# holo coding best practices
+
+These are the rules every change to holo follows, whether written by the main agent or a subagent. They come from the 1.1.7 refactor (REFACTOR_PLAN.md R1–R11) and efficiency pass (EFFICIENCY_PLAN.md E1–E14). Most of that work undid one of the mistakes below, so following them is how we avoid another refactor.
+
+**Before writing code:** read this file. Every brief to a subagent that writes code says "Follow CODING_BEST_PRACTICES.md".
+**Before committing:** go through the checklist at the end.
+**If a rule doesn't fit:** don't quietly break it. Say why in the commit message and in NOTES.md, or change the rule here.
+
+---
+
+## 1. Where code goes
+
+- **Layout:** `lib/core/` holds shared building blocks (api, audio, config, database, services, theme, utils, widgets). `lib/features/<feature>/` uses `providers/`, `screens/`, `services/` and `widgets/` (plus `models/` or `view_models/` where needed).
+- **`core/` never imports `features/`.** No new cycles between features either. `test/architecture_layering_test.dart` enforces both. Its allowed lists are **old debt to pay off, not a pattern to copy**: never add a line to them without a reason in the commit message, and delete a line when you remove the import.
+- **Widgets only show things and pass on taps.** Database work, AI calls, file and audio work, and pricing go in a service, an actions class or a view model. Examples:
+  - `RecordingActions` (transcription/screens/recording_actions.dart);
+  - `HomeSelection` and `_HomeActions`;
+  - `AddClipController` (voices/services/add_clip_controller.dart);
+  - `TaggingAction`;
+  - `DurationRepair`.
+  These classes take what they need in their constructor (db, repository, AudioTools, an `invalidate` function), so a unit test can drive them without widgets.
+- **No `ChangeNotifier` with business logic inside a widgets file.** add_clip_flow.dart held a 650-line one; it became `AddClipController`.
+- **One job per file.** A file over about **600 lines**, or a method over about **80 lines**, is a sign it does several jobs: split it before adding more.
+  - Split along jobs, as the refactor did: toast_host → queue, placement, card, painters; backup_service → writer, saver, settings transfer, restorer.
+  - Use `part` files only to keep private widgets private (rich_select, add_clip_bodies).
+  - Today's oversized screens (transcript_viewer_screen 1,273, home_screen 1,115) are known debt. When you change one, take your part out into its own file rather than growing it.
+- **Keep importers unchanged when moving code.** A moved public type can be re-exported from its old file (`export '...' show X;`) so callers don't change. Prefer a real import for new code.
+
+## 2. AI providers: one place per fact
+
+Before the refactor, adding Deepgram touched 19 files. Now each fact about a provider lives in one place.
+
+- **Text** (chat, summary, tags): implement `TextModelClient` (core/api/text_model_client.dart) as an adapter in `core/api/providers/<name>_text.dart`, and register it in `ProviderRegistry.text`.
+- **Speech:** implement `TranscriptionClient` and add a `speech()` arm in `ProviderRegistry`. The provider's speech facts go in `SpeechTraits` (core/api/speech_traits.dart): max chunk seconds, voice strategy, max voice people, progress ease pace.
+- **Provider facts:** icon, default text and speech models and key storage go on the `ApiProvider` enum. A key check is one `_KeyCheck` entry in `KeyVerifier._checks`.
+- **HTTP:** use `AiHttp.dio`, `withRetry` / `RetryPolicy` and `readErrorBody` from core/api/ai_http.dart. Never write a new retry loop or "is this retryable" rule.
+- **Errors:** throw `AiProviderException` (or `MissingKeyException`, `ModelNotAvailableException`). Users see errors only through `describeAiError` (ai_errors.dart).
+- **Never fall back to another provider quietly.** An unknown or unsupported model throws `ModelNotAvailableException`. Silent fallbacks such as "Deepgram chat goes to OpenAI" hid real bugs.
+- **No `switch (provider)` outside the registry, the traits and the `ApiProvider` enum.** If you need one, the fact belongs on the trait or the enum.
+- **Keys:** pass them as `ProviderKeys` (`keys:`), the only way. Read them with `loadProviderKeys()` / `loadApiKeysSecure()`, which do one `secureStorage.readAll()`; custom-model keys load with it. Don't add separate key parameters or extra secure-storage reads.
+- **Model lists and prices:** live in `core/utils/constants.dart` and `core/utils/pricing.dart`. Check them against each provider's official page before changing them (see CLAUDE.md). A removed or renamed id needs `AppConstants.replacementModelId`.
+
+## 3. Money and usage
+
+- Every AI cost row is written through `UsageLogger` (core/services/usage_logger.dart). Never build a `UsageLogsCompanion` by hand.
+- Prices are computed only in `ApiPricing` (pricing.dart), including the prompt-cache write and read rates.
+- **A cost shown to the user must match the provider's billing.** Verify new pricing against the official page (the E10 cache-read rates are 2.5%, 5% or 10% depending on the model, not "10% everywhere").
+- A pretend or offline path must price exactly like the live path.
+
+## 4. State (Riverpod 2.6)
+
+- **Per-recording data is `autoDispose`** (E7), so leaving a page frees it. Settings-wide or app-wide state may stay alive.
+- **Long work that must survive leaving the page** keeps the provider alive only while it runs: `ref.keepAlive()` in a `_whileBusy` wrapper, closed in `finally`. A `_disposed` flag set in `onDispose` stops state writes after the provider is freed. Never call `keepAlive()` when `_disposed` is true (NOTES.md: the E7 trap).
+- **`invalidate` re-runs `build` on the SAME notifier instance**, and `onDispose` runs at once. Anything `onDispose` cancels must also release whatever waits on it, or the waiter hangs forever. This was the chat hang: `AnswerStreamer.dispose()` now ends `collect` like a Stop.
+- **Watch only what you show.** Use `ref.watch(p.select(...))` when a widget needs one field of a big state (E5). `TranscriptionStatus` and other state classes used in `select`/`==` implement `==`/`hashCode` (E2).
+- **Don't watch a provider that loads big data just to count or check something.** Add a small query or provider for it (E6: `TranscriptBrief`, `libraryCountsProvider`).
+- **Rebuild at most once per frame.** Streamed text is buffered and flushed at most every 16 ms (`AnswerStreamer`, E5 part 3). End, stop and error always flush at once.
+
+## 5. Database (drift)
+
+- **Queries live in extension files** `core/database/<area>_queries.dart`, and migrations in `app_database_migrations.dart`. Don't put new queries in `app_database.dart`.
+- **No N+1 queries.** Load related rows in one grouped query, not one query per row: E3 tags, E4 search went from 124 selects to 5. A live query per list row is never OK.
+- **Read only the columns you need.** Lists and counts don't load full transcript text (E6). Use `limit` when only a few rows are shown (E14: `getRecentRecordings(5)`).
+- **No periodic writes of fast-changing state** such as progress. Keep it in memory and write only what must survive a restart (E1).
+- **Schema changes:**
+  - bump `schemaVersion`;
+  - add a `from < N` step that backfills existing rows;
+  - extend `test/app_database_migration_test.dart`: an old seed migrates, and the result has the same schema as a fresh install.
+- **The backup format grows by optional keys only.** A missing key means the old behaviour, and an old app ignores the new key. Add a round-trip test, plus a test that a backup without the key restores as before.
+- **Don't delete user data as a side effect without asking the user.** For example, Transcribe again now keeps the chat and marks the old part.
+
+## 6. Side effects behind seams
+
+Code that does real work must be testable without a phone.
+
+- **FFmpeg, ffprobe and audio length reads:** go through `AudioTools.instance` (core/audio/audio_tools.dart), or `audioToolsProvider` in widgets. Never call `FFmpegKit`, `FFprobeKit` or a just_audio `AudioPlayer` for a length read directly. Playback may use just_audio.
+- **Command lines stay with their callers.** The fake records the exact commands, so tests prove the real ones.
+- **Time:** new logic that depends on "now" takes a clock (`clockProvider`, `ApiPricing.now`) instead of calling `DateTime.now()` inside the logic.
+- **Preferences and secure storage:** read once per load or job (E13), not once per key. New settings go in `SettingsState` with a `PrefKeys` entry, are included in `SettingsTransfer` (export/import and backup), and skip a stored value of the wrong type.
+- **Platform channels:** wrap each in a small Dart service in `core/services/` (like `AppRestart` and `DocumentPicker`) with a fallback for other platforms, so widgets never call `MethodChannel` directly.
+- **Statics:** no new mutable global (static) state, except a swappable default instance for a seam, like `AudioTools.instance`. 68 statics existed before the refactor; don't add to them.
+
+## 7. Speed and battery
+
+- **Heavy CPU work goes off the UI thread:** `Isolate.run` for one-off work (E11 backup zip, E12 voice-name alignment). Anything that can take over about 16 ms on a phone counts.
+- **Timers and streams run only while someone listens** (E9's mic-level timer, and the 1 s progress cards).
+- **Upload each file once** and reuse it within a job (E8: `GeminiClient.holdUpload`).
+- Lists stay lazy (`ListView.builder` / `SliverList.builder`). Painters sit in a `RepaintBoundary`. Looping animations stop off-screen and under reduced motion.
+- No unused packages, fonts or assets (E14). Remove a dependency in the same change that removes its last use.
+
+## 8. Tests
+
+- **A bug fix comes with a test that fails on the old code and passes on the new one.** Run it on the old code to prove it (`git stash push -- <file>`, run, `git stash pop`).
+- **Refactors pin behaviour first:**
+  1. write tests on the old code;
+  2. move the code;
+  3. run the same tests unchanged, checked with `cmp` or `diff` on the test file;
+  4. only then add new tests.
+  For anything sent to a provider, pin the exact request (`test/text_golden_requests_test.dart` and its `.golden.json`). For FFmpeg, pin the exact arguments (`test/r8_ffmpeg_commands_test.dart`).
+- **Use the shared kit in `test/support/`:**
+  - `FakeHttp` (fake_http.dart);
+  - `useAudioTools(FakeAudioTools / HostAudioTools)` (audio_tools_fakes.dart);
+  - `mockStorage` and `mockAppDirs` (platform_mocks.dart);
+  - `memoryDb` and the app harness (app_harness.dart);
+  - seed helpers (seed.dart).
+  Don't copy 30–60 lines of setup into a new test file.
+- **Live tests** (`test/live/`, tag `live`) replay from a cache by default and call real APIs only with `--dart-define=HOLO_LIVE=1`. They call the app's own code (e.g. `buildSpeechPipeline`), never a copy of it. A copy drifts from the app, as the old voice test did.
+- **Screens:** pixel-compare shots before and after any UI-touching change: `TZ=UTC4 flutter test --no-pub --tags screens --dart-define=HOLO_SCREENS=1 --dart-define=HOLO_SHOTS_DIR=<dir>`. Explain every changed pixel. New UI gets a shot in light and midnight, and a widget test at text scale 2.0, at 320 dp and right-to-left.
+- **Accessibility in widget tests:** touch targets of at least 48 dp (44 where the design says so), semantics labels, and headers announced as headers.
+- **Before every commit:** `flutter analyze` is clean, and the full suite (`flutter test --no-pub --exclude-tags live`) passes. If another agent's uncommitted work breaks compilation, rerun before concluding anything.
+
+## 9. What the user sees
+
+- **Copy is plain and short**, and matches the app's exact labels. Use curly apostrophes (’) like the existing strings.
+- **New wording the user hasn't seen goes to them first** (CLAUDE.md, and memory "User changes override design").
+- **In the same change:** Help (`lib/features/tutorial/help_pages.dart` and its demos), the landing page copy and shots (holo-landing; never push without the user's OK), the privacy copy if data handling changed, and a note in FOR_DESIGN_AGENT.md.
+- **No silent behaviour changes.** A change the user didn't ask for goes in the report to the user.
+
+## 10. Commits and parallel agents
+
+- **One step per commit**, with the suite passing. Pure moves (no logic change) are committed apart from logic changes.
+- **Commit by path:** `git commit -m "..." -- <files>`. New files are staged by explicit path with `git add -- <file>`. Never `git add -A` or `git add .`. Before committing:
+  - `git diff --cached --stat` is empty, or shows only your files;
+  - check `git status --porcelain` on each of your files.
+  A path-limited commit still takes anything already staged.
+- **Parallel agents never edit the same file.** The brief names the files each agent owns, and the agent stops and asks before touching another.
+- **No AI attribution** in commit messages. Commit locally only when the user approved it; never push without the user's OK.
+- **Notes stay out of git:** NOTES.md, RESUME.md, SCRATCHPAD.md, TODOS.md and the plans are in `.git/info/exclude`.
+
+---
+
+## Checklist before committing code
+
+1. Is the logic in a service, actions class or view model, not a widget? Is no file now over about 600 lines, and no method over about 80?
+2. No new `core → features` import or feature cycle? Does the layering test pass?
+3. Provider facts are in the registry, traits or enum, with no new `switch (provider)`. HTTP goes through `AiHttp`, errors through `describeAiError`, and there is no silent fallback.
+4. Costs go through `UsageLogger` and `ApiPricing`, and prices are checked against the provider's page.
+5. Per-recording providers are `autoDispose`; keepAlive happens only while busy; `onDispose` releases every waiter; `select` is used for single fields.
+6. Queries sit in a `*_queries.dart` extension, are grouped (no N+1), read only the needed columns, and don't write progress periodically. A schema change has a migration plus test; the backup format only gains optional keys.
+7. FFmpeg and audio lengths go through `AudioTools`; time comes from a clock; secure storage is read with one `readAll`; channels sit behind a service.
+8. Heavy work runs in an isolate; timers run only while listened to; no unused dependencies.
+9. Tests: the failing-first test for a bug, pins before a refactor, the shared kit, live tests replaying the cache, shots compared, analyze clean, full suite green.
+10. Help, landing, privacy and design notes are updated with the user-visible change, and new wording was approved by the user.
+11. The commit is path-limited, has a clean index, has no AI attribution, and isn't pushed.
