@@ -29,6 +29,7 @@ import '../../recording/services/headless_recording_controller.dart';
 import '../../recording/services/recording_host.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
+import '../../transcription/providers/phone_ai_view.dart' show AiPlace, aiPlaceProvider;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../voices/widgets/who_is_in.dart' show askWhoIsIn, currentSpeechModel;
@@ -650,7 +651,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                                 else if (libraryEmpty)
                                   // Right under the greeting, not centred.
                                   SliverToBoxAdapter(
-                                    child: HomeEmptyState(onImport: _importAudio, short: short),
+                                    child: HomeEmptyState(
+                                      onImport: _importAudio,
+                                      short: short,
+                                      phoneOnly: ref.watch(aiPlaceProvider) == AiPlace.phone,
+                                    ),
                                   )
                                 else ...[
                                   SliverToBoxAdapter(

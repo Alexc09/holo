@@ -1,5 +1,6 @@
 // Step 6 · Done: the mark, "You're all set", where new
-// recordings go (Default folder, standard summary style) and "Start using
+// recordings go (Default folder, standard summary style; no summary style
+// with AI on this phone only, which writes no summaries) and "Start using
 // holo", which shows a spinner while the choices are saved; the screen then
 // plays the completion reveal.
 
@@ -11,9 +12,12 @@ import '../../../core/widgets/holo_logo.dart';
 import 'onboarding_kit.dart';
 
 class OnboardingDonePage extends StatelessWidget {
-  const OnboardingDonePage({super.key, required this.onFinish, required this.finishing});
+  const OnboardingDonePage({super.key, required this.onFinish, required this.finishing, this.phoneOnly = false});
 
   final VoidCallback onFinish;
+
+  /// Where AI runs is On this phone: no summaries, so no summary style.
+  final bool phoneOnly;
 
   /// Saving: the button shows a spinner.
   final bool finishing;
@@ -52,8 +56,10 @@ class OnboardingDonePage extends StatelessWidget {
               TextSpan(children: [
                 const TextSpan(text: 'New recordings are saved to '),
                 TextSpan(text: 'Default', style: TextStyle(color: h.text, fontWeight: FontWeight.w600)),
-                const TextSpan(
-                  text: ' with the standard summary style. Change either in Settings, or manage folders from the ',
+                TextSpan(
+                  text: phoneOnly
+                      ? '. Change it in Settings, or manage folders from the '
+                      : ' with the standard summary style. Change either in Settings, or manage folders from the ',
                 ),
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,

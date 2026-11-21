@@ -13,6 +13,7 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/motion/motion.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../local_ai/providers/ai_place.dart' show AiPlace, aiPlaceProvider;
 import '../../settings/screens/settings_screen.dart' show SettingsSubPageScaffold;
 import '../../settings/widgets/settings_kit.dart';
 import '../../transcription/widgets/recording_trays.dart' show SpeakerAvatar;
@@ -32,6 +33,13 @@ class VoiceProfilesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final people = ref.watch(voicePeopleProvider).valueOrNull;
+    // Who hears the voices follows Where AI runs (QA 1.1.8 Bug 6; Help › Name speakers).
+    final whereSent = switch (ref.watch(aiPlaceProvider)) {
+      AiPlace.cloud => 'Voices are sent only to your speech-to-text provider, when a transcription uses them.',
+      AiPlace.phone => 'holo matches voices on this phone: nothing is sent.',
+      AiPlace.both =>
+        'A cloud transcription sends voices only to your speech-to-text provider; on this phone, nothing is sent.',
+    };
     return SettingsSubPageScaffold(
       page: SettingsPage.voices,
       children: [
@@ -60,7 +68,7 @@ class VoiceProfilesPage extends ConsumerWidget {
           )
         else if (people != null) ...[
           const SheetSub(
-            'Before transcribing, tick the saved people who speak in it. holo lets the AI hear their voices, so it can name them.',
+            'Before transcribing, tick the saved people who speak in it. holo uses their voices to name them.',
           ),
           SettingsGroup(
             bottom: HoloSpace.s3,
@@ -101,10 +109,10 @@ class VoiceProfilesPage extends ConsumerWidget {
               ),
             ],
           ),
-          const LegalText(
+          LegalText(
             'Voices stay on this phone and in your backups. A full backup always has every voice profile, and '
-            'restoring one replaces them all. Voices are sent only to your speech-to-text provider, when a '
-            'transcription uses them. A voice can identify someone, so only save people who’ve agreed.',
+            'restoring one replaces them all. $whereSent A voice can identify someone, so only save people '
+            'who’ve agreed.',
           ),
         ],
       ],

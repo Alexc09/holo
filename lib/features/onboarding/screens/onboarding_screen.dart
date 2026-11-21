@@ -110,7 +110,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           OnboardingKeyPage(provider: s.keyProvider, index: s.keyIndex, total: s.keyProviders.length),
         OnboardingStep.mic => const OnboardingPermissionPage(mic: true),
         OnboardingStep.notif => const OnboardingPermissionPage(mic: false),
-        OnboardingStep.done => OnboardingDonePage(onFinish: _finish, finishing: _finishing),
+        OnboardingStep.done =>
+          OnboardingDonePage(onFinish: _finish, finishing: _finishing, phoneOnly: s.place == AiPlace.phone),
         OnboardingStep.where => const OnboardingWherePage(),
         OnboardingStep.download => const OnboardingDownloadPage(),
       };

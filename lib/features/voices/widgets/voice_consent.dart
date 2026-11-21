@@ -5,12 +5,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/pref_keys.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
+import '../../local_ai/providers/ai_place.dart' show AiPlace, aiPlaceProvider;
 import '../../transcription/widgets/transcript_states.dart' show HoloPrimaryButton, HoloTonalButton;
 
 /// Whether the reminder was accepted on this phone (pref
@@ -44,12 +46,19 @@ TrayStep voiceConsentStep({required VoidCallback onAccept}) => TrayStep(
       },
     );
 
-class _ConsentBody extends StatelessWidget {
+class _ConsentBody extends ConsumerWidget {
   const _ConsentBody();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final h = context.holo;
+    // Who hears the clips follows Where AI runs (QA 1.1.8 Bug 6; Help › Name speakers).
+    final whereSent = switch (ref.watch(aiPlaceProvider)) {
+      AiPlace.cloud => 'They go to your speech-to-text provider only when a transcription uses them.',
+      AiPlace.phone => 'holo matches them on this phone: nothing is sent.',
+      AiPlace.both =>
+        'A cloud transcription sends them only to your speech-to-text provider; on this phone, nothing is sent.',
+    };
     // `.vp-consent`: centred, gap s3, s2 above and below; 56 dp accent-soft
     // circle with a 28 dp shield; the line 16/500 text, at most ~30ch.
     return Padding(
@@ -78,8 +87,7 @@ class _ConsentBody extends StatelessWidget {
           const SizedBox(height: HoloSpace.s3),
           // `.legal`: 12 text-3, line-height 1.6.
           Text(
-            'Clips stay on this phone and in your backups. '
-            'They go to your speech-to-text provider only when a transcription uses them.',
+            'Clips stay on this phone and in your backups. $whereSent',
             textAlign: TextAlign.center,
             style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400, height: 1.6),
           ),

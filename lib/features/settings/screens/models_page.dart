@@ -122,6 +122,9 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     // 1.1.8: only where this phone can run phone AI; elsewhere 1.1.7's page.
     final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
     final phone = phoneAi ? _phoneMenus(s) : null;
+    // On this phone only, no cloud job runs: say so on the cloud-only
+    // settings below (QA 1.1.8 Bug 6), as Auto-transcribe's help follows its model.
+    final cloudOnlyNote = ref.watch(aiPlaceProvider) == AiPlace.phone ? 'Only when AI runs in the cloud. ' : '';
 
     Widget picker(String label, String id, ValueChanged<AIModel> onPick,
         {List<AIModel>? models,
@@ -266,7 +269,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             ),
             SwitchRow(
               label: 'Auto-summarize after transcription',
-              help: 'Writes a summary with your default summary model.',
+              help: '${cloudOnlyNote}Writes a summary with your default summary model.',
               value: s.autoSummary,
               onChanged: (v) => n.setAutoSummary(v),
             ),
@@ -289,8 +292,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                 Text('Parallel chunks', style: h.textStyles.body.copyWith(fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
                 Text(
-                  'Long recordings are split and sent at the same time. More is faster, but some providers '
-                  'limit requests. Muse Voice Transcribe caps at 6.',
+                  '${cloudOnlyNote}Long recordings are split and sent at the same time. More is faster, but some '
+                  'providers limit requests. Muse Voice Transcribe caps at 6.',
                   style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
                 ),
                 const SizedBox(height: HoloSpace.s4),

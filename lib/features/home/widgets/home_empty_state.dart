@@ -10,9 +10,13 @@ import '../../../core/widgets/glass_mic.dart';
 /// removed, user 2026-11-10).
 /// Short screens use the 58 dp mic so nothing scrolls.
 class HomeEmptyState extends StatelessWidget {
-  const HomeEmptyState({super.key, required this.onImport, required this.short});
+  const HomeEmptyState({super.key, required this.onImport, required this.short, this.phoneOnly = false});
   final VoidCallback onImport;
   final bool short;
+
+  /// Where AI runs is On this phone: no summaries or Ask, so the line
+  /// doesn't promise them (QA 1.1.8 Bug 6).
+  final bool phoneOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,9 @@ class HomeEmptyState extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 300),
             child: Text(
-              'Tap Record and talk. holo writes it down and sums it up. You can ask it questions too.',
+              phoneOnly
+                  ? 'Tap Record and talk. holo writes it down on this phone, free and offline.'
+                  : 'Tap Record and talk. holo writes it down and sums it up. You can ask it questions too.',
               textAlign: TextAlign.center,
               style: type.secondary.copyWith(height: 1.5),
             ),

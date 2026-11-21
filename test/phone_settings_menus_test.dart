@@ -294,4 +294,19 @@ void main() {
     expect(menu(tester, 'Transcription model').value?.id, 'this-phone#xasr');
     await done(tester, f.c);
   });
+
+  for (final place in AiPlace.values) {
+    testWidgets('Models & defaults · ${place.label}: Auto-summarize and Parallel chunks say they need the cloud only '
+        'on this phone only', (tester) async {
+      final f = await pump(tester, const ModelsPage(), phoneAi: true, place: place);
+      final phoneOnly = place == AiPlace.phone;
+      const note = 'Only when AI runs in the cloud. ';
+      const summary = 'Writes a summary with your default summary model.';
+      const chunks = 'Long recordings are split and sent at the same time. More is faster, but some providers limit '
+          'requests. Muse Voice Transcribe caps at 6.';
+      expect(find.text(phoneOnly ? '$note$summary' : summary), findsOneWidget);
+      expect(find.text(phoneOnly ? '$note$chunks' : chunks), findsOneWidget);
+      await done(tester, f.c);
+    });
+  }
 }
