@@ -53,48 +53,9 @@ import 'wifi_source.dart';
 export 'local_models_state.dart';
 export 'wifi_source.dart';
 
-class _Job {
-  _Job(this.pack);
-  final PhoneModelPack pack;
+part 'local_models_download.dart';
 
-  /// Paused or deleted by the user.
-  bool cancelled = false;
-
-  /// Left Wi-Fi mid-download without mobile data allowed: wait, then resume.
-  bool offWifi = false;
-
-  /// The running file's connection, closed by [LocalModelsNotifier._stop]
-  /// so a pause or delete doesn't wait for the next bytes.
-  HttpClient? client;
-  final done = Completer<void>();
-  Completer<void>? _wake;
-
-  /// A future [wake] completes. Armed before checking, so a change between
-  /// the check and the wait isn't missed.
-  Future<void> arm() => (_wake = Completer<void>()).future;
-
-  void wake() {
-    final w = _wake;
-    if (w != null && !w.isCompleted) w.complete();
-  }
-}
-
-/// What a pending delete changed besides the files, put back by Undo.
-class _PendingDelete {
-  _PendingDelete(this.timer, {this.speechPick, this.stopped, this.wasPaused = false});
-  final Timer timer;
-
-  /// The download the delete stopped (Undo starts it again).
-  final _Job? stopped;
-
-  /// It was paused (Undo keeps it paused).
-  final bool wasPaused;
-
-  /// The Speech model pick before the delete moved it to the other model.
-  final LocalAsrModel? speechPick;
-}
-
-class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
+class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalModelDownloads {
   LocalModelsNotifier({
     required Future<LocalModelStore> Function() store,
     WifiSource? wifi,
@@ -113,22 +74,28 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
     unawaited(_start());
   }
 
+  @override
   final Future<LocalModelStore> Function() _storeFor;
+  @override
   final WifiSource _wifi;
 
   /// How long a broken connection waits before asking whether Wi-Fi is
   /// still there.
+  @override
   final Duration networkSettle;
 
   /// Quiet tries after a dropped connection, and the wait before the first
   /// (doubling each time).
+  @override
   final int quietRetries;
+  @override
   final Duration retryFirstDelay;
 
   /// The Speech model pick a delete may move (null in tests).
   final LocalAiSettingsNotifier Function()? settings;
 
   List<PhoneModelPack> get packs => state.catalog;
+  @override
   final _jobs = <String, _Job>{};
   final _pendingDeletes = <String, _PendingDelete>{};
 
@@ -183,6 +150,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
     }
   }
 
+  @override
   void _unwatchWifiWhenIdle() {
     if (_jobs.isNotEmpty) return;
     unawaited(_wifiSub?.cancel());
@@ -209,6 +177,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
   }
 
   /// Reads which models are on the phone.
+  @override
   Future<void> refresh() async {
     final LocalModelStore store;
     try {
@@ -264,6 +233,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
     unawaited(_savePending());
   }
 
+  @override
   Future<void> _savePending() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -296,6 +266,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
     super.dispose();
   }
 
+  @override
   void _setJob(PhoneModelPack p, LocalModelStatus s) {
     if (mounted && _jobs.containsKey(p.id)) {
       final before = state.jobs[p.id];
@@ -318,6 +289,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
   /// pushes it at most once a second. While it shows, the Flutter engine
   /// outlives the activity ([RecordingHost.hold]), so a swipe from Recents
   /// doesn't stop the downloads. Gone when none is.
+  @override
   void _syncNotification() {
     if (!mounted) return;
     final fetching = [
@@ -579,117 +551,6 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> {
     if (!mounted) return;
     state = state.copyWith(pendingDelete: {...state.pendingDelete}..remove(p.id));
     await refresh();
-  }
-
-  Future<void> _run(_Job job) async {
-    final p = job.pack;
-    final total = p.downloadBytes;
-    void show(LocalModelStatus s) => _setJob(p, s);
-    bool isAllowed() => state.onWifi || state.useMobileData;
-
-    String? error;
-    var dropsLeft = quietRetries;
-    var nextRetryDelay = retryFirstDelay;
-    try {
-      final store = await _storeFor();
-      while (true) {
-        if (job.cancelled || !mounted) throw const LocalDownloadCancelled();
-        final wake = job.arm();
-        final onWifi = await _wifi.onWifi();
-        if (mounted && onWifi != state.onWifi) state = state.copyWith(onWifi: onWifi);
-        if (!isAllowed()) {
-          show(LocalModelStatus(
-              phase: LocalModelPhase.waitingForWifi, doneBytes: state.partialBytes[p.id] ?? 0, totalBytes: total));
-          await wake;
-          continue;
-        }
-        job.offWifi = false;
-        LocalModelStatus at(LocalModelPhase phase, int done) =>
-            LocalModelStatus(phase: phase, doneBytes: done, totalBytes: total, onMobileData: !state.onWifi);
-        show(at(LocalModelPhase.downloading, state.partialBytes[p.id] ?? 0));
-        try {
-          await store.download(
-            p,
-            (phase, done, _) => show(phase == 'Downloading'
-                ? at(LocalModelPhase.downloading, done.clamp(0, total))
-                : at(LocalModelPhase.checking, total)),
-            cancelled: () => job.cancelled || job.offWifi || !mounted,
-            onClient: (c) {
-              job.client = c;
-              if (job.cancelled || job.offWifi) c.close(force: true);
-            },
-          );
-          break;
-        } on LocalDownloadCancelled {
-          if (job.cancelled || !mounted) rethrow;
-          // Left Wi-Fi: wait for it (or "Use mobile data"), then resume.
-          _rememberPartial(store, p);
-        } on LocalModelException catch (e) {
-          // A broken connection may be Wi-Fi going away: the socket can
-          // break before the phone reports it, so give it [networkSettle]
-          // first. Off Wi-Fi it waits like above; still on the same network
-          // it is a dropped download: retried quietly, then the error.
-          if (job.cancelled || !e.network) rethrow;
-          if (networkSettle > Duration.zero) await Future<void>.delayed(networkSettle);
-          if (job.cancelled || !mounted) throw const LocalDownloadCancelled();
-          final stillAllowed = state.useMobileData || await _wifi.onWifi();
-          if (stillAllowed && dropsLeft <= 0) rethrow;
-          _rememberPartial(store, p);
-          if (!stillAllowed) {
-            if (mounted) state = state.copyWith(onWifi: false);
-            continue;
-          }
-          dropsLeft--;
-          if (kDebugMode) debugPrint('[LocalModels] ${p.id} dropped (${e.message}); trying again in $nextRetryDelay');
-          await _waitOrWake(nextRetryDelay, job);
-          nextRetryDelay *= 2;
-        }
-      }
-      if (mounted) state = state.copyWith(readyPacks: {...state.readyPacks, p.id});
-    } on LocalDownloadCancelled {
-      // Paused or deleted: the partial file stays (a delete removes it).
-    } on LocalModelException catch (e) {
-      error = e.message;
-    } catch (e) {
-      if (kDebugMode) debugPrint('[LocalModels] ${p.id} download failed: $e');
-      error = 'Download failed. Try again.';
-    } finally {
-      await _finish(job, error: error);
-    }
-  }
-
-  /// Waits [delay] before a quiet retry; a pause, delete or network change
-  /// ends the wait early (the loop then looks at why).
-  Future<void> _waitOrWake(Duration delay, _Job job) async {
-    final wake = job.arm();
-    if (delay <= Duration.zero) return;
-    await Future.any([Future<void>.delayed(delay), wake]);
-  }
-
-  void _rememberPartial(LocalModelStore store, PhoneModelPack p) {
-    if (mounted) state = state.copyWith(partialBytes: {...state.partialBytes, p.id: store.partialBytes(p)});
-  }
-
-  Future<void> _finish(_Job job, {String? error}) async {
-    final p = job.pack;
-    _jobs.remove(p.id);
-    _unwatchWifiWhenIdle();
-    // Gone with the app (tests): the tap stays remembered.
-    if (!mounted) {
-      if (!job.done.isCompleted) job.done.complete();
-      return;
-    }
-    final errors = {...state.errors}..remove(p.id);
-    if (error != null) errors[p.id] = error;
-    state = state.copyWith(
-      jobs: {...state.jobs}..remove(p.id),
-      errors: errors,
-      batch: _jobs.isEmpty ? const {} : null,
-    );
-    _syncNotification();
-    await _savePending();
-    await refresh();
-    if (!job.done.isCompleted) job.done.complete();
   }
 }
 
