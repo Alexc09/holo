@@ -25,6 +25,7 @@ These are the rules every change to holo follows, whether written by the main ag
   - Split along jobs, as the refactor did: toast_host → queue, placement, card, painters; backup_service → writer, saver, settings transfer, restorer.
   - Use `part` files only to keep private widgets private (rich_select, add_clip_bodies).
   - Today's oversized screens (transcript_viewer_screen 1,273, home_screen 1,115) are known debt. When you change one, take your part out into its own file rather than growing it.
+- **No variable data in code (user rule, 2026-11-21).** Anything that changes over time and isn't logic lives in a config file under `assets/`, read at startup: model names and ids, descriptions, prices and price changes, model replacements, limits a provider sets, Help wording (`assets/help/help_en.json`). Code holds only the logic and the schema that reads the file. Each file gets a README (how to edit, allowed values), a content test that fails on a bad entry, and a runtime fallback that never crashes. When you find a variable value in code, move it rather than editing it in place.
 - **Keep importers unchanged when moving code.** A moved public type can be re-exported from its old file (`export '...' show X;`) so callers don't change. Prefer a real import for new code.
 
 ## 2. AI providers: one place per fact
@@ -39,7 +40,7 @@ Before the refactor, adding Deepgram touched 19 files. Now each fact about a pro
 - **Never fall back to another provider quietly.** An unknown or unsupported model throws `ModelNotAvailableException`. Silent fallbacks such as "Deepgram chat goes to OpenAI" hid real bugs.
 - **No `switch (provider)` outside the registry, the traits and the `ApiProvider` enum.** If you need one, the fact belongs on the trait or the enum.
 - **Keys:** pass them as `ProviderKeys` (`keys:`), the only way. Read them with `loadProviderKeys()` / `loadApiKeysSecure()`, which do one `secureStorage.readAll()`; custom-model keys load with it. Don't add separate key parameters or extra secure-storage reads.
-- **Model lists and prices:** live in `core/utils/constants.dart` and `core/utils/pricing.dart`. Check them against each provider's official page before changing them (see CLAUDE.md). A removed or renamed id needs `AppConstants.replacementModelId`.
+- **Model lists and prices:** live in `core/utils/constants.dart` and `core/utils/pricing.dart` until they move to a config file (2026-11-21, in progress; see §1 "No variable data in code"). Check them against each provider's official page before changing them (see CLAUDE.md). A removed or renamed id needs `AppConstants.replacementModelId`.
 
 ## 3. Money and usage
 
