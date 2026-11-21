@@ -14,6 +14,26 @@ extension UsageQueries on AppDatabase {
   Stream<List<UsageLog>> watchAllUsageLogs() =>
       (select(usageLogs)..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
 
+  /// One recording's usage rows, oldest first, live (1.1.8: which jobs ran
+  /// on the phone, for the recording page and its cost tray).
+  Stream<List<UsageLog>> watchUsageLogsForRecording(String recordingId) => (select(usageLogs)
+        ..where((t) => t.recordingId.equals(recordingId))
+        ..orderBy([(t) => OrderingTerm.asc(t.createdAt), (t) => OrderingTerm.asc(t.id)]))
+      .watch();
+
+  /// recording id → the model of its latest transcription row, live, in one
+  /// query for the whole list (1.1.8: Home's " · On this phone" marker).
+  Stream<Map<String, String>> watchLatestTranscriptionModels() {
+    final query = selectOnly(usageLogs)
+      ..addColumns([usageLogs.recordingId, usageLogs.model])
+      ..where(usageLogs.operationType.equals('transcription') & usageLogs.recordingId.isNotNull())
+      ..orderBy([OrderingTerm.asc(usageLogs.createdAt), OrderingTerm.asc(usageLogs.id)]);
+    // Oldest first, so a later row of the same recording overwrites it.
+    return query.watch().map((rows) => {
+          for (final r in rows) r.read(usageLogs.recordingId)!: r.read(usageLogs.model)!,
+        });
+  }
+
   /// Logs with `from <= createdAt < to`; either bound may be null.
   Future<List<UsageLog>> getUsageLogsBetween(DateTime? from, DateTime? to) =>
       (select(usageLogs)
