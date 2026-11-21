@@ -702,7 +702,14 @@ void main() {
       expect(settingsPageRedirect('storage'), isNull);
       expect(settingsPageRedirect('nope'), HoloRoutes.settings);
       expect(SettingsPage.values.map((p) => p.name),
-          ['appearance', 'keys', 'models', 'tags', 'custom', 'prompts', 'voices', 'storage', 'about']);
+          ['appearance', 'keys', 'models', 'phone', 'tags', 'custom', 'prompts', 'voices', 'storage', 'about']);
+    });
+
+    test('Local inference opens only where the phone can run phone AI', () async {
+      expect(await settingsPageRedirect('phone', phoneAiAvailable: () async => true), isNull);
+      expect(await settingsPageRedirect('phone', phoneAiAvailable: () async => false), HoloRoutes.settings);
+      // The host running the tests is no arm64 Android phone.
+      expect(await settingsPageRedirect('phone'), HoloRoutes.settings);
     });
 
     test('onboarding replay flag', () {

@@ -1,0 +1,91 @@
+// What phone models say outside their rows (1.1.8, HANDOFF 6.8 and 6.12):
+// a model's status line, the Settings index status of Local inference, a
+// phone model's line in a model menu while it isn't on the phone, and the
+// Download taps other screens offer (they open Local inference to show it).
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/config/phone_model_facts.dart';
+import '../../../../core/local_ai/local_model_store.dart' show formatModelSize, vadPackId;
+import '../../../../core/router/holo_routes.dart';
+import '../../../local_ai/providers/ai_place.dart';
+import '../../../local_ai/providers/local_ai_settings_provider.dart';
+import '../../../local_ai/providers/local_models_provider.dart';
+
+/// The line under a model: "175 MB · Ready", "175 MB · Downloading 42%"
+/// (+ " on mobile data"), "175 MB · Waiting for Wi-Fi", "175 MB · Paused at
+/// 86 MB", "175 MB · Not downloaded", or the error.
+String localModelLine(PhoneModelPack p, LocalModelStatus s) {
+  final size = formatModelSize(p.installedBytes);
+  return switch (s.phase) {
+    LocalModelPhase.ready => '$size · Ready',
+    LocalModelPhase.waitingForWifi => '$size · Waiting for Wi-Fi',
+    LocalModelPhase.downloading => s.totalBytes <= 0
+        ? '$size · Downloading…'
+        : '$size · Downloading ${(s.fraction * 100).floor()}%${s.onMobileData ? ' on mobile data' : ''}',
+    LocalModelPhase.checking => '$size · Checking…',
+    LocalModelPhase.paused => '$size · Paused at ${formatModelSize(s.doneBytes)}',
+    LocalModelPhase.failed => '$size · ${s.error ?? 'Download failed'}',
+    LocalModelPhase.notDownloaded => '$size · Not downloaded',
+  };
+}
+
+/// Settings index, right of "Local inference": "Off" (Where AI runs is In
+/// the cloud), "Downloading 42%", "Waiting for Wi-Fi", "Paused", "Download
+/// failed", "Ready · 942 MB" or "Not downloaded"; empty while loading.
+String localInferenceStatus(LocalModelsState state, AiPlace place) {
+  if (place == AiPlace.cloud) return 'Off';
+  if (!state.loaded) return '';
+  final all = [for (final p in state.catalog) state.status(p)];
+  if (all.any((s) => s.phase == LocalModelPhase.downloading || s.phase == LocalModelPhase.checking)) {
+    return 'Downloading ${(state.downloadProgress.fraction * 100).floor()}%';
+  }
+  if (all.any((s) => s.phase == LocalModelPhase.waitingForWifi)) return 'Waiting for Wi-Fi';
+  if (all.any((s) => s.phase == LocalModelPhase.paused)) return 'Paused';
+  if (all.any((s) => s.phase == LocalModelPhase.failed)) return 'Download failed';
+  return state.usedBytes > 0 ? 'Ready · ${state.usedSize}' : 'Not downloaded';
+}
+
+/// A phone model's line in a model menu or field while [packs] aren't all
+/// on the phone: "Not downloaded" (also inside a Delete's Undo window),
+/// "Downloading 42%", "Waiting for Wi-Fi" or "Paused". Null when they are
+/// (or while the states load), so the item can be picked.
+String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs) {
+  if (!state.loaded || packs.every(state.isReady)) return null;
+  final p = state.progress(packs);
+  return switch (p.phase) {
+    LocalProgressPhase.downloading => 'Downloading ${(p.fraction * 100).floor()}%',
+    LocalProgressPhase.waitingForWifi => 'Waiting for Wi-Fi',
+    LocalProgressPhase.paused => 'Paused',
+    _ => 'Not downloaded',
+  };
+}
+
+/// The packs speech to text on the phone needs with [model]: Silero VAD and
+/// that speech model.
+List<PhoneModelPack> localSpeechPacks(LocalAsrModel model, {PhoneModelFacts? facts}) {
+  final f = facts ?? phoneModelFacts;
+  return [?f.pack(vadPackId), ?f.pack(speechPackIdOf(model, facts: f) ?? '')];
+}
+
+/// Opens Settings › Local inference.
+void openLocalInference(BuildContext context) => unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.phone)));
+
+/// Starts [packs]' downloads (Wi-Fi only unless Use mobile data is on) and
+/// opens Settings › Local inference to show them. For a Download tap
+/// outside that page.
+void downloadLocalModels(BuildContext context, WidgetRef ref, Iterable<PhoneModelPack> packs) {
+  unawaited(ref.read(localModelsProvider.notifier).download(packs));
+  openLocalInference(context);
+}
+
+/// [downloadLocalModels] for speech to text: Silero VAD and the picked
+/// speech model (X-ASR unless SenseVoice is picked).
+void downloadSpeechModels(BuildContext context, WidgetRef ref) {
+  final asr = ref.read(localAiSettingsProvider)?.asrModel ?? LocalAsrModel.xasr;
+  downloadLocalModels(context, ref, localSpeechPacks(asr));
+}

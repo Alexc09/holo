@@ -24,6 +24,7 @@ import 'api_keys_page.dart';
 import 'appearance_page.dart';
 import 'custom_models_page.dart';
 import 'models_page.dart';
+import 'phone/local_inference_page.dart';
 import 'prompts_page.dart';
 import 'storage_page.dart';
 import 'tags_page.dart';
@@ -33,6 +34,7 @@ String settingsPageLabel(SettingsPage p) => switch (p) {
       SettingsPage.appearance => 'Appearance',
       SettingsPage.keys => 'API keys',
       SettingsPage.models => 'Models & defaults',
+      SettingsPage.phone => 'Local inference',
       SettingsPage.tags => 'Tags',
       SettingsPage.custom => 'Custom models',
       SettingsPage.prompts => 'Prompts',
@@ -45,6 +47,7 @@ HoloIcons _iconFor(SettingsPage p) => switch (p) {
       SettingsPage.appearance => HoloIcons.palette,
       SettingsPage.keys => HoloIcons.key,
       SettingsPage.models => HoloIcons.cpu,
+      SettingsPage.phone => HoloIcons.cpu,
       SettingsPage.tags => HoloIcons.tag,
       SettingsPage.custom => HoloIcons.sliders,
       SettingsPage.prompts => HoloIcons.prompt,
@@ -80,6 +83,7 @@ class SettingsScreen extends ConsumerWidget {
           SettingsPage.appearance => '${theme.label} theme',
           SettingsPage.keys => '$connected of ${ApiProvider.keyed.length} providers connected',
           SettingsPage.models => 'Chat: ${chat.displayName} · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
+          SettingsPage.phone => 'Phone models, GPU and CPU',
           SettingsPage.tags =>
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',
           SettingsPage.custom => plural(custom.length, 'custom model'),
@@ -168,6 +172,7 @@ class SettingsSubPage extends StatelessWidget {
         SettingsPage.appearance => const AppearancePage(),
         SettingsPage.keys => const ApiKeysPage(),
         SettingsPage.models => const ModelsPage(),
+        SettingsPage.phone => const LocalInferencePage(),
         SettingsPage.tags => const TagsPage(),
         SettingsPage.custom => const CustomModelsPage(),
         SettingsPage.prompts => const PromptsPage(),

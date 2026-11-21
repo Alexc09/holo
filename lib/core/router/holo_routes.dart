@@ -3,6 +3,10 @@
 /// whole app. `app_router.dart` re-exports it.
 library;
 
+import 'dart:async';
+
+import '../local_ai/phone_ai_support.dart';
+
 /// The three tabs of the recording page (`?tab=`).
 enum RecordingTab {
   summary,
@@ -23,6 +27,10 @@ enum SettingsPage {
   appearance,
   keys,
   models,
+
+  /// Settings › Local inference (1.1.8): the phone's models, GPU and CPU.
+  /// Only where PhoneAiSupport says this phone can run phone AI.
+  phone,
   tags,
   custom,
   prompts,
@@ -165,6 +173,12 @@ abstract final class HoloRoutes {
 String chatRedirect(Uri uri, String recordingId) =>
     HoloRoutes.chat(recordingId, ask: uri.queryParameters['ask']);
 
-/// `/settings/:page` with an unknown page → the Settings index.
-String? settingsPageRedirect(String? page) =>
-    SettingsPage.fromId(page) == null ? HoloRoutes.settings : null;
+/// `/settings/:page` with an unknown page → the Settings index. So does
+/// Local inference ([SettingsPage.phone]) on a phone that can't run phone AI
+/// ([phoneAiAvailable], default [PhoneAiSupport.instance]).
+FutureOr<String?> settingsPageRedirect(String? page, {Future<bool> Function()? phoneAiAvailable}) {
+  final p = SettingsPage.fromId(page);
+  if (p == null) return HoloRoutes.settings;
+  if (p != SettingsPage.phone) return null;
+  return (phoneAiAvailable ?? PhoneAiSupport.instance.isAvailable)().then((ok) => ok ? null : HoloRoutes.settings);
+}
