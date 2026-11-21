@@ -682,7 +682,7 @@ void main() {
 
     await streamed('When is the launch date?');
     await streamed('Who books the venue?');
-    // The whole (non-streamed) reply reads the same details.
+    // A one-off (non-streamed) request opts out of the cache: 0 written, 0 read.
     final whole = await _api('OpenAI cache send',
         () => ChatService().sendMessage('What price was agreed?', context, const [], model: model, keys: keys));
     final wholeCost = await UsageLogger.text(db, UsageOp.chat,
