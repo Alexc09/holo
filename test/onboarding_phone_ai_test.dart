@@ -674,7 +674,7 @@ void main() {
       ),
       (
         AiPlace.both,
-        'Both',
+        'Phone and cloud',
         [
           'Download the phone models',
           'Before you record',

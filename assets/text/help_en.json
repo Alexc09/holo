@@ -43,7 +43,7 @@
       "tips": [
         {
           "title": "Phone, cloud or both",
-          "text": "On phones that can run AI, setup asks where AI runs: On this phone, In the cloud or Both. In the cloud is the default. Change it in Settings › Models & defaults.",
+          "text": "On phones that can run AI, setup asks where it runs: On this phone, In the cloud (the default) or Phone and cloud. Change it in Settings › Models & defaults.",
           "icon": "merge"
         },
         {

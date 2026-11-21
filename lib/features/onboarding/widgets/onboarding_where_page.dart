@@ -26,7 +26,7 @@ const whereChoices = [
     'Everything, including summaries and Ask. Best for other languages.',
     HoloIcons.globe,
   ),
-  (AiPlace.both, 'Both', 'Phone for transcripts and tags, cloud for summaries and Ask.', HoloIcons.merge),
+  (AiPlace.both, 'Phone and cloud', 'Phone for transcripts and tags, cloud for summaries and Ask.', HoloIcons.merge),
 ];
 
 /// The line under Continue: what comes next.

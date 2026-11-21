@@ -1,7 +1,7 @@
 // Help demo for "On this phone" (1.1.8, from holo v2's phone demo), three
 // scenes on a phone that can run phone AI:
 // - "Where should holo run AI?" opens on In the cloud (the default). A
-//   finger picks Both and taps Continue.
+//   finger picks Phone and cloud and taps Continue.
 // - The Download step slides in and checks the GPU on its own ("Checking
 //   this phone’s GPU…", then "GPU: Adreno 740 · Tags run on the CPU"); the
 //   page glides down past the model rows to the total, the GPU line and Use
@@ -66,8 +66,8 @@ class PhoneDemo extends StatelessWidget {
   final bool active;
 
   static const semantics =
-      'Animation: in setup, Where should holo run AI? starts on In the cloud. A finger picks Both '
-      'and taps Continue. The Download step checks this phone’s GPU, the finger taps Download and each phone '
+      'Animation: in setup, Where should holo run AI? starts on In the cloud. A finger picks Phone '
+      'and cloud and taps Continue. The Download step checks this phone’s GPU, the finger taps Download and each phone '
       'model gets its own progress bar. Then, in Settings, Local inference, it taps Detect again and the GPU check '
       'finds Adreno 740. Last, a recording transcribed on the phone says X-ASR, on this phone, Free, over its '
       'transcript.';
@@ -84,7 +84,7 @@ class PhoneDemo extends StatelessWidget {
 
 /// The timeline (ms).
 abstract final class _T {
-  static const bothDown = 1100.0, bothUp = bothDown + 120; // Both is picked
+  static const bothDown = 1100.0, bothUp = bothDown + 120; // Phone and cloud is picked
   static const continueDown = 2000.0, continueUp = continueDown + 120;
   static const swapA = 2250.0, swapB = 2650.0; // Where → Download
   static const gpuOk = 4200.0; // the GPU check answers
@@ -263,7 +263,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     );
   }
 
-  /// Where (In the cloud → Both) → Download.
+  /// Where (In the cloud → Phone and cloud) → Download.
   Widget _setup(DemoClock t) {
     final place = t.after(_T.bothUp) ? AiPlace.both : AiPlace.cloud;
     final swap = t.span(_T.swapA, _T.swapB, HoloMotion.inOut);
