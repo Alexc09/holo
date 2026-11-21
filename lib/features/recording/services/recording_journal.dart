@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/audio/audio_tools.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/unfinished_audio.dart';
@@ -141,17 +141,8 @@ Future<int> recoverInterruptedRecordings(
 }
 
 /// One try: a file cut off mid-write fails fast (0 = unknown length).
-Future<int> _probeDurationMs(String path) async {
-  final player = AudioPlayer();
-  try {
-    final d = await player.setFilePath(path).timeout(const Duration(seconds: 3), onTimeout: () => null);
-    return d?.inMilliseconds ?? 0;
-  } catch (_) {
-    return 0;
-  } finally {
-    await player.dispose();
-  }
-}
+Future<int> _probeDurationMs(String path) async =>
+    await AudioTools.instance.durationMs(path, timeout: const Duration(seconds: 3)) ?? 0;
 
 /// Run once per app start (app.dart). Reads the recorder's state in the same
 /// step as the notes, so a recording started at launch (the widget) is never

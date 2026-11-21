@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/audio/audio_tools.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
@@ -339,17 +339,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     // Small delay to ensure native encoder flushes the file
     await Future.delayed(const Duration(milliseconds: 300));
     for (int attempt = 0; attempt < 3; attempt++) {
-      try {
-        final player = AudioPlayer();
-        final d = await player.setFilePath(path).timeout(
-          const Duration(seconds: 3),
-          onTimeout: () => null,
-        );
-        await player.dispose();
-        if (d != null && d.inMilliseconds > 0) {
-          return d.inMilliseconds;
-        }
-      } catch (_) {}
+      final ms = await AudioTools.instance.durationMs(path, timeout: const Duration(seconds: 3));
+      if (ms != null && ms > 0) return ms;
       if (attempt < 2) {
         await Future.delayed(Duration(milliseconds: 200 * (attempt + 1)));
       }

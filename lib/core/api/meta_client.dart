@@ -3,12 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/audio/audio_tools.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -113,9 +112,7 @@ class MetaClient implements TranscriptionClient {
     final outputPath =
         '${wavDir.path}/${p.basenameWithoutExtension(sourcePath)}.wav';
 
-    final session = await FFmpegKit.execute(
-        '-y -i "$sourcePath" -ac 1 -ar 24000 -c:a pcm_s16le "$outputPath"');
-    if (!ReturnCode.isSuccess(await session.getReturnCode())) {
+    if (!await AudioTools.instance.ffmpeg('-y -i "$sourcePath" -ac 1 -ar 24000 -c:a pcm_s16le "$outputPath"')) {
       throw TranscriptionException(
         'Could not convert audio to the WAV format Meta requires '
         '(mono 16-bit PCM at 24 kHz).',

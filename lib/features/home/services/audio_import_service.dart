@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart' show PlatformFile;
-import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
+import '../../../core/audio/audio_tools.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/document_picker.dart';
 import 'recording_rename.dart';
@@ -132,15 +132,7 @@ class AudioImportService {
   /// (recordings_folder.dart, shared with the recorder and restore).
   Future<Directory> _getStorageDir() async => Directory(await recordingsFolderPath());
 
-  Future<int> _getDurationMs(String path) async {
-    try {
-      final player = AudioPlayer();
-      final duration = await player.setFilePath(path);
-      await player.dispose();
-      return duration?.inMilliseconds ?? 0;
-    } catch (_) {}
-    return 0;
-  }
+  Future<int> _getDurationMs(String path) async => await AudioTools.instance.durationMs(path) ?? 0;
 
   static String titleFromFilename(String filename) {
     final withoutExt = p.basenameWithoutExtension(filename);

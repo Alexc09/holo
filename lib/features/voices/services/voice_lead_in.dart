@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path/path.dart' as p;
+
+import 'package:holo/core/audio/audio_tools.dart';
 
 import '../voice_limits.dart';
 import 'voice_audio.dart';
@@ -125,7 +125,7 @@ class VoiceLeadIn {
         ? ['-c:a', 'pcm_s16le']
         : ['-c:a', 'aac', '-b:a', '64k'];
     const fmt = 'aresample=${VoiceAudio.sampleRate},aformat=sample_fmts=s16:channel_layouts=mono';
-    final session = await FFmpegKit.executeWithArguments([
+    final ok = await AudioTools.instance.ffmpegArgs([
       '-y',
       '-i', wavPath,
       '-i', chunkPath,
@@ -137,7 +137,7 @@ class VoiceLeadIn {
       ...codec,
       outPath,
     ]);
-    if (!ReturnCode.isSuccess(await session.getReturnCode()) || !await File(outPath).exists()) {
+    if (!ok || !await File(outPath).exists()) {
       throw VoiceAudioException('Could not add the voice samples to $chunkPath');
     }
     return outPath;

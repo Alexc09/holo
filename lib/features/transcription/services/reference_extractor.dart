@@ -1,11 +1,10 @@
 import 'dart:io';
 
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/audio/audio_tools.dart';
 
 import 'speaker_linker.dart';
 
@@ -124,9 +123,9 @@ class ReferenceExtractor {
   }
 
   static Future<bool> _cut(String input, ClipSpan span, String out) async {
-    final session = await FFmpegKit.execute(
+    final ok = await AudioTools.instance.ffmpeg(
         '-y -ss ${span.start.toStringAsFixed(3)} -i "$input" -t ${span.duration.toStringAsFixed(3)} -c copy "$out"');
-    return ReturnCode.isSuccess(await session.getReturnCode()) && await File(out).exists();
+    return ok && await File(out).exists();
   }
 
   static Future<bool> _concat(
@@ -140,9 +139,9 @@ class ReferenceExtractor {
       }
       final list = File(p.join(outDir, 'list_$tag.txt'));
       await list.writeAsString(parts.map((f) => "file '${f.replaceAll("'", r"'\''")}'").join('\n'));
-      final session = await FFmpegKit.execute('-y -f concat -safe 0 -i "${list.path}" -c copy "$out"');
+      final ok = await AudioTools.instance.ffmpeg('-y -f concat -safe 0 -i "${list.path}" -c copy "$out"');
       await list.delete();
-      return ReturnCode.isSuccess(await session.getReturnCode()) && await File(out).exists();
+      return ok && await File(out).exists();
     } finally {
       for (final f in parts) {
         final file = File(f);

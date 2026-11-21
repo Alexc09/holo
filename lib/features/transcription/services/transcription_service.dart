@@ -1,12 +1,10 @@
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/ffprobe_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/audio/audio_tools.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/voices/models/voice_matches.dart';
 
@@ -889,14 +887,8 @@ class TranscriptionService {
     return merged;
   }
 
-  Future<int> _getAudioDuration(String filePath) async {
-    final session = await FFprobeKit.getMediaInformation(filePath);
-    final info = session.getMediaInformation();
-    if (info == null) return 0;
-    final durationStr = info.getDuration();
-    if (durationStr == null) return 0;
-    return double.tryParse(durationStr)?.round() ?? 0;
-  }
+  Future<int> _getAudioDuration(String filePath) async =>
+      (await AudioTools.instance.probeSeconds(filePath))?.round() ?? 0;
 
   Future<List<String>> _splitAudio(String filePath, int durationSec, int chunkSec) async {
     final tempDir = await getTemporaryDirectory();
@@ -915,18 +907,13 @@ class TranscriptionService {
       // discarding everything up to the start point, so splitting stays linear
       // in file length instead of quadratic in the number of chunks.
       final command = '-y -ss $startSec -i "$filePath" -t $chunkSec -c copy "$outputPath"';
-      final session = await FFmpegKit.execute(command);
-      final returnCode = await session.getReturnCode();
-
-      if (ReturnCode.isSuccess(returnCode)) {
+      if (await AudioTools.instance.ffmpeg(command)) {
         chunks.add(outputPath);
       } else {
         // If copy fails, try re-encoding
         final reencodeCommand =
             '-y -ss $startSec -i "$filePath" -t $chunkSec -c:a aac -b:a 128k "$outputPath"';
-        final retrySession = await FFmpegKit.execute(reencodeCommand);
-        final retryCode = await retrySession.getReturnCode();
-        if (ReturnCode.isSuccess(retryCode)) {
+        if (await AudioTools.instance.ffmpeg(reencodeCommand)) {
           chunks.add(outputPath);
         }
       }

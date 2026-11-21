@@ -2,11 +2,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import 'package:holo/core/audio/audio_tools.dart';
 
 /// One audio file and its length.
 class AudioPiece {
@@ -76,20 +75,9 @@ class VoiceAudio {
     return AudioPiece(path: outPath, durationMs: ms);
   }
 
-  /// Length via just_audio (FFprobeKit crashed in the import flow, see
-  /// NOTES.md); null when unreadable.
-  static Future<int?> durationMs(String path) async {
-    AudioPlayer? player;
-    try {
-      player = AudioPlayer();
-      final d = await player.setFilePath(path);
-      return d?.inMilliseconds;
-    } catch (_) {
-      return null;
-    } finally {
-      await player?.dispose();
-    }
-  }
+  /// Length as the player reads it ([AudioTools.durationMs]); null when
+  /// unreadable.
+  static Future<int?> durationMs(String path) => AudioTools.instance.durationMs(path);
 
   /// [bars] loudness bars for a waveform (see [peaksFromPcm]). Decoded at
   /// 4 kHz: plenty for a bar chart and small even for a long import.
@@ -173,7 +161,6 @@ class VoiceAudio {
   static Future<void> _ensureDir(String file) => Directory(p.dirname(file)).create(recursive: true);
 
   static Future<bool> _run(List<String> args, String outPath) async {
-    final session = await FFmpegKit.executeWithArguments(args);
-    return ReturnCode.isSuccess(await session.getReturnCode()) && await File(outPath).exists();
+    return await AudioTools.instance.ffmpegArgs(args) && await File(outPath).exists();
   }
 }
