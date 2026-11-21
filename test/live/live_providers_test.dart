@@ -29,7 +29,6 @@ import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
-import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_verifier.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
@@ -39,43 +38,12 @@ import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 
-const _enabled = String.fromEnvironment('HOLO_LIVE') != '';
+import 'live_kit.dart';
+
+const _enabled = liveEnabled;
 const _wavOverride = String.fromEnvironment('HOLO_LIVE_WAV');
-final _defaultWav = '${Directory.systemTemp.path}/holo-live/meeting.wav';
 
-/// What the clip says (two voices, Samantha then Daniel alternating). Used
-/// only when Meta transcription fails, so the OpenAI tests still run.
-const _script = [
-  ('A', "Hi Daniel. Let's go over the product launch for the Aurora smart speaker."),
-  ('B', 'Sure, Samantha. The launch date is still March fourteenth, and marketing has the press kit ready.'),
-  ('A', 'Great. What about pricing? Are we still at one hundred and forty nine dollars?'),
-  ('B', "Yes, we agreed on one forty nine. I'll send the final pricing sheet to the retail partners by Friday."),
-  ('A', 'Perfect. I will book the launch event venue in Seattle and confirm the guest list.'),
-  ('B', 'One risk is the battery supplier. Shipments might slip by a week.'),
-  ('A', "Okay, then let's decide to keep a backup supplier on standby. Thanks, Daniel."),
-];
-
-/// Reads KEY=VALUE lines from .env. Values never leave this map except in
-/// request headers built by the app's own clients.
-Map<String, String> _readEnv() {
-  final file = File('.env');
-  if (!file.existsSync()) return const {};
-  final out = <String, String>{};
-  for (final raw in file.readAsLinesSync()) {
-    final line = raw.trim();
-    if (line.isEmpty || line.startsWith('#')) continue;
-    final eq = line.indexOf('=');
-    if (eq <= 0) continue;
-    var v = line.substring(eq + 1).trim();
-    if (v.length >= 2 && (v.startsWith('"') && v.endsWith('"') || v.startsWith("'") && v.endsWith("'"))) {
-      v = v.substring(1, v.length - 1);
-    }
-    out[line.substring(0, eq).trim().replaceFirst(RegExp(r'^export\s+'), '')] = v;
-  }
-  return out;
-}
-
-final _env = _readEnv();
+final _env = readLiveEnv();
 final _metaKey = _env['META_API_KEY'] ?? '';
 // Sent only to api.deepgram.com, by DeepgramClient / KeyVerifier.
 final _deepgramKey = _env['DEEPGRAM_API_KEY'] ?? '';
@@ -89,18 +57,7 @@ final _openrouterKey = _env['OPENROUTER_API_KEY'] ?? '';
 final _groqKey = _env['GROQ_API_KEY'] ?? '';
 
 /// Strips anything key-shaped before text reaches the test output.
-String _redact(Object? o) {
-  var s = '$o';
-  for (final k in [_metaKey, _deepgramKey, _openaiKey, _bedrockKey, _anthropicKey, _geminiKey, _openrouterKey, _groqKey]) {
-    if (k.length >= 8) s = s.replaceAll(k, '<redacted>');
-  }
-  return s
-      .replaceAll(RegExp(r'sk-[A-Za-z0-9_\-]{6,}'), 'sk-<redacted>')
-      .replaceAll(RegExp(r'Bearer\s+\S+'), 'Bearer <redacted>')
-      .replaceAll(RegExp(r'Token\s+\S+'), 'Token <redacted>')
-      .replaceAll(RegExp(r'AIza[A-Za-z0-9_\-]{10,}'), 'AIza<redacted>')
-      .replaceAll(RegExp(r'[A-Za-z0-9_\-]{40,}'), '<redacted>');
-}
+String _redact(Object? o) => redactKeys(o, _env);
 
 void _log(String s) => printOnFailure(_redact(s));
 
@@ -158,59 +115,12 @@ String? _skipFor({
   return null;
 }
 
-Future<void> _run(String exe, List<String> args) async {
-  final r = await Process.run(exe, args);
-  if (r.exitCode != 0) throw StateError('$exe failed: ${r.stderr}');
-}
-
-/// Makes the meeting clip from [_script] when it isn't there yet: one `say`
-/// file per turn (Samantha for A, Daniel for B), joined into meeting.m4a
-/// (AAC mono 64 kbps, as the app records) and meeting.wav (MetaClient's
-/// prepareUpload command: mono 24 kHz 16-bit PCM).
-Future<void> _makeClip(String wavPath) async {
-  final wav = File(wavPath);
-  final m4a = File('${wav.parent.path}/meeting.m4a');
-  if (wav.existsSync() && m4a.existsSync()) return;
-  final dir = wav.parent..createSync(recursive: true);
-  final turns = <String>[];
-  for (final (i, (speaker, text)) in _script.indexed) {
-    final aiff = '${dir.path}/turn_$i.aiff';
-    await _run('say', ['-v', speaker == 'A' ? 'Samantha' : 'Daniel', '-o', aiff, text]);
-    turns.add(aiff);
-  }
-  final filter = '${[for (var i = 0; i < turns.length; i++) '[$i:a]'].join()}concat=n=${turns.length}:v=0:a=1[out]';
-  await _run('ffmpeg', [
-    '-y', '-loglevel', 'error', for (final t in turns) ...['-i', t], //
-    '-filter_complex', filter, '-map', '[out]', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', m4a.path,
-  ]);
-  await _run('ffmpeg', ['-y', '-loglevel', 'error', '-i', m4a.path, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', wav.path]);
-  for (final t in turns) {
-    File(t).deleteSync();
-  }
-}
-
-/// Same mapping as TranscriptionService._saveToDatabase; ids stand in for
-/// database row ids (100, 101, …) so citations can be resolved.
-List<TranscriptSegment> _toSegments(List<TranscriptionSegment> segs) => [
-      for (final (i, s) in segs.indexed)
-        TranscriptSegment(
-          id: 100 + i,
-          transcriptId: 'live',
-          speakerId: s.speaker,
-          speakerLabel: s.speaker,
-          startMs: (s.start * 1000).round(),
-          endMs: (s.end * 1000).round(),
-          segmentText: s.text,
-          orderIndex: i,
-        ),
-    ];
-
 void main() {
   const luna = AppConstants.openAiTextModel;
   // The app's default for summaries, chat and tags.
   const flashLite = AppConstants.geminiFlashLite;
   const meta = AppConstants.transcriptionModelMuse;
-  final wavPath = _wavOverride.isNotEmpty ? _wavOverride : _defaultWav;
+  final wavPath = _wavOverride.isNotEmpty ? _wavOverride : defaultMeetingWav;
   const timeout = Timeout(Duration(minutes: 4));
 
   // Filled by (a); (b)–(d) fall back to the script when (a) failed.
@@ -223,7 +133,7 @@ void main() {
     // Real sockets: make sure no test binding's 400-everything HttpClient is
     // installed.
     HttpOverrides.global = null;
-    if (_skipFor() == null && _wavOverride.isEmpty) await _makeClip(wavPath);
+    if (_skipFor() == null && _wavOverride.isEmpty) await makeMeetingClip(wavPath);
   });
 
   tearDownAll(() {
@@ -234,13 +144,7 @@ void main() {
     final t = transcription;
     if (t != null && t.segments.isNotEmpty) return t;
     _say('NOTE: Meta transcript unavailable, using the scripted text');
-    return TranscriptionResult(
-      fullText: _script.map((l) => l.$2).join(' '),
-      segments: [
-        for (final (i, (spk, text)) in _script.indexed)
-          TranscriptionSegment(speaker: spk, start: i * 5.0, end: i * 5.0 + 5, text: text),
-      ],
-    );
+    return scriptedMeeting();
   }
 
   test('model choices are the expected defaults', () {
@@ -324,7 +228,7 @@ void main() {
 
   test('(b) the default summary model (Gemini 3.5 Flash Lite) parses into a StructuredSummary', () async {
     final t = transcriptOrScript();
-    final segments = _toSegments(t.segments);
+    final segments = toTranscriptSegments(t.segments);
     // Exactly what BackgroundSummaryManager sends (Standard preset).
     final input = TranscriptContext.speakerLabeledText(segments) ?? t.fullText;
     final template = SummaryPromptBuilder.template(
@@ -368,7 +272,7 @@ void main() {
 
   test('(c) chat answers from the transcript with citations', () async {
     final t = transcriptOrScript();
-    final segments = _toSegments(t.segments);
+    final segments = toTranscriptSegments(t.segments);
     // Exactly what ChatViewModel.sendMessage sends.
     final citable = TranscriptContext.citable(segments);
     final context = citable.isEmpty ? t.fullText : citable.text;
@@ -511,7 +415,7 @@ void main() {
       final skip = needRegion();
       if (skip != null) return markTestSkipped(skip);
       final t = transcriptOrScript();
-      final segments = _toSegments(t.segments);
+      final segments = toTranscriptSegments(t.segments);
       final input = TranscriptContext.speakerLabeledText(segments) ?? t.fullText;
       final template = SummaryPromptBuilder.template(
         preset: SummaryPreset.standard,
@@ -550,7 +454,7 @@ void main() {
       final skip = needRegion();
       if (skip != null) return markTestSkipped(skip);
       final t = transcriptOrScript();
-      final segments = _toSegments(t.segments);
+      final segments = toTranscriptSegments(t.segments);
       final citable = TranscriptContext.citable(segments);
       final context = citable.isEmpty ? t.fullText : citable.text;
       const question = 'What is the launch date and the agreed price, and who is booking the venue?';
@@ -648,7 +552,7 @@ void main() {
       final skip = needKey();
       if (skip != null) return markTestSkipped(skip);
       final t = transcriptOrScript();
-      final segments = _toSegments(t.segments);
+      final segments = toTranscriptSegments(t.segments);
       final input = TranscriptContext.speakerLabeledText(segments) ?? t.fullText;
       final template = SummaryPromptBuilder.template(
         preset: SummaryPreset.standard,
@@ -687,7 +591,7 @@ void main() {
       final skip = needKey();
       if (skip != null) return markTestSkipped(skip);
       final t = transcriptOrScript();
-      final segments = _toSegments(t.segments);
+      final segments = toTranscriptSegments(t.segments);
       final citable = TranscriptContext.citable(segments);
       final context = citable.isEmpty ? t.fullText : citable.text;
       const question = 'What is the launch date and the agreed price, and who is booking the venue?';
@@ -782,7 +686,7 @@ void main() {
 
     Future<void> both(String label, String model, ProviderKeys keys, {bool streamUsage = true}) async {
       final t = transcriptOrScript();
-      final segments = _toSegments(t.segments);
+      final segments = toTranscriptSegments(t.segments);
       final citable = TranscriptContext.citable(segments);
       final context = citable.isEmpty ? t.fullText : citable.text;
 
