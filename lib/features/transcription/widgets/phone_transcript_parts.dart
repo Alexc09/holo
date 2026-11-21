@@ -124,21 +124,20 @@ class _PhoneSpeechMissing extends ConsumerWidget {
 
 /// Over the transcript: where it was made, or (a phone transcript the
 /// phone couldn't understand) the language-miss card. Nothing for a
-/// recording never made on the phone. [orElse]: shown when there is
-/// nothing to say (the empty transcript's No speech card).
+/// recording never made on the phone. A transcript with no lines shows
+/// No speech found instead (transcript_tab.dart).
 class PhoneTranscriptNote extends ConsumerWidget {
-  const PhoneTranscriptNote({super.key, required this.recordingId, required this.onCloud, this.orElse});
+  const PhoneTranscriptNote({super.key, required this.recordingId, required this.onCloud});
 
   final String recordingId;
 
   /// Re-transcribe in the cloud, from the card's button.
   final ValueChanged<BuildContext> onCloud;
-  final Widget? orElse;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final work = ref.watch(recordingPhoneWorkProvider(recordingId)).valueOrNull;
-    final none = orElse ?? const SizedBox.shrink();
+    const none = SizedBox.shrink();
     if (work == null) return none;
     final missed =
         ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.littleSpeech))) ?? false;

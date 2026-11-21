@@ -94,7 +94,8 @@ void main() {
           jobStatus: JobStatus.idle,
         );
 
-    Future<Transcript> transcript(WidgetTester tester, {String? gist, String? summary, SummaryStatus? status}) async {
+    Future<Transcript> transcript(WidgetTester tester,
+        {String? gist, String? summary, SummaryStatus? status, String fullText = 'Hello.'}) async {
       final db = memoryDb();
       late Transcript t;
       await tester.runAsync(() async {
@@ -102,7 +103,7 @@ void main() {
         await db.insertTranscript(TranscriptsCompanion.insert(
           id: 't',
           recordingId: 'r',
-          fullText: 'Hello.',
+          fullText: fullText,
           gist: Value(gist),
           summary: Value(summary),
           summaryStatus: Value(status ?? SummaryStatus.idle),
@@ -148,6 +149,13 @@ void main() {
     testWidgets('neither: "Transcribed · no summary yet"', (tester) async {
       await pump(tester, await transcript(tester));
       expect(find.text('Transcribed · no summary yet'), findsOneWidget);
+    });
+
+    testWidgets('a transcript with no words: "No speech found" (QA 1.1.8 Bug 7)', (tester) async {
+      await pump(tester, await transcript(tester, fullText: ' \n '));
+      expect(find.text('No speech found'), findsOneWidget);
+      expect(find.text('Transcribed · no summary yet'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('No speech found')), findsOneWidget);
     });
   });
 }

@@ -92,7 +92,8 @@ class _Note extends StatelessWidget {
 }
 
 /// The phone's speech to text knows Mandarin and English, so a recording in
-/// another language comes out empty or garbled. Offers the cloud ([onCloud]:
+/// another language comes out nearly empty or garbled (one with no words at
+/// all shows No speech found instead, transcript_tab.dart). Offers the cloud ([onCloud]:
 /// "Re-transcribe in the cloud", or "Add a key to re-transcribe" when
 /// [needsKey]) with the cloud model and its estimate ([cloudLine]), and
 /// SenseVoice while it isn't on the phone ([onGetSenseVoice]). While AI runs

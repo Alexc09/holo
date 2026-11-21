@@ -371,6 +371,9 @@ class _StatusLine extends StatelessWidget {
 
   static const waitingForModels = 'Waiting for the phone models';
 
+  /// A transcript with no words in it, as the notification says.
+  static const noSpeech = 'No speech found';
+
   String get semanticsText {
     if (status.isQueued || status.isWaitingForNetwork) return status.rowLabel ?? 'Waiting';
     switch (status.state) {
@@ -388,7 +391,7 @@ class _StatusLine extends StatelessWidget {
     final overview = _overview(t);
     if (overview != null) return overview;
     if (t?.summaryStatus == SummaryStatus.failed) return 'Transcribed, summary didn’t finish';
-    if (recording.isTranscribed) return 'Transcribed, no summary yet';
+    if (recording.isTranscribed) return t?.hasWords == false ? noSpeech : 'Transcribed, no summary yet';
     if (speech == JobPlace.none) return waitingForModels;
     return hasKey || speech == JobPlace.phone ? 'Not transcribed' : 'Add a key to transcribe';
   }
@@ -482,7 +485,9 @@ class _StatusLine extends StatelessWidget {
       return Text('Transcribed · summary didn’t finish', maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
     if (recording.isTranscribed) {
-      return Text('Transcribed · no summary yet', maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+      // A blank transcript has nothing to summarize (QA 1.1.8 Bug 7).
+      return Text(t?.hasWords == false ? _StatusLine.noSpeech : 'Transcribed · no summary yet',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
     if (speech == JobPlace.none) {
       return iconText(HoloIcon(HoloIcons.download, size: 16, color: h.textSubtle), waitingForModels,

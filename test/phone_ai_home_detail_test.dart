@@ -525,6 +525,24 @@ void main() {
       }
     });
 
+    testWidgets('no speech at all on the phone: No speech found, not the language card (QA 1.1.8 Bug 7)', (tester) async {
+      try {
+        await open(tester, 'r1', RecordingTab.transcript, seed: (db) async {
+          await _r1OnPhone(miss: true)(db);
+          final t = await db.getTranscriptForRecording('r1');
+          await (db.delete(db.transcriptSegments)..where((s) => s.transcriptId.equals(t!.id))).go();
+          await (db.update(db.transcripts)..where((x) => x.id.equals(t!.id))).write(const TranscriptsCompanion(
+              fullText: Value(' '), summary: Value(null), summaryJson: Value(null), gist: Value(null)));
+        }, overrides: _phoneOverrides(AiPlace.phone));
+        expect(find.text('No speech found in this recording'), findsOneWidget);
+        expect(find.text('Transcribe again'), findsOneWidget);
+        expect(find.text(LanguageMissCard.title), findsNothing);
+        expect(find.textContaining('another language'), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
     testWidgets('AI on this phone only: the miss card offers no cloud; Summary offers rough notes', (tester) async {
       try {
         final h = await open(tester, 'r1', RecordingTab.transcript,

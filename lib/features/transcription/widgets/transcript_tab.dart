@@ -384,15 +384,17 @@ class _TranscriptTabState extends State<TranscriptTab> {
 
     final segs = data.segments;
     // Transcribed, but not a word in it (Q3 #9): say so instead of a blank
-    // page under Search / Select / Edit. While a new run is going, its
-    // progress shows as usual.
+    // page under Search / Select / Edit, on the phone too, never the
+    // language card (QA 1.1.8 Bug 7: a silent recording read "It may be in
+    // another language"). While a new run is going, its progress shows as
+    // usual.
     if (segs.isEmpty) {
       final idle = widget.status.state == TranscriptionState.transcribed || widget.status.state == TranscriptionState.notTranscribed;
       return ListView(
         controller: widget.controller,
         padding: widget.padding.add(side),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        children: [idle ? _phoneNote(orElse: NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain)) : _noTranscript()],
+        children: [idle ? NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain) : _noTranscript()],
       );
     }
 
@@ -497,14 +499,13 @@ class _TranscriptTabState extends State<TranscriptTab> {
     }
   }
 
-  /// Over the transcript (and in place of [orElse] when it has no lines):
-  /// where it was made, or the language-miss card. [orElse] alone (or
-  /// nothing) without a recording id.
-  Widget _phoneNote({Widget? orElse}) {
+  /// Over the transcript: where it was made, or the language-miss card.
+  /// Nothing without a recording id.
+  Widget _phoneNote() {
     final id = widget.recordingId;
     final onCloud = widget.onTranscribeInCloud;
-    if (id == null || onCloud == null) return orElse ?? const SizedBox.shrink();
-    return PhoneTranscriptNote(recordingId: id, onCloud: onCloud, orElse: orElse);
+    if (id == null || onCloud == null) return const SizedBox.shrink();
+    return PhoneTranscriptNote(recordingId: id, onCloud: onCloud);
   }
 
   Widget _noMatches(String q) {

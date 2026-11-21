@@ -62,12 +62,17 @@ extension LibraryQueries on AppDatabase {
   // Recording + transcript (Library smart lists, Home overview line)
 
   /// Every recording with its transcript's [TranscriptBrief], newest first,
-  /// live. Reads only the brief's columns, never the transcript text.
+  /// live. Reads only the brief's columns; of the transcript text only
+  /// whether it has words (SQLite answers that, the text isn't loaded).
   Stream<List<RecordingRow>> watchRecordingRows() {
+    // SQLite's TRIM takes off spaces only; a silent transcript can hold
+    // newlines and tabs too.
+    final hasWords = CustomExpression<bool>("TRIM(transcripts.full_text, ' ' || char(9, 10, 13)) <> ''");
     final query = select(recordings).join([
       leftOuterJoin(transcripts, transcripts.recordingId.equalsExp(recordings.id), useColumns: false),
     ])
-      ..addColumns([transcripts.id, transcripts.summary, transcripts.summaryJson, transcripts.summaryStatus, transcripts.gist])
+      ..addColumns(
+          [transcripts.id, transcripts.summary, transcripts.summaryJson, transcripts.summaryStatus, transcripts.gist, hasWords])
       ..orderBy([OrderingTerm.desc(recordings.createdAt)]);
     return query.watch().map((rows) => [
           for (final row in rows)
@@ -80,6 +85,7 @@ extension LibraryQueries on AppDatabase {
                       summaryJson: row.read(transcripts.summaryJson),
                       summaryStatus: row.readWithConverter<SummaryStatus, String>(transcripts.summaryStatus)!,
                       gist: row.read(transcripts.gist),
+                      hasWords: row.read(hasWords) ?? true,
                     ),
             ),
         ]);
