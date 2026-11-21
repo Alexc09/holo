@@ -54,7 +54,7 @@
       {
         "icon": "sort",
         "title": "Sort and filter",
-        "text": "Change the order next to ALL RECORDINGS, or tap Tags to see only recordings with one tag.",
+        "text": "Change the order next to ALL RECORDINGS, or tap Tags to see only recordings that have every tag you pick.",
         "trick": null
       },
       {
@@ -397,7 +397,7 @@
       {
         "icon": "info",
         "title": "Model labels",
-        "text": "A model marked Needs a key is greyed out until you add that provider’s key. Tap Add key next to it. Ends Feb 2027 means OpenAI stops that model then. Removed a key by mistake? Tap Undo.",
+        "text": "A model marked Needs a key is greyed out until you add that provider’s key. Tap Add key next to it. A date like Ends Feb 2027 means the provider stops that model then. Removed a key by mistake? Tap Undo.",
         "trick": null
       },
       {
