@@ -2,31 +2,23 @@ import 'dart:async';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' show Value;
 
 import '../../../core/database/app_database.dart';
-import '../../../core/utils/pricing.dart';
-import '../../../core/utils/summary_language.dart';
 import '../../chat/services/chat_service.dart';
 import '../../chat/view_models/chat_view_model.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/tag_service.dart';
+import '../../transcription/services/tagging_action.dart';
 import 'settings_provider.dart';
 import '../widgets/data_use_disclosure.dart' show hasDataUseConsent;
+
+// Settings › Tags and the recording page read the tagging scope from here.
+export '../../transcription/services/tagging_action.dart' show tagRunScope;
 
 /// The tag service every AI tagging run uses (bulk Retag here, the
 /// recording page's Suggest tags / Retag); overridden in tests.
 final tagServiceProvider = Provider<TagService>((ref) => TagService());
-
-/// What an AI tagging run may return: the allowed tags (null when there are
-/// none) and whether new tags are allowed. Null when it may return nothing
-/// (no allowed tags and "Let AI suggest new tags" off): callers then make no
-/// API call and show [noTagsAllowedMessage].
-({List<String>? allowedTags, bool allowNew})? tagRunScope(SettingsState s) {
-  if (s.configuredTags.isEmpty && !s.allowAiSuggestedTags) return null;
-  return (allowedTags: s.configuredTags.isEmpty ? null : s.configuredTags, allowNew: s.allowAiSuggestedTags);
-}
 
 /// The toast for a tagging run [tagRunScope] refuses (message, sub).
 const noTagsAllowedMessage = ('Add an allowed tag first', 'Or turn on “Let AI suggest new tags”');
@@ -81,11 +73,11 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
     final db = _ref.read(databaseProvider);
     final recordings = await db.select(db.recordings).get();
-    final withTranscripts = <({String id, String transcriptId, String text, String? summary})>[];
+    final withTranscripts = <({String id, Transcript transcript})>[];
     for (final r in recordings) {
       final transcript = await db.getTranscriptForRecording(r.id);
       if (transcript != null && transcript.fullText.isNotEmpty) {
-        withTranscripts.add((id: r.id, transcriptId: transcript.id, text: transcript.fullText, summary: transcript.summary));
+        withTranscripts.add((id: r.id, transcript: transcript));
       }
     }
 
@@ -114,7 +106,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
     state = RetagState(isRunning: true, total: withTranscripts.length);
 
-    final tagService = _ref.read(tagServiceProvider);
+    final tagging = TaggingAction(db, _ref.read(tagServiceProvider));
     int tagged = 0;
     int failed = 0;
     String? failureDetail;
@@ -130,31 +122,10 @@ class RetagNotifier extends StateNotifier<RetagState> {
       // (offline, key rejected, provider down) leaves the old tags alone.
       final futures = batch.map<Future<({double cost, String? error})>>((rec) async {
         try {
-          final result = await tagService.generateTags(
-            rec.text,
-            model: model,
-            keys: providerKeys,
-            allowedTags: configuredTags.isNotEmpty ? configuredTags : null,
-            customPrompt: settings.effectiveTagPrompt,
-            allowAiSuggestedTags: allowAiSuggested,
-            summary: rec.summary,
-            withGist: true,
-            gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
-          );
-          await TagService.applyAutoTags(db, rec.id, result.tags);
-          // Same call, so the gist "Ask across recordings" indexes is free.
-          if (result.gist != null) await db.saveGist(rec.transcriptId, result.gist);
-          final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
-          await db.insertUsageLog(UsageLogsCompanion(
-            operationType: const Value('tagging'),
-            model: Value(result.billedModel),
-            provider: Value(ApiPricing.getProvider(result.billedModel)),
-            inputTokens: Value(result.inputTokens),
-            outputTokens: Value(result.outputTokens),
-            costUsd: Value(cost),
-            recordingId: Value(rec.id),
-          ));
-          return (cost: cost, error: null);
+          // With the gist "Ask across recordings" indexes (same call).
+          final run = await tagging.run(rec.id,
+              settings: settings, keys: providerKeys, transcript: rec.transcript, withGist: true);
+          return (cost: run!.cost, error: null);
         } catch (e) {
           return (cost: 0.0, error: tagFailureText(e, model));
         }

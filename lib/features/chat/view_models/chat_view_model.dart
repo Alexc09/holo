@@ -9,6 +9,7 @@ import '../../../core/config/api_provider.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
@@ -505,7 +506,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           .map((m) => {'role': m.role, 'content': m.content.isEmpty && m.stopped ? stoppedPlaceholder : m.content})
           .toList();
 
-      final stream = ChatService().sendMessageStream(
+      final stream = ref.read(chatServiceProvider).sendMessageStream(
         trimmed,
         context,
         history,
@@ -573,7 +574,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       final outputTokens = (usageOutput != null && usageOutput! > 0)
           ? usageOutput!
           : ApiPricing.estimateTokens(raw);
-      final cost = sent ? ApiPricing.calculateChatCost(billedModel, inputTokens, outputTokens) : 0.0;
+      final cost = sent ? UsageLogger.textCost(billedModel, inputTokens, outputTokens) : 0.0;
 
       // The stream ended (a dropped connection can close it cleanly) with no
       // text and no stop: not an answer. The question stays "Not answered"
@@ -581,15 +582,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       // still logged.
       if (sent && !stopped && parsed.text.trim().isEmpty) {
         if ((usageInput ?? 0) > 0) {
-          await _db.insertUsageLog(UsageLogsCompanion(
-            operationType: const Value('chat'),
-            model: Value(billedModel),
-            provider: Value(ApiPricing.getProvider(billedModel)),
-            inputTokens: Value(inputTokens),
-            outputTokens: Value(outputTokens),
-            costUsd: Value(cost),
-            recordingId: Value(recordingId),
-          ));
+          await UsageLogger.text(_db, UsageOp.chat,
+              billedModel: billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
         }
         throw const _EmptyAnswer();
       }
@@ -610,15 +604,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       ));
 
       if (sent) {
-        await _db.insertUsageLog(UsageLogsCompanion(
-          operationType: const Value('chat'),
-          model: Value(billedModel),
-          provider: Value(ApiPricing.getProvider(billedModel)),
-          inputTokens: Value(inputTokens),
-          outputTokens: Value(outputTokens),
-          costUsd: Value(cost),
-          recordingId: Value(recordingId),
-        ));
+        await UsageLogger.text(_db, UsageOp.chat,
+            billedModel: billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
       }
 
       final updatedMessages = await _db.getChatMessages(recordingId);
@@ -663,6 +650,10 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     return stripped;
   }
 }
+
+/// The service a recording's chat sends through (routed by the
+/// ProviderRegistry); tests can give it a fake instead of faking HTTP.
+final chatServiceProvider = Provider<ChatService>((ref) => ChatService());
 
 final chatViewModelProvider =
     AsyncNotifierProvider.autoDispose.family<ChatViewModel, ChatState, String>(

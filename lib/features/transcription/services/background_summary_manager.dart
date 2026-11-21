@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' show Value;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
+import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/summary_language.dart';
 import '../../chat/services/library_ask.dart' show LibraryAsk;
@@ -148,17 +148,8 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
       final outputTokens = result.outputTokens > 0
           ? result.outputTokens
           : ApiPricing.estimateTokens(result.raw);
-      final cost = ApiPricing.calculateChatCost(result.billedModel, inputTokens, outputTokens);
-
-      await db.insertUsageLog(UsageLogsCompanion(
-        operationType: const Value('summary'),
-        model: Value(result.billedModel),
-        provider: Value(ApiPricing.getProvider(result.billedModel)),
-        inputTokens: Value(inputTokens),
-        outputTokens: Value(outputTokens),
-        costUsd: Value(cost),
-        recordingId: Value(recordingId),
-      ));
+      await UsageLogger.text(db, UsageOp.summary,
+          billedModel: result.billedModel, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
 
       _ref.invalidate(transcriptProvider(recordingId));
       task.complete();

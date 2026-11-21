@@ -8,7 +8,6 @@ import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,8 +26,7 @@ import '../../../core/services/job_notifications.dart';
 import '../../../core/services/network_status.dart';
 import '../../../core/services/notification_hint.dart';
 import '../../../core/services/unfinished_audio.dart';
-import '../../../core/utils/pricing.dart';
-import '../../../core/utils/summary_language.dart';
+import '../../../core/services/usage_logger.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
@@ -44,6 +42,7 @@ import 'background_summary_manager.dart';
 import 'gemini_voice_names_client.dart';
 import 'speaker_linker.dart';
 import 'tag_service.dart';
+import 'tagging_action.dart';
 import 'transcription_service.dart';
 import 'voice_lead_in_client.dart';
 
@@ -552,7 +551,6 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
               .any((m) => m.id == settings.defaultTranscriptionModel)
           ? settings.defaultTranscriptionModel
           : AppConstants.defaultTranscriptionModel;
-      final provider = ApiPricing.getProvider(model);
       final keys = await loadProviderKeys();
       // Every listed speech model has a speech provider; anything else is an
       // error, never quietly sent to OpenAI.
@@ -737,15 +735,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       try {
         // The lead-in is billed as audio too: count what was sent.
         final durationSec = recording.durationMs ~/ 1000 + (leadInClient?.sentSeconds ?? 0).round();
-        final cost = ApiPricing.calculateTranscriptionCost(durationSec, model: model);
-        await db.insertUsageLog(UsageLogsCompanion(
-          operationType: const Value('transcription'),
-          model: Value(model),
-          provider: Value(provider),
-          audioDurationSeconds: Value(durationSec),
-          costUsd: Value(cost),
-          recordingId: Value(recording.id),
-        ));
+        await UsageLogger.speech(db, model: model, audioSeconds: durationSec, recordingId: recording.id);
       } catch (e) {
         if (kDebugMode) debugPrint('[Transcription] usage log failed: $e');
       }
@@ -753,15 +743,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // piece + the clips), logged under speaker matching.
       if (names != null && (names.namesInputTokens > 0 || names.namesOutputTokens > 0)) {
         try {
-          await db.insertUsageLog(UsageLogsCompanion(
-            operationType: const Value('speaker_link'),
-            model: Value(names.namesModel),
-            provider: Value(ApiPricing.getProvider(names.namesModel)),
-            inputTokens: Value(names.namesInputTokens),
-            outputTokens: Value(names.namesOutputTokens),
-            costUsd: Value(names.namesCostUsd),
-            recordingId: Value(recording.id),
-          ));
+          await UsageLogger.text(db, UsageOp.speakerLink,
+              billedModel: names.namesModel,
+              inputTokens: names.namesInputTokens,
+              outputTokens: names.namesOutputTokens,
+              recordingId: recording.id);
         } catch (e) {
           if (kDebugMode) debugPrint('[Transcription] voice names usage log failed: $e');
         }
@@ -769,16 +755,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // One log for the speaker matching, only when the linker really ran.
       if (result.linkInputTokens > 0 || result.linkOutputTokens > 0) {
         try {
-          await db.insertUsageLog(UsageLogsCompanion(
-            operationType: const Value('speaker_link'),
-            model: Value(linkModel),
-            provider: Value(ApiPricing.getProvider(linkModel)),
-            inputTokens: Value(result.linkInputTokens),
-            outputTokens: Value(result.linkOutputTokens),
-            costUsd: Value(ApiPricing.calculateChatCost(
-                linkModel, result.linkInputTokens, result.linkOutputTokens)),
-            recordingId: Value(recording.id),
-          ));
+          await UsageLogger.text(db, UsageOp.speakerLink,
+              billedModel: linkModel,
+              inputTokens: result.linkInputTokens,
+              outputTokens: result.linkOutputTokens,
+              recordingId: recording.id);
         } catch (e) {
           if (kDebugMode) debugPrint('[Transcription] speaker_link usage log failed: $e');
         }
@@ -975,50 +956,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       final settings = _ref.read(settingsProvider).valueOrNull;
       if (settings == null || !settings.autoTag) return;
 
-      final configuredTags = settings.configuredTags;
-      final allowAiSuggested = settings.allowAiSuggestedTags;
-
-      // If no configured tags and AI suggestions disabled, skip tagging
-      if (configuredTags.isEmpty && !allowAiSuggested) return;
-
-      final db = _ref.read(databaseProvider);
-      final transcript = await db.getTranscriptForRecording(recordingId);
-      if (transcript == null || transcript.fullText.isEmpty) return;
-
       final keys = await loadProviderKeys();
-      final model = settings.defaultTagModel;
-      if (!ChatService.hasKeyFor(model, keys)) return;
+      if (!ChatService.hasKeyFor(settings.defaultTagModel, keys)) return;
 
-      final tagService = TagService(chatService: chat);
-      final result = await tagService.generateTags(
-        transcript.fullText,
-        model: model,
-        keys: keys,
-        allowedTags: configuredTags.isNotEmpty ? configuredTags : null,
-        customPrompt: settings.effectiveTagPrompt,
-        allowAiSuggestedTags: allowAiSuggested,
-        summary: transcript.summary,
-        withGist: true,
-        gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
-      );
-
-      // Replaces the AI tags of an earlier transcript (even with none: they
-      // came from the old text); manual tags stay.
-      await TagService.applyAutoTags(db, recordingId, result.tags, clearWhenNone: true);
-      // The one-line gist "Ask across recordings" indexes; same call, so no
-      // extra cost. A reply without one clears the old text's gist too.
-      await db.saveGist(transcript.id, result.gist);
-
-      final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
-      await db.insertUsageLog(UsageLogsCompanion(
-        operationType: const Value('tagging'),
-        model: Value(result.billedModel),
-        provider: Value(ApiPricing.getProvider(result.billedModel)),
-        inputTokens: Value(result.inputTokens),
-        outputTokens: Value(result.outputTokens),
-        costUsd: Value(cost),
-        recordingId: Value(recordingId),
-      ));
+      // No allowed tags and AI suggestions off: no call. Replaces the AI tags
+      // and the gist of an earlier transcript (even with none: they came
+      // from the old text); manual tags stay.
+      await TaggingAction(_ref.read(databaseProvider), TagService(chatService: chat))
+          .run(recordingId, settings: settings, keys: keys, withGist: true, cleanup: true);
     } catch (e) {
       // Tagging is best-effort: log it, never fail the transcript.
       if (kDebugMode) debugPrint('[Transcription] auto-tag failed for $recordingId: $e');

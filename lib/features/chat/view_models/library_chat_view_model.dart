@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/usage_logger.dart';
 import '../../../core/theme/holo_theme_ext.dart' show HoloTheme;
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
@@ -401,16 +402,12 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     ));
   }
 
-  Future<void> _logUsage(String model, int input, int output, double cost) => _db.insertUsageLog(UsageLogsCompanion(
-        operationType: const Value('chat'),
-        model: Value(model),
-        provider: Value(ApiPricing.getProvider(model)),
-        inputTokens: Value(input),
-        outputTokens: Value(output),
-        costUsd: Value(cost),
-        // Across recordings: no one recording (Usage shows "Across recordings").
-        recordingId: const Value(null),
-      ));
+  Future<void> _logUsage(String model, int input, int output) => UsageLogger.text(_db, UsageOp.chat,
+      billedModel: model,
+      inputTokens: input,
+      outputTokens: output,
+      // Across recordings: no one recording (Usage shows "Across recordings").
+      recordingId: null);
 
   Future<void> _send(String text) async {
     final trimmed = text.trim();
@@ -505,9 +502,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
             model: model.id,
             keys: settings.providerKeys,
           );
-          final pickCost = ApiPricing.calculateChatCost(reply.billedModel, reply.inputTokens, reply.outputTokens);
+          final pickCost = UsageLogger.textCost(reply.billedModel, reply.inputTokens, reply.outputTokens);
           cost += pickCost;
-          await _logUsage(reply.billedModel, reply.inputTokens, reply.outputTokens, pickCost);
+          await _logUsage(reply.billedModel, reply.inputTokens, reply.outputTokens);
           var numbers = LibraryAsk.parsePicks(reply.text, index.length);
           if (numbers == null || numbers.isEmpty) numbers = LibraryAsk.fallbackPicks(index);
           final byNumber = {for (final e in index) e.number: e.recording.id};
@@ -609,11 +606,11 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           ? usageInput!
           : ApiPricing.estimateTokens(system) + (historyChars / 4).round() + ApiPricing.estimateTokens(trimmed);
       final outputTokens = (usageOutput ?? 0) > 0 ? usageOutput! : ApiPricing.estimateTokens(raw);
-      final answerCost = sent ? ApiPricing.calculateChatCost(billedModel, inputTokens, outputTokens) : 0.0;
+      final answerCost = sent ? UsageLogger.textCost(billedModel, inputTokens, outputTokens) : 0.0;
       cost += answerCost;
 
       if (sent && !stopped && parsed.text.trim().isEmpty) {
-        if ((usageInput ?? 0) > 0) await _logUsage(billedModel, inputTokens, outputTokens, answerCost);
+        if ((usageInput ?? 0) > 0) await _logUsage(billedModel, inputTokens, outputTokens);
         // Step 1 is logged; its cost stays on the books, not on an answer.
         throw const _LibraryProblem(
             'Empty answer', 'The model returned no answer', 'Try again or pick another model.', ChatErrorFix.retry);
@@ -631,7 +628,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
         lookedIn: Value(parts.length),
         createdAt: Value(DateTime.now()),
       ));
-      if (sent) await _logUsage(billedModel, inputTokens, outputTokens, answerCost);
+      if (sent) await _logUsage(billedModel, inputTokens, outputTokens);
 
       final updated = await _db.getLibraryMessages();
       final resolved = await _resolveSources(updated);

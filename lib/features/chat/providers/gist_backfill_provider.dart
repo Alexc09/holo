@@ -4,13 +4,12 @@
 // automatic: the library chat shows the estimated cost and asks first.
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
-import '../../../core/utils/pricing.dart';
+import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/summary_language.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../settings/providers/settings_provider.dart';
@@ -136,16 +135,11 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
               model: model,
               keys: settings.providerKeys,
             );
-            final c = ApiPricing.calculateChatCost(reply.billedModel, reply.inputTokens, reply.outputTokens);
-            await db.insertUsageLog(UsageLogsCompanion(
-              operationType: const Value('tagging'),
-              model: Value(reply.billedModel),
-              provider: Value(ApiPricing.getProvider(reply.billedModel)),
-              inputTokens: Value(reply.inputTokens),
-              outputTokens: Value(reply.outputTokens),
-              costUsd: Value(c),
-              recordingId: Value(r.recording.id),
-            ));
+            final c = await UsageLogger.text(db, UsageOp.tagging,
+                billedModel: reply.billedModel,
+                inputTokens: reply.inputTokens,
+                outputTokens: reply.outputTokens,
+                recordingId: r.recording.id);
             final gist = LibraryAsk.cleanGist(reply.text);
             if (gist != null) await db.saveGist(r.transcript!.id, gist);
             return (cost: c, ok: gist != null, error: null as String?);

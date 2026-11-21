@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +6,6 @@ import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
-import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -18,7 +16,7 @@ import '../../settings/providers/retag_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../providers/tag_provider.dart';
-import '../services/tag_service.dart';
+import '../services/tagging_action.dart';
 import 'transcript_states.dart';
 
 /// The toast after Suggest tags / Retag (message, sub): what actually changed
@@ -83,32 +81,12 @@ class TagChipsState extends ConsumerState<TagChips> {
     }
     setState(() => _tagging = true);
     try {
-      final model = settings.defaultTagModel;
-      final result = await ref.read(tagServiceProvider).suggestTags(
-        transcript.fullText,
-        model: model,
-        keys: settings.providerKeys,
-        allowedTags: scope.allowedTags,
-        customPrompt: settings.effectiveTagPrompt,
-        allowAiSuggestedTags: scope.allowNew,
-        summary: transcript.summary,
-      );
-      final change = await TagService.applyAutoTags(db, widget.recordingId, result.tags);
+      final run = await TaggingAction(db, ref.read(tagServiceProvider))
+          .run(widget.recordingId, settings: settings, keys: settings.providerKeys, transcript: transcript);
       final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
-      final cost = ApiPricing.calculateChatCost(result.billedModel, result.inputTokens, result.outputTokens);
-      await db.insertUsageLog(UsageLogsCompanion(
-        operationType: const Value('tagging'),
-        model: Value(result.billedModel),
-        provider: Value(ApiPricing.getProvider(result.billedModel)),
-        inputTokens: Value(result.inputTokens),
-        outputTokens: Value(result.outputTokens),
-        costUsd: Value(cost),
-        recordingId: Value(widget.recordingId),
-        createdAt: Value(DateTime.now()),
-      ));
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
       if (mounted) {
-        final (message, sub) = tagRunToast(change, hasTags: hasTags);
+        final (message, sub) = tagRunToast((added: run!.added, removed: run.removed), hasTags: hasTags);
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);
       }
     } catch (e) {
