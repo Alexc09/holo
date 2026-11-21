@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/local_ai/voice_match.dart';
 import 'package:holo/features/transcription/services/voice_label_finalizer.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
@@ -40,14 +41,25 @@ String? _label(PhoneVoiceVerdict v) => switch (v) {
       PhoneVoiceUnnamed() => null,
     };
 
+/// The calibrated numbers (app.json `phoneAi.voiceMatch`).
+const _calibrated = PhoneVoiceMatchOptions(acceptCosine: 0.62, lookAlikeMargin: 0.10, minSpeakerSeconds: 4);
+
+/// [matchVoices] with the calibrated numbers unless a test changes one.
+Map<int, PhoneVoiceVerdict> _match({
+  required Map<int, PhoneSpeakerVoice> speakers,
+  required List<PhonePersonVoice> people,
+  PhoneVoiceMatchOptions options = _calibrated,
+}) =>
+    matchVoices(speakers: speakers, people: people, options: options);
+
 void main() {
-  test('the defaults are the calibrated numbers', () {
-    const d = PhoneVoiceMatchOptions.defaults;
+  test('app.json holds the calibrated numbers', () {
+    final d = PhoneVoiceMatchOptions.fromTuning(appTuning.phoneAi.voiceMatch);
     expect((d.acceptCosine, d.lookAlikeMargin, d.minSpeakerSeconds), (0.62, 0.10, 4));
   });
 
   test('two people: each speaker is named after their own voice', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {
         0: _speaker([_voice(0, degrees: 20), _voice(0, degrees: 30)]),
         1: _speaker([_voice(2, b: 3, degrees: 15)]),
@@ -63,7 +75,7 @@ void main() {
   test('a picked person who is absent names nobody, even a similar voice', () {
     // The closest different person in the calibration scored 0.585.
     final nearSarah = _voice(0, degrees: _degreesFor(0.585));
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker([nearSarah]), 1: _speaker([_voice(2, b: 3)])},
       people: [_person('sarah', [_voice(0)])],
     );
@@ -74,10 +86,10 @@ void main() {
   });
 
   test('the accept line: just over it the speaker is named, just under it they are not', () {
-    PhoneVoiceVerdict at(double cosine) => matchVoices(
+    PhoneVoiceVerdict at(double cosine) => _match(
           speakers: {0: _speaker([_voice(0, degrees: _degreesFor(cosine))])},
           people: [_person('sarah', [_voice(0)])],
-          options: const PhoneVoiceMatchOptions(acceptCosine: 0.62),
+          options: _calibrated,
         )[0]!;
     expect(at(0.6201), isA<PhoneVoicePerson>());
     expect(at(0.6199), isA<PhoneVoiceUnnamed>());
@@ -85,7 +97,7 @@ void main() {
 
   test('look-alikes: two people within the margin leave the speaker unnamed', () {
     // Speaker halfway between Sarah (axis 0) and Laura (axis 1): ~0.71 each.
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker([_voice(0, degrees: 45)]), 1: _speaker([_voice(0, degrees: 5)])},
       people: [_person('sarah', [_voice(0)]), _person('laura', [_voice(1, b: 0)])],
     );
@@ -110,22 +122,22 @@ void main() {
   test('the margin line: a lead of exactly the margin names the best person', () {
     // Sarah scores cos 0°=1.0 off axis 0; Laura is placed so the gap is 0.1.
     final laura = _voice(0, b: 1, degrees: _degreesFor(0.9));
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker([_voice(0)])},
       people: [_person('sarah', [_voice(0)]), _person('laura', [laura])],
-      options: const PhoneVoiceMatchOptions(lookAlikeMargin: 0.1 - 1e-9),
+      options: const PhoneVoiceMatchOptions(acceptCosine: 0.62, lookAlikeMargin: 0.1 - 1e-9, minSpeakerSeconds: 4),
     );
     expect((out[0] as PhoneVoicePerson).profileId, 'sarah');
-    final closer = matchVoices(
+    final closer = _match(
       speakers: {0: _speaker([_voice(0)])},
       people: [_person('sarah', [_voice(0)]), _person('laura', [laura])],
-      options: const PhoneVoiceMatchOptions(lookAlikeMargin: 0.1 + 1e-9),
+      options: const PhoneVoiceMatchOptions(acceptCosine: 0.62, lookAlikeMargin: 0.1 + 1e-9, minSpeakerSeconds: 4),
     );
     expect(closer[0], isA<PhoneVoiceLookAlike>());
   });
 
   test('one person over-split into two speakers: both named, one letter after finalizing', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {
         0: _speaker([_voice(0, degrees: 25)], seconds: 40),
         1: _speaker([_voice(2, b: 3)], seconds: 60),
@@ -148,7 +160,7 @@ void main() {
   });
 
   test('a short speaker is not named, however close the voice', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {
         0: _speaker([_voice(0)], seconds: 3.9),
         1: _speaker([_voice(0)], seconds: 4),
@@ -161,7 +173,7 @@ void main() {
   });
 
   test('nobody picked: every speaker stays unnamed', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker([_voice(0)]), 1: _speaker([_voice(2)])},
       people: const [],
     );
@@ -174,7 +186,7 @@ void main() {
   });
 
   test('a speaker with no embedding, or a person with no clips, names nobody', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker(const []), 1: _speaker([_voice(2, b: 3)])},
       people: [_sarah, _person('mike', const [])],
     );
@@ -184,7 +196,7 @@ void main() {
   });
 
   test('scores keep the best single clip too (for the calibration log)', () {
-    final out = matchVoices(
+    final out = _match(
       speakers: {0: _speaker([_voice(0, degrees: 10)])},
       people: [_sarah],
     );
@@ -195,7 +207,7 @@ void main() {
 
   test('embeddings of different lengths are a bug, not a quiet miss', () {
     expect(
-      () => matchVoices(speakers: {0: _speaker([_voice(0)])}, people: [_person('x', [List.filled(3, 1.0)])]),
+      () => _match(speakers: {0: _speaker([_voice(0)])}, people: [_person('x', [List.filled(3, 1.0)])]),
       throwsArgumentError,
     );
   });

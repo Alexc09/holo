@@ -1,8 +1,12 @@
 import 'dart:math' as math;
 
+import 'embedding_math.dart';
+
 /// Names the speakers of a phone transcript from the voice profiles picked in
 /// "Any known speakers?" (V2_PORT_PLAN.md §3), by comparing CAM++ voice
-/// embeddings: no network, no cost. Pure Dart, no I/O.
+/// embeddings: no network, no cost. Pure Dart, no I/O and no Flutter (so
+/// qa/voice-mech/phone/parity_check.dart runs it with `dart run`); the caller
+/// passes [options] from app.json (`PhoneVoiceMatchOptions.fromTuning`).
 ///
 /// Per speaker, in this order:
 /// 1. Nobody picked → unnamed.
@@ -25,26 +29,20 @@ import 'dart:math' as math;
 /// two; same `vp:` label → one letter in VoiceLabelFinalizer), but a speaker
 /// never takes two people.
 ///
-/// Turning a verdict into the pipeline's labels (features side, since core
-/// can't import VoiceLabels):
-/// ```dart
-/// final label = switch (verdict) {
-///   PhoneVoicePerson(:final profileId) => VoiceLabels.person(profileId),
-///   PhoneVoiceLookAlike(:final profileIds) => VoiceLabels.lookAlike(profileIds),
-///   PhoneVoiceUnnamed() => null, // keep the speaker's own label
-/// };
-/// ```
+/// The features side turns a verdict into the pipeline's `vp:` / `vpx:`
+/// labels (core can't import VoiceLabels): `phoneVoiceLabel` in
+/// features/voices/services/phone_voice_labels.dart.
 Map<int, PhoneVoiceVerdict> matchVoices({
   required Map<int, PhoneSpeakerVoice> speakers,
   required List<PhonePersonVoice> people,
-  PhoneVoiceMatchOptions options = PhoneVoiceMatchOptions.defaults,
+  required PhoneVoiceMatchOptions options,
 }) {
   // A person whose clips gave no embedding can't be scored, so can't name anyone.
   final scorable = [
     for (final p in people)
       if (p.clipVectors.isNotEmpty) p,
   ];
-  final personCentroids = {for (final p in scorable) p.profileId: _centroid(p.clipVectors)};
+  final personCentroids = {for (final p in scorable) p.profileId: centroidOf(p.clipVectors)};
   return {
     for (final MapEntry(key: speaker, value: voice) in speakers.entries)
       speaker: _verdict(voice, scorable, personCentroids, options),
@@ -60,12 +58,12 @@ PhoneVoiceVerdict _verdict(
   if (people.isEmpty) return const PhoneVoiceUnnamed(PhoneVoiceUnnamedReason.nobodyPicked);
   if (voice.vectors.isEmpty) return const PhoneVoiceUnnamed(PhoneVoiceUnnamedReason.noVoice);
 
-  final centroid = _centroid(voice.vectors);
+  final centroid = centroidOf(voice.vectors);
   final scores = {
     for (final p in people)
       p.profileId: (
-        mean: _cosine(centroid, personCentroids[p.profileId]!),
-        bestClip: p.clipVectors.map((clip) => _cosine(centroid, clip)).reduce(math.max),
+        mean: cosine(centroid, personCentroids[p.profileId]!),
+        bestClip: p.clipVectors.map((clip) => cosine(centroid, clip)).reduce(math.max),
       ),
   };
   if (voice.speechSeconds < options.minSpeakerSeconds) {
@@ -110,19 +108,27 @@ class PhonePersonVoice {
   final List<List<double>> clipVectors;
 }
 
-/// The matching numbers. Calibrated on 2026-11-22 with the phone's CAM++
-/// model on real voices (qa/voice-mech/phone/report.md): 0 wrong names on
-/// every case, including absent people and over-split speakers. Proposed for
-/// app.json `phoneAi.voiceMatch` (P0); until that's read, these defaults are
-/// the one source.
+/// The matching numbers, from app.json `phoneAi.voiceMatch`
+/// ([fromTuning]). Calibrated on 2026-11-22 with the phone's CAM++ model on
+/// real voices (qa/voice-mech/phone/report.md, NOTES.md "On-phone voice
+/// matching"): acceptCosine 0.62, lookAlikeMargin 0.10, minSpeakerSeconds 4
+/// gave 0 wrong names on every case, including absent people and over-split
+/// speakers.
 class PhoneVoiceMatchOptions {
   const PhoneVoiceMatchOptions({
-    this.acceptCosine = 0.62,
-    this.lookAlikeMargin = 0.10,
-    this.minSpeakerSeconds = 4,
+    required this.acceptCosine,
+    required this.lookAlikeMargin,
+    required this.minSpeakerSeconds,
   });
 
-  static const defaults = PhoneVoiceMatchOptions();
+  /// From app.json `phoneAi.voiceMatch` (`appTuning.phoneAi.voiceMatch`, a
+  /// `PhoneVoiceMatch`; spelled out so this file needs no Flutter import).
+  PhoneVoiceMatchOptions.fromTuning(({double acceptCosine, double lookAlikeMargin, double minSpeakerSeconds}) tuning)
+      : this(
+          acceptCosine: tuning.acceptCosine,
+          lookAlikeMargin: tuning.lookAlikeMargin,
+          minSpeakerSeconds: tuning.minSpeakerSeconds,
+        );
 
   /// The cosine the best person needs. The middle of the measured gap:
   /// different people reached 0.585 at most, the same person 0.659 or more
@@ -171,40 +177,4 @@ final class PhoneVoiceUnnamed extends PhoneVoiceVerdict {
   const PhoneVoiceUnnamed(this.reason, {super.scores});
 
   final PhoneVoiceUnnamedReason reason;
-}
-
-// TODO(P2b): the engine's centroidOf / cosine (local_pipeline.dart, from
-// holo-v2) do the same maths; keep one copy when the two meet.
-List<double> _centroid(List<List<double>> vectors) {
-  final dimensions = vectors.first.length;
-  final sum = List<double>.filled(dimensions, 0);
-  for (final v in vectors) {
-    if (v.length != dimensions) {
-      throw ArgumentError('Voice embeddings must all have $dimensions numbers, got ${v.length}');
-    }
-    final unit = _normalized(v);
-    for (var i = 0; i < dimensions; i++) {
-      sum[i] += unit[i];
-    }
-  }
-  return _normalized(sum);
-}
-
-List<double> _normalized(List<double> v) {
-  final length = math.sqrt(v.fold(0.0, (a, x) => a + x * x));
-  return length == 0 ? List<double>.of(v) : [for (final x in v) x / length];
-}
-
-double _cosine(List<double> a, List<double> b) {
-  if (a.length != b.length) {
-    throw ArgumentError('Voice embeddings differ in length: ${a.length} vs ${b.length}');
-  }
-  var dot = 0.0, normA = 0.0, normB = 0.0;
-  for (var i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  if (normA == 0 || normB == 0) return 0;
-  return dot / (math.sqrt(normA) * math.sqrt(normB));
 }

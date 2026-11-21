@@ -1,7 +1,6 @@
-// Vector maths for CAM++ voice embeddings on the phone: one copy for the
-// speaker merge (local_pipeline.dart) and the speech engine's speaker
-// centroids (local_speech_engine.dart). voice_match.dart (P2a) still has
-// private copies of the same three functions; its owner can switch to these.
+// Vector maths for CAM++ voice embeddings on the phone: the one copy for the
+// speaker merge (local_pipeline.dart), the speech engine's speaker centroids
+// (local_speech_engine.dart) and voice matching (voice_match.dart).
 import 'dart:math' as math;
 
 /// [v] scaled to length 1 (a zero vector stays as it is).
