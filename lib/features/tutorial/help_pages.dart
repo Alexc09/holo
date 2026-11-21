@@ -157,10 +157,10 @@ const List<HelpPage> helpPages = [
     title: 'Name speakers',
     demo: _names,
     tips: [
-      HelpTip(HoloIcons.captions, 'Pick who’s in it', 'Before you transcribe, tick who’s in the recording, or tap Nobody I’ve saved. Speakers who match get their name, and the rest stay Speaker A, B and so on.', trick: HelpTrick.whoIsIn),
-      HelpTip(HoloIcons.mic, 'With Auto-transcribe on', 'When you stop recording, holo asks Who was speaking? Pick people, Skip or Don’t ask again. The Ask who was speaking switch in Settings › Models & defaults brings it back. It never asks without voice profiles.'),
+      HelpTip(HoloIcons.captions, 'Pick known speakers', 'Before you transcribe, tick the saved people who speak in it, or tap Nobody I’ve saved. Other voices are fine: they stay Speaker A, B and so on.', trick: HelpTrick.whoIsIn),
+      HelpTip(HoloIcons.mic, 'With Auto-transcribe on', 'When you stop recording, holo asks Any known speakers? Tick people, Skip or Don’t ask again. The Ask for known speakers switch in Settings › Models & defaults brings it back. It never asks without voice profiles.'),
       HelpTip(null, 'How it knows who’s who', 'Gemini 3.5 Transcribe splits speakers but can’t tell who’s who, so Gemini 3.8 Flash hears the clips and names them (97–100% right in tests). Meta and Deepgram hear the clips before each part; OpenAI gets one clip per person.'),
-      HelpTip(HoloIcons.chart, 'Extra cost', 'Naming people costs more: with Gemini, Flash’s extra request can more than double it. Who’s in this recording? shows about how much more, and Why? explains Flash. OpenAI takes at most 4 people.'),
+      HelpTip(HoloIcons.chart, 'Extra cost', 'Naming people costs more: with Gemini, Flash’s extra request can more than double it. Any known speakers? shows about how much more, and Why? explains Flash. OpenAI takes at most 4 people.'),
       HelpTip(HoloIcons.rename, 'When holo isn’t sure', 'If holo isn’t sure, the speaker stays unnamed and a line under the names says who it sounded like: tap Rename it. Wrong name? Rename or merge speakers, or Transcribe again to pick other people.'),
     ],
   ),

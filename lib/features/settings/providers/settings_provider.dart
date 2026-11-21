@@ -45,7 +45,7 @@ class SettingsState {
   /// and gists, or '' for "Same as the recording" (see summary_language.dart).
   final String summaryLanguage;
 
-  /// Models & defaults › "Ask who was speaking" (voice profiles): after a
+  /// Models & defaults › "Ask for known speakers" (voice profiles): after a
   /// stop with Auto-transcribe on, ask who was in it. Default on.
   final bool askWhoWasSpeaking;
 

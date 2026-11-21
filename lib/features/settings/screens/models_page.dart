@@ -201,7 +201,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             // Voice profiles: only works with Auto-transcribe on; while it is
             // off this shows off and greyed (not hidden).
             SwitchRow(
-              label: 'Ask who was speaking',
+              label: 'Ask for known speakers',
               help: s.autoTranscribe
                   ? 'Works with Auto-transcribe on. When you stop recording, holo asks who was in it so it can '
                       'name them. Only asks if you have voice profiles.'

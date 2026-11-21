@@ -6,7 +6,7 @@
 // - "Design review" isn't transcribed yet: the Transcript tab shows "Not
 //   transcribed yet" (Gemini 3.5 Transcribe, about its cost) and Transcribe.
 //   The finger taps Transcribe.
-// - "Who's in this recording?" rises from below (trayOpen spring, over the
+// - "Any known speakers?" rises from below (trayOpen spring, over the
 //   strong scrim; Transcribe on the card has no origin to grow from), with
 //   the saved people Sarah, Mike and Emily as chips and Gemini's cost line
 //   ("Asks Gemini Flash who's speaking in each piece", then "· about $X
@@ -68,9 +68,10 @@ class NameSpeakersDemo extends StatelessWidget {
   final bool active;
 
   static const semantics =
-      'Animation: on a recording that isn’t transcribed yet, a finger taps Transcribe. Who’s in this recording? '
-      'shows the saved people Sarah, Mike and Emily. It ticks Sarah and Mike, the cost line says how much more '
-      'Gemini Flash adds, and it taps Transcribe. The transcript comes back with Sarah and Mike named, and a '
+      'Animation: on a recording that isn’t transcribed yet, a finger taps Transcribe. Any known speakers? asks '
+      'to tick anyone you’ve saved who speaks in this recording, and shows the saved people Sarah, Mike and '
+      'Emily. It ticks Sarah and Mike, the cost line says how much more Gemini Flash adds, and it taps '
+      'Transcribe. The transcript comes back with Sarah and Mike named, and a '
       'line says Matched from voice profiles.';
 
   @override
@@ -237,7 +238,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                     child: KeyedSubtree(
                       key: _tray,
                       child: DemoTray(
-                        title: 'Who’s in this recording?',
+                        title: 'Any known speakers?',
                         body: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,

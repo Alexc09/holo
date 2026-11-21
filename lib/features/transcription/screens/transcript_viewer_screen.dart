@@ -373,7 +373,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
 
   /// Before Transcribe, Transcribe again and Retry (D1, note 13): a
   /// transcription that can't run (no key) says why and asks nothing; then
-  /// "Who's in this recording?" (asks nothing without voice profiles); then
+  /// "Any known speakers?" (asks nothing without voice profiles); then
   /// the data-use disclosure if sending is off. The picked profile ids, or
   /// null when it can't run, was cancelled or declined: start nothing.
   Future<List<String>?> _beforeTranscribing({BuildContext? origin}) async {

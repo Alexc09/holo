@@ -130,8 +130,8 @@ class PrefKeys {
   static const recordingsInProgress = 'recordings_in_progress';
 
   // Voice profiles
-  /// bool, default true. Settings › Models & defaults › "Ask who was
-  /// speaking": after a stop with Auto-transcribe on, ask who was in the
+  /// bool, default true. Settings › Models & defaults › "Ask for known
+  /// speakers": after a stop with Auto-transcribe on, ask who was in the
   /// recording (only when voice profiles exist). Exported.
   static const askWhoWasSpeaking = 'ask_who_was_speaking';
 

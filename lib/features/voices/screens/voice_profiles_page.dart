@@ -60,7 +60,7 @@ class VoiceProfilesPage extends ConsumerWidget {
           )
         else if (people != null) ...[
           const SheetSub(
-            'Before transcribing, pick who’s in the recording. holo lets the AI hear their voices, so it can name them.',
+            'Before transcribing, tick the saved people who speak in it. holo lets the AI hear their voices, so it can name them.',
           ),
           SettingsGroup(
             bottom: HoloSpace.s3,

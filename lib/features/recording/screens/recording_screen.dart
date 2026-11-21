@@ -86,7 +86,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
   /// Stop / Discard / back / an outside stop is under way.
   bool _closing = false;
 
-  /// Completes when the sheet's route is gone, so "Who was speaking?" isn't
+  /// Completes when the sheet's route is gone, so "Any known speakers?" isn't
   /// pushed under its closing pop.
   final Completer<void> _gone = Completer<void>();
 
@@ -275,7 +275,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     var askPeople = false;
     try {
       // The same stop as the widget and the notification (auto-transcribe).
-      // Only this Stop can ask "Who was speaking?" first.
+      // Only this Stop can ask "Any known speakers?" first.
       (:id, :transcribing, :askPeople) = await stopRecordingAndTranscribe(container.read, canAskPeople: true);
     } catch (e) {
       error = e;
@@ -309,7 +309,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       action: ToastAction('Open', () => router.push(HoloRoutes.transcript(savedId))),
     );
     if (askPeople) {
-      // "Who was speaking?" on the root navigator (the sheet is gone); it
+      // "Any known speakers?" on the root navigator (the sheet is gone); it
       // starts the transcription itself. No navigator: transcribe with nobody,
       // so Auto-transcribe still runs.
       await _gone.future.timeout(const Duration(seconds: 3), onTimeout: () {});

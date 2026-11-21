@@ -21,9 +21,9 @@ typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 /// checks data-use consent and keys itself. Without consent nothing is
 /// queued, and the outcome doesn't say "transcribing".
 ///
-/// [canAskPeople]: the caller can ask "Who was speaking?" (the recorder's
-/// Stop). With voice profiles saved and Ask who was speaking on, the
-/// recording is saved and nothing is queued (`askPeople`): the caller asks
+/// [canAskPeople]: the caller can ask "Any known speakers?" (the
+/// recorder's Stop). With voice profiles saved and Ask for known speakers on,
+/// the recording is saved and nothing is queued (`askPeople`): the caller asks
 /// and starts the job ([showWhoWasSpeakingSheet]). The widget and the
 /// notification have no screen to ask on, so they transcribe at once with
 /// nobody picked.

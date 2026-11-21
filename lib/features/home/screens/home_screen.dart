@@ -883,7 +883,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       // No hold on a row resting open.
       hold: open ? null : _holdFor(row),
       onRetry: () async {
-        // Voice profiles (D1 note 13): "Who's in this recording?" first (none
+        // Voice profiles (D1 note 13): "Any known speakers?" first (none
         // saved → [] at once), then the data-use consent if sending is off.
         // A retry that can't run (no key) skips the question and fails with
         // the usual error, keeping last time's pick.

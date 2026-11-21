@@ -381,7 +381,7 @@ void main() {
   });
 
   group('name speakers demo', () {
-    testWidgets('Transcribe → Who’s in (the real body, Gemini’s cost line and Why?) → the named transcript, as its alt text says',
+    testWidgets('Transcribe → Any known speakers? (the real body, Gemini’s cost line and Why?) → the named transcript, as its alt text says',
         (tester) async {
       await _phone(tester, 411);
       final db = memoryDb();
@@ -394,7 +394,7 @@ void main() {
       WhoIsInBody body() => tester.widget<WhoIsInBody>(find.byType(WhoIsInBody));
       const sentence = 'Asks Gemini Flash who’s speaking in each piece';
       await tester.pump(const Duration(milliseconds: 1200)); // 1700: the tray is up, nobody picked
-      expect(find.text('Who’s in this recording?'), findsOneWidget);
+      expect(find.text('Any known speakers?'), findsOneWidget);
       expect(body().picked, isEmpty);
       expect(find.text('$sentence.'), findsOneWidget);
       expect(find.text('Why?'), findsOneWidget);
@@ -407,7 +407,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 2900)); // 6200: transcribed
       expect(find.text('Matched from voice profiles · wrong? Rename or merge'), findsOneWidget);
       expect(tester.widgetList<SpeakerChip>(find.byType(SpeakerChip)).map((c) => c.matchedFrom).toList(), ['Mike', 'Sarah']);
-      expect(find.textContaining('Speaker '), findsNothing);
+      // Not the hidden tray's line ("…they stay Speaker A, B and so on").
+      expect(find.textContaining(RegExp('^Speaker ')), findsNothing);
       expect(NameSpeakersDemo.semantics, contains('ticks Sarah and Mike'));
       await _teardown(tester, db);
     });

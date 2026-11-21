@@ -101,7 +101,7 @@ const privacyPolicySections = <PolicySection>[
       lead: 'Audio, for transcripts',
     ),
     PolicyLine.bullet(
-      ': if you pick people from your voice profiles before a transcription (or when holo asks who was speaking), '
+      ': if you pick people from your voice profiles before a transcription (or when holo asks for known speakers), '
       'their saved clips go only to the same transcription provider, with every part of the recording that’s '
       'sent, so it can tell who is who. With Google Gemini, each part also goes a second time, with the clips '
       '(labelled Person 1, Person 2…, never by name), to Gemini 3.8 Flash under the same key, which says who is speaking. OpenAI gets '

@@ -416,7 +416,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   bool get hasActiveTranscriptions =>
       state.values.any((t) => !t.isComplete);
 
-  /// [voiceProfileIds]: the people picked for it ("Who's in"); non-null is
+  /// [voiceProfileIds]: the people picked for it ("Any known speakers?"); non-null is
   /// saved as the recording's pick first, null keeps the stored pick.
   Future<void> startTranscription(String recordingId, {List<String>? voiceProfileIds}) async {
     if (isTranscribing(recordingId)) return;
@@ -440,7 +440,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       return;
     }
 
-    // "Who's in": the people picked now become the recording's pick (read
+    // "Any known speakers?": the people picked now become the recording's pick (read
     // again when the job runs); null keeps the last pick.
     if (voiceProfileIds != null) {
       try {
@@ -586,7 +586,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         showProgress();
       }
 
-      // The people picked for this recording ("Who's in"), with clips.
+      // The people picked for this recording ("Any known speakers?"), with clips.
       // Nobody → today's path, unchanged.
       final people = await _pickedPeople(recording.id, apiProvider);
       final linkModel = settings.defaultTagModel;

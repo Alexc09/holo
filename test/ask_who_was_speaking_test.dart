@@ -1,5 +1,5 @@
-// Voice profiles (D1, P2): "Who was speaking?" after the recorder's Stop with
-// Auto-transcribe on, and the "Who's in this recording?" step.
+// Voice profiles (D1, P2): "Any known speakers?" after the recorder's Stop
+// with Auto-transcribe on, and the same step before a transcription.
 // - shouldAskWhoWasSpeaking: every condition must hold.
 // - stopRecordingAndTranscribe(canAskPeople: true) with profiles saved: saved,
 //   nothing queued, askPeople; the widget and notification Stop
@@ -87,7 +87,7 @@ void main() {
       expect(ask(), isTrue);
       expect(ask(auto: false), isFalse, reason: 'Auto-transcribe off: nothing is transcribed, nothing to ask');
       expect(ask(consent: false), isFalse, reason: 'no data-use consent: saved, nothing sent');
-      expect(ask(pref: false), isFalse, reason: 'Ask who was speaking off');
+      expect(ask(pref: false), isFalse, reason: 'Ask for known speakers off');
       expect(ask(people: 0), isFalse, reason: 'no voice profiles: never asks');
       expect(ask(canAsk: false), isFalse, reason: 'widget / notification Stop: no screen to ask on');
     });
@@ -207,7 +207,7 @@ void main() {
 
     bool queued() => container.read(backgroundTranscriptionProvider).containsKey('rec-1');
 
-    test('recorder Stop with profiles saved: saved, nothing queued, asks who was speaking', () async {
+    test('recorder Stop with profiles saved: saved, nothing queued, asks for known speakers', () async {
       await setUpWith();
       final r = await stopRecordingAndTranscribe(container.read, canAskPeople: true);
       expect(r.id, 'rec-1');
@@ -225,7 +225,7 @@ void main() {
       expect(queued(), isTrue);
     });
 
-    test('Ask who was speaking off: transcribes at once', () async {
+    test('Ask for known speakers off: transcribes at once', () async {
       await setUpWith(askPref: false);
       final r = await stopRecordingAndTranscribe(container.read, canAskPeople: true);
       expect(r.askPeople, isFalse);
@@ -248,7 +248,7 @@ void main() {
     });
   });
 
-  group('"Who was speaking?" sheet', () {
+  group('"Any known speakers?" sheet (after a stop)', () {
     const names = ['Sarah', 'Mike', 'Emily', 'David', 'Chris'];
 
     Future<(ScreenHarness, String)> open(
@@ -300,7 +300,12 @@ void main() {
     testWidgets('chips, last pick ticked, OpenAI cap; Skip starts the job with nobody', (tester) async {
       try {
         final (h, recId) = await open(tester);
-        expect(find.text('Who was speaking?'), findsOneWidget);
+        expect(find.text('Any known speakers?'), findsOneWidget);
+        expect(
+          find.text('Tick anyone you’ve saved who speaks in this recording. Other voices are fine: they stay '
+              'Speaker A, B and so on.'),
+          findsOneWidget,
+        );
         for (final n in names) {
           expect(find.text(n), findsOneWidget, reason: n);
         }
@@ -313,7 +318,7 @@ void main() {
         expect(find.bySemanticsLabel('Why Gemini Flash costs more'), findsNothing);
 
         await h.tapText('Skip', settleMs: 900);
-        expect(find.text('Who was speaking?'), findsNothing);
+        expect(find.text('Any known speakers?'), findsNothing);
         expect(h.container.read(backgroundTranscriptionProvider).containsKey(recId), isTrue);
         final rec = await tester.runAsync(() => h.db.getRecording(recId));
         expect(VoicePick.decode(rec!.voicePick), isEmpty, reason: 'Skip = nobody');
@@ -362,17 +367,17 @@ void main() {
         expect(find.text('Why Gemini Flash?'), findsOneWidget);
         expect(find.textContaining('up to about a third of the words'), findsOneWidget);
         expect(find.textContaining('97–100% of words got the right name'), findsOneWidget);
-        expect(find.text('Who was speaking?'), findsNothing);
+        expect(find.text('Any known speakers?'), findsNothing);
 
         await h.tapText('Back', settleMs: 900);
-        expect(find.text('Who was speaking?'), findsOneWidget);
+        expect(find.text('Any known speakers?'), findsOneWidget);
         expect([on('Sarah'), on('Mike'), on('Chris')], [false, true, true], reason: 'Back keeps the picks');
 
         // The header ← does the same.
         await h.tapText('Why?', settleMs: 900);
         expect(find.text('Why Gemini Flash?'), findsOneWidget);
         await h.tap(find.byWidgetPredicate((w) => w is HoloRoundButton && w.semanticLabel == 'Back'), settleMs: 900);
-        expect(find.text('Who was speaking?'), findsOneWidget);
+        expect(find.text('Any known speakers?'), findsOneWidget);
         expect([on('Sarah'), on('Mike'), on('Chris')], [false, true, true], reason: '← keeps the picks');
       } finally {
         await ScreenHarness.finish(tester);
@@ -384,7 +389,7 @@ void main() {
       testWidgets('Gemini "Why?" and its step fit at 320 dp, 2.0x text (${theme.name})', (tester) async {
         try {
           final (h, _) = await open(tester, gemini: true, theme: theme, narrowBigText: true);
-          expect(tester.takeException(), isNull, reason: 'Who was speaking?');
+          expect(tester.takeException(), isNull, reason: 'Any known speakers?');
           await tester.ensureVisible(find.text('Why?'));
           await h.settle(300);
           final r = tester.getRect(find.text('Why?'));
@@ -393,7 +398,7 @@ void main() {
           expect(find.text('Why Gemini Flash?'), findsOneWidget);
           expect(tester.takeException(), isNull, reason: 'Why Gemini Flash?');
           await h.tapText('Back', settleMs: 900);
-          expect(find.text('Who was speaking?'), findsOneWidget);
+          expect(find.text('Any known speakers?'), findsOneWidget);
           expect(tester.takeException(), isNull);
         } finally {
           await ScreenHarness.finish(tester);
@@ -404,9 +409,9 @@ void main() {
     testWidgets('the "Saved to …" toast from Stop sits above the sheet, not over its buttons', (tester) async {
       try {
         await open(tester, savedToast: true);
-        expect(find.text('Who was speaking?'), findsOneWidget);
+        expect(find.text('Any known speakers?'), findsOneWidget);
         final toast = tester.getRect(find.text('Saved to Default'));
-        final title = tester.getRect(find.text('Who was speaking?'));
+        final title = tester.getRect(find.text('Any known speakers?'));
         for (final b in ['Skip', 'Transcribe']) {
           expect(toast.overlaps(tester.getRect(find.text(b))), isFalse, reason: b);
         }
@@ -422,7 +427,7 @@ void main() {
         await h.tapText('Don’t ask again', settleMs: 900);
         expect(h.container.read(settingsProvider).valueOrNull?.askWhoWasSpeaking, isFalse);
         expect(find.text('holo won’t ask again'), findsOneWidget);
-        expect(find.text('Turn it back on with Ask who was speaking in Settings › Models & defaults'), findsOneWidget);
+        expect(find.text('Turn it back on with Ask for known speakers in Settings › Models & defaults'), findsOneWidget);
         expect(h.container.read(backgroundTranscriptionProvider).containsKey(recId), isTrue);
         await h.tapText('Undo', settleMs: 600);
         expect(h.container.read(settingsProvider).valueOrNull?.askWhoWasSpeaking, isTrue);

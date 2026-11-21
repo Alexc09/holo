@@ -155,7 +155,7 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   int get maxUploadBytes => inner.maxUploadBytes;
 
   // ---------------------------------------------------------------------------
-  // Cost estimate (the "Who's in" cost line)
+  // Cost estimate (the "Any known speakers?" cost line)
 
   /// Gemini bills audio at 25 tokens a second (the live test's usage).
   static const audioTokensPerSecond = 25;

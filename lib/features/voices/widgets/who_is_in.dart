@@ -1,6 +1,6 @@
-// "Who's in this recording?" before a transcription (Transcribe, Transcribe
-// again, Retry), and "Who was speaking?" after the recorder stops with
-// Auto-transcribe on. Design: v2-voice.js vpPeopleStep / vpCostLine,
+// "Any known speakers?" before a transcription (Transcribe, Transcribe
+// again, Retry), and again after the recorder stops with Auto-transcribe
+// on. Design: v2-voice.js vpPeopleStep / vpCostLine,
 // v2-voice.css .vp-who*, v2-home.js dvAskWho, HANDOFF §6.15, FOR_CODE_AGENT D1
 // notes 13–17 and 30.
 
@@ -32,9 +32,9 @@ import '../models/voice_models.dart';
 import '../providers/voice_providers.dart';
 import '../voice_limits.dart';
 
-/// Whether a stop should ask "Who was speaking?" instead of transcribing at
-/// once: Auto-transcribe on, data use agreed, the Ask who was speaking switch
-/// on, at least one voice profile saved, and a screen to ask on ([canAsk]:
+/// Whether a stop should ask "Any known speakers?" instead of transcribing
+/// at once: Auto-transcribe on, data use agreed, the Ask for known speakers
+/// switch on, at least one voice profile saved, and a screen to ask on ([canAsk]:
 /// the recorder's Stop; the widget and the notification can't).
 bool shouldAskWhoWasSpeaking({
   required bool autoTranscribe,
@@ -144,10 +144,10 @@ Future<List<String>?> askWhoIsIn(
 TrayStep whoIsInStep({required String recordingId, required void Function(List<String> ids) onGo}) =>
     _peopleStep(recordingId: recordingId, auto: false, onGo: (_, ids) => onGo(ids));
 
-/// After a stop: asks who was speaking, then starts the transcription itself
-/// with the picked people. Skip, closing the sheet and Don't ask again all
-/// start it with nobody; Don't ask again also turns the Ask who was speaking
-/// switch off (toast with Undo).
+/// After a stop: asks for known speakers, then starts the transcription
+/// itself with the picked people. Skip, closing the sheet and Don't ask again
+/// all start it with nobody; Don't ask again also turns the Ask for known
+/// speakers switch off (toast with Undo).
 Future<void> showWhoWasSpeakingSheet(BuildContext context, {required String recordingId}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final toasts = GlassToasts.of(context);
@@ -171,7 +171,7 @@ Future<void> showWhoWasSpeakingSheet(BuildContext context, {required String reco
     toasts.show(
       'holo won’t ask again',
       kind: ToastKind.info,
-      sub: 'Turn it back on with Ask who was speaking in Settings › Models & defaults',
+      sub: 'Turn it back on with Ask for known speakers in Settings › Models & defaults',
       undo: () => unawaited(settings.setAskWhoWasSpeaking(true)),
     );
   }
@@ -234,8 +234,8 @@ TrayStep _peopleStep({
 }) {
   final flow = _WhoFlow(recordingId);
   return TrayStep(
-    title: auto ? 'Who was speaking?' : 'Who’s in this recording?',
-    builder: (ctx) => _WhoBody(flow: flow, auto: auto),
+    title: 'Any known speakers?',
+    builder: (ctx) => _WhoBody(flow: flow),
     footer: (ctx) => Consumer(
       builder: (context, ref, _) {
         final people = ref.watch(voicePeopleProvider).valueOrNull ?? const <VoicePerson>[];
@@ -278,9 +278,8 @@ TrayStep _peopleStep({
 }
 
 class _WhoBody extends ConsumerWidget {
-  const _WhoBody({required this.flow, required this.auto});
+  const _WhoBody({required this.flow});
   final _WhoFlow flow;
-  final bool auto;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -298,7 +297,6 @@ class _WhoBody extends ConsumerWidget {
         model: speech.model,
         provider: speech.provider,
         recordingSec: flow.recordingSec ?? 0,
-        auto: auto,
         onToggle: (id) => flow.toggle(id, cap),
         onWhy: () => MorphingTray.of(context).go(_whyFlashStep()),
       ),
@@ -317,7 +315,6 @@ class WhoIsInBody extends StatelessWidget {
     required this.model,
     required this.provider,
     required this.recordingSec,
-    this.auto = false,
     this.onToggle,
     this.onWhy,
   });
@@ -327,9 +324,6 @@ class WhoIsInBody extends StatelessWidget {
   final String model;
   final ApiProvider provider;
   final int recordingSec;
-
-  /// "Who was speaking?" (after a stop) rather than "Who's in this recording?".
-  final bool auto;
   final void Function(String id)? onToggle;
 
   /// Gemini's "Why?" link.
@@ -361,9 +355,8 @@ class WhoIsInBody extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: HoloSpace.s3),
           child: Text(
-            auto
-                ? 'Pick who was there, and holo names them in the transcript.'
-                : 'Pick who’s there, and holo names them in the transcript. Picking nobody is fine.',
+            'Tick anyone you’ve saved who speaks in this recording. Other voices are fine: they stay Speaker A, B '
+            'and so on.',
             style: t.secondary,
           ),
         ),
