@@ -74,6 +74,9 @@ flutter:
     # On-phone AI libraries (onnxruntime, LiteRT-LM), registered in main.dart.
     - assets/licenses/MIT-onnxruntime.txt
     - assets/licenses/LiteRT-LM-LICENSE.txt
+    # Their full third-party notices (Apache-2.0 asks for NOTICE files to ship).
+    - assets/licenses/onnxruntime-ThirdPartyNotices.txt
+    - assets/licenses/LiteRT-LM-THIRD_PARTY_NOTICE.txt
     - assets/icons/LICENSE-lucide.txt
     # Editable files (CODING_BEST_PRACTICES §1), read by lib/config_files.dart:
     # what the app runs on, and the words people read. Each folder's README

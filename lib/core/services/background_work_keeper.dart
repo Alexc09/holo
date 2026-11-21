@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import 'android_sdk.dart';
+
 /// Keeps the Android foreground service alive while long-running jobs
 /// (import, transcription, summarization, auto-tagging) are queued or in
 /// flight, and shows their progress in its notification.
@@ -70,17 +72,24 @@ class BackgroundWorkKeeper {
   /// first job starts the service at once (not throttled).
   ///
   /// [recordingId] lets a tap on the notification open that recording;
-  /// [queued] marks a job that is only waiting its turn.
-  static Future<void> begin(String jobId, String text, {String? recordingId, bool queued = false}) {
-    _jobs[jobId] = _Job(text, recordingId, queued);
+  /// [queued] marks a job that is only waiting its turn; [onDevice] a job
+  /// that runs on the phone itself (phone AI, 1.1.8; see [hasOnDeviceJobs]).
+  static Future<void> begin(String jobId, String text,
+      {String? recordingId, bool queued = false, bool onDevice = false}) {
+    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice);
     return _request();
   }
+
+  /// A job runs on the phone, so a service started now is typed
+  /// mediaProcessing (Android 15+), which has its own time budget instead of
+  /// dataSync's 6 h a day. A running service keeps its type.
+  static bool get hasOnDeviceJobs => _jobs.values.any((j) => j.isOnDevice);
 
   /// Update the notification text for a job. Cheap when nothing changed.
   static Future<void> update(String jobId, String text, {bool? queued}) {
     final job = _jobs[jobId];
     if (job == null) return Future.value();
-    final next = _Job(text, job.recordingId, queued ?? job.queued);
+    final next = _Job(text, job.recordingId, queued ?? job.queued, onDevice: job.isOnDevice);
     if (next == job) return Future.value();
     _jobs[jobId] = next;
     return _request();
@@ -232,14 +241,19 @@ class _Job {
   final String text;
   final String? recordingId;
   final bool queued;
-  const _Job(this.text, this.recordingId, this.queued);
+  final bool isOnDevice;
+  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false}) : isOnDevice = onDevice;
 
   @override
   bool operator ==(Object other) =>
-      other is _Job && other.text == text && other.recordingId == recordingId && other.queued == queued;
+      other is _Job &&
+      other.text == text &&
+      other.recordingId == recordingId &&
+      other.queued == queued &&
+      other.isOnDevice == isOnDevice;
 
   @override
-  int get hashCode => Object.hash(text, recordingId, queued);
+  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice);
 }
 
 /// The foreground-service calls [BackgroundWorkKeeper] makes.
@@ -255,18 +269,26 @@ abstract class ForegroundServiceBackend {
 /// flutter_foreground_task 9.x. `dataSync` is the Android 14+ type for
 /// uploads/downloads and local file processing (manifest:
 /// FOREGROUND_SERVICE_DATA_SYNC; the service is declared
-/// `microphone|dataSync` so the recorder can share it as microphone only).
+/// `microphone|dataSync|mediaProcessing` so the recorder can share it as
+/// microphone only). Phone AI jobs use `mediaProcessing` where Android has it.
 class PluginForegroundServiceBackend implements ForegroundServiceBackend {
   const PluginForegroundServiceBackend();
+
+  /// Android 15 (API 35) added the mediaProcessing service type.
+  static const mediaProcessingFromApi = 35;
 
   @override
   Future<bool> get isRunning => FlutterForegroundTask.isRunningService;
 
   @override
   Future<bool> start({required String title, required String text, required String route}) async {
+    // A phone AI job runs as mediaProcessing where Android has it (the
+    // manifest declares it); everything else as dataSync, as before.
+    final isMediaProcessing = BackgroundWorkKeeper.hasOnDeviceJobs &&
+        (await AndroidSdk.version() ?? 0) >= mediaProcessingFromApi;
     final result = await FlutterForegroundTask.startService(
       serviceId: BackgroundWorkKeeper.serviceId,
-      serviceTypes: [ForegroundServiceTypes.dataSync],
+      serviceTypes: [isMediaProcessing ? ForegroundServiceTypes.mediaProcessing : ForegroundServiceTypes.dataSync],
       notificationTitle: title,
       notificationText: text,
       notificationIcon: BackgroundWorkKeeper.notificationIcon,
