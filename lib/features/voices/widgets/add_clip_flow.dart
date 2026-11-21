@@ -194,7 +194,7 @@ TrayStep _saveToStep(AddClipController f) => TrayStep(
           final tray = MorphingTray.of(context);
           final t = f.target;
           final existing = t != null && t != 'new' ? f.people.where((x) => x.id == t).firstOrNull : null;
-          final needsRoom = existing != null && existing.leftMs < f.window.lengthMs;
+          final needsRoom = existing != null && !existing.hasRoomFor(f.window.lengthMs);
           return _Footer(
             left: HoloTonalButton(label: 'Back', expand: true, onTap: tray.back),
             right: HoloPrimaryButton(

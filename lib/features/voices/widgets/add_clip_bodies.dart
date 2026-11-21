@@ -276,7 +276,7 @@ class _SaveToBody extends StatelessWidget {
                 _Opt(
                   leading: SpeakerAvatar(name: person.name, color: h.speakerColorAt(person.profile.colorIndex), size: 36),
                   label: person.name,
-                  help: person.leftMs >= len
+                  help: person.hasRoomFor(len)
                       ? '${voiceSec(person.leftMs)} left'
                       : person.leftMs > 0
                           ? '${voiceSec(person.leftMs)} left · you’ll remove a clip'

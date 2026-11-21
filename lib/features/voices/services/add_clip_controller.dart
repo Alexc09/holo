@@ -114,11 +114,11 @@ class MakeRoomPlan {
 
   bool get fits => overMs == 0;
 
-  /// "Remove 8.4 s more" (rounded up, so it never reads 0 while over) or
-  /// "Fits · 29.4 s of 30 s".
+  /// "Remove 8.4 s more" (never 0: less than 0.1 s over fits) or "Fits ·
+  /// 29.4 s of 30 s" (never past 30 s: a clip that fits can be a few ms over).
   String get status => fits
-      ? 'Fits · ${voiceSec(keptMs + newClipMs)} of ${kVoiceMaxMs ~/ 1000} s'
-      : 'Remove ${voiceSec((overMs / 100).ceil() * 100)} more';
+      ? 'Fits · ${voiceSec((keptMs + newClipMs).clamp(0, kVoiceMaxMs))} of ${kVoiceMaxMs ~/ 1000} s'
+      : 'Remove ${voiceSec(overMs)} more';
 
   String get button => drop.isEmpty ? 'Save' : 'Remove ${_plural(drop.length, 'clip')} and save';
 }
@@ -636,7 +636,7 @@ class AddClipController extends ChangeNotifier {
         return;
       }
       targetPerson = person;
-      if (!VoiceBudget.fits(person.clips.map((c) => c.durationMs), window.lengthMs)) {
+      if (!person.hasRoomFor(window.lengthMs)) {
         drop = {};
         tray?.go(step(AddClipStep.makeRoom));
         return;

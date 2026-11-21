@@ -397,6 +397,20 @@ void main() {
     expect(tools.argRuns, isEmpty);
   });
 
+  testWidgets('a clip a few ms over the room left reads as fitting and saves (QA 1.1.8 Bug 5)', (tester) async {
+    await tester.runAsync(seedRecording);
+    lengths['cut'] = 7008; // reads "7 s"
+    final kevin = (await tester.runAsync(() => seedPerson('Kevin', [10000, 13000])))!;
+    await open(tester, const AddClipFromSegments(recordingId: 'r1', speakerId: 'B', segmentIds: [2, 4]));
+    await tap(tester, 'Next');
+    expect(find.text('7 s left'), findsOneWidget);
+    expect(find.text('7 s left · you’ll remove a clip'), findsNothing);
+    await tap(tester, 'Kevin');
+    await tap(tester, 'Save', until: () => closed);
+    expect(find.text('Make room'), findsNothing);
+    expect((await tester.runAsync(() => repo.getPerson(kevin)))!.clips, hasLength(3));
+  });
+
   testWidgets('Make room: a clip that is over 30 s asks which clips go, then saves and Undo puts them back',
       (tester) async {
     await tester.runAsync(seedRecording);

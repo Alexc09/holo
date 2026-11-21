@@ -27,15 +27,26 @@ class VoicePerson {
 
   /// The whole budget is used ("3 clips · Full").
   bool get isFull => totalMs >= kVoiceMaxMs;
+
+  /// A new clip of [clipMs] fits without removing any ([VoiceBudget.fits]).
+  bool hasRoomFor(int clipMs) => VoiceBudget.fits(clips.map((c) => c.durationMs), clipMs);
 }
+
+/// The smallest step a voice length is shown in: `voiceSec` shows tenths of
+/// a second.
+const kVoiceShownStepMs = 100;
 
 /// The 30 s budget maths ("Make room").
 abstract final class VoiceBudget {
   /// How much of the existing clips ([clipMs]) must go so a new clip of
-  /// [newClipMs] fits in [kVoiceMaxMs]; 0 when it fits already.
+  /// [newClipMs] fits in [kVoiceMaxMs]; 0 when it fits already. Going over by
+  /// less than [kVoiceShownStepMs] fits: the screen shows the clip and the
+  /// room left as the same length (QA 1.1.8 Bug 5: "10 s left", a 10.008 s
+  /// clip, then "Remove 0.1 s more"). So a person's voice can end up at most
+  /// that much over [kVoiceMaxMs], which reads as Full.
   static int mustRemoveMs(Iterable<int> clipMs, int newClipMs) {
     final over = clipMs.fold(0, (n, ms) => n + ms) + newClipMs - kVoiceMaxMs;
-    return over > 0 ? over : 0;
+    return over >= kVoiceShownStepMs ? over : 0;
   }
 
   /// True when a new clip of [newClipMs] fits beside [clipMs].

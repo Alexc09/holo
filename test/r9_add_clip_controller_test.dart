@@ -338,6 +338,22 @@ void main() {
     expect(toasts.toasts.last.message, 'The clip wasn’t saved');
   });
 
+  test('a clip over the room left by less than 0.1 s is saved without Make room (QA 1.1.8 Bug 5)', () async {
+    await seedRecording();
+    lengths['cut'] = 7008;
+    final kevin = await seedPerson('Kevin', [10000, 13000]); // 7 s left
+    final c = controller(showSavedToast: false);
+    await c.begin(AddClipFromSegments(recordingId: 'r1', speakerId: 'B', segmentIds: const [2, 4]));
+    c.target = kevin;
+    await ready(c);
+    expect(c.window.lengthMs, 7008);
+    await c.trimNext(tray);
+    expect(tray.moves, isNot(contains('go makeRoom')));
+    expect(tray.closed, isTrue);
+    final total = (await repo.getPerson(kevin))!.totalMs;
+    expect(total, inInclusiveRange(30000, 30099), reason: 'at most the 0.1 s the screen can’t show over 30 s');
+  });
+
   test('Make room: over 30 s goes to Make room; the picks go on save; Undo brings them back', () async {
     await seedRecording();
     final sarah = await seedPerson('Sarah', [9000, 7000, 8000]);
