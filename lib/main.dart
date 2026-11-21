@@ -12,6 +12,7 @@ import 'app.dart';
 import 'config_files.dart';
 import 'core/config/app_tuning.dart';
 import 'core/config/custom_models.dart';
+import 'core/config/phone_model_facts.dart';
 import 'core/services/document_picker.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
@@ -60,6 +61,32 @@ void _registerFontLicenses() {
   });
 }
 
+/// Phone AI (1.1.8). Two libraries ship inside the APK: onnxruntime
+/// (`libonnxruntime.so` inside sherpa_onnx, whose own licence doesn't carry
+/// Microsoft's MIT notice) and LiteRT-LM (an Android AAR, so Flutter doesn't
+/// list it; its file holds Apache-2.0 and the notices it bundles). The
+/// models are downloaded, not shipped, but their licences ask for credit
+/// (SenseVoice's FunASR licence §2.2 requires it): one entry per model, from
+/// assets/config/phone_models.json (qa/licences-1.1.8.md).
+void _registerPhoneAiLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['onnxruntime'],
+      await rootBundle.loadString('assets/licenses/MIT-onnxruntime.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      ['LiteRT-LM'],
+      await rootBundle.loadString('assets/licenses/LiteRT-LM-LICENSE.txt'),
+    );
+    for (final pack in phoneModelFacts.packs) {
+      yield LicenseEntryWithLineBreaks(
+        [pack.name],
+        [pack.credit, '${pack.licence.name}: ${pack.licence.url}', pack.modelPage].join('\n\n'),
+      );
+    }
+  });
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -79,6 +106,7 @@ void main() async {
   _registerFfmpegLicense();
   _registerFontLicenses();
   _registerLucideLicense();
+  _registerPhoneAiLicenses();
 
   // Every editable file (assets/config/, assets/text/), read while prefs load.
   final configFiles = loadConfigFiles();
