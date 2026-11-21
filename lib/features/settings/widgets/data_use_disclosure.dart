@@ -22,6 +22,10 @@ import 'settings_kit.dart';
 /// [agreeLabel] and the result says whether the user agreed (the consent
 /// is then saved); without it there is one "Got it" button.
 Future<bool> showDataUseDisclosure(BuildContext context, {String? agreeLabel}) async {
+  // The phone bullet only where this phone can run phone AI (asked here, so
+  // the dialog needs no ProviderScope).
+  final phoneAi = await PhoneAiSupport.instance.isAvailable();
+  if (!context.mounted) return false;
   final agreed = await showHoloDialog<bool>(
     context,
     builder: (ctx) => HoloDialogPanel(
@@ -29,7 +33,7 @@ Future<bool> showDataUseDisclosure(BuildContext context, {String? agreeLabel}) a
       icon: HoloIcons.shield,
       title: 'How holo uses your data',
       message: 'Before anything leaves your phone, here’s what gets sent and where.',
-      body: const DisclosureList(),
+      body: DisclosureList(phoneAi: phoneAi),
       actions: agreeLabel == null
           ? [
               HoloButton(
@@ -93,13 +97,15 @@ final dataUseConsentProvider = FutureProvider.autoDispose<DateTime?>((ref) async
 });
 
 /// `.disclosure-list`: icon + bold lead + 14 textMuted.
-class DisclosureList extends ConsumerWidget {
-  const DisclosureList({super.key});
+/// [phoneAi]: this phone can run phone AI, so the list leads with "Made on
+/// this phone".
+class DisclosureList extends StatelessWidget {
+  const DisclosureList({super.key, this.phoneAi = false});
+  final bool phoneAi;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final h = context.holo;
-    final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
     final style = h.textStyles.secondary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

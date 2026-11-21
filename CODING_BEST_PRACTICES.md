@@ -124,6 +124,9 @@ Code that does real work must be testable without a phone.
 
 - **Record typedefs grow by getters.** Adding a field to a record like `TextReply` means touching every literal of it; put derived values in an extension getter (`promptTokens`).
 - **Tests that pick a model row tap one with a key.** A keyless row only nudges, so a test can pass by coincidence (s3_summarize_tray_rows did).
+- **Width in widget tests: set `tester.view.physicalSize` and `devicePixelRatio`** (reset with `addTearDown(tester.view.reset)`). `tester.binding.setSurfaceSize` alone left a Settings page laying out about 190 dp wide, so a "420 dp" test was really a narrow one.
+- **A `ProviderContainer` test with `memoryDb`: close the db (`tester.runAsync(db.close)`) before `container.dispose()`.** The other order hung the test.
+- **Phone AI in tests:** overriding `phoneAiSupportProvider` covers widgets only. The `/settings/phone` redirect and the saved phone picks in settings_provider ask `PhoneAiSupport.instance`: swap it (`PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34)`) and restore it in tearDown.
 
 ## 9. What the user sees
 

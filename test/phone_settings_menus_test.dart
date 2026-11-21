@@ -158,8 +158,21 @@ void main() {
   });
 
   testWidgets('a phone with phone AI: the disclosure leads with Made on this phone', (tester) async {
-    final f = await pump(tester, const Material(child: DisclosureList()), phoneAi: true);
+    final f = await pump(
+        tester,
+        Material(
+          child: Builder(
+            builder: (context) =>
+                TextButton(onPressed: () => showDataUseDisclosure(context), child: const Text('How holo uses data')),
+          ),
+        ),
+        phoneAi: true);
+    await tester.tap(find.text('How holo uses data'));
+    await settle(tester);
+    expect(find.text('How holo uses your data'), findsOneWidget);
     expect(find.textContaining('Made on this phone', findRichText: true), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await settle(tester);
     await done(tester, f.c);
   });
 
