@@ -1,5 +1,9 @@
+import '../../../core/config/app_tuning.dart';
+import '../../../core/config/phone_ai_tuning.dart' show PhoneRoughNotes;
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/transcript_context.dart';
+import '../../local_ai/services/rough_notes.dart'
+    show roughNotesLines, roughNotesParts, roughPointsCap, roughPointsForSeconds;
 import 'summary_service.dart';
 import 'tag_service.dart';
 
@@ -39,6 +43,12 @@ abstract final class PlaceholderExamples {
     _seg(3, 'B', 'Marcus', 15500, 20000, "Yes, I'll have it ready for review on Thursday."),
   ];
 
+  /// Rough notes' points per part (app.json `phoneAi.roughNotes`).
+  static PhoneRoughNotes get _points => appTuning.phoneAi.roughNotes;
+
+  /// A 10-minute part, for the `{max_points}` example.
+  static const double _tenMinutesSeconds = 600;
+
   static const List<String> sampleTags = ['meeting', 'product', 'planning'];
 
   /// The sample's summary, as `transcripts.summary` stores it.
@@ -75,6 +85,13 @@ abstract final class PlaceholderExamples {
           name: name,
           description: 'Your tag list from Settings › Tags, comma-separated',
           example: TagService.tagList(sampleTags),
+        ),
+      'max_points' => PlaceholderExample(
+          name: name,
+          description: 'The most points kept for each part: about one per ${_points.secondsPerPoint} seconds, '
+              'from ${_points.minPoints} to ${_points.maxPoints}',
+          example: '${roughPointsCap(roughNotesParts(roughNotesLines(segs)).first)} for this 20-second sample, '
+              '${roughPointsForSeconds(_tenMinutesSeconds)} for a 10-minute part',
         ),
       _ => null,
     };
