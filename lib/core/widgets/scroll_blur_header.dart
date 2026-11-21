@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
@@ -281,7 +282,11 @@ abstract final class _VeilBlurProgram {
   static Future<ui.FragmentProgram?>? _loading;
 
   static Future<ui.FragmentProgram?> load() => _loading ??= ui.FragmentProgram.fromAsset('shaders/veil_blur.frag')
-      .then<ui.FragmentProgram?>((p) => program = p, onError: (Object _) => null);
+      .then<ui.FragmentProgram?>((p) => program = p, onError: (Object e) {
+        // No shader: the veil keeps its tint without the blur; logged since the asset should load.
+        if (kDebugMode) debugPrint('[ScrollBlurVeil] veil_blur.frag not loaded: $e');
+        return null;
+      });
 }
 
 class _ScrollBlurVeilState extends State<ScrollBlurVeil> {

@@ -56,7 +56,9 @@ class DocumentPicker {
     try {
       final dir = Directory(p.join((await getTemporaryDirectory()).path, legacyFolderName));
       if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (_) {}
+    } catch (_) {
+      // Best effort, tried again at the next start: a leftover cache folder only takes space.
+    }
   }
 
   /// One file, or null.
@@ -75,6 +77,8 @@ class DocumentPicker {
       if (p.basename(dir.parent.path) == folderName && await dir.exists() && await dir.list().isEmpty) {
         await dir.delete();
       }
-    } catch (_) {}
+    } on FileSystemException {
+      // Best effort: a copy left behind sits in the cache, which Android may clear.
+    }
   }
 }

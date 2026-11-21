@@ -66,7 +66,9 @@ class PlatformAudioTools extends AudioTools {
     } finally {
       try {
         await player?.dispose();
-      } catch (_) {}
+      } catch (_) {
+        // Best effort: the length is already read, and a player that won't close can't change it.
+      }
     }
   }
 

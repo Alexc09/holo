@@ -241,7 +241,10 @@ class KeyHealth {
       } else {
         await prefs.setString(_prefKey(provider), jsonEncode(issue.toJson()));
       }
-    } catch (_) {}
+    } catch (e) {
+      // The notice still shows this session; it just won't survive a restart.
+      if (kDebugMode) debugPrint('[KeyHealth] could not save the key notice: $e');
+    }
   }
 
   /// Test hook: forget everything in memory and allow a fresh [load].

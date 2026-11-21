@@ -477,7 +477,9 @@ class AppDatabase extends _$AppDatabase {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) return decoded.whereType<String>().toList();
-    } catch (_) {}
+    } on FormatException {
+      // Not JSON (a damaged row): no ids, as documented above.
+    }
     return const [];
   }
 
