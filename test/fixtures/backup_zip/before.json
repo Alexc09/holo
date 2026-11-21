@@ -1,0 +1,86 @@
+[
+  {
+    "name": "backup_manifest.json",
+    "isFile": true,
+    "compression": "deflate",
+    "text": "{\"schemaVersion\":5,\"createdAt\":\"<time>\",\"audioFileCount\":4,\"archiveNames\":{\"Q4_ plan _ budget_\":\"d\",\"Team sync\":\"b\",\"Team sync_1\":\"a\"}}"
+  },
+  {
+    "name": "settings.json",
+    "isFile": true,
+    "compression": "deflate",
+    "text": "{\n  \"version\": 1,\n  \"exported_at\": \"<time>\",\n  \"bedrock_region\": \"ap-southeast-1\",\n  \"default_chat_model\": \"gpt-6-luna\",\n  \"default_summary_model\": \"gpt-6-luna\",\n  \"auto_transcribe\": false,\n  \"storage_folder\": \"\",\n  \"auto_tag\": false,\n  \"default_tag_model\": \"gpt-6-luna\",\n  \"custom_models\": [],\n  \"configured_tags\": [],\n  \"allow_ai_suggested_tags\": true,\n  \"max_concurrent_chunks\": 15,\n  \"summary_prompt\": \"\",\n  \"tag_prompt\": \"\",\n  \"app_theme_mode\": \"pastel\",\n  \"default_transcription_model\": \"gemini-3-flash\",\n  \"custom_folders\": [],\n  \"folder_order\": [],\n  \"sort_order\": \"oldest\",\n  \"reduce_transparency\": false,\n  \"auto_summary\": false,\n  \"folder_last_used\": \"{}\",\n  \"voice_provider\": \"gemini\",\n  \"text_provider\": \"gemini\",\n  \"summary_language\": \"\",\n  \"ask_who_was_speaking\": true,\n  \"recording_quality\": \"high\"\n}"
+  },
+  {
+    "name": "holo.sqlite",
+    "isFile": true,
+    "compression": "deflate",
+    "matchesDatabaseFile": true
+  },
+  {
+    "name": "audio/Q4_ plan _ budget_.wav",
+    "isFile": true,
+    "compression": "none",
+    "size": 4,
+    "crc32": 4101894876,
+    "contentCrc32": 4101894876
+  },
+  {
+    "name": "transcripts/Q4_ plan _ budget_.json",
+    "isFile": true,
+    "compression": "deflate",
+    "text": "{\n  \"title\": \"Q4: plan / budget?\",\n  \"createdAt\": \"2026-11-07T10:00:00.000\",\n  \"durationMs\": 0,\n  \"fullText\": \"budget first\",\n  \"summary\": \"Budget talk\",\n  \"summaryModel\": null,\n  \"tags\": [],\n  \"segments\": [\n    {\n      \"speakerId\": \"A\",\n      \"speakerLabel\": \"Speaker A\",\n      \"startMs\": 0,\n      \"endMs\": 900,\n      \"text\": \"budget first\"\n    }\n  ],\n  \"folder\": \"Default\",\n  \"summaryJson\": null,\n  \"summaryAt\": null,\n  \"summaryPreset\": null,\n  \"summaryPrompt\": null,\n  \"speakerLinks\": null,\n  \"gist\": null,\n  \"voiceMatches\": null,\n  \"tagDetails\": [],\n  \"chat\": []\n}"
+  },
+  {
+    "name": "audio/Team sync.m4a",
+    "isFile": true,
+    "compression": "none",
+    "size": 2,
+    "crc32": 1440686964,
+    "contentCrc32": 1440686964
+  },
+  {
+    "name": "audio/Team sync_1.m4a",
+    "isFile": true,
+    "compression": "none",
+    "size": 65543,
+    "crc32": 2161517810,
+    "contentCrc32": 2161517810
+  },
+  {
+    "name": "transcripts/Team sync_1.json",
+    "isFile": true,
+    "compression": "deflate",
+    "text": "{\n  \"title\": \"Team sync\",\n  \"createdAt\": \"2026-11-07T07:00:00.000\",\n  \"durationMs\": 0,\n  \"fullText\": \"hello there hi Ann\",\n  \"summary\": null,\n  \"summaryModel\": null,\n  \"tags\": [\n    \"mine\",\n    \"sync\"\n  ],\n  \"segments\": [\n    {\n      \"speakerId\": \"A\",\n      \"speakerLabel\": \"Ann\",\n      \"startMs\": 0,\n      \"endMs\": 1000,\n      \"text\": \"hello there\"\n    },\n    {\n      \"speakerId\": \"B\",\n      \"speakerLabel\": \"Ben\",\n      \"startMs\": 1000,\n      \"endMs\": 2500,\n      \"text\": \"hi Ann\"\n    }\n  ],\n  \"folder\": \"Default\",\n  \"summaryJson\": null,\n  \"summaryAt\": null,\n  \"summaryPreset\": null,\n  \"summaryPrompt\": null,\n  \"speakerLinks\": null,\n  \"gist\": \"Greetings\",\n  \"voiceMatches\": null,\n  \"tagDetails\": [\n    {\n      \"tag\": \"mine\",\n      \"auto\": false\n    },\n    {\n      \"tag\": \"sync\",\n      \"auto\": true\n    }\n  ],\n  \"chat\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Who spoke first?\",\n      \"model\": \"gpt-6-luna\",\n      \"costUsd\": 0.002,\n      \"sources\": null,\n      \"stopped\": false,\n      \"createdAt\": \"2026-11-08T10:00:00.000\"\n    }\n  ]\n}"
+  },
+  {
+    "name": "voices/Sarah/1.m4a",
+    "isFile": true,
+    "compression": "none",
+    "size": 3,
+    "crc32": 1438416925,
+    "contentCrc32": 1438416925
+  },
+  {
+    "name": "voices/Sarah/2.m4a",
+    "isFile": true,
+    "compression": "none",
+    "size": 2,
+    "crc32": 1287918133,
+    "contentCrc32": 1287918133
+  },
+  {
+    "name": "voices/sarah_1/1.m4a",
+    "isFile": true,
+    "compression": "none",
+    "size": 1,
+    "crc32": 996231864,
+    "contentCrc32": 996231864
+  },
+  {
+    "name": "voices.json",
+    "isFile": true,
+    "compression": "deflate",
+    "text": "{\n  \"kind\": \"holo-voices\",\n  \"schemaVersion\": 1,\n  \"createdAt\": \"<time>\",\n  \"people\": [\n    {\n      \"id\": \"<person 0>\",\n      \"name\": \"Sarah\",\n      \"color\": 2,\n      \"clips\": [\n        {\n          \"id\": \"<clip 0>\",\n          \"file\": \"voices/Sarah/1.m4a\",\n          \"source\": \"recording\",\n          \"recordingId\": \"a\",\n          \"recordingTitle\": \"Team sync\",\n          \"fileName\": null,\n          \"startMs\": 1500,\n          \"durationMs\": 4000\n        },\n        {\n          \"id\": \"<clip 1>\",\n          \"file\": \"voices/Sarah/2.m4a\",\n          \"source\": \"file\",\n          \"recordingId\": null,\n          \"recordingTitle\": null,\n          \"fileName\": \"sarah-intro.m4a\",\n          \"startMs\": null,\n          \"durationMs\": 2000\n        }\n      ]\n    },\n    {\n      \"id\": \"<person 1>\",\n      \"name\": \"sarah\",\n      \"color\": 3,\n      \"clips\": [\n        {\n          \"id\": \"<clip 2>\",\n          \"file\": \"voices/sarah_1/1.m4a\",\n          \"source\": \"live\",\n          \"recordingId\": null,\n          \"recordingTitle\": null,\n          \"fileName\": null,\n          \"startMs\": null,\n          \"durationMs\": 1000\n        }\n      ]\n    },\n    {\n      \"id\": \"<person 2>\",\n      \"name\": \"Mike\",\n      \"color\": 1,\n      \"clips\": []\n    }\n  ]\n}"
+  }
+]

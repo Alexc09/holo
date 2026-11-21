@@ -690,9 +690,12 @@ void main() {
 
   test('import and export never hold the whole zip in memory', () {
     // Structure check: the restore crash was a 440 MB zip read in one piece.
-    final src = File('lib/features/backup/services/backup_service.dart').readAsStringSync();
+    final src = [
+      for (final f in Directory('lib/features/backup/services').listSync().whereType<File>())
+        if (f.path.endsWith('.dart')) f.readAsStringSync(),
+    ].join('\n');
     for (final whole in ['readAsBytes(', 'decodeBytes(', 'ZipEncoder().encode(', 'writeAsBytes(']) {
-      expect(src.contains(whole), isFalse, reason: 'backup_service uses $whole');
+      expect(src.contains(whole), isFalse, reason: 'the backup services use $whole');
     }
     expect(src, contains('decodeStream(input)'));
     expect(src, contains('InputFileStream(zipFilePath'));

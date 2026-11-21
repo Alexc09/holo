@@ -1,0 +1,246 @@
+import 'dart:io';
+import 'dart:convert';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/config/custom_models.dart';
+import '../../../core/utils/constants.dart';
+import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
+import 'backup_errors.dart';
+import 'backup_saver.dart';
+
+/// The settings file: "Export settings" / "Import settings", and the
+/// `settings.json` inside a full backup.
+class SettingsTransfer {
+  // The key strings double as JSON field names in exported settings files, so
+  // they are literal here (not PrefKeys) and must never change.
+  //
+  // F1 ADDS NEW PREF KEYS HERE: one line in `_settingsKeys` and the matching
+  // default in `_settingsDefaults` (the default decides the exported type:
+  // bool / int / double / String / List<String>).
+  static const _settingsKeys = [
+    'bedrock_region',
+    'default_chat_model',
+    'default_summary_model',
+    'auto_transcribe',
+    'storage_folder',
+    'auto_tag',
+    'default_tag_model',
+    'custom_models',
+    'configured_tags',
+    'allow_ai_suggested_tags',
+    'max_concurrent_chunks',
+    'summary_prompt',
+    'tag_prompt',
+    'app_theme_mode',
+    // Added with the holo redesign (N32)
+    'default_transcription_model',
+    'custom_folders',
+    'folder_order',
+    'sort_order',
+    // holo redesign prefs (F1). Deliberately NOT exported: data_use_consent /
+    // data_use_consent_at (per install), recent_searches (device-local),
+    // key_status_* (device- and key-specific health from D2).
+    'reduce_transparency',
+    'auto_summary',
+    'folder_last_used',
+    // Providers picked in onboarding (P1). The Gemini / OpenRouter / Anthropic keys live
+    // in secure storage like the others and are never exported, and so do the
+    // keys of OpenAI-compatible custom models (`custom_models` holds their
+    // base URL, never a key).
+    'voice_provider',
+    'text_provider',
+    // Settings › Summary language (1.1.3); '' = same as the recording.
+    'summary_language',
+    // Voice profiles (v9): ask who was in a recording when it stops.
+    'ask_who_was_speaking',
+    // Storage & backup › Recording quality (E9): 'standard' / 'high'.
+    'recording_quality',
+  ];
+
+  static Map<String, Object> get _settingsDefaults => {
+        'bedrock_region': 'ap-southeast-1',
+        'default_chat_model': AppConstants.defaultChatModel,
+        'default_summary_model': AppConstants.defaultSummaryModel,
+        'auto_transcribe': false,
+        'storage_folder': '',
+        'auto_tag': true,
+        'default_tag_model': AppConstants.defaultTagModel,
+        'custom_models': const <String>[],
+        'configured_tags': const <String>[],
+        'allow_ai_suggested_tags': true, // on unless turned off (2026-11-11)
+        'max_concurrent_chunks': 15,
+        'summary_prompt': '',
+        'tag_prompt': '',
+        'app_theme_mode': 'pastel',
+        'default_transcription_model': AppConstants.defaultTranscriptionModel,
+        'custom_folders': const <String>[],
+        'folder_order': const <String>[],
+        'sort_order': 'newest',
+        'reduce_transparency': false,
+        'auto_summary': false,
+        'voice_provider': 'gemini',
+        'text_provider': 'gemini',
+        'folder_last_used': '{}', // JSON map folder → last-used time, pairs with custom_folders
+        'summary_language': '',
+        'ask_who_was_speaking': true,
+        'recording_quality': RecordingQuality.fallback.id,
+      };
+
+  static const _settingsFileVersion = 1;
+
+  /// The settings map written by "Export settings" and into `settings.json`
+  /// inside a full backup.
+  Future<Map<String, dynamic>> buildSettingsMap() async {
+    final prefs = await SharedPreferences.getInstance();
+    final settings = <String, dynamic>{
+      'version': _settingsFileVersion,
+      'exported_at': DateTime.now().toIso8601String(),
+    };
+    for (final key in _settingsKeys) {
+      final def = _settingsDefaults[key];
+      Object? value;
+      if (def is bool) {
+        value = prefs.getBool(key);
+      } else if (def is int) {
+        value = prefs.getInt(key);
+      } else if (def is double) {
+        value = prefs.getDouble(key);
+      } else if (def is List) {
+        value = prefs.getStringList(key);
+      } else {
+        value = prefs.getString(key);
+      }
+      settings[key] = value ?? def;
+    }
+    return settings;
+  }
+
+  Future<String> exportSettings() async {
+    await BackupSaver.deleteStaleBackups();
+    final settings = await buildSettingsMap();
+    final cacheDir = await getTemporaryDirectory();
+    final dateStr = DateFormat('yyyyMMdd').format(DateTime.now());
+    final outputPath = p.join(cacheDir.path, 'holo_settings_$dateStr.json');
+    final file = File(outputPath);
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(settings));
+    return outputPath;
+  }
+
+  /// Model ids inside a settings file's `custom_models` entries.
+  Iterable<String> _customModelIdsFrom(dynamic raw) {
+    if (raw is! List) return const [];
+    final ids = <String>[];
+    for (final entry in raw) {
+      if (entry is! String) continue;
+      try {
+        final decoded = jsonDecode(entry);
+        if (decoded is Map<String, dynamic>) {
+          final id = (decoded['id'] as String?)?.trim();
+          if (id != null && id.isNotEmpty) ids.add(id);
+        }
+      } catch (_) {
+        // Ignore malformed entries.
+      }
+    }
+    return ids;
+  }
+
+  Future<void> importSettings(String jsonPath) async {
+    final file = File(jsonPath);
+    if (!file.existsSync()) {
+      throw Exception('Settings file not found');
+    }
+
+    // A holo export is a JSON object with at least one known settings key
+    // (exports always carry all of them; v1-era files had no `version`).
+    // Broken JSON, other JSON, or a binary file is refused before anything
+    // is written.
+    Object? data;
+    try {
+      data = jsonDecode(await file.readAsString());
+    } on FormatException {
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    } on FileSystemException {
+      // Not UTF-8 text (a binary file renamed .json): the read can't decode it.
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    }
+    if (data is! Map<String, dynamic> || !_settingsKeys.any(data.containsKey)) {
+      throw const SettingsImportException(SettingsImportException.notSettings);
+    }
+    await applySettingsMap(data);
+  }
+
+  /// The plain sentence shown under "Couldn’t import settings" for [e].
+  static String settingsImportFailureReason(Object e) => switch (e) {
+        SettingsImportException(:final message) => message,
+        _ => 'The file couldn’t be read. Try again, or pick another file.',
+      };
+
+  /// Writes the known keys of an exported settings map into SharedPreferences.
+  /// Unknown keys are ignored; model ids retired since the export are remapped.
+  Future<void> applySettingsMap(Map<String, dynamic> data) async {
+    final version = data['version'] as int? ?? 0;
+    if (version > _settingsFileVersion) {
+      throw SettingsImportException(
+        'This settings file was created by a newer version of the app (v$version). '
+        'Please update the app to restore it.',
+      );
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    // Custom model ids come from the file being imported, not the current
+    // store — the imported defaults may reference models this device doesn't
+    // have yet, and `custom_models` is restored in the same pass below.
+    final validModelIds = {
+      ...AppConstants.availableModels.map((m) => m.id),
+      ..._customModelIdsFrom(data['custom_models']),
+    };
+    const modelKeys = {'default_chat_model', 'default_summary_model', 'default_tag_model'};
+
+    for (final key in _settingsKeys) {
+      if (!data.containsKey(key)) continue;
+      var value = data[key];
+
+      // Files exported before a model-list upgrade carry retired ids.
+      if (modelKeys.contains(key) && value is String && !validModelIds.contains(value)) {
+        value = AppConstants.replacementModelId(
+          value,
+          key == 'default_chat_model'
+              ? AppConstants.defaultChatModel
+              : key == 'default_summary_model'
+                  ? AppConstants.defaultSummaryModel
+                  : AppConstants.defaultTagModel,
+        );
+      }
+
+      // Only a quality holo knows is written: anything else (a later
+      // build's id, a wrong type that would break the String read) keeps
+      // what this phone has, Standard when it has none.
+      if (key == 'recording_quality' && !RecordingQuality.values.any((q) => q.id == value)) continue;
+
+      if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List) {
+        // `cast<String>()` throws lazily on the first non-String entry and
+        // would abort the import half-way; drop foreign entries instead.
+        await prefs.setStringList(key, value.whereType<String>().toList());
+      }
+    }
+    // Reload the in-memory registry now, before callers invalidate
+    // `customModelsProvider` (it reads the registry synchronously, so it would
+    // otherwise rebuild with the pre-import list until a restart).
+    await CustomModelStore.load();
+    // Keys are never in the file: an OpenAI-compatible model whose address
+    // has a key on this phone keeps it, any other shows "Needs a key"; keys
+    // of addresses no imported model uses are deleted.
+    await CustomModelKeys.prune(CustomModelStore.models);
+  }
+}
