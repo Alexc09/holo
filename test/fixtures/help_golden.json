@@ -240,13 +240,7 @@
       {
         "icon": null,
         "title": "How it knows who’s who",
-        "text": "Gemini 3.5 Transcribe splits speakers but can’t tell who’s who, so Gemini 3.8 Flash hears the clips and names them (97–100% right in tests). Meta and Deepgram hear the clips before each part; OpenAI gets one clip per person.",
-        "trick": null
-      },
-      {
-        "icon": "chart",
-        "title": "Extra cost",
-        "text": "Naming people costs more: with Gemini, Flash’s extra request can more than double it. Any known speakers? shows about how much more, and Why? explains Flash. OpenAI takes at most 4 people.",
+        "text": "holo sends a short clip of each person you ticked along with the recording. The AI listens to both and puts each person’s name on their lines. With an OpenAI speech model, you can pick up to 4 people.",
         "trick": null
       },
       {
