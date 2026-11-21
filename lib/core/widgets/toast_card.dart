@@ -383,7 +383,11 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
           onAction: () => widget.controller.runAction(t.id),
         ),
       );
-      final widthDur = _reduce ? Duration.zero : SpringCurve.recommendedDuration(_widthSpring);
+      // Never Duration.zero (as morphing_tray.dart): a zero-length controller
+      // completes synchronously inside RenderAnimatedSize.performLayout and
+      // re-dirties it (assert), e.g. a "Model saved" toast while a tray
+      // resizes under reduced motion (D3 Change model).
+      final widthDur = _reduce ? const Duration(milliseconds: 1) : SpringCurve.recommendedDuration(_widthSpring);
       capsule = surface(
         AnimatedSize(
           duration: widthDur,
