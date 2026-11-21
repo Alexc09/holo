@@ -131,6 +131,8 @@ void main() {
     expect(await repo.getPerson(s.id), isNull);
     expect((await repo.getPeople()).map((x) => x.name), ['Mike']);
     expect(before.clips.any(clipExists), isFalse);
+    expect(Directory(p.join(root.path, s.id)).existsSync(), isFalse, reason: 'no empty folder left behind');
+    expect(root.existsSync(), isTrue);
 
     await undo.undo();
     final after = (await repo.getPerson(s.id))!;

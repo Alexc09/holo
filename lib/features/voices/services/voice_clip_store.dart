@@ -58,6 +58,7 @@ class VoiceClipStore {
   Future<void> delete(String fileName) async {
     final f = File(await absolute(fileName));
     if (await f.exists()) await f.delete();
+    await _dropIfEmpty(f.parent, await root());
   }
 
   /// Moves [fileNames] to a new trash folder; returns its token for
@@ -72,6 +73,7 @@ class VoiceClipStore {
       final dest = File(p.join(bin, name));
       await dest.parent.create(recursive: true);
       await _move(f, dest);
+      await _dropIfEmpty(f.parent, dir);
     }
     return token;
   }
@@ -96,6 +98,18 @@ class VoiceClipStore {
     final dir = await root();
     if (await dir.exists()) await dir.delete(recursive: true);
     await dir.create(recursive: true);
+  }
+
+  /// Removes a person's folder once its last clip has left (deleting a
+  /// person, or their last clip). Never [root] itself; a folder that isn't
+  /// empty, or is in use, is left alone.
+  static Future<void> _dropIfEmpty(Directory folder, Directory root) async {
+    if (!p.isWithin(root.path, folder.path)) return;
+    try {
+      if (await folder.list().isEmpty) await folder.delete();
+    } on FileSystemException {
+      // Gone already, or a clip arrived meanwhile: keep it.
+    }
   }
 
   static Future<void> _move(File from, File to) async {
