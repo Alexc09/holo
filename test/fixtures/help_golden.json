@@ -104,6 +104,18 @@
         "title": "The line under each title",
         "text": "The short line under each recording’s title is its gist: what it’s about in a few words. Regenerate on the Summary tab rewrites it.",
         "trick": null
+      },
+      {
+        "icon": "check",
+        "title": "Transcribed on the phone",
+        "text": "A recording transcribed on the phone says On this phone after its date and length. When AI runs only on the phone, rows leave it out, since every one would say it.",
+        "trick": null
+      },
+      {
+        "icon": "download",
+        "title": "Phone models downloading",
+        "text": "While phone models download, Home shows how far along they are. Tap View to open Settings › Local inference and see each model.",
+        "trick": null
       }
     ]
   },
@@ -199,6 +211,24 @@
         "icon": "share",
         "title": "Share or export",
         "text": "Tap the share icon to copy the transcript or summary, or export text, SubRip or WebVTT captions, a PDF or the audio. Before transcribing, it shares the audio.",
+        "trick": null
+      },
+      {
+        "icon": "check",
+        "title": "Made on the phone",
+        "text": "Over a transcript made on the phone, a line like X-ASR · on this phone · Free says so.",
+        "trick": null
+      },
+      {
+        "icon": "refresh",
+        "title": "Transcribe again on the phone",
+        "text": "When AI uses the phone, ⋮ › Transcribe again asks where it runs: On this phone · free, or, with Phone and cloud, In the cloud, charged to your own key.",
+        "trick": null
+      },
+      {
+        "icon": "globe",
+        "title": "Another language",
+        "text": "If the phone couldn’t understand a recording, it may be in another language. Tap Re-transcribe in the cloud, or Get SenseVoice for Japanese, Korean and Cantonese. With AI only on the phone, it offers Change where AI runs instead.",
         "trick": null
       }
     ]
@@ -415,7 +445,7 @@
       {
         "icon": "chart",
         "title": "What a recording cost",
-        "text": "The “spent” link next to the player shows what this recording has cost so far, job by job.",
+        "text": "The “spent” link next to the player shows what this recording has cost so far, job by job. Work done on the phone shows as Free.",
         "trick": "costLink"
       },
       {
