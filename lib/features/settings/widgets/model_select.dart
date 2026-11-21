@@ -19,9 +19,18 @@ import 'add_key.dart';
 /// (one order serves both).
 const List<String> kModelGroups = ['OpenAI', 'Anthropic', 'Gemini', 'OpenRouter', 'Bedrock', 'Meta', 'Deepgram', 'Custom models'];
 
-/// Group order of the speech-to-text menu: Gemini first (the default since
-/// 1.1.2; OpenAI's transcription models end in Feb 2027).
-const List<String> kSpeechModelGroups = ['Gemini', 'OpenAI', 'Meta', 'Deepgram', 'Custom models'];
+/// The phone's own models' group ([ApiProvider.local]'s label), first in the
+/// Transcription and Tagging menus where the phone can run them (1.1.8).
+const String kPhoneModelGroup = 'This phone';
+
+/// Group order of the speech-to-text menu: the phone's models first where
+/// they're listed, then Gemini (the default since 1.1.2; OpenAI's
+/// transcription models end in Feb 2027).
+const List<String> kSpeechModelGroups = [kPhoneModelGroup, 'Gemini', 'OpenAI', 'Meta', 'Deepgram', 'Custom models'];
+
+/// Group order of the Tagging menu: the phone's model first where it's
+/// listed, then [kModelGroups].
+const List<String> kTagModelGroups = [kPhoneModelGroup, ...kModelGroups];
 
 /// A model's line under its name in a menu: its strength ("Fastest · great
 /// for tags"), led by "Needs a key" when its provider has no saved key (the
@@ -49,8 +58,11 @@ Set<ApiProvider> keylessProviders(WidgetRef ref) => {
 /// Whether [m] still needs a key: its provider is in [keyless], or, for an
 /// OpenAI-compatible custom model, no key is saved for its address (e.g.
 /// after a restore, which never brings keys back).
-bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) =>
-    m.apiProvider.perModelKey ? CustomModelKeys.keyForModel(m.id) == null : keyless.contains(m.apiProvider);
+bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) {
+  // The phone's models need no key (CODING_BEST_PRACTICES §2: ask needsKey).
+  if (!m.apiProvider.needsKey) return false;
+  return m.apiProvider.perModelKey ? CustomModelKeys.keyForModel(m.id) == null : keyless.contains(m.apiProvider);
+}
 
 /// Menu items for [models]: grouped by provider in [groups] order (default [kModelGroups]; custom =
 /// not a built-in id), each with its creature, strength line and
@@ -60,14 +72,24 @@ bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) =>
 /// marks models whose provider has no key ([modelSubLine]; greyed, not
 /// pickable: [RichSelectItem.needsKey]); custom models count through their
 /// provider's key (Bedrock, OpenRouter) or, OpenAI-compatible, their own.
+/// [enabled] false greys a model out so it can't be picked (a phone model
+/// that isn't downloaded). The phone's models (any `this-phone#…` menu id
+/// too) go in [kPhoneModelGroup].
 List<RichSelectItem<AIModel>> modelSelectItems(
   List<AIModel> models, {
   String? Function(AIModel model)? estimate,
   bool Function(AIModel model)? needsKey,
+  bool Function(AIModel model)? enabled,
   List<String> groups = kModelGroups,
 }) {
-  final builtIn = {for (final m in AppConstants.availableModels) m.id, for (final m in AppConstants.transcriptionModels) m.id};
-  String groupOf(AIModel m) => builtIn.contains(m.id) ? (ApiProvider.fromId(m.provider)?.label ?? m.providerLabel) : 'Custom models';
+  final builtIn = {
+    for (final m in AppConstants.availableModels) m.id,
+    for (final m in AppConstants.transcriptionModels) m.id,
+    for (final m in AppConstants.phoneModels) m.id,
+  };
+  String groupOf(AIModel m) => builtIn.contains(AppConstants.menuBaseId(m.id))
+      ? (ApiProvider.fromId(m.provider)?.label ?? m.providerLabel)
+      : 'Custom models';
   int rank(String g) {
     final i = groups.indexOf(g);
     return i < 0 ? groups.length : i;
@@ -86,11 +108,12 @@ List<RichSelectItem<AIModel>> modelSelectItems(
         sub: modelSubLine(m, needsKey: needsKey?.call(m) ?? false),
         needsKey: needsKey?.call(m) ?? false,
         addKeyLabel: (needsKey?.call(m) ?? false) ? addKeySemanticLabel(m) : null,
-        meta: switch (ApiPricing.formatCostPerHour(m.id)) {
+        meta: switch (ApiPricing.formatCostPerHour(AppConstants.menuBaseId(m.id))) {
           '' => null,
           final s => s,
         },
         group: groupOf(m),
+        enabled: enabled?.call(m) ?? true,
         price: modelPrice(m, estimate: estimate?.call(m)),
         leading: (context, slot) => Creature.model(
           m,
@@ -120,12 +143,13 @@ RichSelectPrice? modelPrice(AIModel m, {String? estimate}) {
       : m.provider == ApiProvider.openrouter.id
           ? 'Price set by OpenRouter'
           : null;
-  final perMinute = ApiPricing.transcriptionPricing[m.id];
+  final perMinute = ApiPricing.transcriptionPricing[AppConstants.menuBaseId(m.id)];
   if (perMinute != null) {
     return RichSelectPrice.perMinute(
       perMinute,
       provider: provider,
-      estimate: estimate ?? aboutCostSentence(perMinute * 60, 'for an hour of audio'),
+      estimate: estimate ??
+          (perMinute == 0 ? 'Free: runs on this phone' : aboutCostSentence(perMinute * 60, 'for an hour of audio')),
       note: note,
     );
   }
@@ -160,6 +184,7 @@ class ModelSelect extends ConsumerWidget {
     this.placeholder = 'Choose a model',
     this.priceEstimate,
     this.groups = kModelGroups,
+    this.enabled,
   });
 
   final AIModel? value;
@@ -176,13 +201,16 @@ class ModelSelect extends ConsumerWidget {
   /// Group order of the menu ([kSpeechModelGroups] for speech to text).
   final List<String> groups;
 
+  /// False for a model that can't be picked now (greyed out in the menu).
+  final bool Function(AIModel model)? enabled;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<AIModel> list = models ?? ref.watch(allModelsProvider);
     final keyless = keylessProviders(ref);
     return RichSelect<AIModel>(
       items: modelSelectItems(list,
-          estimate: priceEstimate, needsKey: (m) => modelNeedsKey(m, keyless), groups: groups),
+          estimate: priceEstimate, needsKey: (m) => modelNeedsKey(m, keyless), enabled: enabled, groups: groups),
       value: matchModel(list, value),
       onChanged: onChanged,
       title: title,

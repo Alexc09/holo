@@ -1,7 +1,9 @@
 // Settings › Models & defaults: the notification banner (re-checked on
 // resume, v1), SPEECH TO TEXT, SUMMARIES CHAT & TAGS (C3 model menus; hold a
 // row for its price; a pick whose provider has no key says so under it),
-// AUTOMATION switches and SPEED (Parallel chunks 1–15).
+// AUTOMATION switches and SPEED (Parallel chunks 1–15). On a phone that
+// can run phone AI (1.1.8): Where AI runs first and the phone's models in
+// the Transcription and Tagging menus (phone/models_phone_parts.dart).
 
 import 'dart:async';
 
@@ -11,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/config/pref_keys.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/services/notification_access.dart';
@@ -21,12 +24,17 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/number_slider.dart';
 import '../../../core/widgets/rich_select.dart';
+import '../../local_ai/providers/ai_place.dart';
+import '../../local_ai/providers/local_ai_settings_provider.dart';
+import '../../local_ai/providers/local_models_provider.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel;
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/data_use_disclosure.dart';
 import '../widgets/key_tray.dart';
 import '../widgets/model_select.dart';
 import '../widgets/settings_kit.dart';
+import 'phone/models_phone_parts.dart';
 import 'settings_screen.dart';
 
 class ModelsPage extends ConsumerStatefulWidget {
@@ -88,9 +96,12 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
       if (s.autoTranscribe) await n.toggleAutoTranscribe();
       return;
     }
-    // Turning it on uploads every new recording by itself: ask every time.
-    final agreed = await showDataUseDisclosure(context, agreeLabel: 'Agree & turn on');
-    if (!agreed || !mounted) return;
+    // Turning it on uploads every new recording by itself: ask every time
+    // (not for "On this phone", which uploads nothing).
+    if (!isLocalTranscriptionModel(s.defaultTranscriptionModel)) {
+      final agreed = await showDataUseDisclosure(context, agreeLabel: 'Agree & turn on');
+      if (!agreed || !mounted) return;
+    }
     final now = ref.read(settingsProvider).valueOrNull;
     if (now != null && !now.autoTranscribe) await n.toggleAutoTranscribe();
     if (!mounted) return;
@@ -108,9 +119,15 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     final s = ref.watch(settingsProvider).valueOrNull ?? const SettingsState();
     final n = ref.read(settingsProvider.notifier);
     AIModel byId(String id) => AIModel(id: id, displayName: '', provider: '');
+    // 1.1.8: only where this phone can run phone AI; elsewhere 1.1.7's page.
+    final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
+    final phone = phoneAi ? _phoneMenus(s) : null;
 
     Widget picker(String label, String id, ValueChanged<AIModel> onPick,
-        {List<AIModel>? models, List<String> groups = kModelGroups}) {
+        {List<AIModel>? models,
+        List<String> groups = kModelGroups,
+        bool toast = true,
+        bool Function(AIModel model)? enabled}) {
       final picked = matchModel(models ?? ref.watch(allModelsProvider), byId(id));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,15 +138,19 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             value: byId(id),
             models: models,
             groups: groups,
+            enabled: enabled,
             title: '$label model',
             semanticLabel: '$label model',
             onChanged: (m) {
               if (m.id == id) return;
               onPick(m);
-              _modelSaved(m);
+              if (toast) _modelSaved(m);
             },
           ),
           if (picked != null) ModelKeyNote(provider: picked.apiProvider, model: picked),
+          if (phoneAi && picked != null && isLocalTranscriptionModel(AppConstants.menuBaseId(picked.id)))
+            const LocalModelsNote(),
+          if (phoneAi && picked != null && isLocalTagModel(picked.id)) const LocalModelsNote(tags: true),
         ],
       );
     }
@@ -149,16 +170,30 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
               onTap: _allowNotifications,
             ),
           ),
+        if (phoneAi) ...[
+          const GroupLabel('Where AI runs'),
+          const SettingsPanel(bottom: HoloSpace.s5, child: WhereAiRunsField()),
+        ],
         const GroupLabel('Speech to text'),
         SettingsPanel(
           bottom: HoloSpace.s5,
-          child: picker(
-            'Transcription',
-            s.defaultTranscriptionModel,
-            (m) => n.setTranscriptionModel(m.id),
-            models: AppConstants.transcriptionModels,
-            groups: kSpeechModelGroups,
-          ),
+          child: phone == null
+              ? picker(
+                  'Transcription',
+                  s.defaultTranscriptionModel,
+                  (m) => n.setTranscriptionModel(m.id),
+                  models: AppConstants.transcriptionModels,
+                  groups: kSpeechModelGroups,
+                )
+              : picker(
+                  'Transcription',
+                  phone.speechPickId,
+                  (m) => unawaited(pickModelWithPlace(context, ref, m, speech: true)),
+                  models: [...phone.speech, ...AppConstants.transcriptionModels],
+                  groups: kSpeechModelGroups,
+                  toast: false,
+                  enabled: phone.canPick,
+                ),
         ),
         const GroupLabel('Summaries, chat & tags'),
         SettingsPanel(
@@ -166,7 +201,13 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              picker('Summaries', s.defaultSummaryModel, (m) => n.saveModel(PrefKeys.defaultSummaryModel, m.id)),
+              if (phone?.needsCloudKey ?? false)
+                NeedsCloudKeyField(
+                  summaryModel: resolveModel(
+                      ref.watch(allModelsProvider), s.defaultSummaryModel, AppConstants.defaultSummaryModel),
+                )
+              else
+                picker('Summaries', s.defaultSummaryModel, (m) => n.saveModel(PrefKeys.defaultSummaryModel, m.id)),
               const SizedBox(height: HoloSpace.s5),
               const FieldLabel('Summary language'),
               RichSelect<String>(
@@ -182,9 +223,22 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                 },
               ),
               const SizedBox(height: HoloSpace.s5),
-              picker('Chat', s.defaultChatModel, (m) => n.saveModel(PrefKeys.defaultChatModel, m.id)),
-              const SizedBox(height: HoloSpace.s5),
-              picker('Tagging', s.defaultTagModel, (m) => n.saveTagModel(m.id)),
+              if (!(phone?.needsCloudKey ?? false)) ...[
+                picker('Chat', s.defaultChatModel, (m) => n.saveModel(PrefKeys.defaultChatModel, m.id)),
+                const SizedBox(height: HoloSpace.s5),
+              ],
+              if (phone == null)
+                picker('Tagging', s.defaultTagModel, (m) => n.saveTagModel(m.id))
+              else
+                picker(
+                  'Tagging',
+                  s.defaultTagModel,
+                  (m) => unawaited(pickModelWithPlace(context, ref, m, speech: false)),
+                  models: [...phone.tags, ...ref.watch(allModelsProvider)],
+                  groups: kTagModelGroups,
+                  toast: false,
+                  enabled: phone.canPick,
+                ),
             ],
           ),
         ),
@@ -193,7 +247,9 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           children: [
             SwitchRow(
               label: 'Auto-transcribe after recording',
-              help: 'Sends new audio to your transcription provider as soon as you stop recording.',
+              help: isLocalTranscriptionModel(s.defaultTranscriptionModel)
+                  ? 'Transcribes new audio on this phone as soon as you stop recording.'
+                  : 'Sends new audio to your transcription provider as soon as you stop recording.',
               value: s.autoTranscribe,
               onChanged: (v) => unawaited(_toggleAutoTranscribe(v, s)),
             ),
@@ -216,7 +272,9 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             ),
             SwitchRow(
               label: 'Auto-tag after transcription',
-              help: 'Adds up to 5 tags using your tagging model.',
+              help: isLocalTagModel(s.defaultTagModel)
+                  ? 'Adds up to 5 tags on this phone.'
+                  : 'Adds up to 5 tags using your tagging model.',
               value: s.autoTag,
               onChanged: (_) => n.toggleAutoTag(),
             ),
@@ -248,6 +306,39 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The phone's side of the menus: its models (greyed until on the phone),
+/// the Transcription field's id ("On this phone" shows as the speech model
+/// it runs), and whether the Summaries and Chat menus give way to Needs a
+/// cloud key.
+typedef _PhoneMenus = ({
+  List<AIModel> speech,
+  List<AIModel> tags,
+  String speechPickId,
+  bool Function(AIModel model) canPick,
+  bool needsCloudKey,
+});
+
+extension on _ModelsPageState {
+  _PhoneMenus _phoneMenus(SettingsState s) {
+    final models = ref.watch(localModelsProvider);
+    final asr = ref.watch(localAiSettingsProvider.select((x) => x?.asrModel ?? LocalAsrModel.xasr));
+    bool canPick(AIModel m) {
+      final id = AppConstants.menuBaseId(m.id);
+      if (!isLocalTranscriptionModel(id) && !isLocalTagModel(id)) return true;
+      return phoneModelMissing(models, id, asr: phoneSpeechOfMenuId(m.id)) == null;
+    }
+
+    return (
+      speech: phoneMenuModels(models, speech: true),
+      tags: phoneMenuModels(models, speech: false),
+      speechPickId:
+          isLocalTranscriptionModel(s.defaultTranscriptionModel) ? phoneSpeechMenuId(asr) : s.defaultTranscriptionModel,
+      canPick: canPick,
+      needsCloudKey: ref.watch(cloudAiLockProvider) == CloudAiLock.needsKey,
     );
   }
 }

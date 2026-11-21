@@ -2,14 +2,16 @@
 // "How holo uses your data", and every time Auto-transcribe is turned on
 // (Decline / "Agree & turn on").
 //
-// The bullets come from onboarding's shared `dataUseBullets`, so the two
-// screens never disagree. Onboarding (S5) owns its own consent step.
+// The bullets come from onboarding's shared `dataUseBulletsFor`, so the two
+// screens never disagree; a phone that can run phone AI also gets "Made on
+// this phone" first (1.1.8). Onboarding (S5) owns its own consent step.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/pref_keys.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../onboarding/data_use_copy.dart';
@@ -91,17 +93,18 @@ final dataUseConsentProvider = FutureProvider.autoDispose<DateTime?>((ref) async
 });
 
 /// `.disclosure-list`: icon + bold lead + 14 textMuted.
-class DisclosureList extends StatelessWidget {
+class DisclosureList extends ConsumerWidget {
   const DisclosureList({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final h = context.holo;
+    final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
     final style = h.textStyles.secondary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (icon, runs) in dataUseBullets)
+        for (final (icon, runs) in dataUseBulletsFor(phoneAi: phoneAi))
           Padding(
             padding: const EdgeInsets.only(bottom: HoloSpace.s3),
             child: Row(

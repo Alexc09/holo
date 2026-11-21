@@ -18,6 +18,9 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show resolveTagModel;
+import '../../local_ai/providers/local_notes.dart' show localNotesProvider;
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
 import '../../transcription/providers/tag_provider.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/retag_provider.dart';
@@ -95,24 +98,37 @@ class _TagsPageState extends ConsumerState<TagsPage> {
 
   Future<void> _retag() async {
     if (ref.read(retagProvider).isRunning) return;
-    if (!await ensureDataUseConsent(context) || !mounted) return;
     final s = await ref.read(settingsProvider.future);
     if (!mounted) return;
+    // Tags on the phone send nothing: no data-use disclosure. In Both, the
+    // cloud tag model while LFM2.5 isn't on the phone, like auto-tag.
+    final tagModel = await resolveTagModel(s.defaultTagModel);
+    if (!mounted) return;
+    final onPhone = isLocalTagModel(tagModel);
+    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
     if (tagRunScope(s) == null) {
       showHoloToast(context, noTagsAllowedMessage.$1, kind: ToastKind.error, sub: noTagsAllowedMessage.$2);
       return;
     }
-    final count = await ref.read(databaseProvider).countTranscriptsWithText();
+    // Re-tag all skips a phone transcript in a language the phone doesn't
+    // know (RetagNotifier), so the count does too.
+    final missed = await ref.read(localNotesProvider.notifier).missedSpeechIds();
+    final withText = await ref.read(databaseProvider).countTranscriptsWithText();
+    final count = (withText - missed.length).clamp(0, withText);
     if (!mounted) return;
     if (count == 0) {
       showHoloToast(context, 'Nothing to re-tag yet', kind: ToastKind.info, sub: 'Transcribe a recording first');
       return;
     }
-    final model = resolveModel(ref.read(allModelsProvider), s.defaultTagModel, AppConstants.defaultTagModel);
+    final model = resolveModel(
+        [...ref.read(allModelsProvider), ...AppConstants.phoneModels], tagModel, AppConstants.defaultTagModel);
     final estimate = ApiPricing.estimateRetagCost(modelId: model.id, recordingCount: count);
-    final costLine = estimate.unknown
-        ? 'Uses ${model.displayName}. Its cost is unknown: no prices were entered for it. '
-        : 'Uses ${model.displayName} and costs about ${holoMoney(estimate.costUsd)}. ';
+    final costLine = onPhone
+        ? 'Runs on this phone, one recording at a time: ${localRetagDuration(count)} in all '
+            '(${localRetagDuration(1)} each). It’s free. '
+        : estimate.unknown
+            ? 'Uses ${model.displayName}. Its cost is unknown: no prices were entered for it. '
+            : 'Uses ${model.displayName} and costs about ${holoMoney(estimate.costUsd)}. ';
     final ok = await showConfirmDialog(
       context,
       title: 'Re-tag ${plural(count, 'recording')}?',
@@ -348,7 +364,8 @@ class RetagPanel extends ConsumerWidget {
       final s = ref.watch(settingsProvider).valueOrNull;
       final model = s == null
           ? null
-          : resolveModel(ref.watch(allModelsProvider), s.defaultTagModel, AppConstants.defaultTagModel);
+          : resolveModel([...ref.watch(allModelsProvider), ...AppConstants.phoneModels], s.defaultTagModel,
+              AppConstants.defaultTagModel);
       return SettingsPanel(
         child: Semantics(
           liveRegion: true,

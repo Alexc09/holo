@@ -36,10 +36,12 @@ String localModelLine(PhoneModelPack p, LocalModelStatus s) {
 
 /// Settings index, right of "Local inference": "Off" (Where AI runs is In
 /// the cloud), "Downloading 42%", "Waiting for Wi-Fi", "Paused", "Download
-/// failed", "Ready · 942 MB" or "Not downloaded"; empty while loading.
-String localInferenceStatus(LocalModelsState state, AiPlace place) {
+/// failed", "Ready · 942 MB" or "Not downloaded"; empty while loading
+/// ([state] null: not read, as in the cloud, which never starts the
+/// download notifier).
+String localInferenceStatus(LocalModelsState? state, AiPlace place) {
   if (place == AiPlace.cloud) return 'Off';
-  if (!state.loaded) return '';
+  if (state == null || !state.loaded) return '';
   final all = [for (final p in state.catalog) state.status(p)];
   if (all.any((s) => s.phase == LocalModelPhase.downloading || s.phase == LocalModelPhase.checking)) {
     return 'Downloading ${(state.downloadProgress.fraction * 100).floor()}%';

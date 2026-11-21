@@ -7,12 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
+import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../../core/widgets/phone_glyph.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart';
+import '../../local_ai/providers/local_models_provider.dart';
 import '../../voices/providers/voice_providers.dart';
 import '../../voices/screens/voice_profiles_page.dart';
 import '../providers/custom_models_provider.dart';
@@ -25,6 +30,7 @@ import 'appearance_page.dart';
 import 'custom_models_page.dart';
 import 'models_page.dart';
 import 'phone/local_inference_page.dart';
+import 'phone/local_model_lines.dart' show localInferenceStatus;
 import 'prompts_page.dart';
 import 'storage_page.dart';
 import 'tags_page.dart';
@@ -79,10 +85,15 @@ class SettingsScreen extends ConsumerWidget {
     final connected = ApiProvider.keyed.where((p) => savedKey(s, p).trim().isNotEmpty).length;
     final chat = resolveModel(models, s.defaultChatModel, AppConstants.defaultChatModel);
 
+    // Local inference only where this phone can run phone AI; elsewhere the
+    // AI group is 1.1.7's.
+    final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
     String help(SettingsPage p) => switch (p) {
           SettingsPage.appearance => '${theme.label} theme',
           SettingsPage.keys => '$connected of ${ApiProvider.keyed.length} providers connected',
-          SettingsPage.models => 'Chat: ${chat.displayName} · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
+          SettingsPage.models =>
+            '${phoneAi && ref.watch(cloudAiLockProvider) == CloudAiLock.needsKey ? 'Rough notes on this phone, Ask needs a cloud key' : 'Chat: ${chat.displayName}'}'
+                ' · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
           SettingsPage.phone => 'Phone models, GPU and CPU',
           SettingsPage.tags =>
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',
@@ -94,12 +105,14 @@ class SettingsScreen extends ConsumerWidget {
           SettingsPage.about => 'Data use, privacy policy, licenses',
         };
 
-    Widget row(SettingsPage p) => SettingsRow(
-          icon: _iconFor(p),
-          label: settingsPageLabel(p),
-          help: help(p),
-          onTap: () => context.push(HoloRoutes.settingsPage(p)),
-        );
+    Widget row(SettingsPage p) => p == SettingsPage.phone
+        ? _LocalInferenceRow(help: help(p))
+        : SettingsRow(
+            icon: _iconFor(p),
+            label: settingsPageLabel(p),
+            help: help(p),
+            onTap: () => context.push(HoloRoutes.settingsPage(p)),
+          );
 
     return SettingsScaffold(
       barTitle: '',
@@ -110,9 +123,10 @@ class SettingsScreen extends ConsumerWidget {
         const GroupLabel('AI'),
         SettingsGroup(
           children: [
-            for (final p in const [
+            for (final p in [
               SettingsPage.keys,
               SettingsPage.models,
+              if (phoneAi) SettingsPage.phone,
               SettingsPage.tags,
               SettingsPage.custom,
               SettingsPage.prompts,
@@ -158,6 +172,47 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Local inference's index row: a phone glyph and its status on the right
+/// ("Ready · 942 MB", "Downloading 42%", "Off", …).
+class _LocalInferenceRow extends ConsumerWidget {
+  const _LocalInferenceRow({required this.help});
+  final String help;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final h = context.holo;
+    final place = ref.watch(aiPlaceProvider);
+    // In the cloud it says "Off" without starting the download notifier.
+    final status = localInferenceStatus(place == AiPlace.cloud ? null : ref.watch(localModelsProvider), place);
+    // The status wraps within a third of the row, so a narrow screen or
+    // large text never pushes the label out.
+    return LayoutBuilder(
+      builder: (context, box) => SettingsRow(
+        key: const ValueKey('settings-row-phone'),
+        leading: PhoneGlyph(size: 22, color: h.textMuted),
+        label: settingsPageLabel(SettingsPage.phone),
+        help: help,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth / 3),
+              child: Text(
+                status,
+                textAlign: TextAlign.end,
+                style: HoloType.tabular(h.textStyles.caption.copyWith(fontWeight: FontWeight.w400)),
+              ),
+            ),
+            const SizedBox(width: HoloSpace.s2),
+            HoloIcon(HoloIcons.chevRight, size: 20, color: h.textSubtle),
+          ],
+        ),
+        onTap: () => context.push(HoloRoutes.settingsPage(SettingsPage.phone)),
+      ),
     );
   }
 }
