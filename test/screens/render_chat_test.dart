@@ -121,4 +121,41 @@ void main() {
       await h.release();
     }
   });
+
+  // Transcribe again keeps the chat: the old question and answer (no
+  // sources) above a "Transcribed again" line, then a question on the new
+  // transcript with its sources.
+  forBothThemes('chat-transcribed-again', (tester, theme, s) async {
+    final h = await ScreenHarness.pump(
+      tester,
+      theme: theme,
+      route: _chat('r-emptychat'),
+      seedExtra: (db) async {
+        final t = (await db.getTranscriptForRecording('r-emptychat'))!;
+        final segs = await db.getSegments(t.id);
+        final sonnet = modelId('Claude Sonnet 5.5');
+        Future<void> row(String id, String role, String content, String transcriptId, DateTime when,
+                {List<int> cite = const []}) =>
+            db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
+                  id: id,
+                  recordingId: 'r-emptychat',
+                  role: role,
+                  content: content,
+                  model: sonnet,
+                  createdAt: Value(when),
+                  costUsd: Value(role == 'assistant' ? 0.012 : null),
+                  sources: Value(cite.isEmpty ? null : jsonEncode([for (final i in cite) segs[i].id])),
+                  transcriptId: Value(transcriptId),
+                ));
+        await row('o-q', 'user', 'Who runs the team lunch?', 'old-transcript', at(1, 16, 40));
+        await row('o-a', 'assistant', 'Ben sets up the team lunch and sends times today.', 'old-transcript',
+            at(1, 16, 41), cite: [3]);
+        await row('n-q', 'user', 'What were the action items?', t.id, at(0, 16, 40));
+        await row('n-a', 'assistant', _actions, t.id, at(0, 16, 41), cite: [3, 1]);
+      },
+    );
+    await h.settle(800);
+    await h.jumpScroll(430); // the chat opens at its end; show the line
+    await h.shot('chat-transcribed-again-$s');
+  });
 }

@@ -17,6 +17,7 @@ import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/backup/services/transcript_json.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
+import 'package:holo/features/chat/widgets/chat_bubbles.dart' show TranscribedAgainLine;
 import 'package:holo/features/transcription/providers/transcription_provider.dart';
 import 'package:holo/features/transcription/services/speaker_linker.dart';
 import 'package:holo/features/transcription/services/speaker_match_service.dart';
@@ -145,6 +146,31 @@ void main() {
       }, () {
         expect(_source(1), findsWidgets);
         expect(find.text('SOURCES'), findsOneWidget);
+      });
+    });
+
+    testWidgets('after Transcribe again the old answer shows no sources, even an id the new lines reuse, under its line',
+        (tester) async {
+      late Transcript fresh;
+      await check(tester, (db) async {
+        await _seed(db);
+        await _answer(db, 'The launch date is March 14 [#4].');
+        await db.resetTranscription(_rid);
+        await seedTranscript(db, _rid, id: 't-new', lines: _rows);
+        await db.updateRecording(const RecordingsCompanion(id: Value(_rid), isTranscribed: Value(true)));
+        fresh = (await db.getTranscriptForRecording(_rid))!;
+        // As after a backup restore renumbers the lines: the old id now names a new line.
+        final reused = (await db.getSegments('t-new'))[3].id;
+        await db.updateChatMessage(ChatMessagesCompanion(id: const Value('a1'), sources: Value(jsonEncode([reused]))));
+      }, () {
+        expect(_source(1), findsNothing);
+        expect(find.text('SOURCES'), findsNothing);
+        expect(find.text(TranscribedAgainLine.label(fresh.createdAt)), findsOneWidget);
+        expect(find.text(TranscribedAgainLine.note), findsOneWidget);
+        final line = find.bySemanticsLabel(
+            '${TranscribedAgainLine.label(fresh.createdAt).replaceFirst(' · ', ', ')}. ${TranscribedAgainLine.note}');
+        expect(line, findsOneWidget);
+        expect(tester.getSemantics(line).getSemanticsData().flagsCollection.isHeader, isTrue);
       });
     });
 

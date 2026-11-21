@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -9,6 +10,65 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import 'answer_markdown.dart';
 import 'citation_layout.dart';
+
+/// The line under the last message that used an older transcript (Transcribe
+/// again keeps the chat): "Transcribed again · Nov 21", and under it that the
+/// answers above aren't sent with new questions. [date] is when the next
+/// transcript was made; null while it is still being made. Read as one
+/// heading.
+class TranscribedAgainLine extends StatelessWidget {
+  const TranscribedAgainLine({super.key, required this.date});
+
+  final DateTime? date;
+
+  static const note = 'Answers above used the old transcript. New questions won’t see them.';
+
+  /// "Transcribed again · Nov 21" ("Nov 21, 2025" in another year).
+  static String label(DateTime? date, {DateTime? now}) {
+    if (date == null) return 'Transcribed again';
+    final sameYear = date.year == (now ?? DateTime.now()).year;
+    return 'Transcribed again · ${DateFormat(sameYear ? 'MMM d' : 'MMM d, y', 'en_US').format(date)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    final line = label(date);
+    Widget rule() => Expanded(child: Container(height: 1, color: holo.line));
+    return Semantics(
+      header: true,
+      container: true,
+      label: '${line.replaceFirst(' · ', ', ')}. $note',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: HoloSpace.s2),
+        child: Column(
+          children: [
+            // The label wraps (large text) between rules that keep a stub.
+            LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  rule(),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
+                      child: Text(line, textAlign: TextAlign.center, style: t.secondary),
+                    ),
+                  ),
+                  rule(),
+                ],
+              ),
+            ),
+            const SizedBox(height: HoloSpace.s1),
+            Text(note, textAlign: TextAlign.center, style: t.caption),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The user's question: right-aligned, neutral (`raised`, D-R12), radius
 /// 20/20/4/20, max 84 % of the width.

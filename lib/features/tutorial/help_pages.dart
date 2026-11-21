@@ -171,6 +171,7 @@ const List<HelpPage> helpPages = [
       HelpTip(HoloIcons.chat, 'Ask about a recording', 'Ask anything about this recording. Tap a number in the answer to jump to the moment it came from.', trick: HelpTrick.chatCitations),
       HelpTip(HoloIcons.plus, 'Start a new chat', 'New chat clears the conversation so you can start fresh. Changed your mind? Tap Undo.', trick: HelpTrick.newChat),
       HelpTip(HoloIcons.clock, 'Save on follow-up questions', 'With a Claude model, tap the model name above the message box. Save on follow-up questions (on by default) makes questions within 5 minutes cost much less, here and in Ask across recordings.'),
+      HelpTip(HoloIcons.waveform, 'Transcribe again', 'Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript.'),
       HelpTip(HoloIcons.refresh, 'If a question fails', 'With no key or no connection, the question stays marked Not answered. Tap Retry once it’s fixed.'),
       HelpTip(HoloIcons.alert, 'Report a bad answer', 'Offensive or harmful AI answer or summary? Tap Report under it and pick a reason. Your email app opens a draft to $aiReportEmail for you to send.'),
     ],

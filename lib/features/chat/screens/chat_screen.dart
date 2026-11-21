@@ -293,6 +293,10 @@ class _ChatTabState extends ConsumerState<ChatTab> {
         _emptyRevealed = false; // after "Clear chat" the suggestions come back into view
         final byId = _byId;
         final unanswered = chat.unansweredIds;
+        // "Transcribed again" lines: above a message, or below the last one
+        // (and below an answer still streaming) when it is old.
+        final breaks = chat.transcriptBreaks;
+        final endBreak = breaks.containsKey(chat.messages.length);
         final speakerColors = orderedSpeakerColors(context, widget.segments);
         final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
             '${ApiPricing.costSoFarSuffix(chat.totalCost, unknown: chat.messages.any((m) => m.role == 'assistant' && ApiPricing.answerCostUnknown(m.model, m.costUsd)))}'
@@ -317,8 +321,14 @@ class _ChatTabState extends ConsumerState<ChatTab> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad.left, HoloSpace.s3, pad.right, pad.bottom),
               sliver: SliverList.builder(
-                itemCount: total + 1,
+                itemCount: total + 1 + (endBreak ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (index == total + 1) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: HoloSpace.s4),
+                      child: TranscribedAgainLine(date: breaks[chat.messages.length]),
+                    );
+                  }
                   if (index == 0) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: HoloSpace.s4),
@@ -326,7 +336,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                     );
                   }
                   final i = index - 1;
-                  final Widget item;
+                  Widget item;
                   if (i < chat.messages.length) {
                     final m = chat.messages[i];
                     item = m.role == 'user'
@@ -336,7 +346,9 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                         : AiAnswer(
                           speakerColors: speakerColors,
                             text: CitationParser.strip(m.content),
-                            sources: _sourcesFor(m, byId),
+                            // An older transcript's lines are gone (and a restore
+                            // renumbers them): no sources.
+                            sources: chat.isOld(m) ? const [] : _sourcesFor(m, byId),
                             onCite: widget.onCite,
                             model: _modelLabel(m.model),
                             costUsd: m.costUsd,
@@ -357,6 +369,16 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                       sources: const [],
                       onCite: widget.onCite,
                       streaming: true,
+                    );
+                  }
+                  if (i < chat.messages.length && breaks.containsKey(i)) {
+                    item = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TranscribedAgainLine(date: breaks[i]),
+                        const SizedBox(height: HoloSpace.s4),
+                        item,
+                      ],
                     );
                   }
                   return Padding(

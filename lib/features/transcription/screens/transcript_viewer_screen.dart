@@ -427,7 +427,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final ok = await showConfirmDialog(
       context,
       title: 'Transcribe again?',
-      message: 'This replaces the transcript, summary and chat for “${r.title}”. Your own tags stay.',
+      message: 'This replaces the transcript and summary for “${r.title}”. Your chat and your own tags stay.',
       confirmLabel: 'Transcribe again',
       destructive: true,
       icon: HoloIcons.waveform,

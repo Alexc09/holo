@@ -400,6 +400,16 @@ void main() {
       });
     }
 
+    testWidgets('Transcribe again says the chat stays', (tester) async {
+      await _run(tester, () async {
+        final h = await _open(tester, 'r1');
+        await _openMenu(h);
+        await _pick(h, 'Transcribe again', settleMs: 1200);
+        expect(find.textContaining(RegExp(r'^This replaces the transcript and summary for “.+”\. Your chat and your own tags stay\.$')),
+            findsOneWidget);
+      });
+    });
+
     testWidgets('Suggest tags runs in place (no tray) and toasts', (tester) async {
       await _run(tester, () async {
         final tags = _FakeTagService();
