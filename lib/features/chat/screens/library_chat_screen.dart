@@ -1,12 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/database/app_database.dart';
-import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/network_status.dart' show connectivitySourceProvider;
 import '../../../core/theme/holo_theme_ext.dart';
@@ -17,19 +14,17 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_screen_background.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
-import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/toast_host.dart' show ToastAnchor;
 import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/holo_context_sheet.dart';
-import '../../home/widgets/home_empty_state.dart' show SmallEmptyState;
-import '../../home/widgets/home_formatting.dart' show formatDay, formatDuration, plural;
+import '../../home/widgets/home_formatting.dart' show plural;
 import '../../library/services/folder_service.dart' show folderProvider;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
-import '../../transcription/widgets/cloud_lock.dart' show cloudLockCard;
 import '../../transcription/widgets/jump_to_end.dart';
+import '../providers/ask_scope_providers.dart';
 import '../providers/chat_drafts_provider.dart';
 import '../providers/gist_backfill_provider.dart';
 import '../services/chat_service.dart';
@@ -40,38 +35,9 @@ import '../widgets/chat_bubbles.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/citation_layout.dart';
 import '../widgets/ask_bars.dart';
+import '../widgets/ask_pages.dart';
 import '../widgets/report_ai_tray.dart';
 import 'chat_screen.dart' show NotAnswered;
-
-/// Characters a question in [scope] sends at most, for the model menu's
-/// estimate: the whole scope, capped where holo starts picking recordings.
-final _scopeCharsProvider = FutureProvider.autoDispose.family<int, String>((ref, encoded) async {
-  final db = ref.watch(databaseProvider);
-  final scoped = await resolveLibraryScopeIds(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
-  final chars = scoped.fold<int>(0, (s, r) => s + r.chars);
-  return math.min(chars, LibraryAsk.readAllUnderTokens * 4);
-});
-
-/// How many recordings a question in [scope] would consider: the same rule
-/// Ask uses ([resolveLibraryScope]: transcribed, with transcript text).
-/// Live: counts again when recordings, transcripts or tags change.
-final _scopeCountProvider = FutureProvider.autoDispose.family<int, String>((ref, encoded) async {
-  ref.watch(recordingsWithTranscriptProvider);
-  ref.watch(tagCountsProvider);
-  final db = ref.watch(databaseProvider);
-  final scoped = await resolveLibraryScopeIds(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
-  return scoped.length;
-});
-
-/// The Ask screen's Tag ▾ counts: per tag, the recordings [encoded] (the
-/// scope without its tag) would add, so they match the line under the
-/// chips. Live like [_scopeCountProvider].
-final _scopeTagCountsProvider = FutureProvider.autoDispose.family<Map<String, int>, String>((ref, encoded) async {
-  ref.watch(recordingsWithTranscriptProvider);
-  ref.watch(tagCountsProvider);
-  final db = ref.watch(databaseProvider);
-  return libraryTagCounts(db, LibraryScope.decode(encoded), now: ref.read(clockProvider)());
-});
 
 /// "Ask across recordings" (`/ask`), made of threads, on three pages: the
 /// clean New question page (Look in chips, what it searches, Past
@@ -403,39 +369,6 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
     });
   }
 
-  /// Threads with a question, newest first: the thread, its first question
-  /// and how many questions it has.
-  static List<({LibraryThread thread, String question, int questions})> _pastThreads(LibraryChatState chat) => [
-        for (final th in chat.threads.reversed)
-          if (chat.messages.where((m) => m.threadId == th.id && m.role == 'user').toList() case final qs when qs.isNotEmpty)
-            (thread: th, question: qs.first.content, questions: qs.length),
-      ];
-
-  /// The pinned line's sheet: the titles of the recordings the conversation
-  /// read; each opens its recording.
-  Future<void> _showRead(LibraryThread thread) async {
-    final db = ref.read(databaseProvider);
-    final recs = <Recording>[];
-    for (final id in AppDatabase.decodeIdList(thread.recordingIds)) {
-      final r = await db.getRecording(id);
-      if (r != null) recs.add(r);
-    }
-    if (!mounted) return;
-    await showHoloContextSheet(
-      context,
-      title: 'Recordings it read',
-      items: [
-        for (final r in recs)
-          ContextSheetItem(
-            icon: HoloIcons.mic,
-            label: r.title.trim().isEmpty ? 'Untitled' : r.title,
-            sub: '${formatDay(r.createdAt)} · ${formatDuration(r.durationMs)}',
-            onTap: () => context.push(HoloRoutes.transcript(r.id)),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(gistBackfillProvider, _onBackfill);
@@ -444,12 +377,12 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
     final view = _view(chat);
     final thread = view == _AskView.thread ? chat!.threadById(chat.activeThreadId) : null;
     final scope = thread != null ? LibraryScope.decode(thread.scope) : (chat?.scope ?? const LibraryScope.all());
-    final chars = ref.watch(_scopeCharsProvider(scope.encode())).valueOrNull ?? 0;
+    final chars = ref.watch(askScopeCharsProvider(scope.encode())).valueOrNull ?? 0;
     // Live: what a new question (or a conversation before its first answer)
     // would search.
-    final count = view == _AskView.past ? null : ref.watch(_scopeCountProvider(scope.encode())).valueOrNull;
+    final count = view == _AskView.past ? null : ref.watch(askScopeCountProvider(scope.encode())).valueOrNull;
     if (chat != null && view == _AskView.ask) {
-      final tags = ref.watch(_scopeTagCountsProvider(chat.scope.withFilters(tag: null).encode())).valueOrNull;
+      final tags = ref.watch(askScopeTagCountsProvider(chat.scope.withFilters(tag: null).encode())).valueOrNull;
       if (tags != null) _tagCounts = tags;
     }
     if (chat != null) _toastError(chat);
@@ -497,16 +430,27 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                     thread: thread,
                     scope: scope,
                     count: count,
-                    onShow: thread.recordingIds == null ? null : () => _showRead(thread),
+                    onShow: thread.recordingIds == null ? null : () => showAskRecordingsRead(context, ref, thread),
                     onNewQuestion: _newQuestion,
                   ),
                 Expanded(
                   child: chat == null
-                      ? _askBody(context, null)
+                      ? const AskNewQuestionPage(chat: null)
                       : switch (view) {
-                          _AskView.past => _pastBody(context, chat, selecting),
+                          _AskView.past => AskPastPage(
+                              chat: chat,
+                              selecting: selecting,
+                              selected: _selected,
+                              onOpen: _openThread,
+                              onToggle: _toggleSelected,
+                              onStartSelecting: _enterSelection,
+                            ),
                           _AskView.thread => _threadBody(context, chat, thread!),
-                          _AskView.ask => _askBody(context, chat),
+                          _AskView.ask => AskNewQuestionPage(
+                              chat: chat,
+                              onOpenPast: () => setState(() => _past = true),
+                              onPrepare: _prepare,
+                            ),
                         },
                 ),
                 if (view != _AskView.past)
@@ -538,96 +482,6 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  static const _sides = EdgeInsets.symmetric(horizontal: HoloSpace.s5);
-
-  /// The clean New question page: Past questions (N), what it does, and
-  /// Prepare older recordings when it helps. No earlier messages. While
-  /// loading (any page), a skeleton.
-  Widget _askBody(BuildContext context, LibraryChatState? chat) {
-    if (chat == null) {
-      return ListView(
-        padding: _sides.copyWith(top: HoloSpace.s4),
-        children: const [SkeletonGroup(children: [SkeletonLine(widthFactor: .9), SkeletonLine(widthFactor: .6)])],
-      );
-    }
-    final past = _pastThreads(chat).length;
-    // 1.1.8: no cloud AI for Ask (HANDOFF 6.13): the lock card in place of
-    // the intro and Prepare older recordings; past questions still open.
-    final lock = ref.watch(cloudLockProvider);
-    if (lock != null) {
-      return ListView(
-        padding: _sides.copyWith(top: HoloSpace.s2),
-        children: [
-          if (past > 0) AskPastEntry(count: past, onTap: () => setState(() => _past = true)),
-          Padding(
-            padding: const EdgeInsets.only(top: HoloSpace.s4),
-            child: cloudLockCard(context, ref, lock, ask: true),
-          ),
-        ],
-      );
-    }
-    return ListView(
-      padding: _sides.copyWith(top: HoloSpace.s2),
-      children: [
-        if (past > 0) AskPastEntry(count: past, onTap: () => setState(() => _past = true)),
-        const SmallEmptyState(
-          title: 'Ask across your recordings',
-          body: 'A new question searches again, so new recordings are included. '
-              'Follow-ups stick to the recordings the first answer read.',
-        ),
-        AskPrepareCard(onPrepare: _prepare),
-      ],
-    );
-  }
-
-  /// Past questions: each earlier conversation, newest first; tapping one
-  /// opens it, holding one starts selecting (then a tap toggles).
-  Widget _pastBody(BuildContext context, LibraryChatState chat, bool selecting) {
-    final t = context.holo.textStyles;
-    final items = _pastThreads(chat);
-    if (items.isEmpty) {
-      return ListView(
-        padding: _sides,
-        children: const [
-          SmallEmptyState(title: 'No past questions yet', body: 'Questions you ask across recordings show here.'),
-        ],
-      );
-    }
-    final now = ref.read(clockProvider)();
-    final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
-        '${ApiPricing.costSoFarSuffix(chat.totalCost, unknown: chat.messages.any((m) => m.role == 'assistant' && ApiPricing.answerCostUnknown(m.model, m.costUsd)))}';
-    return ListView(
-      padding: _sides.copyWith(top: HoloSpace.s2, bottom: HoloSpace.s4),
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: HoloSpace.s3),
-          child: Text.rich(HoloType.tabularDigits(header, t.caption), textAlign: TextAlign.center),
-        ),
-        for (final p in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: HoloSpace.s2),
-            child: AskPastRow(
-              question: p.question,
-              sub: [
-                LibraryScope.decode(p.thread.scope).label,
-                formatDay(p.thread.createdAt, now: now),
-                if (p.questions > 1) '${p.questions} questions',
-              ].join(' · '),
-              selecting: selecting,
-              selected: _selected.contains(p.thread.id),
-              onTap: selecting ? () => _toggleSelected(p.thread.id) : () => _openThread(p.thread.id),
-              onLongPress: selecting
-                  ? null
-                  : () {
-                      HoloHaptics.light();
-                      _enterSelection(p.thread.id);
-                    },
-            ),
-          ),
-      ],
     );
   }
 
@@ -710,7 +564,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
       bottom: HoloSpace.s3,
       child: ListView(
         controller: _scroll,
-        padding: _sides.copyWith(top: HoloSpace.s3, bottom: HoloSpace.s4),
+        padding: askPageSides.copyWith(top: HoloSpace.s3, bottom: HoloSpace.s4),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         children: items,
       ),
