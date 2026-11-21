@@ -134,6 +134,42 @@ Code that does real work must be testable without a phone.
 - **No AI attribution** in commit messages. Commit locally only when the user approved it; never push without the user's OK.
 - **Notes stay out of git:** NOTES.md, RESUME.md, SCRATCHPAD.md, TODOS.md and the plans are in `.git/info/exclude`.
 
+## 11. Naming, comments, errors, security and design
+
+Added 2026-11-21 from three articles, checked against this codebase: ByteByteGo's "10 Good Coding Principles to Improve Code Quality", "10 Coding Practices That Make Projects Easier to Maintain" (Coding Mentor, Medium) and "10 Best Practices for Writing Clean and Maintainable Code" (Mattias Törnqvist, Medium).
+
+- **Style:** Effective Dart, enforced by `flutter_lints` (analysis_options.yaml). `flutter analyze` stays clean; don't silence a lint project-wide.
+- **Names say what a thing is, in the app's words.** Use the user's words where there are some (`WhoPick` for "Any known speakers?", `renameOfferAfterVoiceSave`). Never `data`, `res`, `tmp`, `val`, `obj`. Put units in the name (`durationMs`, `maxChunkSeconds`). Booleans read as questions (`isRunning`, `hasProfiles`, `canAskPeople`). If a name needs a comment to explain it, rename it.
+- **No magic numbers or strings.** A bare value in logic gets a name that says what it is (`kVoiceGapSameMs`, `LeadInMapper.minSpeakerConfidence`). If it can change over time, it goes in an editable file (§1). Exceptions: 0, 1 and plain layout padding.
+- **One source for each fact (DRY).** A value or rule written twice drifts. On 2026-11-21 the speech chunk lengths were in `provider_registry.dart` and again in four clients, and the 2 GB storage threshold was in two files. Read the one source instead, and when you find a copy, remove it.
+- **Let the code explain itself.** A named boolean or a small function beats a comment that explains a tangled line: `final isPremium = …; if (isPremium) …`. If a line needs a comment to say what it does, rewrite it.
+- **Readable beats clever.** Prefer the plain version a tired reader understands in one pass over a dense one-liner. Speed tricks need a measured reason (§7).
+- **Comments explain why, not what.** Say the reason, the rule or the user decision behind the code, and point to it (a design note like D3.1, a NOTES.md entry, a provider's doc). Update or delete a comment in the same change that makes it stale.
+- **Fail clearly, not quietly.** A state that should never happen (a missing transcript the caller just created, an unknown id from our own code) throws or asserts with a message that says what was expected. A quiet `return` hides the bug for hours. Expected cases (`if (!mounted) return`, the user cancelled) are fine as quiet returns.
+- **Errors are handled or explained, never swallowed.**
+  - Catch only what you can deal with.
+  - An empty `catch (_) {}` needs a one-line comment saying why ignoring is safe (for example, best-effort cleanup).
+  - What the user sees goes through `describeAiError`.
+  - Editable files fall back safely: a bad file never stops holo starting.
+  - Debt: about 55 empty catches existed on 2026-11-21. When you touch one, give it a reason or handle the error.
+- **SOLID, as holo applies it:**
+  - Single responsibility: one job per file (§1).
+  - Open/closed: a new provider is added through the registry, traits and enum, not by editing switches (§2).
+  - Liskov: fakes behave like the real thing (`FakeAudioTools` matches `HostAudioTools`), or tests lie.
+  - Interface segregation: small interfaces (`TextModelClient` apart from `TranscriptionClient`).
+  - Dependency inversion: services take what they need in their constructor, and side effects sit behind seams (§6).
+- **Composition over inheritance.** Build behaviour from small parts passed in (a service gets a repository, a clock, `AudioTools`), not deep class trees. `extends` is for framework bases (`ChangeNotifier`, `StatelessWidget`, `Notifier`) and test fakes of an interface.
+- **Abstract only when it pays.** Add an interface or base class only for a second real implementation or a test seam. Prefer a plain function for a decision (`renameOfferAfterVoiceSave`) and a small class for state (`WhoPick`). Use a design pattern where the problem fits it, never to look tidy.
+- **Few globals.** The statics rule in §6 holds. Editable files read once at startup are the one allowed exception: they're read-only afterwards. Decisions are pure functions where possible, which also makes them easy to test.
+- **Quality gate before every commit:** `flutter analyze` clean; the full suite green; the layering test; the content tests of the editable files; screenshots compared for UI changes (§8). No CI runs these for us, so they are the gate.
+- **Refactor as you go.** When you touch a file with known debt (oversized, empty catches, a literal that belongs in an editable file), fix the part you touch in the same batch, as a separate commit.
+- **Security:**
+  - API keys live only in secure storage. They're sent in headers, never in URLs, and never logged, printed or put in a crash report.
+  - Nothing secret goes under `assets/`: it ships inside the app, and anyone can read it.
+  - HTTPS only.
+  - `.env` and `.env.testers` are never committed, bundled or printed.
+  - Transcripts and audio are the user's private data: don't log their contents.
+
 ---
 
 ## Checklist before committing code
@@ -149,3 +185,4 @@ Code that does real work must be testable without a phone.
 9. Tests: the failing-first test for a bug, pins before a refactor, the shared kit, live tests replaying the cache, shots compared, analyze clean, full suite green.
 10. Help, landing, privacy and design notes are updated with the user-visible change, and new wording was approved by the user.
 11. The commit is path-limited, has a clean index, has no AI attribution, and isn't pushed.
+12. §11 holds: clear names with units, no magic values or copies of a fact, comments that say why, failures loud and no new silent catch, no secret or log of private data, composition and no abstraction without a second use.
