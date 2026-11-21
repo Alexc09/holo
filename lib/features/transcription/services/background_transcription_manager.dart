@@ -35,16 +35,18 @@ import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../voices/models/voice_models.dart';
 import '../../voices/providers/voice_providers.dart';
-import '../../voices/services/voice_lead_in.dart';
-import '../../voices/voice_limits.dart';
 import '../providers/transcription_provider.dart';
 import 'background_summary_manager.dart';
-import 'gemini_voice_names_client.dart';
-import 'speaker_linker.dart';
 import 'tag_service.dart';
 import 'tagging_action.dart';
+import 'progress_ease.dart';
+import 'speech_pipeline.dart';
 import 'transcription_service.dart';
-import 'voice_lead_in_client.dart';
+import 'transcription_status_providers.dart' show hasNoSpeech;
+import 'voice_lead_in_client.dart' show tooManyVoicesMessage, voicesOnFor;
+
+export 'progress_ease.dart' show ProgressEase, transcriptionNotificationText;
+export 'transcription_status_providers.dart';
 
 /// Where a not-yet-finished job is.
 enum TranscriptionJobPhase {
@@ -500,10 +502,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       ..start();
     var requeued = false;
     var providerLabel = 'OpenAI';
-    Timer? easeTimer;
+    JobProgress? progress;
     // Voice profiles: the lead-in / reference clips live here for the run.
-    Directory? voiceDir;
-    VoiceLeadIn? leadIn;
+    SpeechPipeline? pipeline;
 
     Future<void> fail(String message, {String? raw}) async {
       task.complete(error: message, rawError: raw ?? message);
@@ -512,13 +513,6 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       try {
         await db.markJobFailed(recording.id, message);
       } catch (_) {}
-    }
-
-    void setFraction(double value) {
-      if (value <= task.fraction) return;
-      task.fraction = math.min(value, 0.99);
-      // Not persisted: the in-memory task is the live source, and a job from
-      // a dead process is failed by the start-up recovery.
     }
 
     // Stops this job between requests: data use withdrawn
@@ -560,11 +554,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         await fail('No $providerLabel key yet. Add one in Settings › API keys.');
         return;
       }
-      // While the server works there are no progress events (one file after
-      // its upload, or a part that takes minutes), so the percentage eases
-      // toward the next milestone instead of freezing.
       final audioSec = math.max(1, recording.durationMs ~/ 1000);
-      final ease = ProgressEase(audioSeconds: audioSec);
       TranscriptionProgress? lastProgress;
       void showProgress() {
         final p = lastProgress;
@@ -573,6 +563,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         BackgroundWorkKeeper.update(
             jobId, transcriptionNotificationText(recording.title, p, percent: task.percent));
       }
+
+      final jobProgress = progress = JobProgress(task, audioSeconds: audioSec, onEased: () {
+        _notify();
+        showProgress();
+      });
 
       // Parts waiting out Gemini's rate limit: while any does, the progress
       // says "Waiting for Gemini (rate limit)…" instead of looking stuck.
@@ -590,133 +585,48 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // The people picked for this recording ("Who's in"), with clips.
       // Nobody → today's path, unchanged.
       final people = await _pickedPeople(recording.id, apiProvider);
-      final strategy = people.isEmpty ? null : voiceStrategyFor(apiProvider);
-      final maxPeople = maxVoicePeopleFor(apiProvider);
-      if (maxPeople != null && people.length > maxPeople) {
+      final linkModel = settings.defaultTagModel;
+      final SpeechPipeline speech;
+      try {
+        speech = pipeline = await buildSpeechPipeline(
+          people: people,
+          provider: apiProvider,
+          speech: (turnBreaks) => ProviderRegistry.speech(
+            model,
+            keys,
+            SpeechOptions(
+              parts: GeminiClient.partsFor(audioSec),
+              onRateLimitWait: onRateLimitWait,
+              stop: stop,
+              turnBreaks: turnBreaks,
+            ),
+          ),
+          workDir: () async => p.join((await getTemporaryDirectory()).path, 'voice_run_${recording.id}'),
+          clipPath: (clip) => _ref.read(voiceRepositoryProvider).clipPath(clip),
+          linkModel: linkModel,
+          keys: keys,
+          stop: stop,
+        );
+      } on TooManyVoicesException {
         await fail(tooManyVoicesMessage(providerLabel));
         return;
       }
-      List<VoiceReference>? references;
-      List<VoiceNamesPerson>? namesPeople;
-      if (strategy != null) {
-        voiceDir = Directory(p.join((await getTemporaryDirectory()).path, 'voice_run_${recording.id}'));
-        try {
-          final repo = _ref.read(voiceRepositoryProvider);
-          switch (strategy) {
-            case VoiceStrategy.leadIn:
-              leadIn = await VoiceLeadIn.build([
-                for (final person in people)
-                  LeadInPersonInput(
-                    profileId: person.id,
-                    name: person.name,
-                    clipPaths: [for (final c in person.clips) await repo.clipPath(c)],
-                  ),
-              ], workDir: voiceDir.path);
-            case VoiceStrategy.nativeReferences:
-              references = await VoiceReferencesClient.prepare(people, workDir: voiceDir.path, clipPath: repo.clipPath);
-            case VoiceStrategy.namesFromGeneralModel:
-              namesPeople = [
-                for (final person in people)
-                  (
-                    profileId: person.id,
-                    name: person.name,
-                    clipPaths: [for (final c in person.clips) await repo.clipPath(c)],
-                  ),
-              ];
-          }
-        } catch (e) {
-          // A clip that can't be read: transcribed without voices rather
-          // than not at all.
-          if (kDebugMode) debugPrint('[Transcription] voices not used: $e');
-          leadIn = null;
-          references = null;
-          namesPeople = null;
-        }
-      }
-      final voiceLeadIn = leadIn;
-
-      final TranscriptionClient inner = ProviderRegistry.speech(
-        model,
-        keys,
-        SpeechOptions(
-          parts: GeminiClient.partsFor(audioSec),
-          onRateLimitWait: onRateLimitWait,
-          stop: stop,
-          turnBreaks: voiceLeadIn == null ? const [] : VoiceLeadInClient.turnBreaks(voiceLeadIn.plan),
-        ),
-      );
-      VoiceLeadInClient? leadInClient;
-      if (voiceLeadIn != null) {
-        leadInClient = VoiceLeadInClient.wrap(inner, voiceLeadIn,
-            workDir: voiceDir!.path,
-            // Meta converts every piece to WAV anyway: no AAC step between.
-            extension: apiProvider == ApiProvider.meta ? '.wav' : '.m4a');
-        if (leadInClient == null) {
-          await fail(tooManyVoicesMessage(providerLabel));
-          return;
-        }
-      }
-      final names = namesPeople != null && namesPeople.isNotEmpty && inner is GeminiClient
-          ? GeminiVoiceNamesClient.flash(inner, namesPeople)
-          : null;
-      final TranscriptionClient client = leadInClient ??
-          names ??
-          (references != null && references.isNotEmpty && inner is SpeakerReferenceTranscriptionClient
-              ? VoiceReferencesClient(inner, references)
-              : inner);
-      // Names for the people actually sent (profile id → name).
-      final voiceNames = leadInClient != null || names != null || client is VoiceReferencesClient
-          ? {for (final person in people) person.id: person.name}
-          : null;
-
-      // Joins speakers across chunks (long recordings) with the user's tag
-      // model; null when that model's key is missing. Known voices keep
-      // their labels and are shown to it by name.
-      final linkModel = settings.defaultTagModel;
-      final linkProvider = ChatService.providerOf(linkModel);
-      final linker = linkProvider != null && keys.hasForModel(linkModel, linkProvider)
-          ? SpeakerLinker(
-              model: linkModel,
-              voiceNames: voiceNames ?? const {},
-              send: (prompt) async {
-                await stop.throwIfStopped();
-                final r = await ChatService().sendMessage(prompt, '', [], model: linkModel, keys: keys);
-                return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens);
-              },
-            )
-          : null;
+      final names = speech.names;
 
       final service = TranscriptionService();
       final result = await service.transcribe(
         // Fresh from the row: the file may have been renamed since it was queued.
         (await db.getRecording(recording.id))?.audioFilePath ?? recording.audioFilePath,
-        client,
+        speech.client,
         database: db,
         recordingId: recording.id,
         durationMs: recording.durationMs,
         maxConcurrent: maxConcurrent,
         onProgress: (update) {
-          final progress = update.withRateLimited(rateLimitedParts > 0);
-          task.progress = progress;
-          lastProgress = progress;
-          setFraction(progress.overallFraction);
-          ease.onProgress(progress, task.fraction, DateTime.now());
-          if (ease.isActive && easeTimer == null) {
-            easeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-              if (task.isComplete) return;
-              final v = ease.valueAt(DateTime.now());
-              if (v == null) return;
-              final before = task.percent;
-              setFraction(v);
-              if (task.percent != before) {
-                _notify();
-                showProgress();
-              }
-            });
-          } else if (!ease.isActive) {
-            easeTimer?.cancel();
-            easeTimer = null;
-          }
+          final p = update.withRateLimited(rateLimitedParts > 0);
+          task.progress = p;
+          lastProgress = p;
+          jobProgress.onProgress(p);
           _notify();
           showProgress();
         },
@@ -724,17 +634,17 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
           task.addPartial(segments, chunksInOrder, totalChunks, provisionalSpeakers: provisional);
           _notify();
         },
-        speakerLinker: linker,
+        speakerLinker: speech.linker,
         stop: stop,
-        voiceNames: voiceNames,
+        voiceNames: speech.voiceNames,
       );
-      easeTimer?.cancel();
+      jobProgress.stop();
 
       // The transcript is saved at this point; a failed cost log must not
       // turn the row into "Couldn't transcribe".
       try {
         // The lead-in is billed as audio too: count what was sent.
-        final durationSec = recording.durationMs ~/ 1000 + (leadInClient?.sentSeconds ?? 0).round();
+        final durationSec = recording.durationMs ~/ 1000 + speech.extraSentSeconds.round();
         await UsageLogger.speech(db, model: model, audioSeconds: durationSec, recordingId: recording.id);
       } catch (e) {
         if (kDebugMode) debugPrint('[Transcription] usage log failed: $e');
@@ -793,14 +703,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       if (!task.isComplete && (stop.isStopped || isStoppedFailure(e))) {
         // Stopped on purpose: back to "Not transcribed" quietly (no failure
         // row, toast or notification; the recording may be gone).
-        easeTimer?.cancel();
+        progress?.stop();
         task.complete(error: 'Cancelled');
         state = Map.of(state)..remove(recording.id);
         try {
           await db.markJobIdle(recording.id);
         } catch (_) {}
       } else if (!task.isComplete) {
-        easeTimer?.cancel();
+        progress?.stop();
         if (isNetworkFailure(e) && !await _checkOnline()) {
           // Offline, not broken: wait at the front of the line and start
           // again by itself when a network comes back.
@@ -822,8 +732,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         }
       }
     } finally {
-      easeTimer?.cancel();
-      await _cleanUpVoices(leadIn, voiceDir);
+      progress?.stop();
+      await pipeline?.dispose();
       if (identical(_stops[recording.id], stop)) _stops.remove(recording.id);
       if (!requeued) BackgroundWorkKeeper.end(jobId);
     }
@@ -843,16 +753,6 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] could not read the voice pick: $e');
       return const [];
-    }
-  }
-
-  /// Deletes a run's lead-in and reference clips. Never throws.
-  static Future<void> _cleanUpVoices(VoiceLeadIn? leadIn, Directory? dir) async {
-    try {
-      await leadIn?.dispose();
-      if (dir != null && await dir.exists()) await dir.delete(recursive: true);
-    } catch (e) {
-      if (kDebugMode) debugPrint('[Transcription] voice clean-up: $e');
     }
   }
 
@@ -1019,303 +919,3 @@ final backgroundTranscriptionProvider =
     StateNotifierProvider<BackgroundTranscriptionManager, Map<String, TranscriptionTask>>(
   (ref) => BackgroundTranscriptionManager(ref),
 );
-
-enum TranscriptionState { notTranscribed, importing, transcribing, failed, transcribed }
-
-/// Why a job counted as [TranscriptionState.transcribing] hasn't started
-/// yet. Kept out of [TranscriptionState] so existing "busy" checks and
-/// exhaustive switches keep treating a waiting job as in progress.
-enum TranscriptionWait {
-  /// Behind other jobs ("Next in line"); see [TranscriptionStatus.queuePosition].
-  inLine,
-
-  /// Offline; starts by itself when a network comes back ("Waiting for a
-  /// connection").
-  noConnection,
-}
-
-/// What a row / the recording page should show for one recording's
-/// transcription, merged from the live job (this session) and the persisted
-/// row (`recordings.job_*`, survives restarts).
-@immutable
-class TranscriptionStatus {
-  final TranscriptionState state;
-
-  /// 0..1 while importing/transcribing, when known.
-  final double? progress;
-
-  /// Plain-English reason when [state] is failed.
-  final String? error;
-  final DateTime? errorAt;
-
-  /// Live phase text ("Transcribing (3/11 done)..."), this session only.
-  final String? phaseLabel;
-
-  /// Set while the job waits instead of running (state stays transcribing).
-  final TranscriptionWait? wait;
-
-  /// 1-based place in line while [wait] is [TranscriptionWait.inLine].
-  final int? queuePosition;
-
-  /// Time spent on the running job (this session only).
-  final Duration? elapsed;
-
-  const TranscriptionStatus({
-    required this.state,
-    this.progress,
-    this.error,
-    this.errorAt,
-    this.phaseLabel,
-    this.wait,
-    this.queuePosition,
-    this.elapsed,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TranscriptionStatus &&
-          other.state == state &&
-          other.progress == progress &&
-          other.error == error &&
-          other.errorAt == errorAt &&
-          other.phaseLabel == phaseLabel &&
-          other.wait == wait &&
-          other.queuePosition == queuePosition &&
-          other.elapsed == elapsed;
-
-  @override
-  int get hashCode =>
-      Object.hash(state, progress, error, errorAt, phaseLabel, wait, queuePosition, elapsed);
-
-  /// Waiting behind other jobs: show a clock + "Next in line", no progress bar.
-  bool get isQueued => wait == TranscriptionWait.inLine;
-
-  /// Offline: show "Waiting for a connection", no progress bar.
-  bool get isWaitingForNetwork => wait == TranscriptionWait.noConnection;
-
-  /// Really uploading / processing (a progress bar makes sense).
-  bool get isRunning => state == TranscriptionState.transcribing && wait == null;
-
-  int? get percent => progress == null ? null : (progress! * 100).floor().clamp(0, 100);
-
-  /// Row line: "Transcribing 42%", "Couldn’t transcribe · Upload interrupted".
-  String? get rowLabel => switch (state) {
-        TranscriptionState.transcribing => switch (wait) {
-            TranscriptionWait.inLine =>
-              (queuePosition ?? 1) <= 1 ? 'Next in line' : 'In line · ${queuePosition! - 1} ahead',
-            TranscriptionWait.noConnection => 'Waiting for a connection',
-            null => percent == null ? 'Transcribing…' : 'Transcribing $percent%',
-          },
-        TranscriptionState.importing => percent == null ? 'Importing…' : 'Importing $percent%',
-        TranscriptionState.failed => 'Couldn’t transcribe · ${_firstSentence(error)}',
-        _ => null,
-      };
-
-  static String _firstSentence(String? text) {
-    if (text == null || text.trim().isEmpty) return 'Something went wrong';
-    final first = text.trim().split(RegExp(r'\.\s')).first;
-    return first.endsWith('.') ? first.substring(0, first.length - 1) : first;
-  }
-}
-
-final _recordingsByIdProvider = Provider<Map<String, Recording>>((ref) {
-  final list = ref.watch(recordingsProvider).valueOrNull ?? const <Recording>[];
-  return {for (final r in list) r.id: r};
-});
-
-/// Status for one recording (Home row, Library smart lists, recording page).
-final transcriptionStatusProvider =
-    Provider.family<TranscriptionStatus, String>((ref, recordingId) {
-  final task = ref.watch(backgroundTranscriptionProvider)[recordingId];
-  final row = ref.watch(_recordingsByIdProvider)[recordingId];
-
-  if (task != null && !task.isComplete) {
-    return switch (task.phase) {
-      TranscriptionJobPhase.queued => TranscriptionStatus(
-          state: TranscriptionState.transcribing,
-          wait: TranscriptionWait.inLine,
-          queuePosition: task.queuePosition ?? 1,
-        ),
-      TranscriptionJobPhase.waitingForNetwork => const TranscriptionStatus(
-          state: TranscriptionState.transcribing,
-          wait: TranscriptionWait.noConnection,
-        ),
-      _ => TranscriptionStatus(
-          state: TranscriptionState.transcribing,
-          progress: task.fraction,
-          phaseLabel: task.progress?.label,
-          elapsed: task.elapsed,
-        ),
-    };
-  }
-  if (row?.jobStatus == JobStatus.failed) {
-    return TranscriptionStatus(
-      state: TranscriptionState.failed,
-      error: row!.jobError ?? task?.error,
-      errorAt: row.jobErrorAt,
-    );
-  }
-  if (task != null && task.hasFailed) {
-    return TranscriptionStatus(state: TranscriptionState.failed, error: task.error);
-  }
-  if (row?.jobStatus == JobStatus.importing) {
-    return TranscriptionStatus(state: TranscriptionState.importing, progress: row!.jobProgress);
-  }
-  if (row?.isTranscribed ?? false) {
-    return const TranscriptionStatus(state: TranscriptionState.transcribed);
-  }
-  if (row?.jobStatus == JobStatus.transcribing) {
-    // Persisted by a job that isn't in memory: a previous process, until the
-    // start-up recovery turns it into a failure.
-    return TranscriptionStatus(state: TranscriptionState.transcribing, progress: row!.jobProgress);
-  }
-  return const TranscriptionStatus(state: TranscriptionState.notTranscribed);
-});
-
-/// Home's offline card. Null while online.
-@immutable
-class OfflineNotice {
-  /// Recordings that will upload once a network is back.
-  final int waitingCount;
-
-  const OfflineNotice(this.waitingCount);
-
-  /// "Offline · 2 recordings waiting to upload" (or just "Offline").
-  String get label => waitingCount == 0
-      ? 'Offline'
-      : 'Offline · $waitingCount recording${waitingCount == 1 ? '' : 's'} waiting to upload';
-}
-
-/// Number of transcriptions held until the phone is back online.
-final transcriptionsWaitingForConnectionProvider = Provider<int>((ref) =>
-    ref.watch(backgroundTranscriptionProvider).values.where((t) => t.isWaitingForNetwork).length);
-
-/// Non-null while offline. Show the card when [OfflineNotice.waitingCount]
-/// > 0 (the design's "Offline · N recordings waiting to upload"); whether to
-/// show a bare "Offline" card is a screen decision.
-final offlineNoticeProvider = Provider<OfflineNotice?>((ref) {
-  final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
-  if (online) return null;
-  return OfflineNotice(ref.watch(transcriptionsWaitingForConnectionProvider));
-});
-
-/// Live partial transcript of a running chunked job ("COMING IN").
-@immutable
-class PartialTranscript {
-  /// In order, times relative to the whole recording. With voice references
-  /// the labels are already the recording-wide ones; otherwise they are the
-  /// per-chunk labels until the linker runs at the end
-  /// ([provisionalSpeakers]). The list is a live read-only view; don't hold
-  /// it after the job ends.
-  final List<TranscriptionSegment> segments;
-  final int chunksDone;
-  final int totalChunks;
-
-  /// Labels may still change when every chunk is back (the speaker linker
-  /// runs at the end). Caption: "Speaker names may change when all parts are
-  /// in." False when voice references kept labels global from the start.
-  final bool provisionalSpeakers;
-
-  const PartialTranscript({
-    required this.segments,
-    required this.chunksDone,
-    required this.totalChunks,
-    this.provisionalSpeakers = false,
-  });
-
-  /// Seconds of audio covered so far (end of the last released segment).
-  double get coveredSeconds => segments.isEmpty ? 0 : segments.last.end;
-
-  // Equal while no new chunk arrived, so watchers rebuild once per chunk,
-  // not on every upload-progress tick.
-  @override
-  bool operator ==(Object other) =>
-      other is PartialTranscript &&
-      other.chunksDone == chunksDone &&
-      other.totalChunks == totalChunks &&
-      other.segments.length == segments.length &&
-      other.provisionalSpeakers == provisionalSpeakers;
-
-  @override
-  int get hashCode => Object.hash(chunksDone, totalChunks, segments.length, provisionalSpeakers);
-}
-
-/// Null unless the recording is being transcribed in chunks and at least the
-/// first chunk is back.
-final partialTranscriptProvider = Provider.family<PartialTranscript?, String>((ref, recordingId) {
-  final task = ref.watch(backgroundTranscriptionProvider)[recordingId];
-  if (task == null || task.isComplete || task.partialChunksInOrder == 0) return null;
-  return PartialTranscript(
-    segments: task.partialSegments,
-    chunksDone: task.partialChunksInOrder,
-    totalChunks: task.partialTotalChunks,
-    provisionalSpeakers: task.partialSpeakersProvisional,
-  );
-});
-
-/// True when a finished transcript has no lines, or only blank ones (a
-/// silent or too-quiet recording): the page shows "No speech found".
-bool hasNoSpeech(List<TranscriptionSegment> segments) => segments.every((s) => s.text.trim().isEmpty);
-
-/// Foreground-notification text for a transcription in progress:
-/// "Uploading “Weekly sync” · 31%", "Transcribing “Weekly sync” · 42% · 2/8
-/// parts". [percent] is the job's overall (eased) percentage, as in the app.
-String transcriptionNotificationText(String title, TranscriptionProgress p, {int? percent}) {
-  final q = JobNotifications.quote(title);
-  final pct = (p.progress.clamp(0.0, 1.0) * 100).round();
-  final overall = percent == null ? '' : ' · $percent%';
-  final chunked = p.totalChunks > 1;
-  if (p.rateLimited) {
-    return chunked
-        ? '${TranscriptionProgress.rateLimitLabel} $q$overall · ${p.completedChunks}/${p.totalChunks} parts'
-        : '${TranscriptionProgress.rateLimitLabel} $q';
-  }
-  return switch (p.phase) {
-    TranscriptionPhase.splitting => 'Preparing $q…',
-    TranscriptionPhase.uploading when chunked =>
-      'Transcribing $q$overall · ${p.completedChunks}/${p.totalChunks} parts',
-    TranscriptionPhase.uploading => 'Uploading $q · $pct%',
-    TranscriptionPhase.processing when chunked =>
-      'Transcribing $q$overall · ${p.completedChunks}/${p.totalChunks} parts',
-    TranscriptionPhase.processing => percent == null ? 'Transcribing $q…' : 'Transcribing $q$overall',
-    TranscriptionPhase.merging => 'Finishing $q…',
-  };
-}
-
-/// Moves a job's fraction by time alone while the server works: from where
-/// it stands when the pending work changes, exponentially toward
-/// [TranscriptionProgress.easeCeiling]. The time constant is 60 % of one
-/// part's audio length (a whole file counts as one part), at least 20 s.
-class ProgressEase {
-  ProgressEase({required this.audioSeconds});
-
-  final int audioSeconds;
-  double tauSeconds = 20;
-  double? _ceiling;
-  double _base = 0;
-  DateTime _since = DateTime.fromMillisecondsSinceEpoch(0);
-
-  bool get isActive => _ceiling != null;
-
-  /// Call on every progress event with the job's fraction after the event.
-  /// Restarts the ease when the pending work changes or a real event got
-  /// ahead of the eased value.
-  void onProgress(TranscriptionProgress p, double current, DateTime now) {
-    final c = p.easeCeiling;
-    final eased = valueAt(now);
-    if (c == _ceiling && (eased == null || current <= eased)) return;
-    _ceiling = c;
-    _base = current;
-    _since = now;
-    tauSeconds = math.max(20.0, audioSeconds / math.max(1, p.totalChunks) * 0.6);
-  }
-
-  /// The eased fraction at [now]; null when nothing is pending.
-  double? valueAt(DateTime now) {
-    final c = _ceiling;
-    if (c == null || c <= _base) return null;
-    final t = now.difference(_since).inMilliseconds / 1000;
-    return _base + (c - _base) * (1 - math.exp(-t / tauSeconds));
-  }
-}

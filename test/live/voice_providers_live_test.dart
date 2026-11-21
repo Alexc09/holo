@@ -1,9 +1,9 @@
 // Live check of voice profiles on Meta, Deepgram and OpenAI through the
 // app's own code: the real provider clients (MetaClient, DeepgramClient,
-// OpenAIClient) wired exactly as background_transcription_manager.dart wires
-// them (VoiceLeadIn.build + VoiceLeadInClient for Meta / Deepgram, WAV
-// pieces for Meta; VoiceReferencesClient.prepare + VoiceReferencesClient for
-// OpenAI), run by TranscriptionService.transcribe with the picked people's
+// OpenAIClient) wired by the manager's own buildSpeechPipeline
+// (VoiceLeadIn.build + VoiceLeadInClient for Meta / Deepgram, WAV pieces for
+// Meta; VoiceReferencesClient.prepare + VoiceReferencesClient for OpenAI),
+// run by TranscriptionService.transcribe with the picked people's
 // names, so VoiceLabelFinalizer names the speakers as the app saves them.
 // FFmpegKit is a device plugin: its method channel is answered here by the
 // computer's ffmpeg with the app's own arguments (VoiceAudio.decodePcm /
@@ -37,12 +37,12 @@ import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/features/transcription/services/speech_pipeline.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 import 'package:holo/features/transcription/services/voice_lead_in_client.dart';
 import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
 import 'package:holo/features/voices/services/voice_lead_in.dart';
-import 'package:holo/features/voices/voice_limits.dart';
 import 'package:holo/features/transcription/services/gemini_voice_names_client.dart' show VoiceNameVote;
 
 const _enabled = String.fromEnvironment('HOLO_LIVE') != '';
@@ -484,50 +484,32 @@ void main() {
         Future<String> clipPath(ProfileClip clip) async => clipFile[clip.id]!;
         final voiceDir = Directory(p.join(tmp.path, 'voice_run_${provider}_$name'));
 
-        // --- background_transcription_manager.dart, from "The people picked"
-        final strategy = people.isEmpty ? null : voiceStrategyFor(apiProvider);
-        final maxPeople = maxVoicePeopleFor(apiProvider);
-        expect(maxPeople == null || people.length <= maxPeople, isTrue, reason: 'too many people for $provider');
-        VoiceLeadIn? leadIn;
-        List<VoiceReference>? references;
-        switch (strategy!) {
-          case VoiceStrategy.leadIn:
-            leadIn = await VoiceLeadIn.build([
-              for (final person in people)
-                LeadInPersonInput(
-                  profileId: person.id,
-                  name: person.name,
-                  clipPaths: [for (final c in person.clips) await clipPath(c)],
-                ),
-            ], workDir: voiceDir.path);
-          case VoiceStrategy.nativeReferences:
-            references = await _prepareReferences(people, workDir: voiceDir.path, clipPath: clipPath);
-          case VoiceStrategy.namesFromGeneralModel:
-            fail('not a provider for this test');
-        }
-        final voiceLeadIn = leadIn;
+        // The app's own wiring: buildSpeechPipeline, as the manager calls it,
+        // over the cached provider client.
         final cacheFile = File('$_cache/dart_${provider}_$name.json');
         final _Cached inner = switch (apiProvider) {
           ApiProvider.meta => _Cached(MetaClient(apiKey: key), cacheFile),
           ApiProvider.deepgram => _Cached(DeepgramClient(apiKey: key), cacheFile),
           _ => _CachedRefs(OpenAIClient(apiKey: key), cacheFile),
         };
-        VoiceLeadInClient? leadInClient;
-        if (voiceLeadIn != null) {
-          leadInClient = VoiceLeadInClient.wrap(inner, voiceLeadIn,
-              workDir: voiceDir.path,
-              // Meta converts every piece to WAV anyway: no AAC step between.
-              extension: apiProvider == ApiProvider.meta ? '.wav' : '.m4a');
-          expect(leadInClient, isNotNull, reason: 'the lead-in fits');
+        final SpeechPipeline pipe;
+        try {
+          pipe = await buildSpeechPipeline(
+            people: people,
+            provider: apiProvider,
+            speech: (_) => inner,
+            workDir: () async => voiceDir.path,
+            clipPath: clipPath,
+            prepareReferences: _prepareReferences,
+          );
+        } on TooManyVoicesException {
+          fail('too many people for $provider');
         }
-        final TranscriptionClient client = leadInClient ??
-            (references != null && references.isNotEmpty && inner is SpeakerReferenceTranscriptionClient
-                ? VoiceReferencesClient(inner as SpeakerReferenceTranscriptionClient, references)
-                : inner);
-        final voiceNames = leadInClient != null || client is VoiceReferencesClient
-            ? {for (final person in people) person.id: person.name}
-            : null;
-        // --- end of the manager's wiring
+        expect(pipe.voiceNames, isNotNull, reason: 'the voices were sent');
+        final voiceLeadIn = pipe.leadIn;
+        final references = pipe.references;
+        final client = pipe.client;
+        final voiceNames = pipe.voiceNames;
 
         final tap = _Tap(client);
         final TranscriptionResult r;
