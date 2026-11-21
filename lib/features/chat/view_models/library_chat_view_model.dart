@@ -316,7 +316,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     if (state.valueOrNull?.isSending == true) stop();
     try {
       await _inFlight;
-    } catch (_) {}
+    } catch (_) {
+      // A failed send shows its error in the chat itself; here we only wait for it to settle.
+    }
     final threads = await _db.getLibraryThreads();
     final messages = await _db.getLibraryMessages();
     await _db.clearLibraryChat();
@@ -349,7 +351,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       stop();
       try {
         await _inFlight;
-      } catch (_) {}
+      } catch (_) {
+        // A failed send shows its error in the chat itself; here we only wait for it to settle.
+      }
     }
     final threads = (await _db.getLibraryThreads()).where((t) => ids.contains(t.id)).toList();
     final messages = (await _db.getLibraryMessages()).where((m) => ids.contains(m.threadId)).toList();

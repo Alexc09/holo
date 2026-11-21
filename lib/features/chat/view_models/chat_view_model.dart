@@ -182,7 +182,9 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) return decoded.whereType<num>().map((n) => n.toInt()).toList();
-    } catch (_) {}
+    } on FormatException {
+      // Not JSON (a damaged row): no citations, as documented above.
+    }
     return const [];
   }
 
@@ -321,7 +323,9 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     if (state.valueOrNull?.isSending == true) stop();
     try {
       await _inFlight;
-    } catch (_) {}
+    } catch (_) {
+      // A failed send shows its error in the chat itself; here we only wait for it to settle.
+    }
     final current = state.valueOrNull;
     if (current == null) return const [];
     final removed = await _db.getChatMessages(arg);

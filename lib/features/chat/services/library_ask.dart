@@ -638,7 +638,9 @@ class LibraryAsk {
       try {
         decoded = jsonDecode(candidate.trim());
         break;
-      } catch (_) {}
+      } on FormatException {
+        // Not JSON: try the next candidate.
+      }
     }
     List<Object?>? list;
     if (decoded is List) {
