@@ -54,12 +54,16 @@ import '../widgets/recording_list_tile.dart';
 import '../widgets/row_actions.dart';
 import '../widgets/row_quick_menu.dart';
 import '../widgets/row_swipe.dart';
+import 'home_selection.dart';
 
 export '../widgets/home_formatting.dart' show SortOrder;
 
+part 'home_actions.dart';
+
 /// Home: top bar · greeting · banners · folder chips · list
-/// header · rows · docked Record pill. Search, selection and the long-hold
-/// drag live here; every piece is its own widget under `widgets/`.
+/// header · rows · docked Record pill. Search and the long-hold drag live
+/// here, the selection in [HomeSelection], the row and folder actions in
+/// home_actions.dart; every piece is its own widget under `widgets/`.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -67,7 +71,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
+class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver, _HomeActions {
   final _scroll = ScrollController();
   final _greeting = HomeGreetingController();
   final _tagsButtonKey = GlobalKey();
@@ -76,20 +80,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// gesture inset); the list is clipped at its top edge.
   final _dockHeight = ValueNotifier<double>(0);
   final _listTopKey = GlobalKey();
+  @override
   final Map<String, GlobalKey> _rowKeys = {};
+  @override
   final Map<String, GlobalKey> _chipKeys = {};
-  final Map<String, DustDissolveController> _dust = {};
-  final Set<String> _collapsed = {};
-  final Set<String> _selectedIds = {};
+  final _selection = HomeSelection();
   final Set<String> _lifted = {};
   /// Row swipes: one row open at a time.
   final _swipes = RowSwipeGroup();
-  /// Swiped-away recordings waiting for their Undo toast to leave (still in
-  /// the DB, shown collapsed, left out of counts) → their commit.
-  final Map<String, Recording> _pendingDeletes = {};
-  final Map<String, VoidCallback> _pendingCommits = {};
-  /// Bumped by an Undo so the row comes back with a fresh dust + swipe state.
-  final Map<String, int> _rowGen = {};
+  @override
   final _newFolderKey = GlobalKey();
 
   static const _renameAction = CustomSemanticsAction(label: 'Rename');
@@ -100,8 +99,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   late final _menu = RowQuickMenu(vsync: this);
   /// The current hold opened the quick menu (moves hover, the lift picks).
   bool _menuHold = false;
-  /// Rows deleted by a swipe to the left: their dust sweeps leftward too.
-  final Set<String> _dustMirror = {};
   late final _pull = PullToSearch(
     // Wherever the top bar offers search (an empty folder or library too).
     canStart: () => !_searching && !_selectionMode,
@@ -111,18 +108,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   bool _searching = false;
   String _query = '';
   DateTime _queryAt = DateTime.fromMillisecondsSinceEpoch(0); // last edit (recent searches)
-  bool _selecting = false;
-  bool _dragSelecting = false;
-  bool _dragSelectAdd = true;
   String? _hoverFolder;
   String? _hoverRow;
   bool _dragging = false;
   bool _routeVisible = true;
   bool _durationRepairDone = false;
   Animation<double>? _secondary;
+  @override
   List<RecordingRow> _rows = const [];
 
-  bool get _selectionMode => _selecting;
+  @override
+  bool get _selectionMode => _selection.active;
 
   @override
   void initState() {
@@ -130,6 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     WidgetsBinding.instance.addObserver(this);
     _swipes.addListener(_onSwipesChanged);
     _menu.addListener(_onSwipesChanged);
+    _selection.addListener(_onSwipesChanged);
     _drag = RowDragController(
       vsync: this,
       overlayOf: () => Overlay.of(context),
@@ -188,6 +185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _greeting.live = _routeVisible && !_recorderOpen && !_searching;
   }
 
+  @override
   Map<String, Rect> _rects(Map<String, GlobalKey> keys) {
     final out = <String, Rect>{};
     for (final e in keys.entries) {
@@ -212,12 +210,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     if (state == AppLifecycleState.resumed) ref.invalidate(deviceStorageProvider);
   }
 
-  void _commitPendingDeletes() {
-    for (final c in _pendingCommits.values.toList()) {
-      c();
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -226,6 +218,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _swipes.dispose();
     _menu.removeListener(_onSwipesChanged);
     _menu.dispose();
+    _selection.removeListener(_onSwipesChanged);
+    _selection.dispose();
     _secondary?.removeStatusListener(_onSecondaryStatus);
     _scroll.dispose();
     _pull.dispose();
@@ -298,25 +292,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   // Selection
   // ---------------------------------------------------------------------------
 
+  @override
   void _enterSelection([String? id]) {
     _swipes.close();
-    setState(() {
-      _selecting = true;
-      if (id != null) _selectedIds.add(id);
-    });
+    _selection.enter(id);
   }
 
-  void _exitSelection() => setState(() {
-        _selecting = false;
-        _selectedIds.clear();
-      });
+  @override
+  void _exitSelection() => _selection.exit();
 
-  void _toggleSelection(String id) => setState(() {
-        if (!_selectedIds.remove(id)) _selectedIds.add(id);
-      });
+  void _toggleSelection(String id) => _selection.toggle(id);
 
   List<Recording> _selectedRecordings() => _rows
-      .where((r) => _selectedIds.contains(r.recording.id) && !_pendingDeletes.containsKey(r.recording.id))
+      .where((r) => _selection.contains(r.recording.id) && !_pendingDeletes.containsKey(r.recording.id))
       .map((r) => r.recording)
       .toList();
 
@@ -330,8 +318,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         onMove: (pos) {
           if (_menuHold) {
             _menu.hover(pos);
-          } else if (_dragSelecting) {
-            _dragSelectAt(pos);
+          } else if (_selection.dragSelecting) {
+            _selection.dragSelectAt(pos, _rects(_rowKeys));
           } else {
             _drag.move(pos);
           }
@@ -340,8 +328,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
           if (_menuHold) {
             _menuHold = false;
             _menu.release();
-          } else if (_dragSelecting) {
-            setState(() => _dragSelecting = false);
+          } else if (_selection.dragSelecting) {
+            _selection.endDragSelect();
           } else {
             _drag.end(pos, v);
           }
@@ -350,8 +338,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
           if (_menuHold) {
             // The menu stays open for taps.
             _menuHold = false;
-          } else if (_dragSelecting) {
-            setState(() => _dragSelecting = false);
+          } else if (_selection.dragSelecting) {
+            _selection.endDragSelect();
           } else {
             _drag.cancel();
           }
@@ -377,17 +365,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       );
       return;
     }
-    if (!_selectedIds.contains(id)) {
+    if (!_selection.contains(id)) {
       // v1: long-press-and-drag in selection mode selects rows under the finger.
       HoloHaptics.light();
-      setState(() {
-        _dragSelecting = true;
-        _dragSelectAdd = true;
-        _selectedIds.add(id);
-      });
+      _selection.startDragSelect(id);
       return;
     }
-    final ids = _selectedIds.toList();
+    final ids = _selection.toList();
     final rect = _rects(_rowKeys)[id];
     if (rect == null) return;
     setState(() {
@@ -425,18 +409,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     );
   }
 
-  void _dragSelectAt(Offset pos) {
-    for (final e in _rects(_rowKeys).entries) {
-      if (!e.value.contains(pos)) continue;
-      final has = _selectedIds.contains(e.key);
-      if (_dragSelectAdd && !has) {
-        HoloHaptics.selection();
-        setState(() => _selectedIds.add(e.key));
-      }
-      break;
-    }
-  }
-
   void _onDragTarget(DropTarget? t) {
     final ids = _lifted;
     String? tip;
@@ -466,244 +438,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _drag.setTip(tip, ok: ok);
   }
 
-  Future<void> _dropOnFolder(List<String> ids, String folder) async {
-    final recs = _rows.where((r) => ids.contains(r.recording.id)).map((r) => r.recording).toList();
-    final prev = await ref.read(folderProvider.notifier).moveRecordings(recs, folder);
-    if (!mounted) return;
-    if (_selectionMode) _exitSelection();
-    if (prev.isEmpty) {
-      showHoloToast(context, 'Already in $folder', kind: ToastKind.info);
-      return;
-    }
-    showHoloToast(
-      context,
-      recs.length == 1 ? 'Moved to $folder' : 'Moved ${plural(prev.length, 'recording')} to $folder',
-      kind: ToastKind.success,
-      origin: _chipKeys[folder],
-      undo: () => ref.read(folderProvider.notifier).restoreFolders(prev),
-    );
-  }
-
-  Future<void> _dropOnRow(List<String> ids, String otherId) async {
-    final folders = ref.read(folderProvider.notifier);
-    final name = uniqueFolderName(ref.read(folderProvider).folders);
-    final recs = _rows
-        .where((r) => ids.contains(r.recording.id) || r.recording.id == otherId)
-        .map((r) => r.recording)
-        .toList();
-    await folders.create(name);
-    final prev = await folders.moveRecordings(recs, name);
-    if (!mounted) return;
-    if (_selectionMode) _exitSelection();
-    showHoloToast(
-      context,
-      'New folder with ${plural(recs.length, 'recording')}',
-      sub: '“$name”: rename it from the folder chip',
-      kind: ToastKind.success,
-      undo: () async {
-        await folders.restoreFolders(prev);
-        await folders.delete(name, moveToDefault: true);
-      },
-    );
-  }
-
   /// A selected row held and let go without moving (select mode only).
   void _holdReleased(String id) {
     if (_selectionMode && _rows.any((r) => r.recording.id == id)) _toggleSelection(id);
-  }
-
-  /// Runs a quick-menu item on the row (looked up again: it may have changed
-  /// while the menu was open). Trays grow out of the row.
-  void _quickPick(String id, QuickMenuItem item) {
-    if (!mounted) return;
-    final row = _rows.where((r) => r.recording.id == id).firstOrNull;
-    if (row == null || _pendingDeletes.containsKey(id)) return;
-    final origin = _rowKeys[id]?.currentContext;
-    switch (item) {
-      case QuickMenuItem.select:
-        _enterSelection(id);
-      case QuickMenuItem.rename:
-        _renameRow(row);
-      case QuickMenuItem.move:
-        showMoveTray(context, ref, recordings: [row.recording], origin: origin);
-      case QuickMenuItem.tags:
-        showTagTray(context, ref, recordings: [row.recording], origin: origin);
-      case QuickMenuItem.share:
-        shareRecordingAsText(context, ref, row.recording, row.transcript);
-      case QuickMenuItem.delete:
-        // D35: like the swipe, dust + Undo, no confirm.
-        _swipeDelete(row.recording);
-    }
-  }
-
-  /// Swipe right / quick menu / TalkBack: the rename tray, title selected.
-  void _renameRow(RecordingRow row) =>
-      showRenameRecordingTray(context, ref, row.recording, origin: _rowKeys[row.recording.id]?.currentContext);
-
-  // ---------------------------------------------------------------------------
-  // Swipe left / quick-menu Delete / TalkBack Delete: dust, then "Deleted 1
-  // recording" with Undo and no confirm (D34, D35). The row
-  // stays in the DB until the toast leaves (or the app goes to the
-  // background). [mirror]: the row went off to the left, so the dust sweeps
-  // leftward after it.
-  // ---------------------------------------------------------------------------
-
-  Future<void> _swipeDelete(Recording recording, {bool mirror = false}) async {
-    final id = recording.id;
-    if (_pendingDeletes.containsKey(id)) return;
-    final container = ProviderScope.containerOf(context, listen: false);
-    final toasts = GlassToasts.of(context);
-    setState(() {
-      _pendingDeletes[id] = recording;
-      if (mirror) _dustMirror.add(id);
-    });
-    // Out of the upload line now (the row stays in the DB until the toast
-    // leaves); Undo puts it back.
-    final transcription = container.read(backgroundTranscriptionProvider.notifier);
-    final wasQueued = transcription.cancelQueued(id);
-    final dust = _dust[id];
-    if (dust != null && dust.isAttached) {
-      await dust.dissolve(onGap: () {
-        if (mounted) setState(() => _collapsed.add(id));
-      });
-    }
-    if (!mounted) {
-      await _deleteForever(container, [recording]);
-      return;
-    }
-    setState(() => _collapsed.add(id));
-
-    var settled = false;
-    late final ToastHandle handle;
-    late final VoidCallback onToasts;
-    Future<void> commit() async {
-      if (settled) return;
-      settled = true;
-      toasts.removeListener(onToasts);
-      _pendingCommits.remove(id);
-      await _deleteForever(container, [recording]);
-    }
-
-    onToasts = () {
-      if (handle.isShowing) return;
-      toasts.removeListener(onToasts);
-      Future.delayed(const Duration(milliseconds: 100), commit);
-    };
-    handle = showHoloToast(
-      context,
-      'Deleted 1 recording',
-      kind: ToastKind.delete,
-      undo: () {
-        if (settled) return;
-        settled = true;
-        toasts.removeListener(onToasts);
-        _pendingCommits.remove(id);
-        unawaited(wasQueued.then((queued) {
-          if (queued) return transcription.startTranscription(id);
-        }));
-        if (!mounted) return;
-        setState(() {
-          _pendingDeletes.remove(id);
-          _collapsed.remove(id);
-          _dustMirror.remove(id);
-          _dust[id] = DustDissolveController();
-          _rowGen[id] = (_rowGen[id] ?? 0) + 1;
-        });
-      },
-    );
-    _pendingCommits[id] = () {
-      unawaited(commit());
-      if (handle.isShowing) handle.dismiss();
-    };
-    toasts.addListener(onToasts);
-  }
-
-  /// Removes recordings and their audio for good (no `ref`: this also runs
-  /// after Home is gone).
-  static Future<void> _deleteForever(ProviderContainer container, List<Recording> recordings) async {
-    final db = container.read(databaseProvider);
-    for (final r in recordings) {
-      await db.deleteRecording(r.id);
-      try {
-        final f = File(r.audioFilePath);
-        if (await f.exists()) await f.delete();
-      } catch (_) {}
-    }
-    container.invalidate(recordingsProvider);
-    container.invalidate(storageStatsProvider);
-    container.invalidate(deviceStorageProvider); // the "Storage almost full" figure
-  }
-
-  // ---------------------------------------------------------------------------
-  // "+ New folder" chip: the New folder tray; the new chip lands
-  // just before "+", is selected and scrolled into view; Undo removes the
-  // folder (anything moved in goes to Default) and restores the filter.
-  // ---------------------------------------------------------------------------
-
-  Future<void> _newFolderFromChip() async {
-    final before = ref.read(libraryFilterProvider);
-    final name = await askNewFolder(context, origin: _newFolderKey.currentContext, markUsed: false);
-    if (name == null || !mounted) return;
-    final filter = ref.read(libraryFilterProvider.notifier);
-    filter.setFolder(name);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chip = _chipKeys[name]?.currentContext;
-      if (chip == null || !chip.mounted) return;
-      Scrollable.ensureVisible(
-        chip,
-        duration: context.motionDuration(HoloMotion.m),
-        curve: HoloMotion.out,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-    });
-    final folders = ref.read(folderProvider.notifier);
-    showHoloToast(
-      context,
-      'Created folder “$name”',
-      kind: ToastKind.success,
-      origin: _chipKeys[name],
-      undo: () async {
-        if (!folders.exists(name)) return;
-        final wasOn = ref.read(libraryFilterProvider).folder == name;
-        await folders.delete(name, moveToDefault: true);
-        if (!mounted || !wasOn) return;
-        final back = before.folder;
-        filter.restore(back == null || folders.exists(back) ? before : before.copyWith(folder: null));
-      },
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Delete: confirm, dust, then forever (D8)
-  // ---------------------------------------------------------------------------
-
-  Future<void> _deleteRecordings(List<Recording> recordings) async {
-    recordings = recordings.where((r) => !_pendingDeletes.containsKey(r.id)).toList();
-    if (recordings.isEmpty) return;
-    final ok = await confirmDeleteRecordings(context, recordings);
-    if (!ok || !mounted) return;
-    final visibleRects = _rects(_rowKeys);
-    final toDust = recordings.where((r) => visibleRects.containsKey(r.id) && _dust[r.id]?.isAttached == true).take(5).toList();
-    final reduce = context.reduceMotion;
-    final futures = <Future<void>>[];
-    for (var i = 0; i < toDust.length; i++) {
-      final id = toDust[i].id;
-      futures.add(Future.delayed(Duration(milliseconds: reduce ? 0 : i * 60), () {
-        final c = _dust[id];
-        if (c == null || !c.isAttached) return Future<void>.value();
-        return c.dissolve(onGap: () => setState(() => _collapsed.add(id)));
-      }));
-    }
-    for (final r in recordings) {
-      if (!toDust.contains(r)) _collapsed.add(r.id);
-    }
-    setState(() {});
-    await Future.wait(futures);
-    if (!mounted) return;
-    await _deleteForever(ProviderScope.containerOf(context, listen: false), recordings);
-    if (!mounted) return;
-    if (_selectionMode) _exitSelection();
-    showHoloToast(context, 'Deleted ${plural(recordings.length, 'recording')}', kind: ToastKind.delete);
   }
 
   // ---------------------------------------------------------------------------
@@ -769,10 +506,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
   /// and All folders via [folderSelectAllRequestProvider]).
   void _selectAllInFolder(String folder) {
     ref.read(libraryFilterProvider.notifier).setFolder(folder);
-    setState(() {
-      _selecting = true;
-      _selectedIds.addAll(_rows.where((r) => r.recording.folder == folder).map((r) => r.recording.id));
-    });
+    _selection.selectAll(_rows.where((r) => r.recording.folder == folder).map((r) => r.recording.id));
   }
 
   void _scrollToTop() {
@@ -829,7 +563,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
     _rowKeys.removeWhere((k, _) => !ids.contains(k));
     _dust.removeWhere((k, _) => !ids.contains(k));
     _collapsed.removeWhere((k) => !ids.contains(k));
-    _selectedIds.removeWhere((k) => !ids.contains(k));
+    _selection.retainOnly(ids);
     _pendingDeletes.removeWhere((k, _) => !ids.contains(k));
     _rowGen.removeWhere((k, _) => !ids.contains(k));
     _dustMirror.removeWhere((k) => !ids.contains(k));
@@ -1021,20 +755,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                       // transparent veil over the screen gradient (design).
                       child: _selectionMode
                           ? _SelectionTitle(
-                              count: _selectedIds.length,
+                              count: _selection.count,
                               total: sortedRows.length,
                               onClose: _exitSelection,
-                              onSelectAll: () => setState(() {
-                                final all = sortedRows
-                                    .map((r) => r.recording.id)
-                                    .where((id) => !_pendingDeletes.containsKey(id))
-                                    .toSet();
-                                if (_selectedIds.containsAll(all)) {
-                                  _selectedIds.clear();
-                                } else {
-                                  _selectedIds.addAll(all);
-                                }
-                              }),
+                              onSelectAll: () => _selection.toggleAll(sortedRows
+                                  .map((r) => r.recording.id)
+                                  .where((id) => !_pendingDeletes.containsKey(id))
+                                  .toSet()),
                             )
                           : HomeTopBar(
                               onMenu: () => context.push(HoloRoutes.library),
@@ -1060,7 +787,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                           bar: recorderBar ? RecordingBar(onOpen: _record) : null,
                           selection: _selectionMode
                               ? SelectionBarActions(
-                                  count: _selectedIds.length,
+                                  count: _selection.count,
                                   onMove: () async {
                                     final moved = await showMoveTray(context, ref, recordings: _selectedRecordings());
                                     if (moved && mounted) _exitSelection();
@@ -1160,7 +887,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
       recording: row.recording,
       brief: row.transcript,
       selectionMode: _selectionMode,
-      isSelected: _selectedIds.contains(id),
+      isSelected: _selection.contains(id),
       showDivider: !first,
       onTap: _selectionMode
           ? () => _toggleSelection(id)
