@@ -559,7 +559,11 @@ Map<ApiProvider, String> _providerKeysIn(Map<String, String> secure) =>
 /// call (one secure-storage call), so a job sees a key saved a moment ago.
 Future<Map<String, String?>> loadApiKeysSecure() async {
   final prefs = await SharedPreferences.getInstance();
-  final keys = _providerKeysIn(await secureStorage.readAll());
+  final secure = await secureStorage.readAll();
+  // Custom-model keys ride along: a job can start before main's unawaited
+  // CustomModelKeys.load() or the settings load has filled them (E13).
+  CustomModelKeys.loadFrom(secure[CustomModelKeys.storageKey]);
+  final keys = _providerKeysIn(secure);
   return {
     for (final e in keys.entries) e.key.secureStorageKey: e.value,
     PrefKeys.bedrockRegion: prefs.getString(PrefKeys.bedrockRegion),
