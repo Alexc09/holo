@@ -175,6 +175,12 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       // Unset or unknown: Standard.
       recordingQuality: RecordingQuality.fromId(prefs.getString(PrefKeys.recordingQuality)),
       saveOnFollowUps: prefs.getBool(PrefKeys.saveOnFollowUps) ?? true,
+      // Unset or blank (a settings file's '') is the default, never saved,
+      // so a fresh install follows the default file.
+      roughNotesPrompt: switch (prefs.getString(PrefKeys.roughNotesPrompt)) {
+        final saved? when saved.trim().isNotEmpty => saved,
+        _ => null,
+      },
     );
   }
 
@@ -325,6 +331,14 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setString(_keySummaryPrompt, prompt);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(summaryPrompt: prompt));
+  }
+
+  /// Settings › Prompts › Rough notes.
+  Future<void> setRoughNotesPrompt(String prompt) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(PrefKeys.roughNotesPrompt, prompt);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(roughNotesPrompt: prompt));
   }
 
   Future<void> setAutoSummary(bool value) async {

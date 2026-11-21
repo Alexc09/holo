@@ -1,0 +1,1 @@
+List the key points of this part only, at most {{max_points}}, as short bullets, one per line, each starting with "- ". Keep the names, numbers, decisions and action items with the person responsible. If the part is short or says little, fewer is fine. Never pad or invent anything. Reply with the bullets only.

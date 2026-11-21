@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -27,6 +28,7 @@ import 'package:holo/core/utils/transcript_context.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
+import 'package:holo/features/local_ai/services/rough_notes.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/gemini_voice_names_client.dart';
 import 'package:holo/features/transcription/services/speaker_linker.dart';
@@ -496,6 +498,42 @@ void main() {
         ])
           name: {'value': transcriptLanguageHint(text), 'gist': transcriptLanguageHint(text, what: 'the gist')},
       });
+    });
+  });
+
+  // Added with 1.1.8 (holo v2's Rough notes, written on the phone): pinned on
+  // their first run, so later edits to assets/config/prompts/phone/ show here.
+  group('Rough notes (phone)', () {
+    final segments = [
+      _seg(1, 'A', 'Hannah', 0, 'We need the budget by Friday.'),
+      _seg(2, 'B', 'Marcus', 4000, 'I will send it on Thursday.'),
+    ];
+    final chinese = [
+      _seg(1, 'A', 'Hannah', 0, '我们需要在星期五之前拿到预算表。'),
+      _seg(2, 'B', 'Marcus', 4000, '我星期四会把预算表发给大家。'),
+    ];
+
+    test('the Settings default and the system line', () {
+      check('phone/defaultRoughNotesPrompt', SettingsState.defaultRoughNotesPrompt);
+      check('phone/roughNotesSystem', Prompts.phoneRoughNotesSystem.text);
+    });
+
+    test('part prompts', () {
+      final part = roughNotesParts(roughNotesLines(segments)).single;
+      check('phone/part/default', roughPartPrompt(part, 1, 1));
+      check('phone/part/user-instruction', roughPartPrompt(part, 2, 3, instruction: 'Only the dates, at most {{max_points}}.'));
+      check('phone/part/chinese-hint', roughPartPrompt(roughNotesParts(roughNotesLines(chinese)).single, 1, 1));
+    });
+
+    test('overview prompts', () {
+      const points = [
+        (label: 'Part 1 (0:00–0:04)', points: ['Hannah needs the budget by Friday', 'Marcus sends it on Thursday']),
+      ];
+      check('phone/overview/default', roughOverviewPrompt(points, _speakers));
+      check('phone/overview/no-speakers', roughOverviewPrompt(points, const []));
+      check('phone/overview/chinese-hint', roughOverviewPrompt(const [
+        (label: 'Part 1', points: ['汉娜星期五之前需要预算表', '马库斯星期四发送预算表']),
+      ], _speakers));
     });
   });
 

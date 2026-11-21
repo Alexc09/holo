@@ -228,6 +228,26 @@ abstract final class Prompts {
       fallback: 'Transcribe the recording in speaker turns. Label each turn with the matching person ({{labels}}), '
           'else "Unknown 1", "Unknown 2" and so on. start and end are seconds from the start of the recording.');
 
+  // Rough notes, written on the phone (features/local_ai/services/
+  // rough_notes.dart). [phoneRoughNotesPart] is the Settings › Prompts
+  // default the user may edit; the frame around it, the overview call and the
+  // system line are fixed. The overview reply's "Overview:" and "Gist:"
+  // labels are parsed by code.
+  static const phoneRoughNotesPart = PromptText('phone/rough_notes_part',
+      tokens: ['max_points'],
+      fallback: 'List the key points of this part only, at most {{max_points}}, as short bullets, one per line, each '
+          'starting with "- ". Reply with the bullets only.');
+  static const phoneRoughNotesPartFrame = PromptText('phone/rough_notes_part_frame',
+      tokens: ['part', 'parts', 'span', 'lines', 'instruction'],
+      fallback: 'Here is part {{part}} of {{parts}} of a recorded conversation{{span}}.\n\nTranscript part:\n{{lines}}'
+          '\n\n{{instruction}}');
+  static const phoneRoughNotesOverview = PromptText('phone/rough_notes_overview',
+      tokens: ['speakers', 'points', 'gist_style'],
+      fallback: 'Speakers: {{speakers}}\n\nKey points:\n{{points}}\n\nReply with exactly two lines:\n'
+          'Overview: <at most three sentences>\nGist: <the gist>\nThe gist is {{gist_style}}.');
+  static const phoneRoughNotesSystem =
+      PromptText('phone/rough_notes_system', fallback: 'You are a helpful assistant. Follow the user\'s instructions exactly.');
+
   static const all = [
     summaryDefault,
     summaryDefaultV1,
@@ -275,6 +295,10 @@ abstract final class Prompts {
     voiceNamesSample,
     voiceNamesRecording,
     voiceNamesInstructions,
+    phoneRoughNotesPart,
+    phoneRoughNotesPartFrame,
+    phoneRoughNotesOverview,
+    phoneRoughNotesSystem,
   ];
 }
 

@@ -22,6 +22,13 @@ a debug run.
 - `language/`: the lines that name the transcript's or question's language.
 - `speakers/`: unnamed speakers, matching speakers across the parts of a
   long recording, and naming known voices (Gemini).
+- `phone/`: "Rough notes", written by the phone's own model: the Settings ›
+  Prompts default for each part (`rough_notes_part.md`, `{{max_points}}`),
+  the frame around it with the part's lines (`rough_notes_part_frame.md`),
+  the overview and gist call (`rough_notes_overview.md`; holo reads the
+  reply's `Overview:` and `Gist:` lines, so keep those labels) and the
+  system line (`rough_notes_system.md`). The phone's model reads at most
+  4,096 tokens, so keep them short.
 
 `lib/core/config/prompt_texts.dart` lists every file, with the tokens it
 takes.
@@ -44,13 +51,16 @@ takes.
 
 ## The Settings › Prompts defaults
 
-`summary/default.md`, `tags/default.md` and `tags/default_suggest.md` are
-what a new install starts with and what the editor's Reset button restores. holo
-also saves them in the user's settings, and recognises a saved prompt as
+`summary/default.md`, `tags/default.md`, `tags/default_suggest.md` and
+`phone/rough_notes_part.md` are what a new install starts with and what the
+editor's Reset button restores. holo also saves the first three in the user's
+settings, and recognises a saved prompt as
 "not the user's own" only when it equals the default exactly. So after
 changing one of them, users who never edited their prompt keep the old
 text. To move them to the new one, the old text has to become a "v1" file
-like the ones below (a code change; ask a developer).
+like the ones below (a code change; ask a developer). The Rough notes
+default is saved only once the user edits it or taps Reset, so a change to
+`phone/rough_notes_part.md` reaches everyone who never did.
 
 The `*_v1.md` files are old defaults that saved settings are upgraded from.
 They are history: never edit them.

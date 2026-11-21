@@ -42,6 +42,13 @@ class SettingsState {
   final String? _tagPrompt;
   final bool autoSummary;
 
+  /// Settings › Prompts › Rough notes: what the phone's model is asked for
+  /// each part of a recording when it writes Rough notes (rough_notes.dart
+  /// adds the part's header, its lines and the language hint around it).
+  /// The user's saved text, else [defaultRoughNotesPrompt].
+  String get roughNotesPrompt => _roughNotesPrompt ?? defaultRoughNotesPrompt;
+  final String? _roughNotesPrompt;
+
   /// Settings › Summary language: a `kSummaryLanguages` label for summaries
   /// and gists, or '' for "Same as the recording" (see summary_language.dart).
   final String summaryLanguage;
@@ -88,6 +95,10 @@ class SettingsState {
   /// assets/config/prompts/tags/default_suggest.md.
   static String get defaultTagPromptWithSuggestions => Prompts.tagsDefaultSuggest.text;
 
+  /// The tested instruction (holo v2's summary lab, "J24"); `{{max_points}}`
+  /// is filled in per part. assets/config/prompts/phone/rough_notes_part.md.
+  static String get defaultRoughNotesPrompt => Prompts.phoneRoughNotesPart.text;
+
   /// The defaults before tagging read the summary (2026-11-10), each paired
   /// with its replacement. Saved on every install, so a stored copy is not a
   /// user edit and is upgraded on load; anything else is left alone.
@@ -133,6 +144,7 @@ class SettingsState {
     this.askWhoWasSpeaking = true,
     this.recordingQuality = RecordingQuality.fallback,
     this.saveOnFollowUps = true,
+    this._roughNotesPrompt,
   });
 
   /// The saved key for [p], '' when none.
@@ -169,6 +181,7 @@ class SettingsState {
     bool? askWhoWasSpeaking,
     RecordingQuality? recordingQuality,
     bool? saveOnFollowUps,
+    String? roughNotesPrompt,
   }) {
     return SettingsState(
       apiKeys: apiKeys ?? this.apiKeys,
@@ -192,6 +205,7 @@ class SettingsState {
       askWhoWasSpeaking: askWhoWasSpeaking ?? this.askWhoWasSpeaking,
       recordingQuality: recordingQuality ?? this.recordingQuality,
       saveOnFollowUps: saveOnFollowUps ?? this.saveOnFollowUps,
+      roughNotesPrompt: roughNotesPrompt ?? _roughNotesPrompt,
     );
   }
 }

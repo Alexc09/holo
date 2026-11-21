@@ -1,0 +1,181 @@
+// The Rough notes job (1.1.8): writes "Rough notes · written on this phone"
+// for a recording with the phone's own model and saves them as its summary
+// (model AppConstants.roughNotesModelLocal). The method is
+// features/local_ai/services/rough_notes.dart; this file reads the
+// transcript, runs it, saves the result and tracks each run for the Summary
+// tab and Home. It lives in transcription (next to BackgroundSummaryManager)
+// so local_ai imports no other feature (architecture_layering_test).
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/provider_registry.dart';
+import '../../../core/api/text_model_client.dart';
+import '../../../core/config/prompt_texts.dart';
+import '../../../core/config/provider_keys.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/services/background_work_keeper.dart';
+import '../../../core/services/job_notifications.dart';
+import '../../../core/utils/constants.dart';
+import '../../chat/services/library_ask.dart' show LibraryAsk;
+import '../../home/providers/recordings_provider.dart' show databaseProvider;
+import '../../local_ai/services/rough_notes.dart';
+import '../../settings/providers/settings_provider.dart' show settingsProvider;
+import '../providers/transcription_provider.dart' show transcriptProvider;
+import 'summary_service.dart' show StructuredSummary;
+
+/// [notes] as the summary the Summary tab shows: the overview and every
+/// point, no decisions or action items.
+StructuredSummary roughNotesSummary(RoughNotes notes) =>
+    StructuredSummary(overview: notes.overview, points: notes.points, gist: notes.gist);
+
+/// One run's line to the phone's model: [call] sends one prompt; [cancel]
+/// ends the call in progress (and every later one of this run).
+typedef RoughRun = ({RoughCall call, void Function() cancel});
+
+/// The phone's model, through [ProviderRegistry.text] (a one-off request,
+/// the system line from phone/rough_notes_system.md). The registry's phone
+/// client runs each call in the one-job-at-a-time phone lane.
+RoughRun phoneRoughRun() {
+  final client = ProviderRegistry.text(AppConstants.roughNotesModelLocal, ProviderKeys.none);
+  return (
+    call: (prompt, maxOutputTokens) async {
+      final reply = await client.complete(TextRequest(
+        model: AppConstants.roughNotesModelLocal,
+        system: Prompts.phoneRoughNotesSystem.text,
+        messages: [
+          {'role': 'user', 'content': prompt},
+        ],
+        maxTokens: maxOutputTokens,
+        oneOff: true,
+      ));
+      return reply.text;
+    },
+    cancel: () {},
+  );
+}
+
+/// One rough-notes run for a recording.
+class RoughNotesTask {
+  RoughNotesTask(this.recordingId) {
+    stopwatch.start();
+  }
+  final String recordingId;
+  final Stopwatch stopwatch = Stopwatch();
+
+  /// Part [part] of [parts] is being read; [part] > [parts] = the overview.
+  int part = 0;
+  int parts = 0;
+  bool cancelled = false;
+  bool done = false;
+
+  /// Why it didn't finish, in words for the user (not set when cancelled).
+  String? error;
+
+  bool get isRunning => !done;
+
+  /// How far along, 0–1: the parts read, with the overview as one more step.
+  double get fraction => roughNotesFraction(part, parts);
+}
+
+/// What a failed run says on the Summary tab.
+const roughNotesFailedMessage = 'The rough notes didn’t finish. Try again.';
+
+/// Rough-notes runs by recording id, one at a time per recording. A run
+/// that finishes leaves the map (the saved summary shows); a failed one stays
+/// with its [RoughNotesTask.error] until [dismiss]; a cancelled one leaves
+/// it and saves nothing.
+class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
+  /// [run] replaces the phone's model (tests).
+  RoughNotesManager(this._ref, {RoughRun Function()? run})
+      : _newRun = run ?? phoneRoughRun,
+        super(const {});
+
+  final Ref _ref;
+  final RoughRun Function() _newRun;
+  final _runs = <String, RoughRun>{};
+
+  /// Writes rough notes for [recordingId] and saves them as its summary.
+  /// Returns when the run ends (finished, failed or cancelled); does
+  /// nothing while one is already running for it.
+  Future<void> start(String recordingId) async {
+    if (state[recordingId]?.isRunning ?? false) return;
+    final task = RoughNotesTask(recordingId);
+    state = {...state, recordingId: task};
+    final jobId = 'rough-notes:$recordingId';
+    unawaited(BackgroundWorkKeeper.begin(jobId, 'Writing rough notes…', recordingId: recordingId));
+    final db = _ref.read(databaseProvider);
+    var title = '';
+    try {
+      final run = _runs[recordingId] = _newRun();
+      title = (await db.getRecording(recordingId))?.title ?? '';
+      final transcript = await db.getTranscriptForRecording(recordingId);
+      if (transcript == null) throw StateError('No transcript for recording $recordingId');
+      final segments = await db.getSegments(transcript.id);
+      final settings = await _ref.read(settingsProvider.future);
+      final notes = await writeRoughNotes(
+        segments,
+        instruction: settings.roughNotesPrompt,
+        call: run.call,
+        cancelled: () => task.cancelled,
+        progress: (part, parts) {
+          task
+            ..part = part
+            ..parts = parts;
+          if (mounted) state = {...state};
+          final step = part > parts ? 'the overview' : 'part $part of $parts';
+          unawaited(BackgroundWorkKeeper.update(jobId, 'Writing rough notes: $step…'));
+        },
+      );
+      final summary = roughNotesSummary(notes);
+      await db.saveSummary(
+        transcript.id,
+        summary: summary.toPlainText(),
+        summaryJson: summary.toJsonString(),
+        model: AppConstants.roughNotesModelLocal,
+      );
+      final gist = notes.gist == null ? null : LibraryAsk.cleanGist(notes.gist!);
+      // A gist the tags already wrote stays: they read more of the talk.
+      if (gist != null && (transcript.gist ?? '').trim().isEmpty) await db.saveGist(transcript.id, gist);
+      _ref.invalidate(transcriptProvider(recordingId));
+      unawaited(JobNotifications.summaryReady(recordingId, title));
+    } on RoughNotesCancelled {
+      // Stopped by the user: nothing saved, nothing to say.
+    } catch (e) {
+      // A failure that raced a Cancel says nothing either.
+      if (!task.cancelled) task.error = roughNotesFailedMessage;
+      if (kDebugMode) debugPrint('[RoughNotes] $e');
+    } finally {
+      _runs.remove(recordingId);
+      task
+        ..done = true
+        ..stopwatch.stop();
+      if (mounted) state = task.error == null ? ({...state}..remove(recordingId)) : {...state};
+      unawaited(BackgroundWorkKeeper.end(jobId));
+    }
+  }
+
+  /// Stops [recordingId]'s run, including the call in progress; nothing is
+  /// saved.
+  void cancel(String recordingId) {
+    final task = state[recordingId];
+    if (task == null || !task.isRunning) return;
+    task.cancelled = true;
+    state = {...state};
+    _runs[recordingId]?.cancel();
+  }
+
+  /// Clears a failed run's message.
+  void dismiss(String recordingId) {
+    if (state[recordingId]?.isRunning ?? true) return;
+    state = {...state}..remove(recordingId);
+  }
+}
+
+/// Rough-notes runs by recording id (app-wide, like backgroundSummaryProvider:
+/// a run goes on after its page closes).
+final roughNotesProvider = StateNotifierProvider<RoughNotesManager, Map<String, RoughNotesTask>>(
+  (ref) => RoughNotesManager(ref),
+);

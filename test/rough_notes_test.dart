@@ -1,0 +1,353 @@
+// Rough notes on the phone (features/local_ai/services/rough_notes.dart and
+// transcription/services/rough_notes_manager.dart; holo v2's summary lab
+// "J24", ported from v2's local_summary_test): the token estimate, the parts,
+// the points kept, the overview reply and the summary saved; then the job:
+// saved under the phone's model id, the gist kept when tags wrote one, Cancel
+// saves nothing, a failure says so. No model runs (a fake call). The Summary
+// tab's own tests belong with the tab (V2_PORT_PLAN P8a).
+// Plain tests only (NOTES: a plain test after ScreenHarness widget tests
+// hangs). Names: common American first names only (user rule).
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/config/app_tuning.dart';
+import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/local_ai/services/rough_notes.dart';
+import 'package:holo/features/transcription/services/rough_notes_manager.dart';
+
+import 'support/app_harness.dart';
+import 'support/platform_mocks.dart';
+
+TranscriptSegment _seg(int i, String speaker, String text, {int? atMs}) => TranscriptSegment(
+      id: i,
+      transcriptId: 't',
+      speakerId: speaker,
+      speakerLabel: speaker,
+      segmentText: text,
+      startMs: atMs ?? i * 30000,
+      endMs: (atMs ?? i * 30000) + 29000,
+      orderIndex: i,
+    );
+
+/// [n] lines of about [words] words each, Michael and Emily taking turns.
+List<TranscriptSegment> _talk(int n, {int words = 40}) => [
+      for (var i = 0; i < n; i++) _seg(i, i.isEven ? 'Michael' : 'Emily', List.filled(words, 'launch').join(' ')),
+    ];
+
+bool _isOverview(String prompt) => prompt.startsWith('You are summarizing');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('the token estimate', () {
+    test('CJK characters, Latin words, digits and symbols, half a token a line', () {
+      expect(estimateTokensLfm('hello world'), 3); // 2 words + 0.5 → 2.5 rounds up
+      expect(estimateTokensLfm('我们明天开会'), 7); // 6 + 0.5
+      expect(estimateTokensLfm('[1:02] Michael: ok'), 8); // 3×0.65 + 4 symbols + 2 words + 0.5 = 8.45
+      expect(estimateTokensLfm('a\nb'), 3); // 2 words + 2 lines × 0.5
+    });
+  });
+
+  group('the parts', () {
+    test('a short talk is one part with its time span', () {
+      final parts = roughNotesParts(roughNotesLines(_talk(4)));
+      expect(parts.length, 1);
+      expect(parts.single.span, '0:00–1:30');
+      expect(parts.single.lines.first, startsWith('[0:00] Michael: launch'));
+    });
+
+    test('a long talk: parts of at most partTokens (app.json), each after the first repeats one line', () {
+      expect(appTuning.phoneAi.roughNotes.partTokens, 2400);
+      final lines = roughNotesLines(_talk(200));
+      final parts = roughNotesParts(lines);
+      expect(parts.length, greaterThan(3));
+      for (final p in parts) {
+        expect(estimateTokensLfm(p.text), lessThanOrEqualTo(2400));
+      }
+      for (var i = 1; i < parts.length; i++) {
+        expect(parts[i].from, parts[i - 1].to - 1);
+      }
+      expect(parts.last.to, lines.length);
+      expect(roughNotesPartCount(_talk(200)), parts.length);
+    });
+
+    test('one line longer than half a part is cut, each piece keeping its speaker', () {
+      final lines = roughNotesLines([_seg(0, 'Emily', List.filled(3000, 'budget').join(' '))]);
+      final parts = roughNotesParts(lines);
+      expect(parts.length, greaterThan(1));
+      for (final p in parts) {
+        expect(estimateTokensLfm(p.text), lessThanOrEqualTo(2400));
+        expect(p.lines.every((l) => l.startsWith('[0:00] Emily: ')), isTrue);
+      }
+    });
+
+    test('the part prompt asks for bullets, with the language hint for Chinese', () {
+      final parts = roughNotesParts(roughNotesLines([
+        _seg(0, 'Michael', '我们下周三发布测试版，Emily负责文档。'),
+        _seg(1, 'Emily', '好的，我周一之前写完。'),
+      ]));
+      final prompt = roughPartPrompt(parts.single, 1, 1);
+      expect(prompt, startsWith('Here is part 1 of 1 of a recorded conversation (0:00–0:30). '));
+      expect(prompt, contains('each starting with "- "'));
+      expect(prompt, contains('Chinese'));
+    });
+  });
+
+  group('the points kept', () {
+    test('markers removed; with none, every line', () {
+      expect(parseRoughBullets('Here they are:\n- Michael fixes the bug\n* Emily ships Friday\n2. Demo on Monday'),
+          ['Michael fixes the bug', 'Emily ships Friday', 'Demo on Monday']);
+      expect(parseRoughBullets('Michael fixes the bug\n\nEmily ships Friday'), ['Michael fixes the bug', 'Emily ships Friday']);
+    });
+
+    test('every point kept, exact repeats dropped, empty parts left out', () {
+      final kept = keepRoughPoints([
+        (label: 'Part 1', points: ['a', 'b', 'a', 'c', 'd', 'e', 'f']),
+        (label: 'Part 2', points: ['a', 'b']),
+        for (var p = 3; p <= 12; p++) (label: 'Part $p', points: [for (var i = 0; i < 9; i++) 'p$p-$i']),
+      ]);
+      expect(kept.first.points, ['a', 'b', 'c', 'd', 'e', 'f']);
+      expect(kept.map((p) => p.label), isNot(contains('Part 2')));
+      expect(kept.fold<int>(0, (n, p) => n + p.points.length), 6 + 10 * 9);
+    });
+
+    test('caps: each part keeps its first points, after repeats', () {
+      final kept = keepRoughPoints([
+        (label: 'Part 1', points: ['a', 'a', 'b', 'c']),
+        (label: 'Part 2', points: ['b', 'd', 'e']),
+        (label: 'Part 3', points: ['f']),
+      ], caps: [2, 1, 10]);
+      expect([for (final p in kept) p.points], [
+        ['a', 'b'],
+        ['d'],
+        ['f'],
+      ]);
+    });
+
+    test('long lists: the overview call gets each part\'s first 2 points', () {
+      final parts = [
+        for (var p = 1; p <= 9; p++)
+          (
+            label: 'Part $p',
+            points: [
+              for (var i = 0; i < 10; i++)
+                'Michael and Emily agree on budget item $p-$i for the spring launch, after a long talk about the '
+                    'venue, the travel and who pays for what',
+            ]
+          ),
+      ];
+      final prompt = roughOverviewPrompt(parts, ['Michael', 'Emily']);
+      expect(prompt, contains('budget item 9-1 '));
+      expect(prompt, isNot(contains('budget item 9-2 ')));
+      final short = roughOverviewPrompt([parts.first], ['Michael', 'Emily']);
+      expect(short, contains('budget item 1-9 '));
+    });
+  });
+
+  group('the overview and the summary', () {
+    test('two labelled lines; bold or no label still read', () {
+      expect(parseRoughOverview('Overview: Michael and Emily plan the beta.\nGist: Emily ships the beta Friday'),
+          (overview: 'Michael and Emily plan the beta.', gist: 'Emily ships the beta Friday'));
+      expect(parseRoughOverview('**Overview:** ** They plan.\n**Gist:** Beta Friday'), (overview: 'They plan.', gist: 'Beta Friday'));
+      expect(parseRoughOverview('They plan the beta.\nMore.'), (overview: 'They plan the beta.', gist: null));
+    });
+
+    test('the overview prompt lists the parts and asks for two lines', () {
+      final prompt = roughOverviewPrompt([
+        (label: 'Part 1 (0:00–10:13)', points: ['Michael fixes the login bug']),
+      ], ['Michael', 'Emily']);
+      expect(prompt, contains('Speakers: Michael, Emily'));
+      expect(prompt, contains('Part 1 (0:00–10:13):\n- Michael fixes the login bug'));
+      expect(prompt, contains('Overview: <at most three sentences>\nGist: <the gist>'));
+      expect(roughOverviewPrompt([(label: 'Part 1', points: ['a'])], const []), contains('Speakers: unknown'));
+    });
+
+    test('the saved JSON: overview, every kept point, no decisions or action items', () {
+      final s = roughNotesSummary(roughNotesOf([
+        (label: 'Part 1', points: ['Michael fixes the login bug']),
+        (label: 'Part 2', points: ['Emily ships Friday']),
+      ], 'Overview: They plan the beta.\nGist: Emily ships Friday'));
+      final json = jsonDecode(s.toJsonString()) as Map<String, dynamic>;
+      expect(json['overview'], 'They plan the beta.');
+      expect(json['points'], ['Michael fixes the login bug', 'Emily ships Friday']);
+      expect(json['decisions'], isEmpty);
+      expect(json['actions'], isEmpty);
+      expect(s.gist, 'Emily ships Friday');
+    });
+
+    test('a run: one call a part, then the overview, with app.json\'s output caps; Cancel stops it', () async {
+      final prompts = <(String, int)>[];
+      final segs = _talk(200);
+      final parts = roughNotesParts(roughNotesLines(segs)).length;
+      final progress = <int>[];
+      final s = await writeRoughNotes(segs, call: (p, max) async {
+        prompts.add((p, max));
+        return _isOverview(p) ? 'Overview: Plans.\nGist: Launch' : '- Michael: point ${prompts.length}';
+      }, progress: (part, _) => progress.add(part));
+      expect(prompts.length, parts + 1);
+      expect(prompts.take(parts).every((x) => x.$2 == 384), isTrue);
+      expect(prompts.last.$2, 160);
+      expect(progress, [for (var i = 1; i <= parts + 1; i++) i]);
+      expect(s.overview, 'Plans.');
+      expect(s.points.length, parts);
+
+      var calls = 0;
+      await expectLater(
+        writeRoughNotes(segs, call: (p, max) async => '- point ${++calls}', cancelled: () => calls >= 2),
+        throwsA(isA<RoughNotesCancelled>()),
+      );
+      expect(calls, 2);
+    });
+
+    test('only the phone\'s notes id is rough notes', () {
+      expect(isRoughNotesModel(AppConstants.roughNotesModelLocal), isTrue);
+      expect(isRoughNotesModel('this-phone-notes'), isTrue);
+      expect(isRoughNotesModel('gemini-3.5-flash'), isFalse);
+      expect(isRoughNotesModel(null), isFalse);
+    });
+
+    test('progress: the parts, then the overview as one more step', () {
+      expect(roughNotesFraction(0, 0), 0);
+      expect(roughNotesFraction(1, 1), 0);
+      expect(roughNotesFraction(2, 1), 0.5);
+      expect(roughNotesFraction(3, 3), 0.5);
+    });
+  });
+
+  test('time estimate: about half a minute a part (app.json)', () {
+    expect(roughNotesMinutes(1), 1);
+    expect(roughNotesMinutes(9), 5);
+  });
+
+  group('the job', () {
+    late AppDatabase db;
+
+    setUp(() async {
+      mockStorage();
+      await BackgroundWorkKeeper.resetForTest();
+      BackgroundWorkKeeper.backend = _NoService();
+      db = memoryDb();
+      await db.insertRecording(
+          const RecordingsCompanion(id: Value('r'), title: Value('Launch sync'), audioFilePath: Value('/nowhere/r.m4a')));
+      await db.insertTranscript(const TranscriptsCompanion(id: Value('t'), recordingId: Value('r'), fullText: Value('hi')));
+      await db.insertSegments([
+        for (var i = 0; i < 4; i++)
+          TranscriptSegmentsCompanion(
+            transcriptId: const Value('t'),
+            speakerId: const Value('A'),
+            speakerLabel: const Value('Emily'),
+            startMs: Value(i * 5000),
+            endMs: Value(i * 5000 + 4000),
+            segmentText: Value('Emily line $i about the launch plan.'),
+            orderIndex: Value(i),
+          ),
+      ]);
+    });
+
+    tearDown(() async {
+      await db.close();
+      await BackgroundWorkKeeper.resetForTest();
+      BackgroundWorkKeeper.backend = const PluginForegroundServiceBackend();
+    });
+
+    test('saves the notes as the summary under the phone\'s id, with the gist', () async {
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (
+                  call: (p, max) async => _isOverview(p)
+                      ? 'Overview: Emily walks through the launch plan.\nGist: Emily’s launch plan'
+                      : '- Emily lists the launch steps',
+                  cancel: () {},
+                ))),
+      ]);
+      addTearDown(c.dispose);
+      await c.read(roughNotesProvider.notifier).start('r');
+      final t = (await db.getTranscriptForRecording('r'))!;
+      expect(t.summaryModel, AppConstants.roughNotesModelLocal);
+      expect(jsonDecode(t.summaryJson!)['points'], ['Emily lists the launch steps']);
+      expect(t.summary, contains('Emily walks through the launch plan.'));
+      expect(t.gist, 'Emily’s launch plan');
+      expect(c.read(roughNotesProvider)['r'], isNull, reason: 'a finished run leaves the map');
+    });
+
+    test('a gist the tags wrote stays', () async {
+      await db.saveGist('t', 'Tags’ gist');
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (
+                  call: (p, max) async => _isOverview(p) ? 'Overview: Plans.\nGist: Notes’ gist' : '- a point',
+                  cancel: () {},
+                ))),
+      ]);
+      addTearDown(c.dispose);
+      await c.read(roughNotesProvider.notifier).start('r');
+      expect((await db.getTranscriptForRecording('r'))!.gist, 'Tags’ gist');
+    });
+
+    test('Cancel during a call: the call is ended, nothing saved, no message', () async {
+      final release = Completer<String>();
+      var cancels = 0;
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (
+                  call: (p, max) => release.future,
+                  cancel: () => cancels++,
+                ))),
+      ]);
+      addTearDown(c.dispose);
+      final notifier = c.read(roughNotesProvider.notifier);
+      final run = notifier.start('r');
+      await pumpEventQueue();
+      expect(c.read(roughNotesProvider)['r']!.isRunning, isTrue);
+      expect(c.read(roughNotesProvider)['r']!.parts, 1);
+      notifier.cancel('r');
+      expect(cancels, 1);
+      release.complete('- a point');
+      await run;
+      expect(c.read(roughNotesProvider)['r'], isNull);
+      expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
+    });
+
+    test('a failure stays with its message until dismissed; a second start while running does nothing', () async {
+      var calls = 0;
+      final release = Completer<void>();
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (
+                  call: (p, max) async {
+                    calls++;
+                    await release.future;
+                    throw StateError('engine gone');
+                  },
+                  cancel: () {},
+                ))),
+      ]);
+      addTearDown(c.dispose);
+      final notifier = c.read(roughNotesProvider.notifier);
+      final first = notifier.start('r');
+      await pumpEventQueue();
+      await notifier.start('r'); // already running: returns at once
+      release.complete();
+      await first;
+      expect(calls, 1);
+      expect(c.read(roughNotesProvider)['r']!.error, roughNotesFailedMessage);
+      expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
+      notifier.dismiss('r');
+      expect(c.read(roughNotesProvider)['r'], isNull);
+    });
+  });
+}
+
+class _NoService implements ForegroundServiceBackend {
+  @override
+  Future<bool> get isRunning async => false;
+  @override
+  Future<bool> start({required String title, required String text, required String route}) async => true;
+  @override
+  Future<void> update({required String title, required String text, required String route}) async {}
+  @override
+  Future<void> stop() async {}
+}

@@ -85,6 +85,7 @@ flutter:
     - assets/config/prompts/speakers/
     - assets/config/prompts/summary/
     - assets/config/prompts/tags/
+    - assets/config/prompts/phone/
     - assets/text/
     # Brand and icon assets.
     - assets/icons/ui/
