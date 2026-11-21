@@ -69,7 +69,7 @@ is rebuilt and reinstalled (`flutter run` or a new APK). In a debug run, press
 
 ## Page ids
 
-record, find, hold-swipe, inside-recording, speakers, voice-profiles,
+record, on-this-phone, find, hold-swipe, inside-recording, speakers, voice-profiles,
 name-speakers, chat, ask-across, long-transcripts, models-costs, prompts, away
 
 An unknown name never crashes the app: an unknown icon shows holo’s logo, an

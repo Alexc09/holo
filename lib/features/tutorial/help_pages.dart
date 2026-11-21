@@ -25,6 +25,7 @@ import 'demos/chat_demo.dart';
 import 'demos/hold_row_demo.dart';
 import 'demos/jump_demo.dart';
 import 'demos/name_speakers_demo.dart';
+import 'demos/phone_demo.dart';
 import 'demos/price_demo.dart';
 import 'demos/prompt_demo.dart';
 import 'demos/pull_search_demo.dart';
@@ -95,6 +96,7 @@ class HelpPage {
 }
 
 Widget _record(bool active) => RecordDemo(active: active);
+Widget _phone(bool active) => PhoneDemo(active: active);
 Widget _search(bool active) => PullSearchDemo(active: active);
 Widget _hold(bool active) => HoldRowDemo(active: active);
 Widget _tabs(bool active) => RecordingTabsDemo(active: active);
@@ -112,6 +114,7 @@ Widget _noDemo(bool active) => const SizedBox.shrink();
 /// Each JSON page id's demo.
 const Map<String, HelpDemoBuilder> helpDemos = {
   'record': _record,
+  'on-this-phone': _phone,
   'find': _search,
   'hold-swipe': _hold,
   'inside-recording': _tabs,

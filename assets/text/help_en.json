@@ -38,6 +38,37 @@
       ]
     },
     {
+      "id": "on-this-phone",
+      "title": "On this phone",
+      "tips": [
+        {
+          "title": "Phone, cloud or both",
+          "text": "On phones that can run AI, setup asks where AI runs: On this phone, In the cloud or Both. In the cloud is the default. Change it in Settings › Models & defaults.",
+          "icon": "merge"
+        },
+        {
+          "title": "Download the models",
+          "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 940 MB, once. It uses Wi-Fi only, unless you turn on Use mobile data. Pause and resume each model; a dropped download retries on its own.",
+          "icon": "download"
+        },
+        {
+          "title": "What the phone does",
+          "text": "Transcripts with speakers, tags and the one-line gist, free and offline. When a cloud summary can’t run, the phone can write Rough notes instead. Chat and Ask always run in the cloud, with your own key.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Saved people on the phone",
+          "text": "When you tick saved people before a phone transcript, holo compares their clips with each voice itself. Any known speakers? says Matched on this phone · free: nothing is sent.",
+          "icon": "users"
+        },
+        {
+          "title": "GPU or CPU",
+          "text": "In Settings › Local inference, Tags run on picks the GPU or the CPU. Setup checks the GPU once; Detect GPU checks again. CPU cores sets how many cores it uses: more isn’t always faster.",
+          "icon": "cpu"
+        }
+      ]
+    },
+    {
       "id": "find",
       "title": "Find a recording",
       "tips": [
@@ -231,7 +262,7 @@
         },
         {
           "title": "How it knows who’s who",
-          "text": "holo sends a short clip of each person you ticked along with the recording. The AI listens to both and puts the right name on each voice.",
+          "text": "In the cloud, holo sends a short clip of each person you ticked with the recording, and the AI names each voice. On this phone, holo matches the clips itself: free, nothing is sent.",
           "picture": "howItKnows"
         },
         {
@@ -365,7 +396,7 @@
         },
         {
           "title": "Languages",
-          "text": "No language to set: transcription finds it. Gemini (the default) knows 85+ languages, Meta 25, Deepgram about 55 and OpenAI about 57. Deepgram also follows a switch of language mid-recording. Chat answers in the language you ask in.",
+          "text": "No language to set: transcription finds it. In the cloud, Gemini (the default) knows 85+ languages, Meta 25, Deepgram about 55 and OpenAI about 57. Deepgram also follows a switch of language mid-recording. On the phone: Mandarin and English, and SenseVoice adds Japanese, Korean and Cantonese. Chat answers in the language you ask in.",
           "icon": "globe"
         },
         {
@@ -408,6 +439,11 @@
         {
           "title": "What the prompts do",
           "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked. For tags, {transcript} is the summary if there is one.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Rough notes prompt",
+          "text": "On a phone that can run AI, Rough notes has its own prompt: what the phone’s model is asked for each part of a recording.",
           "icon": "prompt"
         },
         {

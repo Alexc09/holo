@@ -126,7 +126,8 @@ void main() {
         HelpTrick.backgroundWork: 'Background transcription + done notification',
       };
       expect(HelpTrick.values.toSet(), expected.keys.toSet(), reason: 'a trick without a checklist line, or the reverse');
-      // D1: Voice profiles right after Speakers (pages 6 and 7 of 13), then
+      // D1: Voice profiles right after Speakers (pages 7 and 8 of 14 since
+      // On this phone became page 2, 1.1.8), then
       // Name speakers.
       final titles = helpPages.map((p) => p.title).toList();
       expect(titles.indexOf('Voice profiles'), titles.indexOf('Speakers') + 1);
@@ -137,8 +138,8 @@ void main() {
       }
     });
 
-    test('pages: 6 to 13, each with a title and tips', () {
-      expect(helpPages.length, inInclusiveRange(6, 13));
+    test('pages: 6 to 14, each with a title and tips', () {
+      expect(helpPages.length, inInclusiveRange(6, 14));
       for (final p in helpPages) {
         expect(p.title.trim(), isNotEmpty);
         expect(p.tips, isNotEmpty, reason: p.title);
@@ -151,8 +152,8 @@ void main() {
 
   // 2026-11-21: Voice profiles was one page of 9 long tips; now two short
   // pages (making profiles, then naming speakers with them).
-  test('the voice pages stay short: at most 5 tips, each at most 40 words', () {
-    for (final title in ['Voice profiles', 'Name speakers']) {
+  test('the voice pages and On this phone stay short: at most 5 tips, each at most 40 words', () {
+    for (final title in ['On this phone', 'Voice profiles', 'Name speakers']) {
       final page = helpPages.firstWhere((p) => p.title == title);
       expect(page.tips.length, lessThanOrEqualTo(5), reason: title);
       for (final t in page.tips) {
