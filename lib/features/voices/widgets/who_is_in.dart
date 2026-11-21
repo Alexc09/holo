@@ -30,6 +30,7 @@ import '../../transcription/widgets/transcript_states.dart'
     show HoloLogoLeading, HoloPrimaryButton, HoloTonalButton, HoloTextButton;
 import '../models/voice_models.dart';
 import '../providers/voice_providers.dart';
+import '../services/who_pick.dart';
 import '../voice_limits.dart';
 
 /// Whether a stop should ask "Any known speakers?" instead of transcribing
@@ -185,46 +186,6 @@ Future<void> showWhoWasSpeakingSheet(BuildContext context, {required String reco
 
 // ---------------------------------------------------------------------------
 
-/// The pick, shared by the step's body and its pinned footer.
-class _WhoFlow extends ChangeNotifier {
-  _WhoFlow(this.recordingId);
-  final String recordingId;
-
-  final Set<String> picked = {};
-  int? recordingSec;
-  bool _started = false;
-
-  /// Pre-ticks last time's pick (Transcribe again, Retry) and reads the
-  /// recording's length for the cost line, once.
-  void load(ProviderContainer c, int? cap) {
-    if (_started) return;
-    _started = true;
-    unawaited(() async {
-      try {
-        final pick = await c.read(voiceRepositoryProvider).getRecordingPick(recordingId);
-        final rec = await c.read(databaseProvider).getRecording(recordingId);
-        picked.addAll(cap == null ? pick : pick.take(cap));
-        recordingSec = rec == null ? null : rec.durationMs ~/ 1000;
-      } catch (_) {}
-      notifyListeners();
-    }());
-  }
-
-  void toggle(String id, int? cap) {
-    if (!picked.remove(id)) {
-      if (cap != null && picked.length >= cap) return;
-      picked.add(id);
-    }
-    notifyListeners();
-  }
-
-  /// The ticked people who still exist, in list order.
-  List<String> idsIn(List<VoicePerson> people) => [
-        for (final p in people)
-          if (picked.contains(p.id)) p.id,
-      ];
-}
-
 TrayStep _peopleStep({
   required String recordingId,
   required bool auto,
@@ -232,7 +193,7 @@ TrayStep _peopleStep({
   void Function(BuildContext ctx)? onSkip,
   void Function(BuildContext ctx)? onNever,
 }) {
-  final flow = _WhoFlow(recordingId);
+  final flow = WhoPick(recordingId);
   return TrayStep(
     title: 'Any known speakers?',
     builder: (ctx) => _WhoBody(flow: flow),
@@ -279,7 +240,7 @@ TrayStep _peopleStep({
 
 class _WhoBody extends ConsumerWidget {
   const _WhoBody({required this.flow});
-  final _WhoFlow flow;
+  final WhoPick flow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
