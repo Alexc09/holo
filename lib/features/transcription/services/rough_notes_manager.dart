@@ -115,7 +115,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     final task = RoughNotesTask(recordingId);
     state = {...state, recordingId: task};
     final jobId = 'rough-notes:$recordingId';
-    unawaited(BackgroundWorkKeeper.begin(jobId, 'Writing rough notes…', recordingId: recordingId));
+    unawaited(BackgroundWorkKeeper.begin(jobId, 'Writing rough notes…', recordingId: recordingId, onDevice: true));
     final db = _ref.read(databaseProvider);
     var title = '';
     try {
