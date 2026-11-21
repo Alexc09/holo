@@ -1,6 +1,6 @@
 // Pins every word of "How to use holo": each page's title and demo, and each
 // tip's icon, title, text and trick, in order. Written on the old Dart pages
-// before the wording moved to assets/help/help_en.json, so the JSON must
+// before the wording moved to assets/text/help_en.json, so the JSON must
 // render exactly what the app showed before.
 //
 // Regenerate (only for an intended wording change): UPDATE_GOLDENS=1 flutter test test/help_golden_test.dart

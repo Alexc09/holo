@@ -1,4 +1,4 @@
-// Guards the "How to use holo" wording in assets/help/help_en.json: every
+// Guards the "How to use holo" wording in assets/text/help_en.json: every
 // name in it must exist in code, and every page and tip must have words.
 // At runtime a bad entry only falls back (help_pages.dart), so this test is
 // where a typo shows up.
@@ -48,10 +48,10 @@ void main() {
   });
 
   test('the how-to lists every allowed icon, trick and page id', () {
-    final readme = File('assets/help/README.md').readAsStringSync();
+    final readme = File('assets/text/README.md').readAsStringSync();
     final words = RegExp(r'[\w-]+').allMatches(readme).map((m) => m[0]).toSet();
     for (final name in [...helpIcons.keys, ...helpTricks.keys, ...helpDemos.keys]) {
-      expect(words, contains(name), reason: 'assets/help/README.md does not list "$name"');
+      expect(words, contains(name), reason: 'assets/text/README.md does not list "$name"');
     }
   });
 

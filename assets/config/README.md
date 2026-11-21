@@ -1,7 +1,7 @@
 # holo's config files
 
 The files in this folder hold the facts holo runs on, so they can change
-without touching Dart. This README is not bundled into the app.
+without touching Dart. This README ships inside the app too (the whole folder is listed in pubspec.yaml); it is a few KB.
 
 The files are read once when holo starts, so an edit shows only after the
 app is rebuilt and reinstalled (`flutter run` or a new APK). In a debug run,

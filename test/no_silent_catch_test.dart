@@ -17,9 +17,7 @@ import 'package:path/path.dart' as p;
 
 /// Known debt (lib-relative): files skipped until their catch gets a reason.
 /// When you fix one, delete its line.
-const _skipped = {
-  'main.dart', // its one catch is the main agent's to fix
-};
+const _skipped = <String>{};
 
 final _emptyCatchBlock = RegExp(r'(?:\bcatch\s*\([^)]*\)|\}\s*on\s+[A-Z]\w*(?:<[^>]*>)?)\s*\{\s*\}');
 final _emptyErrorHandler =

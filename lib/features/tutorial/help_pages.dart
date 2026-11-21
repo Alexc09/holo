@@ -1,7 +1,7 @@
 // What "How to use holo" teaches (D26): one page per step of the journey,
 // each with a live mini demo on top and its tips below.
 //
-// The words live in assets/help/help_en.json (how-to: assets/help/README.md):
+// The words live in assets/text/help_en.json (how-to: assets/text/README.md):
 // pages in order, each with an id, a title and tips. This file turns them
 // into [HelpPage]s: the page id picks its demo from [helpDemos], and a tip's
 // icon and trick names map to [HoloIcons] and [HelpTrick].
@@ -14,7 +14,6 @@
 
 import 'dart:convert';
 
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 
 import '../../core/services/ai_report.dart' show aiReportEmail;
@@ -123,7 +122,7 @@ final Map<String, HelpTrick> helpTricks = HelpTrick.values.asNameMap();
 /// `{{name}}` in a tip's text is replaced by its value.
 const Map<String, String> helpPlaceholders = {'aiReportEmail': aiReportEmail};
 
-const helpAsset = 'assets/help/help_en.json';
+const helpAsset = 'assets/text/help_en.json';
 
 /// Turns help JSON into pages. [problem] hears each entry that had to fall
 /// back: an unknown page id, icon, trick or placeholder, or an empty title
@@ -182,11 +181,3 @@ void readHelpPages(String json) {
   }
 }
 
-/// Reads the bundled [helpAsset]; main() awaits it before the first frame.
-Future<void> loadHelpPages() async {
-  try {
-    readHelpPages(await rootBundle.loadString(helpAsset, cache: false));
-  } catch (e) {
-    debugPrint('Help: $helpAsset is missing: $e');
-  }
-}

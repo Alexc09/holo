@@ -1,7 +1,7 @@
 # Editing "How to use holo"
 
 All the words on the Help pages (Settings › How to use holo) live in
-`help_en.json` in this folder. This README is not bundled into the app.
+`help_en.json` in this folder. This README ships inside the app too (the whole folder is listed in pubspec.yaml); it is a few KB.
 
 ## Edit a tip
 

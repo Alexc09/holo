@@ -1,5 +1,5 @@
 // How to use holo: a swipeable pager. Each page (words in
-// assets/help/help_en.json, read by help_pages.dart, D26) opens with a live
+// assets/text/help_en.json, read by help_pages.dart, D26) opens with a live
 // mini demo of the real UI, with a finger showing the tap, hold or pull,
 // then its tips. The design's Help pages' content is folded into these, plus
 // the app's own tricks (D-S7).
@@ -29,7 +29,7 @@ enum _Phase { idle, dragging, leaving, entering }
 class TutorialScreen extends StatefulWidget {
   const TutorialScreen({super.key, this.pages});
 
-  /// Defaults to [helpPages], read from assets/help/help_en.json at startup.
+  /// Defaults to [helpPages], read from assets/text/help_en.json at startup.
   final List<HelpPage>? pages;
 
   /// The current page's title (tests find the page by it).

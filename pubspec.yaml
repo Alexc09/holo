@@ -68,10 +68,11 @@ flutter:
     # FFmpeg and Lucide licence texts, registered in main.dart too.
     - assets/licenses/GPL-3.0.txt
     - assets/icons/LICENSE-lucide.txt
-    # "How to use holo" wording (how-to: assets/help/README.md, not bundled).
-    - assets/help/help_en.json
-    # Models, descriptions and prices (how-to: assets/config/README.md, not bundled).
-    - assets/config/models.json
+    # Editable files (CODING_BEST_PRACTICES §1), read by lib/config_files.dart:
+    # what the app runs on, and the words people read. Each folder's README
+    # rides along (a few KB). A subfolder needs its own line here.
+    - assets/config/
+    - assets/text/
     # Brand and icon assets.
     - assets/icons/ui/
     - assets/creatures/dragon/

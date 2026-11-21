@@ -9,14 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
+import 'config_files.dart';
 import 'core/config/custom_models.dart';
 import 'core/services/document_picker.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/recording/services/recording_notification.dart';
 import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
-import 'core/utils/model_catalog.dart' show loadModelCatalog;
-import 'features/tutorial/help_pages.dart' show loadHelpPages;
 import 'features/transcription/services/audio_share.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
@@ -77,7 +76,10 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     HomeWidget.setAppGroupId('HomeWidgetPreferences');
-  } catch (_) {}
+  } catch (_) {
+    // Only iOS widgets use an app group; where the plugin has no such call it
+    // can throw, and the home-screen widget works without it.
+  }
   // Full-bleed: content draws behind the status and gesture bars (Samsung
   // edge-to-edge fix; content keeps SafeArea). Icon ink follows the theme
   // through AnnotatedRegions (app.dart, HoloScreenBackground, AppBarTheme);
@@ -90,10 +92,8 @@ void main() async {
   _registerFontLicenses();
   _registerLucideLicense();
 
-  // The model catalog (assets/config/models.json) and Help's wording
-  // (assets/help/help_en.json), read while prefs load.
-  final models = loadModelCatalog();
-  final help = loadHelpPages();
+  // Every editable file (assets/config/, assets/text/), read while prefs load.
+  final configFiles = loadConfigFiles();
   bool onboardingComplete = false;
   for (int i = 0; i < 3; i++) {
     try {
@@ -109,8 +109,7 @@ void main() async {
     }
   }
 
-  await models;
-  await help;
+  await configFiles;
 
   runApp(
     ProviderScope(

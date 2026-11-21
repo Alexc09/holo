@@ -6,7 +6,6 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/utils/constants.dart';
 
@@ -139,15 +138,6 @@ void readModelCatalog(String json) {
     _catalog = parseModelCatalog(json, problem: (p) => debugPrint('Models: $p'));
   } catch (e) {
     debugPrint('Models: $modelsAsset could not be read: $e');
-  }
-}
-
-/// Reads the bundled [modelsAsset]; main() awaits it before the first frame.
-Future<void> loadModelCatalog() async {
-  try {
-    readModelCatalog(await rootBundle.loadString(modelsAsset, cache: false));
-  } catch (e) {
-    debugPrint('Models: $modelsAsset is missing: $e');
   }
 }
 
