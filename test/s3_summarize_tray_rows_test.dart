@@ -91,8 +91,13 @@ void main() {
       final gpt = models.firstWhere((m) => m.provider == 'openai');
       expect(find.descendant(of: _row(gpt.displayName), matching: find.text('OpenAI')), findsNothing);
 
-      // The same number as step 3's "Estimated cost" for the picked model.
-      final pick = shown[1];
+      // The same number as step 3's "Estimated cost" for the picked model:
+      // one with a key (a keyless row only nudges) other than the one the
+      // tray opened with, so the tap really changes the model.
+      final settings = (await tester.runAsync(() => h.container.read(settingsProvider.future)))!;
+      final pick = models.firstWhere((m) =>
+          m.id != settings.defaultSummaryModel && settings.providerKeys.hasForModel(m.id, m.apiProvider));
+      await h.reveal(find.text(pick.displayName));
       await h.tapText(pick.displayName);
       final rowEst = await _expected(tester, h, pick);
       await tester.ensureVisible(find.text('Next').first);
@@ -102,6 +107,7 @@ void main() {
       await h.settle(300);
       await h.tapText('Next', settleMs: 1200);
       final costRow = find.ancestor(of: find.text('Estimated cost'), matching: find.byType(Row)).first;
+      expect(find.text(pick.displayName), findsWidgets, reason: 'step 3 names the picked model');
       expect(find.descendant(of: costRow, matching: find.text(rowEst)), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

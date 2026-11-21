@@ -1,6 +1,19 @@
 {
   "availableModels": [
     {
+      "id": "gpt-6.2-astra",
+      "displayName": "GPT-6.2 Astra",
+      "provider": "openai",
+      "strength": "Newest · deepest reasoning",
+      "creature": "dragon",
+      "notice": null,
+      "tier": 4,
+      "strengthLabel": "Newest · deepest reasoning",
+      "providerLabel": "OpenAI",
+      "apiProvider": "openai",
+      "forModel": "dragon"
+    },
+    {
       "id": "gpt-6-astra",
       "displayName": "GPT-6 Astra",
       "provider": "openai",
@@ -12,6 +25,19 @@
       "providerLabel": "OpenAI",
       "apiProvider": "openai",
       "forModel": "dragon"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "displayName": "GPT-6.2 Sol",
+      "provider": "openai",
+      "strength": "Newest · best for long meetings",
+      "creature": "wolf",
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Newest · best for long meetings",
+      "providerLabel": "OpenAI",
+      "apiProvider": "openai",
+      "forModel": "wolf"
     },
     {
       "id": "gpt-6.1-sol",
@@ -126,6 +152,19 @@
       "notice": null,
       "tier": 3,
       "strengthLabel": "Best for long meetings",
+      "providerLabel": "Google Gemini",
+      "apiProvider": "gemini",
+      "forModel": "wolf"
+    },
+    {
+      "id": "gemini-4-neon",
+      "displayName": "Gemini 4 Neon",
+      "provider": "gemini",
+      "strength": "Newest · fast, strong reasoning",
+      "creature": "wolf",
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Newest · fast, strong reasoning",
       "providerLabel": "Google Gemini",
       "apiProvider": "gemini",
       "forModel": "wolf"
@@ -494,7 +533,9 @@
     }
   },
   "replacementModelId": {
+    "gpt-6.2-astra": "gpt-6-luna",
     "gpt-6-astra": "gpt-6-luna",
+    "gpt-6.2-sol": "gpt-6-luna",
     "gpt-6.1-sol": "gpt-6-luna",
     "gpt-6.1-terra": "gpt-6-luna",
     "gpt-6-luna": "gpt-6-luna",
@@ -504,6 +545,7 @@
     "claude-haiku-5-5": "FALLBACK",
     "gemini-4-carbon": "FALLBACK",
     "gemini-4-argon": "FALLBACK",
+    "gemini-4-neon": "FALLBACK",
     "gemini-4-hydrogen": "FALLBACK",
     "gemini-3.8-flash": "FALLBACK",
     "gemini-3.5-flash-lite": "FALLBACK",
@@ -552,7 +594,9 @@
     "": "FALLBACK"
   },
   "creatureForName": {
+    "gpt-6.2-astra": "dragon",
     "gpt-6-astra": "dragon",
+    "gpt-6.2-sol": "wolf",
     "gpt-6.1-sol": "wolf",
     "gpt-6.1-terra": "fox",
     "gpt-6-luna": "hummingbird",
@@ -562,6 +606,7 @@
     "claude-haiku-5-5": "hummingbird",
     "gemini-4-carbon": "owl",
     "gemini-4-argon": "wolf",
+    "gemini-4-neon": "wolf",
     "gemini-4-hydrogen": "fox",
     "gemini-3.8-flash": "fox",
     "gemini-3.5-flash-lite": "hummingbird",
@@ -664,6 +709,10 @@
     "gemini-4-hydrogen": [
       1.5,
       7.5
+    ],
+    "gemini-4-neon": [
+      3.0,
+      15.0
     ]
   },
   "openrouterPricing": {
@@ -704,6 +753,14 @@
     "gpt-6.1-terra": [
       1.0,
       5.0
+    ],
+    "gpt-6.2-astra": [
+      8.0,
+      40.0
+    ],
+    "gpt-6.2-sol": [
+      2.0,
+      10.0
     ]
   },
   "anthropicPricing": {
@@ -856,6 +913,102 @@
     ]
   },
   "perId": {
+    "gpt-6.2-astra": {
+      "knownProvider": "openai",
+      "getProvider": "openai",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.128,
+      "formatCostPerHour": "$0.13/hr",
+      "costUnknown": false,
+      "billingModelServed": "gpt-6.2-astra",
+      "billingModelRequested": "gpt-6.2-astra",
+      "chatRatesNow": [
+        8.0,
+        40.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          8.0,
+          40.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          8.0,
+          40.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          8.0,
+          40.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          8.0,
+          40.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          8.0,
+          40.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          8.0,
+          40.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 1.303248,
+        "2026-11-30T23:59:59.000Z": 1.303248,
+        "2026-12-01T00:00:00.000Z": 1.303248,
+        "2026-12-31T23:59:59.000Z": 1.303248,
+        "2027-01-01T00:00:00.000Z": 1.303248,
+        "2027-06-01T00:00:00.000Z": 1.303248
+      },
+      "chatCostNow": 0.036000000000000004,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.1288,
+        "unknown": false,
+        "label": "≈ $0.13"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.065464,
+        "unknown": false,
+        "label": "≈ $0.07"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.024399999999999998,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0062,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.1054,
+        "unknown": false,
+        "label": "≈ $0.11"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
     "gpt-6-astra": {
       "knownProvider": "openai",
       "getProvider": "openai",
@@ -943,6 +1096,102 @@
         "usd": 0.13175,
         "unknown": false,
         "label": "≈ $0.13"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gpt-6.2-sol": {
+      "knownProvider": "openai",
+      "getProvider": "openai",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.032,
+      "formatCostPerHour": "$0.03/hr",
+      "costUnknown": false,
+      "billingModelServed": "gpt-6.2-sol",
+      "billingModelRequested": "gpt-6.2-sol",
+      "chatRatesNow": [
+        2.0,
+        10.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.325812,
+        "2026-11-30T23:59:59.000Z": 0.325812,
+        "2026-12-01T00:00:00.000Z": 0.325812,
+        "2026-12-31T23:59:59.000Z": 0.325812,
+        "2027-01-01T00:00:00.000Z": 0.325812,
+        "2027-06-01T00:00:00.000Z": 0.325812
+      },
+      "chatCostNow": 0.009000000000000001,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0322,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.016366,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0060999999999999995,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00155,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.02635,
+        "unknown": false,
+        "label": "≈ $0.03"
       },
       "retagPast": {
         "in": 1950,
@@ -1807,6 +2056,102 @@
         "usd": 0.02635,
         "unknown": false,
         "label": "≈ $0.03"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gemini-4-neon": {
+      "knownProvider": "gemini",
+      "getProvider": "gemini",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.048,
+      "formatCostPerHour": "$0.05/hr",
+      "costUnknown": false,
+      "billingModelServed": "gemini-4-neon",
+      "billingModelRequested": "gemini-4-neon",
+      "chatRatesNow": [
+        3.0,
+        15.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          3.0,
+          15.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          3.0,
+          15.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          3.0,
+          15.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          3.0,
+          15.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          3.0,
+          15.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          3.0,
+          15.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.488718,
+        "2026-11-30T23:59:59.000Z": 0.488718,
+        "2026-12-01T00:00:00.000Z": 0.488718,
+        "2026-12-31T23:59:59.000Z": 0.488718,
+        "2027-01-01T00:00:00.000Z": 0.488718,
+        "2027-06-01T00:00:00.000Z": 0.488718
+      },
+      "chatCostNow": 0.0135,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0483,
+        "unknown": false,
+        "label": "≈ $0.05"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.024549,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.00915,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.002325,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.039525,
+        "unknown": false,
+        "label": "≈ $0.04"
       },
       "retagPast": {
         "in": 1950,

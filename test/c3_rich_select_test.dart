@@ -91,7 +91,8 @@ void main() {
 
       final n = AppConstants.availableModels.length + 1; // + the custom model
       final luna = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^GPT-6 Luna, Fastest')));
-      expect(luna.label, endsWith('4 of $n'));
+      final lunaAt = AppConstants.availableModels.indexWhere((m) => m.id == 'gpt-6-luna') + 1;
+      expect(luna.label, endsWith('$lunaAt of $n'));
       expect(luna.getSemanticsData().flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(find.bySemanticsLabel(RegExp('^Claude 3\\.5 Sonnet \\(mine\\), Your Bedrock model.*$n of $n\$')), findsOneWidget);
 

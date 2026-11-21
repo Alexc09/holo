@@ -1,6 +1,15 @@
 {
   "textModels": [
     {
+      "id": "gpt-6.2-astra",
+      "name": "GPT-6.2 Astra",
+      "provider": "openai",
+      "description": "Newest · deepest reasoning",
+      "creature": "dragon",
+      "price": {"input": 8.00, "output": 40.00},
+      "note": "Added 2026-11-21; prices checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-astra. Rejects reasoning effort none; holo never sends a reasoning effort. Prompts over 272K input tokens bill 2x input and cache / 1.5x output (not modelled)."
+    },
+    {
       "id": "gpt-6-astra",
       "name": "GPT-6 Astra",
       "provider": "openai",
@@ -8,6 +17,15 @@
       "creature": "dragon",
       "price": {"input": 10.00, "output": 50.00},
       "note": "Prices checked 2026-11-06 on developers.openai.com. Prompts over 272K input tokens bill 2x input / 1.5x output for the whole request (not modelled)."
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "name": "GPT-6.2 Sol",
+      "provider": "openai",
+      "description": "Newest · best for long meetings",
+      "creature": "wolf",
+      "price": {"input": 2.00, "output": 10.00},
+      "note": "Added 2026-11-21; checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-sol. Also rejects reasoning effort none; holo never sends one."
     },
     {
       "id": "gpt-6.1-sol",
@@ -90,6 +108,15 @@
       "price": {"input": 2.00, "output": 10.00},
       "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00}],
       "note": "Prices checked 2026-11-07 on aistudio.google.com/docs/pricing."
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "provider": "gemini",
+      "description": "Newest · fast, strong reasoning",
+      "creature": "wolf",
+      "price": {"input": 3.00, "output": 15.00},
+      "note": "Added 2026-11-21; checked that day on aistudio.google.com/docs/pricing (paid tier, output includes thinking, no prompt-length tier). Google caches implicitly at $0.15 per 1M (no write charge); holo doesn't read Gemini's cached tokens yet, so it prices them at the input rate. Answered generateContent (HTTP 200) on 2026-11-21."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -308,7 +335,7 @@
     {"pattern": "deepseek|\\br1\\b|\\bcarbon\\b", "creature": "owl"},
     {"pattern": "flash-lite|flash lite", "creature": "hummingbird"},
     {"pattern": "fable|astra", "creature": "dragon"},
-    {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon", "creature": "wolf"},
+    {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon|\\bneon\\b", "creature": "wolf"},
     {"pattern": "sonnet|terra|\\bflash\\b|maverick|hydrogen|\\bember\\b", "creature": "fox"},
     {"pattern": "haiku|luna|\\bmini\\b|\\bsmall\\b|\\bnano\\b|\\blite\\b", "creature": "hummingbird"}
   ],

@@ -78,12 +78,13 @@ void main() {
       expect(AnthropicClient.buildBody(const [{'role': 'user', 'content': 'q'}], model: 'claude-fable-5-2')['fallbacks'], 'default');
     });
 
-    test('Gemini: strongest to cheapest, with Carbon and Hydrogen added and the old three kept', () {
+    test('Gemini: strongest to cheapest, with Carbon, Hydrogen and Neon added and the old three kept', () {
       ApiPricing.now = () => DateTime.utc(2026, 11, 13);
       final gemini = _of('gemini');
       expect([for (final m in gemini) (m.id, m.displayName, m.strength)], [
         ('gemini-4-carbon', 'Gemini 4 Carbon', 'Strongest Gemini · deep reasoning'),
         ('gemini-4-argon', 'Gemini 4 Argon', 'Best for long meetings'),
+        ('gemini-4-neon', 'Gemini 4 Neon', 'Newest · fast, strong reasoning'),
         ('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Balanced · everyday summaries'),
         ('gemini-3.8-flash', 'Gemini 3.8 Flash', 'Fast and low cost'),
         ('gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'Low cost · great for tags'),
