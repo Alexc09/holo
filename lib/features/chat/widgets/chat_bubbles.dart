@@ -5,6 +5,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/widgets/clearable_selection_area.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
@@ -296,7 +297,8 @@ class _StreamingTextState extends State<_StreamingText> with SingleTickerProvide
 
 /// The answer's light markdown, one widget per line, with the markers as
 /// WidgetSpans after the lines they support (no TapGestureRecognizers to
-/// dispose). Selectable, as the plain answer was.
+/// dispose). Selectable, as the plain answer was; Back or a tap outside
+/// only clears a selection (QA T8, as on the Summary tab).
 class _CitedText extends StatelessWidget {
   const _CitedText({required this.text, required this.sources, required this.onCite});
   final String text;
@@ -309,7 +311,7 @@ class _CitedText extends StatelessWidget {
     final style = holo.textStyles.body.copyWith(height: 1.6);
     final layout = CitationLayout.build(text, sources);
     final byNumber = {for (final s in sources) s.number: s};
-    return SelectionArea(
+    return ClearableSelectionArea(
       child: AnswerMarkdown(
         lines: layout.lines,
         style: style,

@@ -1,11 +1,13 @@
 // Settings › About & privacy › Privacy policy (D27): the whole policy, in
 // the app, no browser. Text from privacy_policy_copy.dart (shared with
 // docs/PRIVACY.md); each section is a group label over a panel. The text is
-// selectable so a provider's policy address can be copied.
+// selectable so a provider's policy address can be copied; Back or a tap
+// outside only clears a selection (QA T8).
 
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/clearable_selection_area.dart';
 import '../privacy_policy_copy.dart';
 import '../widgets/settings_kit.dart';
 
@@ -21,7 +23,7 @@ class PrivacyPolicyPage extends StatelessWidget {
       // Pushed as a plain route (also from onboarding), so pop that route.
       onBack: () => Navigator.of(context).maybePop(),
       children: [
-        SelectionArea(
+        ClearableSelectionArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
