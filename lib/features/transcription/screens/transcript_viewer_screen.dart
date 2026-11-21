@@ -48,6 +48,7 @@ import '../widgets/export_format_sheet.dart';
 import '../widgets/recording_more_menu.dart';
 import '../widgets/recording_player.dart';
 import '../services/speaker_linker.dart';
+import '../services/rename_after_voice_save.dart';
 import '../services/speaker_match_service.dart';
 import '../services/voice_preview.dart';
 import '../widgets/match_speakers_tray.dart';
@@ -543,13 +544,12 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   Future<void> _afterVoiceSaved(TranscriptData data, String speakerId, AddClipResult saved) async {
     final segments = await _actions.segments(data.transcript.id);
     if (!mounted) return;
-    final self = segments.where((s) => s.speakerId == speakerId).firstOrNull;
-    final name = saved.profileName.trim();
-    if (self == null || TranscriptContext.displayName(self).toLowerCase() == name.toLowerCase()) {
+    final offer = renameOfferAfterVoiceSave(segments, speakerId: speakerId, personName: saved.profileName);
+    if (offer == null) {
       _toast(_savedMessage(saved), undo: () => saved.undo());
       return;
     }
-    await _applySpeakerRename(data, speakerId, self.speakerLabel, name, saved: saved);
+    await _applySpeakerRename(data, speakerId, offer.fromLabel, offer.to, saved: saved);
   }
 
   /// "Clip saved to Sarah", or "Sarah saved" for a new person (as the
