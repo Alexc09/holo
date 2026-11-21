@@ -5,6 +5,7 @@ These are the rules every change to holo follows, whether written by the main ag
 **Before writing code:** read this file. Every brief to a subagent that writes code says "Follow CODING_BEST_PRACTICES.md".
 **Before committing:** go through the checklist at the end.
 **If a rule doesn't fit:** don't quietly break it. Say why in the commit message and in NOTES.md, or change the rule here.
+**Keep it current:** when the user names a new practice or way of working, or a change teaches a lesson (a trap, a better pattern), add it here in the same batch, and update the other dev files it touches (CLAUDE.md, NOTES.md, assets/help/README.md, FOR_DESIGN_AGENT.md).
 
 ---
 
@@ -116,6 +117,7 @@ Code that does real work must be testable without a phone.
 - **Help wording lives in `assets/help/help_en.json`** (pages in order, each with an `id`, a `title` and `tips`; how-to in `assets/help/README.md`). The demos stay in code (`lib/features/tutorial/demos/`), picked by the page `id` in `helpDemos`; icon and trick names map to `HoloIcons` and `HelpTrick` in `help_pages.dart`. `test/help_content_test.dart` fails on an unknown id, icon, trick or placeholder, an empty title or text, or a straight quote; at runtime a bad name only falls back. The demos' screen-reader descriptions (`semantics`) stay in each demo, since they describe its animation.
 - **In the same change:** Help (wording in `assets/help/help_en.json`, demos in `lib/features/tutorial/demos/`), the landing page copy and shots (holo-landing; never push without the user's OK), the privacy copy if data handling changed, and a note in FOR_DESIGN_AGENT.md.
 - **No silent behaviour changes.** A change the user didn't ask for goes in the report to the user.
+- **Help pages fit a small phone.** Each page's first tip must stay above the footer on a 384 × 823 phone (`s6_help_demos_test`). Keep first tips short and move extra detail to a later tip. After a wording change, update the golden with `UPDATE_GOLDENS=1 flutter test --no-pub test/help_golden_test.dart` and run the Help tests listed in assets/help/README.md.
 
 ## 10. Commits and parallel agents
 
@@ -125,6 +127,7 @@ Code that does real work must be testable without a phone.
   - check `git status --porcelain` on each of your files.
   A path-limited commit still takes anything already staged.
 - **Parallel agents never edit the same file.** The brief names the files each agent owns, and the agent stops and asks before touching another.
+- **Work in parallel with the design agent.** When a task waits on designs (FOR_DESIGN_AGENT.md, "Live loop"), split it at once. Build the design-free parts now: logic in a service with tests, data, wording files, refactors. Keep today's behaviour and UI until the new screens land; then only the UI is left. Examples: `WhoPick.overLimitTap` and `renameOfferAfterVoiceSave` (D3), built before their screens.
 - **No AI attribution** in commit messages. Commit locally only when the user approved it; never push without the user's OK.
 - **Notes stay out of git:** NOTES.md, RESUME.md, SCRATCHPAD.md, TODOS.md and the plans are in `.git/info/exclude`.
 
