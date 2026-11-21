@@ -22,6 +22,12 @@ void main() {
       expect(CitationParser.handles(text, max: 10), [7, 8, 9, 12, 3, 4]);
     });
 
+    test('reads full-width 【#n】 markers (gpt-oss on Groq writes them) but leaves 【notes】 alone', () {
+      const text = 'Sarah owns it 【#2】. Tom sends quotes 【#3, #4】. 【注意】 see 【5】.';
+      expect(CitationParser.handles(text, max: 10), [2, 3, 4]);
+      expect(CitationParser.strip(text), 'Sarah owns it. Tom sends quotes. 【注意】 see 【5】.');
+    });
+
     test('caps at three by default', () {
       expect(CitationParser.handles('[#1] [#2] [#3] [#4]'), [1, 2, 3]);
     });

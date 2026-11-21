@@ -21,9 +21,12 @@ class CitationParser {
   /// `[#12]`, `[#12, #13]`, `[#12][#13]`, `[#12, 13]`, `(#12)`, `[12]`,
   /// `[#12 3:59]` (a model echoing the full handle). Inside parentheses the
   /// `#` is required so ordinary "(2024)" or "(3)" text is left alone.
+  /// Full-width `【#12】` too (gpt-oss on Groq writes those), also with `#`
+  /// required, so `【注意】`-style headings stay.
   static final _citation = RegExp(
     r'\[\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\]'
-    r'|\(\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\)',
+    r'|\(\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\)'
+    r'|【\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*】',
   );
   static final _number = RegExp(r'#?(\d+)');
   /// A space (or ideographic space) left before punctuation once a marker is
