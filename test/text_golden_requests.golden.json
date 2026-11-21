@@ -1549,5 +1549,35 @@
       "hasKey": false,
       "hasKeyOpenAiOnly": false
     }
+  },
+  "send/phone": {
+    "requests": [],
+    "phone": [
+      {
+        "modelPath": "LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
+        "backend": "cpu",
+        "threads": 4,
+        "maxTokens": 4096,
+        "prompt": "What was decided?",
+        "system": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\n\nTranscript:\n[#1 0:00] Ann: We need a budget.\n[#2 0:04] Ben: Approved.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+        "maxOutput": 160
+      }
+    ],
+    "result": {
+      "text": "Budget approved.",
+      "inputTokens": 172,
+      "outputTokens": 4,
+      "billedModel": "this-phone-lfm"
+    }
+  },
+  "stream/phone": {
+    "requests": [],
+    "result": {
+      "pieces": [],
+      "usage": [],
+      "billedModel": [],
+      "error": "ModelNotAvailableException(this-phone-lfm)",
+      "thrownByCall": false
+    }
   }
 }

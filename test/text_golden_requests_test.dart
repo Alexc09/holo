@@ -11,6 +11,8 @@
 // added); in routing/table its id is muse-ember-1.0 (Meta) instead of
 // meta/muse-ember (OpenRouter). Muse Voice Transcribe stays a "Model not
 // found" error as text, though Meta now offers text.
+// 2026-11-22 (1.1.8): the phone's text model added (send/phone: no HTTP,
+// the phone engine's prompt pinned; stream/phone: chat refused).
 // Key values are masked (`<key:…>`),
 // so the file says which header carries which key, never a key.
 //
@@ -25,8 +27,13 @@ import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/local_ai/local_ai_settings.dart';
+import 'package:holo/core/local_ai/local_model_store.dart';
+import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:path/path.dart' as p;
 import 'package:holo/features/chat/services/chat_service.dart';
 
 import 'support/fake_http.dart';
@@ -312,6 +319,26 @@ String _errorOf(Object e) => switch (e) {
 
 final _results = <String, Object?>{};
 
+/// The phone's engine: records each prompt, answers with tags.
+class _PhoneEngine implements LocalLlmEngine {
+  final calls = <Map<String, Object?>>[];
+
+  @override
+  Future<Map<String, Object?>> generate(Map<String, Object?> args) async {
+    calls.add(args);
+    return {'text': 'Budget approved.', 'backend': 'cpu', 'fellBackToCpu': false};
+  }
+
+  @override
+  Future<GpuInfo> gpuStatus() async => GpuInfo.none;
+
+  @override
+  Future<void> cancel(int callId) async {}
+
+  @override
+  Future<void> clearCrash() async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final http = useFakeHttp();
@@ -552,6 +579,48 @@ void main() {
     });
     expect(ProviderRegistry.textOn(ApiProvider.bedrock, _keys).provider, ApiProvider.bedrock);
     expect(ProviderRegistry.textOn(ApiProvider.openrouter, _keys).provider, ApiProvider.openrouter);
+  });
+
+  // 1.1.8: the phone's text models (PhoneText over LocalLlm). Nothing goes
+  // over HTTP; the pinned request is what the phone's engine gets.
+  group('phone', () {
+    late _PhoneEngine engine;
+    late Directory models;
+    late LocalLlm before;
+
+    setUp(() {
+      engine = _PhoneEngine();
+      models = Directory.systemTemp.createTempSync('golden_phone');
+      final store = LocalModelStore(models);
+      File('${store.dirOf(phoneModelFacts.tagsPack!).path}/.ok').createSync(recursive: true);
+      before = LocalLlm.instance;
+      LocalLlm.instance =
+          LocalLlm(engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 4));
+    });
+    tearDown(() {
+      LocalLlm.instance = before;
+      models.deleteSync(recursive: true);
+    });
+
+    Map<String, Object?> phoneCall(Map<String, Object?> args) => {
+          for (final e in args.entries)
+            if (e.key != 'callId') e.key: e.key == 'modelPath' ? p.basename(e.value as String) : e.value,
+        };
+
+    test('tags model: one prompt to the phone, no key, nothing over HTTP', () async {
+      answerWith([_openAiAnswer()]);
+      final r = await ChatService()
+          .sendMessage(_question, _context, const [], model: AppConstants.tagModelLocal, keys: ProviderKeys.none);
+      check('send/phone', {
+        'requests': http.requests.map(_request).toList(),
+        'phone': engine.calls.map(phoneCall).toList(),
+        'result': {'text': r.text, 'inputTokens': r.inputTokens, 'outputTokens': r.outputTokens, 'billedModel': r.billedModel},
+      });
+    });
+
+    test('no chat on the phone: a chat stream is refused, nothing runs',
+        () => stream('stream/phone', AppConstants.tagModelLocal, [_openAiStream()], keys: ProviderKeys.none)
+            .then((_) => expect(engine.calls, isEmpty)));
   });
 
   test('golden file has no stale entries', () {

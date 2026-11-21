@@ -1,6 +1,7 @@
 import 'package:holo/core/api/transcription_client.dart' show TranscriptionStop;
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_facts.dart';
+import 'package:holo/core/local_ai/local_transcription_client.dart' show PhoneSpeechSetup;
 
 /// How a provider is told who is who.
 /// - [leadIn]: the people's clips are played in front of every piece of the
@@ -69,10 +70,10 @@ class SpeechTraits {
 }
 
 /// What a transcription job hands the speech client it gets from
-/// `ProviderRegistry.speech`. Only Gemini reads these today; the others
-/// ignore them.
+/// `ProviderRegistry.speech`. Gemini reads the first four, the phone reads
+/// [stop] and [phone]; the others ignore them.
 class SpeechOptions {
-  const SpeechOptions({this.parts = 1, this.stop, this.onRateLimitWait, this.turnBreaks = const []});
+  const SpeechOptions({this.parts = 1, this.stop, this.onRateLimitWait, this.turnBreaks = const [], this.phone});
 
   /// Parts the recording is sent in (1 for a single file).
   final int parts;
@@ -87,4 +88,9 @@ class SpeechOptions {
   /// Times (seconds) where a speaker turn always ends: the silences of a
   /// voice lead-in.
   final List<double> turnBreaks;
+
+  /// What a job on the phone runs with (its models, settings, work folder),
+  /// prepared by the caller since `ProviderRegistry.speech` can't wait for
+  /// it. Required for the phone's model, ignored by the others.
+  final PhoneSpeechSetup? phone;
 }

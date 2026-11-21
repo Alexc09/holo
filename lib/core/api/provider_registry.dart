@@ -9,6 +9,7 @@ import 'package:holo/core/api/providers/meta_text.dart';
 import 'package:holo/core/api/providers/openai_compatible_text.dart';
 import 'package:holo/core/api/providers/openai_text.dart';
 import 'package:holo/core/api/providers/openrouter_text.dart';
+import 'package:holo/core/api/providers/phone_text.dart';
 import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
@@ -16,6 +17,7 @@ import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/local_ai/local_transcription_client.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 
@@ -88,15 +90,17 @@ class ProviderRegistry {
         ApiProvider.meta => MetaText(key),
         ApiProvider.openaiCompatible => OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key),
         ApiProvider.deepgram => throw ModelNotAvailableException(model),
-        // The phone's text model has no client yet (V2_PORT_PLAN P1 adds
-        // it): nothing routes to the phone until then.
-        ApiProvider.local => throw ModelNotAvailableException(model),
+        // Tags, gists and rough notes on the phone; never chat (PhoneText).
+        ApiProvider.local => PhoneText(model: model),
       };
 
   /// The provider of the listed speech model [model], or null for any other
   /// id (unknown, a text model, a provider without speech models): never
   /// sent to a provider the user didn't choose.
   static ApiProvider? speechProviderOf(String model) {
+    // The phone's speech model isn't in the cloud lists (models.json
+    // `phoneModels`), but is a speech model all the same.
+    if (model == AppConstants.transcriptionModelLocal) return ApiProvider.local;
     if (!AppConstants.transcriptionModels.any((m) => m.id == model)) return null;
     final p = ApiProvider.fromId(ApiPricing.knownProvider(model));
     return p != null && p.speech ? p : null;
@@ -105,11 +109,12 @@ class ProviderRegistry {
   /// The speech-to-text client for [model], signed with its provider's key
   /// from [keys]. Throws [ModelNotAvailableException] for an id that isn't
   /// a known speech model, and [MissingKeyException] when the key isn't
-  /// saved. Nothing is sent until the client is used.
+  /// saved. The phone's model needs no key but [SpeechOptions.phone]
+  /// ([ArgumentError] without it). Nothing is sent until the client is used.
   static TranscriptionClient speech(String model, ProviderKeys keys, [SpeechOptions options = const SpeechOptions()]) {
     final provider = speechProviderOf(model);
     if (provider == null) throw ModelNotAvailableException(model);
-    final key = keys[provider];
+    final key = provider.needsKey ? keys[provider] : '';
     if (key == null) throw MissingKeyException(provider);
     return switch (provider) {
       ApiProvider.openai => OpenAIClient(apiKey: key),
@@ -128,9 +133,10 @@ class ProviderRegistry {
       ApiProvider.bedrock ||
       ApiProvider.openaiCompatible =>
         throw ModelNotAvailableException(model),
-      // The phone's speech client comes with V2_PORT_PLAN P1; its model isn't
-      // offered until then, so [speechProviderOf] never returns it.
-      ApiProvider.local => throw ModelNotAvailableException(model),
+      ApiProvider.local => LocalTranscriptionClient.fromSetup(
+          options.phone ?? (throw ArgumentError('A phone transcription needs SpeechOptions.phone')),
+          stop: options.stop,
+        ),
     };
   }
 
