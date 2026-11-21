@@ -53,6 +53,8 @@ Before the refactor, adding Deepgram touched 19 files. Now each fact about a pro
 - **A cost shown to the user must match the provider's billing.** Verify new pricing against the official page (the E10 cache-read rates are 2.5%, 5% or 10% depending on the model, not "10% everywhere").
 - A pretend or offline path must price exactly like the live path.
 
+- **Cache tokens are never free by accident.** Any OpenAI-shaped reply (OpenAI, OpenRouter, a custom server) can report `cached_tokens`. A model without cache rates in models.json prices them at its input rate, never $0. Automatic caches (OpenAI, `"automatic": true`) bill writes at 1.25× input; estimates shown before a job leave caching out.
+
 ## 4. State (Riverpod 2.6)
 
 - **Per-recording data is `autoDispose`** (E7), so leaving a page frees it. Settings-wide or app-wide state may stay alive.
@@ -115,6 +117,9 @@ Code that does real work must be testable without a phone.
 - **Accessibility in widget tests:** touch targets of at least 48 dp (44 where the design says so), semantics labels, and headers announced as headers.
 - **Before every commit:** `flutter analyze` is clean, and the full suite (`flutter test --no-pub --exclude-tags live`) passes. If another agent's uncommitted work breaks compilation, rerun before concluding anything.
 
+- **Record typedefs grow by getters.** Adding a field to a record like `TextReply` means touching every literal of it; put derived values in an extension getter (`promptTokens`).
+- **Tests that pick a model row tap one with a key.** A keyless row only nudges, so a test can pass by coincidence (s3_summarize_tray_rows did).
+
 ## 9. What the user sees
 
 - **Copy is plain and short**, and matches the app's exact labels. Use curly apostrophes (’) like the existing strings.
@@ -137,6 +142,7 @@ Code that does real work must be testable without a phone.
   A path-limited commit still takes anything already staged.
 - **Split work as wide as it safely goes (user rule, 2026-11-21).** The main agent plans and checks; agents do the work, as many at once as the files allow. Split by file ownership: each agent owns a set of files, and nobody else edits them until its commits land. Work that only adds new files (pin tests, fixtures, new editable files, research) runs alongside anything. A move's pin tests start at once, even while its files are busy; the move itself waits until they're free. Big jobs (e.g. on-screen wording) go in waves, one agent per feature folder.
   - **But don't over-split.** Each agent does one defined, worthwhile piece of work (a whole move, a whole feature folder), not a sliver. A job a few tool calls can finish, the main agent does itself. More agents means more briefing, checking and merge risk, so add one only when it clearly saves time.
+- **Part of a file in one commit.** `git commit -- <file>` takes the whole working file. To commit only part, write that version with `git hash-object -w` and `git update-index --cacheinfo`, then a plain `git commit`. To test the index alone, export it with `git checkout-index -a --prefix=<scratch>/` (copy in `.dart_tool/package_config.json` and `package_graph.json`). Never `git stash --keep-index`: it pulls other agents' unstaged edits out of the tree.
 - **Parallel agents never edit the same file.** A path-limited commit takes the whole file, including another agent's unfinished edits in it. The brief names the files each agent owns, and the agent stops and asks before touching another.
 - **Never leave main uncompilable for the others.** An edit that uses a field or function another agent is still adding (an uncommitted file it owns) breaks every other agent's test run. Wait until the owner commits, or keep the edit outside the repo until then (D3 Help, 2026-11-21).
 - **Work in parallel with the design agent.** When a task waits on designs (FOR_DESIGN_AGENT.md, "Live loop"), split it at once. Build the design-free parts now: logic in a service with tests, data, wording files, refactors. Keep today's behaviour and UI until the new screens land; then only the UI is left. Examples: `WhoPick.overLimitTap` and `renameOfferAfterVoiceSave` (D3), built before their screens.
