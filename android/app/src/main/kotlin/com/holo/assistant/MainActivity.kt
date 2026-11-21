@@ -390,6 +390,23 @@ class MainActivity : FlutterActivity() {
                     moveTaskToBack(true)
                     result.success(null)
                 }
+                // "Restart holo" after a restore: a new process loads the restored database
+                // (RestartActivity). The old process and this companion state (liveEngine)
+                // die with it. Never while recording (the recorder would die too): false,
+                // and Dart falls back to SystemNavigator.pop.
+                "restartApp" -> {
+                    if (recordingActive) {
+                        result.success(false)
+                    } else {
+                        try {
+                            RestartActivity.restart(this)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            Log.e("MainActivity", "restartApp failed", e)
+                            result.success(false)
+                        }
+                    }
+                }
                 // End of a widget toggle: hide (started or stopped) or stay in front (start failed).
                 "toggleDone" -> {
                     handler.removeCallbacks(hideFallback)

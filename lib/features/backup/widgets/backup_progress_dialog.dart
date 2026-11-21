@@ -1,14 +1,14 @@
 // The backup / restore dialog: "Creating
 // backup…" with a bar, % and Cancel → "Backup ready" with Share / Save to
-// phone → "Saving backup…" with bytes copied; restore → "Restore complete" → Close
-// holo (it has to start again to load the restored database).
+// phone → "Saving backup…" with bytes copied; restore → "Restore complete" →
+// Restart holo (it has to start again to load the restored database).
 //
 // The bar arrives at its value and springs only as the value changes
 // (HairlineProgress); nothing else moves.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../../core/services/app_restart.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -148,9 +148,9 @@ class BackupProgressDialog extends StatelessWidget {
       return HoloDialogPanel(
         title: 'Restore complete',
         icon: HoloIcons.checkCircle,
-        message: 'holo closes to load your backup. Open it again from your home screen.',
+        message: 'holo restarts to load your backup.',
         actions: [
-          HoloButton(label: 'Close holo', autofocus: true, onTap: () => SystemNavigator.pop()),
+          HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart),
         ],
       );
     }

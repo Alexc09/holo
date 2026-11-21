@@ -266,7 +266,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
       context,
       title: 'Restore from a backup?',
       message: 'Everything on this phone, every voice profile included, will be replaced with the backup. holo '
-          'closes afterwards so it can load it.',
+          'restarts afterwards so it can load it.',
       confirmLabel: 'Choose backup file',
       destructive: true,
       icon: HoloIcons.upload,
