@@ -220,6 +220,11 @@
           "trick": "whoIsIn"
         },
         {
+          "title": "OpenAI’s limit",
+          "text": "OpenAI takes up to 4 people. Untick someone, or tap Change model to use another speech-to-text model.",
+          "icon": "users"
+        },
+        {
           "title": "With Auto-transcribe on",
           "text": "When you stop recording, holo asks Any known speakers? Tick people, Skip or Don’t ask again. The Ask for known speakers switch in Settings › Models & defaults brings it back. It never asks without voice profiles.",
           "icon": "mic"
@@ -449,7 +454,7 @@
         },
         {
           "title": "Restore",
-          "text": "Restore waits until recording and transcribing are done. On older Android, long-press the backup file, then tap Open.",
+          "text": "Restore can’t start while holo is recording, importing or transcribing; it says why. On older Android, long-press the backup file, then tap Open.",
           "icon": "download"
         },
         {
