@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
+import '../../../core/services/local_llm_channel.dart' show LocalLlmException;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/content_direction.dart';
@@ -17,14 +20,25 @@ import '../../../core/widgets/creature.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
+import '../../../core/widgets/phone_glyph.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../chat/widgets/answer_markdown.dart';
 import '../../chat/widgets/report_ai_tray.dart';
+import '../../local_ai/providers/local_models_provider.dart';
+import '../../local_ai/providers/local_notes.dart';
+import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel, roughNotesMinutes, roughNotesPartCount;
+import '../../settings/screens/phone/local_model_lines.dart'
+    show downloadLocalModels, localPickMissing, openLocalInference;
+import '../providers/phone_ai_view.dart';
 import '../services/background_summary_manager.dart';
+import '../services/rough_notes_manager.dart' show RoughNotesTask, roughNotesProvider;
 import '../services/summary_service.dart';
 import 'recording_trays.dart' show SpeakerAvatar;
 import 'summary_wave_rule.dart';
+import 'cloud_lock.dart';
 import 'transcript_states.dart';
+
+part 'summary_rough_notes.dart';
 
 /// Summary tab: overview, key points,
 /// decisions, action items with owner avatars; by-line with the creature;
@@ -41,6 +55,7 @@ class SummaryTab extends StatelessWidget {
     required this.models,
     required this.onGenerate,
     required this.onAskFollowUp,
+    this.recordingId,
   });
 
   final Transcript? transcript;
@@ -54,6 +69,11 @@ class SummaryTab extends StatelessWidget {
   final VoidCallback onGenerate;
   final VoidCallback onAskFollowUp;
 
+  /// The recording, for phone AI (1.1.8): the lock card when no cloud
+  /// summary can run, and rough notes on the phone. Null (demos, older
+  /// tests): the tab as in 1.1.7. In the cloud it shows as 1.1.7 either way.
+  final String? recordingId;
+
   bool get _running => (task != null && !task!.isComplete) || transcript?.summaryStatus == SummaryStatus.running;
 
   @override
@@ -63,6 +83,26 @@ class SummaryTab extends StatelessWidget {
       return TabWaitsForTranscript(transcribing: isTranscribing);
     }
     final summary = SummaryParser.fromStored(summaryJson: tr.summaryJson, summaryText: tr.summary);
+    final id = recordingId;
+    if (id == null) return _content(context, tr, summary);
+    return Consumer(builder: (context, ref, _) {
+      final lock = ref.watch(cloudLockProvider);
+      return _content(
+        context,
+        tr,
+        summary,
+        locked: lock == null ? null : cloudLockCard(context, ref, lock, ask: false),
+        rough: roughNotesViewOf(context, ref,
+            recordingId: id, transcript: tr, segments: segments, hasSummary: summary != null && !summary.isEmpty),
+      );
+    });
+  }
+
+  /// [locked]: the lock card in place of Generate / a failed summary while
+  /// no cloud summary can run (a saved summary still shows). [rough]: rough
+  /// notes on the phone.
+  Widget _content(BuildContext context, Transcript tr, StructuredSummary? summary,
+      {Widget? locked, RoughNotesView? rough}) {
     final Widget child;
     if (segments.isEmpty && !_running && (summary == null || summary.isEmpty)) {
       // No lines, so nothing to summarize: no "Generate summary" (Q3 #9).
@@ -78,6 +118,13 @@ class SummaryTab extends StatelessWidget {
         presetLabel: SummaryPreset.fromId(task?.preset.id ?? tr.summaryPreset).label,
         stopwatch: task?.stopwatch,
       );
+    } else if (rough?.task case final t? when t.isRunning) {
+      child = _RoughWorkingCard(key: const ValueKey('rough-working'), task: t, onCancel: rough!.onCancel);
+    } else if (rough != null && rough.replacing) {
+      // ⋮ › Summarize / Regenerate on a cloud summary while no cloud AI can run.
+      child = _RoughOfferCard(key: const ValueKey('rough-replace'), view: rough);
+    } else if (locked != null && (summary == null || summary.isEmpty)) {
+      child = rough != null && rough.offer ? _RoughOfferCard(key: const ValueKey('rough-offer'), view: rough) : locked;
     } else if (tr.summaryStatus == SummaryStatus.failed && (summary == null || summary.isEmpty)) {
       child = _FailedCard(
         key: const ValueKey('failed'),
@@ -88,6 +135,14 @@ class SummaryTab extends StatelessWidget {
       );
     } else if (summary == null || summary.isEmpty) {
       child = _GistCard(key: const ValueKey('gist'), onGenerate: onGenerate);
+    } else if (isRoughNotesModel(tr.summaryModel)) {
+      child = _RoughNotesBody(
+        key: ValueKey('rough-${tr.summaryAt?.millisecondsSinceEpoch ?? 0}'),
+        summary: summary,
+        transcript: tr,
+        view: rough,
+        onCloudSummary: onGenerate,
+      );
     } else {
       child = _SummaryBody(
         key: ValueKey('summary-${tr.summaryAt?.millisecondsSinceEpoch ?? 0}'),

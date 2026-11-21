@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -14,7 +15,10 @@ import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart';
 import 'transcript_states.dart';
 
-export 'recording_cost_tray.dart' show CostBreakdown, showCostTray, showRecordingDetailsTray;
+export 'recording_cost_tray.dart'
+    show CostBreakdown, PhoneCostRows, noPhoneCostRows, phoneCostRowsOf, showCostTray, showRecordingDetailsTray;
+
+part 'transcribe_where_tray.dart';
 
 /// Rename the recording (⋮ › Rename, or the title in edit mode).
 Future<String?> showRenameTray(BuildContext context, {required String current, BuildContext? origin}) {
@@ -391,6 +395,7 @@ class _VoiceListen extends StatelessWidget {
 
 class _TrayRow extends StatelessWidget {
   const _TrayRow({
+    super.key,
     required this.leading,
     required this.label,
     required this.onTap,
@@ -407,7 +412,10 @@ class _TrayRow extends StatelessWidget {
 
   /// A quieter second line under [label].
   final String? help;
-  final VoidCallback onTap;
+
+  /// Null greys the row out: it can't be picked (a phone model that isn't
+  /// downloaded).
+  final VoidCallback? onTap;
   final bool selected;
   final bool accent;
 
@@ -429,7 +437,10 @@ class _TrayRow extends StatelessWidget {
         semanticHint: semanticHint,
         selected: selected,
         focusRadius: HoloRadius.control,
-        child: Container(
+        child: Opacity(
+          // Greyed out like a menu's disabled row.
+          opacity: onTap == null ? 0.45 : 1,
+          child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
           decoration: BoxDecoration(
@@ -459,6 +470,7 @@ class _TrayRow extends StatelessWidget {
               if (selected) HoloIcon(HoloIcons.check, size: 20, color: holo.accentInk),
             ],
           ),
+        ),
         ),
       ),
     );

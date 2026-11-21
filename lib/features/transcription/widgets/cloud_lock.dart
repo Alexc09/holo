@@ -28,9 +28,9 @@ void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin}) {
   }
 }
 
-/// Where the user changes Where AI runs.
-// TODO(P7): Settings › Local inference once its route lands (HANDOFF 6.13
-// says → Local inference); Models & defaults until then.
+/// Where the user changes Where AI runs: the top of Settings › Models &
+/// defaults (HANDOFF 6.13 says Local inference; Where AI runs lives in
+/// Models & defaults on main, see FOR_DESIGN_AGENT.md 1.1.8 build notes).
 void changeWhereAiRuns(BuildContext context) =>
     unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.models)));
 

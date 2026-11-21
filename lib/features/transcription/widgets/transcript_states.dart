@@ -7,6 +7,7 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
+import '../../../core/widgets/phone_glyph.dart';
 
 /// Formats a job/summary date.
 String formatDay(DateTime d, {bool withTime = true}) {
@@ -190,7 +191,12 @@ class HoloTextButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[HoloIcon(icon!, size: 20, color: ink), const SizedBox(width: HoloSpace.s2)],
-            Text(label, style: holo.textStyles.secondary.copyWith(fontWeight: FontWeight.w600, height: 1.2, color: ink)),
+            // Wraps instead of overflowing at large text on a narrow phone.
+            Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: holo.textStyles.secondary.copyWith(fontWeight: FontWeight.w600, height: 1.2, color: ink)),
+            ),
           ],
         ),
       ),
@@ -206,6 +212,8 @@ class TranscribeCta extends StatelessWidget {
     required this.modelLabel,
     required this.estimate,
     required this.onTranscribe,
+    this.phoneModel,
+    this.phoneSpeakers = true,
   });
 
   final String providerLabel;
@@ -213,10 +221,35 @@ class TranscribeCta extends StatelessWidget {
   final String? estimate;
   final VoidCallback onTranscribe;
 
+  /// Speech runs on the phone with this model ("X-ASR"): free, no key,
+  /// nothing uploaded (HANDOFF 6.13). Null in the cloud.
+  final String? phoneModel;
+
+  /// With [phoneModel]: speaker detection is on ("with who said what").
+  final bool phoneSpeakers;
+
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
+    final phone = phoneModel;
+    if (phone != null) {
+      return StateCard(
+        key: const ValueKey('transcribe-phone'),
+        icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
+        title: 'Not transcribed yet',
+        body: 'Turn the audio into text with $phone${phoneSpeakers ? ', with who said what' : ''}. '
+            'Free: runs on this phone, and nothing is uploaded.',
+        action: Column(
+          children: [
+            HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
+            const SizedBox(height: HoloSpace.s3),
+            const PhoneSourceLine(text: 'On this phone · free', center: true),
+          ],
+        ),
+        titleStyle: t.barTitle,
+      );
+    }
     // Name the provider once: "Deepgram Nova-3", not "Deepgram · Deepgram Nova-3".
     final model = modelLabel.startsWith(providerLabel) ? modelLabel : '$providerLabel · $modelLabel';
     return StateCard(
@@ -226,6 +259,75 @@ class TranscribeCta extends StatelessWidget {
           '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
       action: HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
       titleStyle: t.barTitle,
+    );
+  }
+}
+
+/// AI on this phone only without the speech models: "Not transcribed yet"
+/// with [line] ("…isn't downloaded yet…", "X-ASR is downloading · 42%…")
+/// and Download, or Show download while it's on its way ([busy]).
+class PhoneSpeechMissingCard extends StatelessWidget {
+  const PhoneSpeechMissingCard({super.key, required this.line, required this.busy, required this.onTap});
+  final String line;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    return StateCard(
+      key: const ValueKey('phone-speech-missing'),
+      icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
+      title: 'Not transcribed yet',
+      body: line,
+      titleStyle: holo.textStyles.barTitle,
+      action: HoloPrimaryButton(label: busy ? 'Show download' : 'Download', icon: HoloIcons.download, onTap: onTap),
+    );
+  }
+}
+
+/// Where a transcript was made, over it: "X-ASR · on this phone · **Free**"
+/// with a phone glyph, or "Gemini 3.5 Transcribe · $0.01" with a globe after
+/// a cloud re-transcribe ([cloud]).
+class PhoneSourceLine extends StatelessWidget {
+  const PhoneSourceLine({super.key, required this.text, this.free = false, this.cloud = false, this.center = false});
+  final String text;
+
+  /// Ends in an accent "Free".
+  final bool free;
+  final bool cloud;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final style = HoloType.tabular(holo.textStyles.caption.copyWith(color: holo.textMuted, fontWeight: FontWeight.w400));
+    return Semantics(
+      container: true,
+      label: free ? '$text, free' : text,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: center ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
+        children: [
+          cloud ? HoloIcon(HoloIcons.globe, size: 16, color: holo.textSubtle) : PhoneGlyph(color: holo.textSubtle),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                text: text,
+                children: [
+                  if (free) ...[
+                    const TextSpan(text: ' · '),
+                    TextSpan(text: 'Free', style: TextStyle(color: holo.accentText, fontWeight: FontWeight.w600)),
+                  ],
+                ],
+              ),
+              style: style,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

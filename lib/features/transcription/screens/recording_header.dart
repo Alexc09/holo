@@ -8,6 +8,7 @@ import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../providers/recording_page_providers.dart';
 import '../widgets/audio_player_bar.dart';
 import '../widgets/recording_player.dart';
+import '../widgets/local_recording_notes.dart';
 import '../widgets/tag_chips.dart';
 
 /// The recording page's header: player card, title, meta line, tags and
@@ -145,6 +146,9 @@ class RecordingHeader extends StatelessWidget {
                     ),
                   ),
                 ],
+                // Phone AI (1.1.8): auto-tag skipped, the tags model isn't
+                // on the phone. Nothing in the cloud.
+                LocalRecordingNotes(recordingId: r.id),
                 ],
               ),
             ),

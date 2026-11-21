@@ -20,6 +20,7 @@ import 'editable_segment_tile.dart';
 import 'jump_to_end.dart';
 import 'recording_player.dart';
 import 'recording_trays.dart' show SpeakerAvatar, VoicePlayingDot;
+import 'phone_transcript_parts.dart';
 import 'transcript_states.dart';
 import 'transcription_progress_indicator.dart';
 import 'coming_in_list.dart';
@@ -63,6 +64,8 @@ class TranscriptTab extends StatefulWidget {
     required this.ctaModelLabel,
     required this.ctaEstimate,
     this.voiceMatches = VoiceMatches.empty,
+    this.recordingId,
+    this.onTranscribeInCloud,
   });
 
   final TranscriptData? data;
@@ -114,6 +117,14 @@ class TranscriptTab extends StatefulWidget {
   final String ctaProviderLabel;
   final String ctaModelLabel;
   final String? ctaEstimate;
+
+  /// The recording, for phone AI (1.1.8): the Transcribe card's phone
+  /// versions and, over the transcript, where it was made or the
+  /// language-miss card (phone_transcript_parts.dart). Null: as in 1.1.7.
+  final String? recordingId;
+
+  /// Re-transcribe in the cloud, from the language-miss card's button.
+  final ValueChanged<BuildContext>? onTranscribeInCloud;
 
   @override
   State<TranscriptTab> createState() => _TranscriptTabState();
@@ -381,7 +392,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
         controller: widget.controller,
         padding: widget.padding.add(side),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        children: [idle ? NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain) : _noTranscript()],
+        children: [idle ? _phoneNote(orElse: NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain)) : _noTranscript()],
       );
     }
 
@@ -475,13 +486,25 @@ class _TranscriptTabState extends State<TranscriptTab> {
         );
       case TranscriptionState.notTranscribed:
       case TranscriptionState.transcribed:
-        return TranscribeCta(
+        final cta = TranscribeCta(
           providerLabel: widget.ctaProviderLabel,
           modelLabel: widget.ctaModelLabel,
           estimate: widget.ctaEstimate,
           onTranscribe: widget.onTranscribe,
         );
+        final id = widget.recordingId;
+        return id == null ? cta : PhoneTranscribeCard(recordingId: id, cloud: cta);
     }
+  }
+
+  /// Over the transcript (and in place of [orElse] when it has no lines):
+  /// where it was made, or the language-miss card. [orElse] alone (or
+  /// nothing) without a recording id.
+  Widget _phoneNote({Widget? orElse}) {
+    final id = widget.recordingId;
+    final onCloud = widget.onTranscribeInCloud;
+    if (id == null || onCloud == null) return orElse ?? const SizedBox.shrink();
+    return PhoneTranscriptNote(recordingId: id, onCloud: onCloud, orElse: orElse);
   }
 
   Widget _noMatches(String q) {
@@ -531,6 +554,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!modes.any) _phoneNote(),
         row,
         if (!modes.edit && speakers.isNotEmpty)
           SpeakerChipRow(

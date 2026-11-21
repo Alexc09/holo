@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
+import '../../home/providers/recordings_provider.dart' show databaseProvider;
 import '../../local_ai/providers/ai_place.dart';
 import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_notes.dart' show localSpeechModelProvider;
@@ -117,6 +118,18 @@ class RecordingPhoneWork {
   @override
   int get hashCode => Object.hash(transcribedOnPhone, transcriptionFree, taggingFree, cloudAfterPhone);
 }
+
+/// [RecordingPhoneWork] for one recording, live from its usage rows (a
+/// recording made on the phone keeps its line after AI moves to the cloud).
+/// One small query per open recording page; dropped with it.
+final recordingPhoneWorkProvider = StreamProvider.autoDispose.family<RecordingPhoneWork, String>((ref, id) {
+  return ref.watch(databaseProvider).watchUsageLogsForRecording(id).map(RecordingPhoneWork.fromLogs);
+});
+
+/// ⋮ › Summarize / Regenerate on a cloud summary while no cloud summary can
+/// run: the Summary tab shows the rough-notes offer over it until Write or
+/// Keep the summary. Per recording, dropped with the page.
+final roughNotesOfferProvider = StateProvider.autoDispose.family<bool, String>((ref, id) => false);
 
 /// A transcription model's name ("Gemini 3.5 Transcribe"), or the id.
 String transcriptionModelName(String id) =>

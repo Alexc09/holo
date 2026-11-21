@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
+import '../../../core/services/local_llm_channel.dart' show LocalLlm;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -11,9 +15,14 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show resolveTagModel;
+import '../../local_ai/providers/local_notes.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
 import '../../settings/providers/retag_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
+import '../providers/phone_ai_view.dart' show localTagModelName;
 import '../providers/tag_provider.dart';
 import '../services/tagging_action.dart';
 import 'tag_tray.dart';
@@ -55,8 +64,16 @@ class TagChipsState extends ConsumerState<TagChips> {
   /// ⋮ › Suggest tags calls this too.
   Future<void> runAutoTag() async {
     if (_tagging) return;
-    if (!await ensureDataUseConsent(context) || !mounted) return;
-    final settings = await ref.read(settingsProvider.future);
+    final saved = await ref.read(settingsProvider.future);
+    // Phone AI (1.1.8): the phone's tags model whenever AI runs on the
+    // phone and it's there (in Phone and cloud the cloud one while it isn't);
+    // the picked model in the cloud. The phone sends nothing, so no data-use
+    // question; but its model must be on the phone.
+    final model = await resolveTagModel(saved.defaultTagModel);
+    if (!mounted) return;
+    final onPhone = isLocalTagModel(model);
+    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
+    final settings = model == saved.defaultTagModel ? saved : saved.copyWith(defaultTagModel: model);
     // Same rule as Settings › Tags › Retag: allowed tags only, new ones only
     // with "Let AI suggest new tags" on; with neither, no API call.
     final scope = tagRunScope(settings);
@@ -78,12 +95,18 @@ class TagChipsState extends ConsumerState<TagChips> {
       if (mounted) showHoloToast(context, 'Transcribe this recording first', kind: ToastKind.info);
       return;
     }
+    if (onPhone && !await LocalLlm.instance.isReady()) {
+      if (mounted) _showTagsModelMissing();
+      return;
+    }
+    if (!mounted) return;
     setState(() => _tagging = true);
     try {
       final run = await TaggingAction(db, ref.read(tagServiceProvider))
           .run(widget.recordingId, settings: settings, keys: settings.providerKeys, transcript: transcript);
       final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
+      if (onPhone) unawaited(ref.read(localNotesProvider.notifier).set(widget.recordingId, LocalNote.tagsSkipped, false));
       if (mounted) {
         final (message, sub) = tagRunToast((added: run!.added, removed: run.removed), hasTags: hasTags);
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);
@@ -95,6 +118,19 @@ class TagChipsState extends ConsumerState<TagChips> {
     } finally {
       if (mounted) setState(() => _tagging = false);
     }
+  }
+
+  /// Suggest tags on the phone without its tags model: say so, with
+  /// Download (it then shows in Settings › Local inference).
+  void _showTagsModelMissing() {
+    final pack = phoneModelFacts.tagsPack;
+    showHoloToast(
+      context,
+      'The tags model isn’t on this phone yet',
+      kind: ToastKind.info,
+      sub: 'Download $localTagModelName once, then tags are free.',
+      action: pack == null ? null : ToastAction('Download', () => downloadLocalModels(context, ref, [pack])),
+    );
   }
 
   Future<void> _removeTag(RecordingTag tag) async {
