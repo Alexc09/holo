@@ -389,12 +389,13 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   }
 
   /// Where AI runs, once Where's Continue was tapped. Saving moves the
-  /// speech and tag picks (P3's aiPlaceProvider), so a later answer has the
-  /// AI step's picks written again.
+  /// speech and tag picks (aiPlaceProvider), so a later answer has the AI
+  /// step's picks written again. Never where phone AI can't run: there
+  /// aiPlaceProvider's set throws, and setup has no Where step.
   Future<void> _savePlace() async {
     final s = state;
     final place = s.place;
-    if (!s.placeChosen || place == null) return;
+    if (!s.phoneAi || !s.placeChosen || place == null) return;
     if (_savedPlace != place) {
       _savedPlace = place;
       _appliedVoice = null;

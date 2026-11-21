@@ -4,6 +4,7 @@
 // it as a muted centred line. No overflow at 320 dp with 2.0× text, in light
 // and midnight. Where AI runs = Both: only summaries and Ask, one key.
 import 'dart:async';
+import 'dart:ffi' show Abi;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,11 @@ import 'screens/harness.dart';
 
 /// The AI step; with [both], on a phone with phone AI where Both was picked.
 Future<ScreenHarness> _toAiPage(WidgetTester tester, HoloThemeId theme, {bool both = false}) async {
+  if (both) {
+    // Saving Both (aiPlaceProvider) asks PhoneAiSupport itself.
+    PhoneAiSupport.instance = PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34);
+    addTearDown(() => PhoneAiSupport.instance = const PhoneAiSupport());
+  }
   final h = await ScreenHarness.pump(
     tester,
     scenario: 'empty',
