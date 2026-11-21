@@ -92,6 +92,11 @@
           "icon": "select"
         },
         {
+          "title": "Tag several at once",
+          "text": "With several recordings selected, Tag adds a tag to all of them. A tag on only some shows “1 of 2”; tap × to remove it from all.",
+          "icon": "tag"
+        },
+        {
           "title": "Drag them into a folder",
           "text": "Hold a selected recording and drag them all onto a folder chip. Drop them on another recording and they all go into a new folder with it. Undo takes it back.",
           "icon": "folderMove"
@@ -103,7 +108,7 @@
         },
         {
           "title": "Tags",
-          "text": "After transcribing, holo can add tags. Change them with Tags in the menu. It prefers your tags in Settings › Tags, and uses only those with Let AI suggest new tags off.",
+          "text": "After transcribing, holo can add tags. Change them with Tags in the menu: pick a tag, type a new one, or tap × to remove one. It prefers your tags in Settings › Tags, and uses only those with Let AI suggest new tags off.",
           "icon": "tag"
         }
       ]
@@ -318,7 +323,7 @@
         },
         {
           "title": "Search a transcript",
-          "text": "Search the Transcript tab for a word, then step through the matches.",
+          "text": "Search the Transcript tab for a word. Only the lines with it stay, with how many match.",
           "icon": "search"
         }
       ]
