@@ -14,7 +14,6 @@ import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
-import '../../../core/config/api_provider.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -60,6 +59,8 @@ import '../widgets/transcript_states.dart';
 import '../widgets/transcript_tab.dart';
 import '../widgets/waveform_scrubber.dart';
 import 'after_voice_save.dart';
+import '../providers/phone_ai_view.dart' show cloudLockProvider;
+import 'phone_ai_actions.dart';
 import 'recording_actions.dart';
 import 'recording_bars.dart';
 import 'recording_header.dart';
@@ -368,6 +369,9 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   RecordingActions get _actions =>
       RecordingActions(ref.read(databaseProvider), widget.recordingId, invalidate: ref.invalidate);
 
+  /// The page's phone-AI steps (1.1.8); each falls through in the cloud.
+  PhoneAiActions get _phone => PhoneAiActions(context, ref, widget.recordingId);
+
   ToastHandle _toast(String message, {ToastKind? kind, String? sub, ToastAction? action, VoidCallback? undo}) =>
       showHoloToast(context, message, kind: kind, sub: sub, action: action, undo: undo);
 
@@ -378,21 +382,11 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   /// "Any known speakers?" (asks nothing without voice profiles); then
   /// the data-use disclosure if sending is off. The picked profile ids, or
   /// null when it can't run, was cancelled or declined: start nothing.
-  Future<List<String>?> _beforeTranscribing({BuildContext? origin}) async {
-    final settings = await ref.read(settingsProvider.future);
-    final provider =
-        ApiProvider.fromId(ApiPricing.getProvider(settings.defaultTranscriptionModel)) ?? ApiProvider.openai;
-    final key = settings.apiKeyFor(provider);
-    if (!mounted) return null;
-    if (key.isEmpty) {
-      _toast(
-        'No ${provider.label} key yet',
-        kind: ToastKind.error,
-        sub: 'Add one in Settings › API keys',
-        action: ToastAction('Add key', () => context.push(HoloRoutes.settingsPage(SettingsPage.keys))),
-      );
-      return null;
-    }
+  Future<List<String>?> _beforeTranscribing({BuildContext? origin, String? cloudModel}) async {
+    // No key (or, AI on this phone only, no speech models): says why. On
+    // the phone: no key and no data-use question (phone_ai_actions.dart).
+    final gate = await _phone.speechGate(cloudModel: cloudModel);
+    if (gate == null || !mounted) return null;
     final ids = await askWhoIsIn(
       context,
       ref,
@@ -401,7 +395,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     );
     if (ids == null || !mounted) return null;
     // Data use declined or never agreed: the disclosure, nothing sent on Decline.
-    if (!await ensureDataUseConsent(context) || !mounted) return null;
+    if (!gate.onPhone && (!await ensureDataUseConsent(context) || !mounted)) return null;
     return ids;
   }
 
@@ -419,13 +413,16 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   }
 
   Future<void> _retryTranscription() async {
-    final ids = await _beforeTranscribing();
+    final transcription = ref.read(backgroundTranscriptionProvider.notifier);
+    final ids = await _beforeTranscribing(cloudModel: await transcription.retryModelFor(widget.recordingId));
     if (ids == null || !mounted) return;
     await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId, voiceProfileIds: ids);
   }
 
   Future<void> _transcribeAgain(Recording r, bool hasTranscript, {BuildContext? origin}) async {
     if (!hasTranscript) return _startTranscription();
+    // AI uses the phone: pick where it runs first (HANDOFF 6.13).
+    if (!await _phone.goOnWithTranscribeAgain(r, origin: origin) || !mounted) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Transcribe again?',
@@ -447,6 +444,11 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     if (data.segments.isEmpty) {
       // ⋮ › Summarize on a transcript with no lines (Q3 #9).
       _toast('No speech to summarize', kind: ToastKind.info, sub: 'This recording’s transcript has no lines.');
+      return;
+    }
+    // No cloud AI for summaries: rough notes on the phone, or why not.
+    if (_phone.summarizeLocked(
+        showSummaryTab: () => _tabs.animateTo(RecordingTab.summary.index, duration: HoloMotion.tabFade))) {
       return;
     }
     if (!await ensureDataUseConsent(context) || !mounted) return;
@@ -808,7 +810,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         summarize: (o) => _summarize(data, origin: o),
         transcribe: (o) => _transcribeAgain(r, data != null, origin: o),
         suggestTags: (_) => _tagsKey.currentState?.runAutoTag(),
-        detailsAndCost: (o) => showCostTray(context, byOperation: cost, unknown: costUnknown, origin: o),
+        detailsAndCost: (o) =>
+            showCostTray(context, byOperation: cost, unknown: costUnknown, phone: _phone.costRows, origin: o),
         clearChat: (_) => confirmClearChat(context, ref, widget.recordingId),
         delete: (o) => _delete(r, origin: o),
       ),
@@ -974,6 +977,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                               models: models,
                               onGenerate: () => _summarize(data, retry: tr?.summaryStatus == SummaryStatus.failed),
                               onAskFollowUp: _askFollowUp,
+                              recordingId: widget.recordingId,
                             ),
                           ],
                         ),
@@ -1010,6 +1014,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             ctaModelLabel: ctaModel?.displayName ?? transcriptionModel,
                             ctaEstimate: ctaEstimate,
                             voiceMatches: VoiceMatches.decode(data?.transcript.voiceMatches),
+                            recordingId: widget.recordingId,
+                            onTranscribeInCloud: recording == null ? null : (b) => _phone.transcribeInCloud(recording, origin: b),
                           ),
                         ChatTab(
                           recordingId: widget.recordingId,
@@ -1060,7 +1066,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                         tagsKey: _tagsKey,
                         gist: data?.transcript.gist,
                         onRename: recording == null ? null : (ctx) => _rename(recording, origin: ctx),
-                        onCost: (ctx) => showCostTray(context, byOperation: cost, unknown: costUnknown, origin: ctx),
+                        onCost: (ctx) =>
+                            showCostTray(context, byOperation: cost, unknown: costUnknown, phone: _phone.costRows, origin: ctx),
                       ),
                     ),
                   ),
@@ -1198,6 +1205,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                           // A transcript with no lines has nothing to ask about.
                           enabled: hasTranscript && !isTranscribing && data.segments.isNotEmpty,
                           disabledHint: data.segments.isEmpty && !isTranscribing ? 'No speech to ask about' : 'Chat opens when the transcript is ready',
+                          cloudLock: ref.watch(cloudLockProvider),
                           focusNode: _composerFocus,
                           initialText: _ask,
                           draftKey: ChatDrafts.recordingKey(widget.recordingId),

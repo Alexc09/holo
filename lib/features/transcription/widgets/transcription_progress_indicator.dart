@@ -34,6 +34,9 @@ class TranscriptionProgressIndicator extends StatefulWidget {
   /// D2's monotonic percent when available; falls back to [progress].
   final int? percent;
 
+  /// A job on this phone (1.1.8): no upload, no server.
+  static const phoneLabel = 'Transcribing on this phone';
+
   @override
   State<TranscriptionProgressIndicator> createState() =>
       _TranscriptionProgressIndicatorState();
@@ -87,7 +90,9 @@ class _TranscriptionProgressIndicatorState
         waiting ??
         (p?.rateLimited ?? false
             ? TranscriptionProgress.rateLimitLabel
-            : (p == null && percent > 0 ? 'Transcribing' : phaseLabel(p?.phase)));
+            : p?.onDevice ?? false
+                ? TranscriptionProgressIndicator.phoneLabel
+                : (p == null && percent > 0 ? 'Transcribing' : phaseLabel(p?.phase)));
 
     return Container(
       padding: const EdgeInsets.all(HoloSpace.s5),
