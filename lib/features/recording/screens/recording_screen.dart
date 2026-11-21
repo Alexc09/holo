@@ -24,8 +24,6 @@ import '../../../core/widgets/spring_sheet.dart';
 import '../../../core/widgets/toast_host.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/record_dock.dart' show RecordPillFace;
-import '../../transcription/services/background_transcription_manager.dart';
-import '../../voices/widgets/who_is_in.dart' show showWhoWasSpeakingSheet;
 import '../providers/recorder_sheet_provider.dart';
 import '../providers/recording_provider.dart';
 import '../services/headless_recording_controller.dart';
@@ -37,6 +35,7 @@ import '../widgets/recorder_header.dart';
 import '../widgets/recorder_orb.dart';
 import '../widgets/recorder_title_field.dart';
 import 'open_recorder.dart';
+import 'saved_after_stop.dart';
 
 /// The recorder: a spring sheet over Home. It is
 /// only a view: `headlessRecordingProvider` owns the recording, so the
@@ -305,23 +304,17 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       return;
     }
     final savedId = id;
-    toasts.show(
-      recorderSavedMessage(folder, transcribing: transcribing),
-      kind: ToastKind.success,
+    // "Any known speakers?" goes on the root navigator once the sheet is gone.
+    if (askPeople) await _gone.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+    await showSavedAfterStop(
+      container: container,
+      toasts: toasts,
+      message: recorderSavedMessage(folder, transcribing: transcribing),
       action: ToastAction('Open', () => router.push(HoloRoutes.transcript(savedId))),
+      recordingId: savedId,
+      askPeople: askPeople,
+      nav: askPeople ? router.routerDelegate.navigatorKey.currentContext : null,
     );
-    if (askPeople) {
-      // "Any known speakers?" on the root navigator (the sheet is gone); it
-      // starts the transcription itself. No navigator: transcribe with nobody,
-      // so Auto-transcribe still runs.
-      await _gone.future.timeout(const Duration(seconds: 3), onTimeout: () {});
-      final nav = router.routerDelegate.navigatorKey.currentContext;
-      if (nav != null && nav.mounted) {
-        unawaited(showWhoWasSpeakingSheet(nav, recordingId: savedId));
-      } else {
-        unawaited(container.read(backgroundTranscriptionProvider.notifier).startTranscription(savedId));
-      }
-    }
   }
 
   Future<void> _discard() async {
