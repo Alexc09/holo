@@ -307,8 +307,7 @@ void main() {
       });
       final h = _Harness(
         settings: const SettingsState(
-          metaApiKey: 'meta-key',
-          bedrockApiKey: 'aws-key',
+          apiKeys: {ApiProvider.meta: 'meta-key', ApiProvider.bedrock: 'aws-key'},
           voiceProvider: ApiProvider.meta,
           textProvider: ApiProvider.bedrock,
         ),

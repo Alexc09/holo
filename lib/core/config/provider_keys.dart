@@ -29,6 +29,18 @@ class ProviderKeys {
 
   static const none = ProviderKeys();
 
+  /// From saved keys by provider (missing or '' = none).
+  factory ProviderKeys.fromMap(Map<ApiProvider, String?> keys, {String? bedrockRegion}) => ProviderKeys(
+        openai: keys[ApiProvider.openai],
+        anthropic: keys[ApiProvider.anthropic],
+        gemini: keys[ApiProvider.gemini],
+        openrouter: keys[ApiProvider.openrouter],
+        bedrock: keys[ApiProvider.bedrock],
+        meta: keys[ApiProvider.meta],
+        deepgram: keys[ApiProvider.deepgram],
+        bedrockRegion: bedrockRegion,
+      );
+
   /// The key for [p], or null when none is saved.
   String? operator [](ApiProvider p) {
     final k = switch (p) {

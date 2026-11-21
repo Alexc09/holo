@@ -30,15 +30,15 @@ class _FakeSettings extends SettingsNotifier {
 const _title = 'Add a key to transcribe';
 const _sub = 'No keys yet. Recording works without one. Add a provider to get transcripts.';
 
-SettingsState _withKeys(Set<ApiProvider> keys) => SettingsState(
-      openaiApiKey: keys.contains(ApiProvider.openai) ? 'sk-test-openai-0001' : '',
-      anthropicApiKey: keys.contains(ApiProvider.anthropic) ? 'sk-ant-test-0002' : '',
-      geminiApiKey: keys.contains(ApiProvider.gemini) ? 'AIza-test-gemini-0003' : '',
-      openrouterApiKey: keys.contains(ApiProvider.openrouter) ? 'sk-or-v1-test-0004' : '',
-      bedrockApiKey: keys.contains(ApiProvider.bedrock) ? 'bedrock-test-0005' : '',
-      metaApiKey: keys.contains(ApiProvider.meta) ? 'meta-test-0006' : '',
-      deepgramApiKey: keys.contains(ApiProvider.deepgram) ? 'deepgram-test-0007' : '',
-    );
+SettingsState _withKeys(Set<ApiProvider> keys) => SettingsState(apiKeys: {
+      ApiProvider.openai: keys.contains(ApiProvider.openai) ? 'sk-test-openai-0001' : '',
+      ApiProvider.anthropic: keys.contains(ApiProvider.anthropic) ? 'sk-ant-test-0002' : '',
+      ApiProvider.gemini: keys.contains(ApiProvider.gemini) ? 'AIza-test-gemini-0003' : '',
+      ApiProvider.openrouter: keys.contains(ApiProvider.openrouter) ? 'sk-or-v1-test-0004' : '',
+      ApiProvider.bedrock: keys.contains(ApiProvider.bedrock) ? 'bedrock-test-0005' : '',
+      ApiProvider.meta: keys.contains(ApiProvider.meta) ? 'meta-test-0006' : '',
+      ApiProvider.deepgram: keys.contains(ApiProvider.deepgram) ? 'deepgram-test-0007' : '',
+    });
 
 Future<_FakeSettings> _pump(WidgetTester tester, Set<ApiProvider> keys, {bool hasRecordings = true}) async {
   final settings = _FakeSettings(_withKeys(keys));

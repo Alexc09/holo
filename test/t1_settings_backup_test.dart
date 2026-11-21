@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -271,8 +272,8 @@ void main() {
     test('v1 API keys in plain prefs move to secure storage and leave prefs', () async {
       SharedPreferences.setMockInitialValues({'openai_api_key': 'sk-old', 'bedrock_api_key': 'ABSK-old'});
       final s = await load();
-      expect(s.openaiApiKey, 'sk-old');
-      expect(s.bedrockApiKey, 'ABSK-old');
+      expect(s.apiKeyFor(ApiProvider.openai), 'sk-old');
+      expect(s.apiKeyFor(ApiProvider.bedrock), 'ABSK-old');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey('openai_api_key'), isFalse);
       expect(prefs.containsKey('bedrock_api_key'), isFalse);
@@ -282,7 +283,7 @@ void main() {
     test('a key already in secure storage wins over a leftover prefs copy', () async {
       SharedPreferences.setMockInitialValues({'openai_api_key': 'sk-old'});
       FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-new'});
-      expect((await load()).openaiApiKey, 'sk-new');
+      expect((await load()).apiKeyFor(ApiProvider.openai), 'sk-new');
     });
   });
 }

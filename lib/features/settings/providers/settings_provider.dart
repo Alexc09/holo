@@ -15,13 +15,10 @@ const secureStorage = FlutterSecureStorage(
 );
 
 class SettingsState {
-  final String openaiApiKey;
-  final String bedrockApiKey;
-  final String metaApiKey;
-  final String deepgramApiKey;
-  final String geminiApiKey;
-  final String openrouterApiKey;
-  final String anthropicApiKey;
+  /// The saved key of each one-key provider ([ApiProvider.keyed]), held in
+  /// secure storage under [ApiProvider.secureStorageKey]. A provider missing
+  /// here, or saved as '', has no key. Read it with [apiKeyFor].
+  final Map<ApiProvider, String> apiKeys;
   final String bedrockRegion;
 
   /// Provider picked for "Turn speech into text" (onboarding). Informational:
@@ -115,13 +112,7 @@ class SettingsState {
   String get effectiveTagPrompt => isDefaultTagPrompt(tagPrompt) ? defaultTagPromptForSwitch : tagPrompt;
 
   const SettingsState({
-    this.openaiApiKey = '',
-    this.bedrockApiKey = '',
-    this.metaApiKey = '',
-    this.deepgramApiKey = '',
-    this.geminiApiKey = '',
-    this.openrouterApiKey = '',
-    this.anthropicApiKey = '',
+    this.apiKeys = const {},
     this.bedrockRegion = ApiConfig.defaultBedrockRegion,
     this.voiceProvider = ApiProvider.gemini,
     this.textProvider = ApiProvider.gemini,
@@ -144,17 +135,8 @@ class SettingsState {
   });
 
   /// The saved key for [p], '' when none.
-  String apiKeyFor(ApiProvider p) => switch (p) {
-        ApiProvider.openai => openaiApiKey,
-        ApiProvider.anthropic => anthropicApiKey,
-        ApiProvider.gemini => geminiApiKey,
-        ApiProvider.openrouter => openrouterApiKey,
-        ApiProvider.bedrock => bedrockApiKey,
-        ApiProvider.meta => metaApiKey,
-        ApiProvider.deepgram => deepgramApiKey,
-        // Per base URL: [apiKeyForModel].
-        ApiProvider.openaiCompatible => '',
-      };
+  /// (OpenAI-compatible keys are per base URL: [apiKeyForModel].)
+  String apiKeyFor(ApiProvider p) => p.perModelKey ? '' : apiKeys[p] ?? '';
 
   /// The saved key a request to [model] on [p] uses, '' when none: the
   /// provider's key, or an OpenAI-compatible custom model's own key.
@@ -162,25 +144,10 @@ class SettingsState {
       p.perModelKey ? (CustomModelKeys.keyForModel(model) ?? '') : apiKeyFor(p);
 
   /// Every saved key, for the AI services' `keys:` parameter.
-  ProviderKeys get providerKeys => ProviderKeys(
-        openai: openaiApiKey,
-        anthropic: anthropicApiKey,
-        gemini: geminiApiKey,
-        openrouter: openrouterApiKey,
-        bedrock: bedrockApiKey,
-        meta: metaApiKey,
-        deepgram: deepgramApiKey,
-        bedrockRegion: bedrockRegion,
-      );
+  ProviderKeys get providerKeys => ProviderKeys.fromMap(apiKeys, bedrockRegion: bedrockRegion);
 
   SettingsState copyWith({
-    String? openaiApiKey,
-    String? bedrockApiKey,
-    String? metaApiKey,
-    String? deepgramApiKey,
-    String? geminiApiKey,
-    String? openrouterApiKey,
-    String? anthropicApiKey,
+    Map<ApiProvider, String>? apiKeys,
     String? bedrockRegion,
     ApiProvider? voiceProvider,
     ApiProvider? textProvider,
@@ -202,13 +169,7 @@ class SettingsState {
     RecordingQuality? recordingQuality,
   }) {
     return SettingsState(
-      openaiApiKey: openaiApiKey ?? this.openaiApiKey,
-      bedrockApiKey: bedrockApiKey ?? this.bedrockApiKey,
-      metaApiKey: metaApiKey ?? this.metaApiKey,
-      deepgramApiKey: deepgramApiKey ?? this.deepgramApiKey,
-      geminiApiKey: geminiApiKey ?? this.geminiApiKey,
-      openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
-      anthropicApiKey: anthropicApiKey ?? this.anthropicApiKey,
+      apiKeys: apiKeys ?? this.apiKeys,
       bedrockRegion: bedrockRegion ?? this.bedrockRegion,
       voiceProvider: voiceProvider ?? this.voiceProvider,
       textProvider: textProvider ?? this.textProvider,
@@ -242,13 +203,8 @@ Future<void> recordInstalledBefore112(SharedPreferences prefs) async {
 }
 
 class SettingsNotifier extends AsyncNotifier<SettingsState> {
-  static const _keyOpenaiApiKey = 'openai_api_key';
-  static const _keyBedrockApiKey = 'bedrock_api_key';
-  static const _keyMetaApiKey = 'meta_api_key';
-  static const _keyDeepgramApiKey = 'deepgram_api_key';
-  static const _keyGeminiApiKey = 'gemini_api_key';
-  static const _keyOpenrouterApiKey = 'openrouter_api_key';
-  static const _keyAnthropicApiKey = 'anthropic_api_key';
+  /// Secure-storage name → its provider, for [saveApiKey].
+  static final _providerByStorageKey = {for (final p in ApiProvider.keyed) p.secureStorageKey: p};
   static const _keyBedrockRegion = PrefKeys.bedrockRegion;
   static const _keyDefaultChatModel = PrefKeys.defaultChatModel;
   static const _keyDefaultSummaryModel = PrefKeys.defaultSummaryModel;
@@ -277,26 +233,19 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await CustomModelStore.load();
     await CustomModelKeys.load();
 
-    // Migrate API keys from SharedPreferences to secure storage (one-time)
-    String openaiKey = await secureStorage.read(key: _keyOpenaiApiKey) ?? '';
-    String bedrockKey = await secureStorage.read(key: _keyBedrockApiKey) ?? '';
-    // No SharedPreferences migration for Meta: the key never lived there.
-    final metaKey = await secureStorage.read(key: _keyMetaApiKey) ?? '';
-    final deepgramKey = await secureStorage.read(key: _keyDeepgramApiKey) ?? '';
-    final geminiKey = await secureStorage.read(key: _keyGeminiApiKey) ?? '';
-    final openrouterKey = await secureStorage.read(key: _keyOpenrouterApiKey) ?? '';
-    final anthropicKey = await secureStorage.read(key: _keyAnthropicApiKey) ?? '';
-    final legacyOpenai = prefs.getString(_keyOpenaiApiKey);
-    final legacyBedrock = prefs.getString(_keyBedrockApiKey);
-    if (openaiKey.isEmpty && legacyOpenai != null && legacyOpenai.isNotEmpty) {
-      await secureStorage.write(key: _keyOpenaiApiKey, value: legacyOpenai);
-      await prefs.remove(_keyOpenaiApiKey);
-      openaiKey = legacyOpenai;
-    }
-    if (bedrockKey.isEmpty && legacyBedrock != null && legacyBedrock.isNotEmpty) {
-      await secureStorage.write(key: _keyBedrockApiKey, value: legacyBedrock);
-      await prefs.remove(_keyBedrockApiKey);
-      bedrockKey = legacyBedrock;
+    final apiKeys = {
+      for (final p in ApiProvider.keyed) p: await secureStorage.read(key: p.secureStorageKey) ?? '',
+    };
+    // Migrate API keys from SharedPreferences to secure storage (one-time).
+    // Only OpenAI and Bedrock (v1) ever kept theirs in prefs, under the same
+    // name.
+    for (final p in const [ApiProvider.openai, ApiProvider.bedrock]) {
+      final legacy = prefs.getString(p.secureStorageKey);
+      if (apiKeys[p]!.isEmpty && legacy != null && legacy.isNotEmpty) {
+        await secureStorage.write(key: p.secureStorageKey, value: legacy);
+        await prefs.remove(p.secureStorageKey);
+        apiKeys[p] = legacy;
+      }
     }
 
     final validModelIds = {
@@ -335,7 +284,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // too) or there is no Gemini key. Only fresh installs get Gemini.
     // The job's provider is saved along with its model, if it was unset too.
     final installedBefore = prefs.getBool(PrefKeys.installedBefore112) ?? false;
-    if (openaiKey.isNotEmpty && (geminiKey.isEmpty || installedBefore)) {
+    if (apiKeys[ApiProvider.openai]!.isNotEmpty && (apiKeys[ApiProvider.gemini]!.isEmpty || installedBefore)) {
       for (final (key, model, providerKey) in [
         (_keyDefaultTranscriptionModel, AppConstants.transcriptionModelDiarize, PrefKeys.voiceProvider),
         (_keyDefaultChatModel, AppConstants.openAiTextModel, PrefKeys.textProvider),
@@ -372,13 +321,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     }
 
     return SettingsState(
-      openaiApiKey: openaiKey,
-      bedrockApiKey: bedrockKey,
-      metaApiKey: metaKey,
-      deepgramApiKey: deepgramKey,
-      geminiApiKey: geminiKey,
-      openrouterApiKey: openrouterKey,
-      anthropicApiKey: anthropicKey,
+      apiKeys: Map.unmodifiable(apiKeys),
       bedrockRegion: prefs.getString(_keyBedrockRegion) ?? ApiConfig.defaultBedrockRegion,
       // Unset: the provider of the transcription model in use.
       voiceProvider: ApiProvider.fromId(prefs.getString(PrefKeys.voiceProvider)) ??
@@ -409,31 +352,22 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     );
   }
 
+  /// [key] is a provider's [ApiProvider.secureStorageKey] (saved to secure
+  /// storage) or a pref name such as [PrefKeys.bedrockRegion].
   Future<void> saveApiKey(String key, String value) async {
-    if (key == _keyOpenaiApiKey ||
-        key == _keyBedrockApiKey ||
-        key == _keyMetaApiKey ||
-        key == _keyDeepgramApiKey ||
-        key == _keyGeminiApiKey ||
-        key == _keyOpenrouterApiKey ||
-        key == _keyAnthropicApiKey) {
+    final provider = _providerByStorageKey[key];
+    if (provider != null) {
       await secureStorage.write(key: key, value: value);
     } else {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, value);
     }
     final current = state.valueOrNull ?? const SettingsState();
-    state = AsyncData(switch (key) {
-      _keyOpenaiApiKey => current.copyWith(openaiApiKey: value),
-      _keyBedrockApiKey => current.copyWith(bedrockApiKey: value),
-      _keyMetaApiKey => current.copyWith(metaApiKey: value),
-      _keyDeepgramApiKey => current.copyWith(deepgramApiKey: value),
-      _keyGeminiApiKey => current.copyWith(geminiApiKey: value),
-      _keyOpenrouterApiKey => current.copyWith(openrouterApiKey: value),
-      _keyAnthropicApiKey => current.copyWith(anthropicApiKey: value),
-      _keyBedrockRegion => current.copyWith(bedrockRegion: value),
-      _ => current,
-    });
+    state = AsyncData(provider != null
+        ? current.copyWith(apiKeys: Map.unmodifiable({...current.apiKeys, provider: value}))
+        : key == _keyBedrockRegion
+            ? current.copyWith(bedrockRegion: value)
+            : current);
   }
 
   Future<void> setVoiceProvider(ApiProvider p) async {
@@ -614,16 +548,12 @@ final settingsProvider = AsyncNotifierProvider<SettingsNotifier, SettingsState>(
   SettingsNotifier.new,
 );
 
+/// Every one-key provider's saved key by its secure-storage name ('' when
+/// none), plus [PrefKeys.bedrockRegion] (null when unset).
 Future<Map<String, String?>> loadApiKeysSecure() async {
   final prefs = await SharedPreferences.getInstance();
   return {
-    'openai_api_key': await secureStorage.read(key: 'openai_api_key') ?? '',
-    'bedrock_api_key': await secureStorage.read(key: 'bedrock_api_key') ?? '',
-    'meta_api_key': await secureStorage.read(key: 'meta_api_key') ?? '',
-    'deepgram_api_key': await secureStorage.read(key: 'deepgram_api_key') ?? '',
-    'gemini_api_key': await secureStorage.read(key: 'gemini_api_key') ?? '',
-    'openrouter_api_key': await secureStorage.read(key: 'openrouter_api_key') ?? '',
-    'anthropic_api_key': await secureStorage.read(key: 'anthropic_api_key') ?? '',
+    for (final p in ApiProvider.keyed) p.secureStorageKey: await secureStorage.read(key: p.secureStorageKey) ?? '',
     PrefKeys.bedrockRegion: prefs.getString(PrefKeys.bedrockRegion),
   };
 }
@@ -632,14 +562,8 @@ Future<Map<String, String?>> loadApiKeysSecure() async {
 /// (background managers).
 Future<ProviderKeys> loadProviderKeys() async {
   final keys = await loadApiKeysSecure();
-  return ProviderKeys(
-    openai: keys['openai_api_key'],
-    anthropic: keys['anthropic_api_key'],
-    gemini: keys['gemini_api_key'],
-    openrouter: keys['openrouter_api_key'],
-    bedrock: keys['bedrock_api_key'],
-    meta: keys['meta_api_key'],
-    deepgram: keys['deepgram_api_key'],
+  return ProviderKeys.fromMap(
+    {for (final p in ApiProvider.keyed) p: keys[p.secureStorageKey]},
     bedrockRegion: keys[PrefKeys.bedrockRegion],
   );
 }

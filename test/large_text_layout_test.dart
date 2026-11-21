@@ -18,7 +18,7 @@ import 'support/platform_mocks.dart';
 
 class _Settings extends SettingsNotifier {
   @override
-  Future<SettingsState> build() async => const SettingsState(geminiApiKey: 'AIza-test-gemini-0003');
+  Future<SettingsState> build() async => const SettingsState(apiKeys: {ApiProvider.gemini: 'AIza-test-gemini-0003'});
 }
 
 Future<void> _pumpBanners(WidgetTester tester, double scale) async {
