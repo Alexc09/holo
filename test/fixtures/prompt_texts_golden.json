@@ -1,0 +1,438 @@
+{
+  "settings/defaultSummaryPrompt": "You are summarizing a recorded conversation.\n\nSpeakers: {{speakers}}\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\n{{transcript}}",
+  "settings/legacyDefaultSummaryPrompt": "Please provide a concise summary (under 50 words) of the following transcript, covering the key points and any decisions or action items. Output only the summary text itself — no titles, headings, labels, or markdown formatting.\n\n{{transcript}}",
+  "settings/defaultTagPrompt": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+  "settings/defaultTagPromptWithSuggestions": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+  "settings/legacyDefaultTagPrompts": [
+    {
+      "old": "Based on the following transcript, select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+      "new": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}"
+    },
+    {
+      "old": "Based on the following transcript, select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+      "new": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}"
+    }
+  ],
+  "settings/legacyTagsToken": "{{tags}}",
+  "settings/migrateTagPrompt": "Pick from [{{allowed_tags}}].\n\n{{transcript}}",
+  "settings/fresh": {
+    "summaryPrompt": "You are summarizing a recorded conversation.\n\nSpeakers: {{speakers}}\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\n{{transcript}}",
+    "tagPrompt": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+    "effectiveTagPrompt": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+    "allowAiSuggestedTags": true,
+    "effectiveTagPromptStrict": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+    "isDefaultTagPrompt": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "summary/presets": {
+    "standard": {
+      "instructions": null,
+      "instructionsFor": "Write a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out."
+    },
+    "brief": {
+      "instructions": "Three lines on what this was about, then the action items with their owners.",
+      "instructionsFor": "Three lines on what this was about, then the action items with their owners."
+    },
+    "detailed": {
+      "instructions": "A full overview, then longer key points with short quotes and their times, the decisions and the action items.",
+      "instructionsFor": "A full overview, then longer key points with short quotes and their times, the decisions and the action items."
+    },
+    "minutes": {
+      "instructions": "Meeting minutes: who attended, each topic discussed, the decisions, and action items with owners and dates.",
+      "instructionsFor": "Meeting minutes: who attended, each topic discussed, the decisions, and action items with owners and dates."
+    }
+  },
+  "summary/defaultIntro": "You are summarizing a recorded conversation.",
+  "summary/defaultSplit": {
+    "prefix": "You are summarizing a recorded conversation.\n\nSpeakers: {{speakers}}\n\n",
+    "instructions": "Write a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.",
+    "suffix": "\n\nTranscript:\n{{transcript}}"
+  },
+  "summary/outputContract": "Output format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/contractFor/null": "Output format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/contractFor/Spanish": "Output format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in Spanish.",
+  "summary/pickedLanguageRule/French": "Only the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in French.",
+  "summary/speakerLine": [
+    "Hannah, Marcus",
+    "unknown"
+  ],
+  "summary/build/standard": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Marcus\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/standard-no-speakers": "You are summarizing a recorded conversation.\n\nSpeakers: unknown\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/standard-one-unnamed": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Speaker B\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nSpeaker B has not been named. Write that exactly as shown, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/standard-three-unnamed": "You are summarizing a recorded conversation.\n\nSpeakers: Speaker A, Speaker B, Unknown speaker\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nSpeaker A, Speaker B and Unknown speaker have not been named. Write each exactly as shown, never as a bare letter, and do not give them names, even one mentioned in the conversation.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/standard-language": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Marcus\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in German.",
+  "summary/build/standard-chinese-hint": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Marcus\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: 我们需要在星期五之前拿到预算表。\nMarcus: 我星期四会把预算表发给大家，然后我们再一起看一下。\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.\nThe transcript is mainly in Chinese; write every value in that language.",
+  "summary/build/brief-preset": "Three lines on what this was about, then the action items with their owners.\n\nSpeakers: Hannah, Marcus\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/detailed-preset": "A full overview, then longer key points with short quotes and their times, the decisions and the action items.\n\nSpeakers: Hannah, Marcus\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/minutes-preset": "Meeting minutes: who attended, each topic discussed, the decisions, and action items with owners and dates.\n\nSpeakers: Hannah, Marcus\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/legacy-default": "Please provide a concise summary (under 50 words) of the following transcript, covering the key points and any decisions or action items. Output only the summary text itself — no titles, headings, labels, or markdown formatting.\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/speakers-only-template": "Summarize the talk between Hannah, Marcus.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/build/tray-edit-standard": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Marcus\n\nJust the decisions, please.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist.",
+  "summary/repair/actions-and-gist": "Rewrite these lines from a meeting summary in English. Translate the meaning only; keep names, numbers and dates as they are.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nReply with one JSON object and nothing else — no markdown, no code fence — with the same keys and the same number of items in the same order.\n{\"actions\":[\"星期四之前把预算表发给大家\"],\"gist\":\"预算表星期五之前交给汉娜\"}",
+  "summary/repair/cyrillic-overview": "Rewrite these lines from a meeting summary in Russian or another Cyrillic-script language. Translate the meaning only; keep names, numbers and dates as they are.\nUse the same language as this overview: The team agreed on the budget for the launch.\nReply with one JSON object and nothing else — no markdown, no code fence — with the same keys and the same number of items in the same order.\n{\"actions\":[\"星期四之前把预算表发给大家\",\"Review the budget on Friday.\"]}",
+  "summary/repair/gist-only": "Rewrite these lines from a meeting summary in Spanish. Translate the meaning only; keep names, numbers and dates as they are.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nReply with one JSON object and nothing else — no markdown, no code fence — with the same keys and the same number of items in the same order.\n{\"gist\":\"预算表星期五之前交给汉娜\"}",
+  "summary/sent/with-repair": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "You are summarizing a recorded conversation.\n\nSpeakers: Hannah, Marcus\n\nWrite a short overview (one to three sentences), then the key points, the decisions that were made, and the action items with the person responsible for each. Use the speakers' names. Do not invent facts; if something is unclear, leave it out.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nOutput format (this overrides any earlier formatting instruction): reply with one JSON object and nothing else — no markdown, no code fence, no text before or after it. Shape:\n{\"overview\": \"<1–3 sentences>\", \"points\": [\"<key point>\", ...], \"decisions\": [\"<decision>\", ...], \"actions\": [{\"owner\": \"<speaker name or null>\", \"text\": \"<what to do>\"}, ...], \"gist\": \"<one sentence>\"}\nUse the speakers' names exactly as they appear in the transcript. Leave a list empty rather than inventing content.\nThe \"gist\" is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nOnly the key names are fixed: keep them exactly as shown, in English. Write every value (the overview, the points, the decisions, the action items' text and the gist) in the same language as the transcript; if the transcript mixes languages, use the one most of the talking is in. Use ONE language for every value, including the action items and the gist."
+      }
+    ],
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Rewrite these lines from a meeting summary in English. Translate the meaning only; keep names, numbers and dates as they are.\nReply with one JSON object and nothing else — no markdown, no code fence — with the same keys and the same number of items in the same order.\n{\"actions\":[\"星期四之前把预算表发给大家\"]}"
+      }
+    ]
+  ],
+  "summary/unnamedSpeakerNote": [
+    "",
+    "Speaker B has not been named. Write that exactly as shown, never as a bare letter, and do not give them a name, even one mentioned in the conversation.",
+    "Speaker A and Speaker B have not been named. Write each exactly as shown, never as a bare letter, and do not give them names, even one mentioned in the conversation.",
+    "Speaker A, Speaker B and Unknown speaker have not been named. Write each exactly as shown, never as a bare letter, and do not give them names, even one mentioned in the conversation."
+  ],
+  "tags/gistInstruction": "Also write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}",
+  "tags/gistInstructionIn/German": "Also write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in German. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}",
+  "tags/sent/no-list": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+      }
+    ]
+  ],
+  "tags/sent/empty-list": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+      }
+    ]
+  ],
+  "tags/sent/strict": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+      }
+    ]
+  ],
+  "tags/sent/suggest": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+      }
+    ]
+  ],
+  "tags/sent/strict-from-summary": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Summary:\nHannah and Marcus agreed the budget is due Friday.\n\nBased on the summary above, select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+      }
+    ]
+  ],
+  "tags/sent/settings-default": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday."
+      }
+    ]
+  ],
+  "tags/sent/settings-default-suggest": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday."
+      }
+    ]
+  ],
+  "tags/sent/settings-default-from-summary": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah and Marcus agreed the budget is due Friday."
+      }
+    ]
+  ],
+  "tags/sent/custom-tokens-no-list": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+      }
+    ]
+  ],
+  "tags/sent/custom-v1-token": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Pick from [meeting, budget, planning].\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday."
+      }
+    ]
+  ],
+  "tags/sent/custom-no-transcript-token": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nTag this recording with up to three words."
+      }
+    ]
+  ],
+  "tags/sent/custom-no-transcript-token-summary": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Summary:\nHannah and Marcus agreed the budget is due Friday.\n\nTag this recording with up to three words."
+      }
+    ]
+  ],
+  "tags/sent/gist": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
+      }
+    ]
+  ],
+  "tags/sent/gist-chinese-hint": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: 我们需要在星期五之前拿到预算表。\nMarcus: 我星期四会把预算表发给大家，然后我们再一起看一下。\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}\nThe transcript is mainly in Chinese; write the gist in that language."
+      }
+    ]
+  ],
+  "tags/sent/gist-language": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in Japanese. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
+      }
+    ]
+  ],
+  "tags/sent/gist-no-list": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
+      }
+    ]
+  ],
+  "chat/neutral": {
+    "text": "You are a helpful assistant. Follow the user's instructions exactly.",
+    "stable": 0
+  },
+  "chat/plain": {
+    "text": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 519
+  },
+  "chat/plain-empty-question": {
+    "text": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language.",
+    "stable": 519
+  },
+  "chat/summary-no-citations": {
+    "text": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\n\nSummary:\nHannah and Marcus agreed the budget is due Friday.\n\nTranscript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 580
+  },
+  "chat/citations-chinese-question": {
+    "text": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\n\nTranscript:\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Marcus: I will send it on Thursday.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in Chinese; answer in Chinese.",
+    "stable": 790
+  },
+  "chat/citations-blank-summary": {
+    "text": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\n\nTranscript:\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Marcus: I will send it on Thursday.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in German; answer in German.",
+    "stable": 790
+  },
+  "chat/answerLanguageRule": {
+    "": "Answer in the language of the user's question, even when the summary or transcripts are in another language.",
+    "What was decided?": "Answer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "ok": "Answer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English or another Latin-script language; answer in that same language.",
+    "¿Qué se decidió en la reunión de presupuesto?": "Answer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in Spanish; answer in Spanish.",
+    "预算什么时候交？": "Answer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in Chinese; answer in Chinese.",
+    "Когда нужен бюджет?": "Answer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in Russian or another Cyrillic-script language; answer in that same language.",
+    "42": "Answer in the language of the user's question, even when the summary or transcripts are in another language."
+  },
+  "chat/stoppedPlaceholder": "(The user stopped this answer before it began.)",
+  "library/gistStyle": "one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes",
+  "library/kGistStyle": "one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes",
+  "library/gistMixedClause": "if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist.",
+  "library/gistPrompt": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nWrite a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the transcript; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with only that sentence.",
+  "library/gistPrompt-chinese-hint": "Transcript:\nHannah: 我们需要在星期五之前拿到预算表。\nMarcus: 我星期四会把预算表发给大家，然后我们再一起看一下。\n\nWrite a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the transcript; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with only that sentence.\nThe transcript is mainly in Chinese; write the gist in that language.",
+  "library/gistPrompt-language": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nWrite a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in Korean. Reply with only that sentence.",
+  "library/indexLines": [
+    "#1 · \"Budget sync\" · Fri 20 Nov 2026 · 32 min · folder Work · tags: budget, meeting · speakers: Hannah, Marcus · gist: Marcus sends the budget on Thursday · keyword hits: 3 lines",
+    "#2 · \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min · folder Personal · keyword hits: 1 line",
+    "#3 · \"Launch plan with a very long title that goes on and on about the launch and the…\" · Sat 3 Oct 2026 · 1 min · folder Work · speakers: Speaker A · keyword hits: 0 lines"
+  ],
+  "library/pickPrompt": "Below is an index of the user's recordings, one per line, each starting with a number like #3.\nToday is Sat 21 Nov 2026.\n\nQuestion: \"What did Marcus say about the budget?\"\n\nPick the recordings whose transcripts are most likely to answer the question, at most 5, best first. Use the titles, dates, tags, speakers, gists and keyword hits. For a question about a time (\"last week\", \"in October\"), use the dates.\nReply with ONLY a JSON object like {\"recordings\": [3, 7]} and nothing else. If none look relevant, reply {\"recordings\": []}.\n\nIndex:\n#1 · \"Budget sync\" · Fri 20 Nov 2026 · 32 min · folder Work · tags: budget, meeting · speakers: Hannah, Marcus · gist: Marcus sends the budget on Thursday · keyword hits: 3 lines\n#2 · \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min · folder Personal · keyword hits: 1 line\n#3 · \"Launch plan with a very long title that goes on and on about the launch and the…\" · Sat 3 Oct 2026 · 1 min · folder Work · speakers: Speaker A · keyword hits: 0 lines",
+  "library/pickPrompt-empty-index": "Below is an index of the user's recordings, one per line, each starting with a number like #3.\nToday is Sat 21 Nov 2026.\n\nQuestion: \"Anything new?\"\n\nPick the recordings whose transcripts are most likely to answer the question, at most 5, best first. Use the titles, dates, tags, speakers, gists and keyword hits. For a question about a time (\"last week\", \"in October\"), use the dates.\nReply with ONLY a JSON object like {\"recordings\": [3, 7]} and nothing else. If none look relevant, reply {\"recordings\": []}.\n\nIndex:",
+  "library/context": "=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.",
+  "library/system/read-all": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1318
+  },
+  "library/system/read-all-equal-counts": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1318
+  },
+  "library/system/picked-first": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\nYou were given 3 of the 48 recordings in \"Work · budget\", the ones that looked most relevant. Do not mention this or add notes about which recordings you were given, unless the question asks about all or every recording, how many there are, a list of them, or a comparison over time. Only then, after the full answer, add one short sentence saying you read 3 of the 48 recordings.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1699
+  },
+  "library/system/picked-follow-up": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\nYou were given 3 of the 48 recordings in \"Work · budget\", the ones that looked most relevant. Do not mention this or add notes about which recordings you were given.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1484
+  },
+  "library/system/picked-first-cacheable": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nYou were given 3 of the 48 recordings in \"Work · budget\", the ones that looked most relevant. Do not mention this or add notes about which recordings you were given, unless the question asks about all or every recording, how many there are, a list of them, or a comparison over time. Only then, after the full answer, add one short sentence saying you read 3 of the 48 recordings.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1318
+  },
+  "library/system/picked-follow-up-cacheable": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nYou were given 3 of the 48 recordings in \"Work · budget\", the ones that looked most relevant. Do not mention this or add notes about which recordings you were given.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+    "stable": 1318
+  },
+  "library/system/chinese-question": {
+    "text": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in Chinese; answer in Chinese.",
+    "stable": 1318
+  },
+  "library/systemPrompt": "You are a helpful assistant answering questions about the user's recorded conversations. Answer only from the transcripts below; if the answer is not there, say so. Answer every part of the question fully from these transcripts: when it asks about several things (for example who said what and the budget), answer each one. Each transcript starts with a line naming the recording and its date. When it helps, say which recording something comes from, by its title. Refer to speakers by the names used in the transcripts. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation. The same letter in two recordings is not necessarily the same person. Today is Sat 21 Nov 2026.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most five lines per answer, and only lines that exist.\nYou were given 2 of the 9 recordings in \"All recordings\", the ones that looked most relevant. Do not mention this or add notes about which recordings you were given, unless the question asks about all or every recording, how many there are, a list of them, or a comparison over time. Only then, after the full answer, add one short sentence saying you read 2 of the 9 recordings.\n\nTranscripts:\n=== Recording 1 of 2: \"Budget sync\" · Fri 20 Nov 2026 · 32 min ===\n[#1 0:00] Hannah: We need the budget by Friday.\n[#2 0:04] Speaker B: I will send it.\n\n=== Recording 2 of 2: \"Untitled\" · Sat 7 Nov 2026 · 1 h 5 min ===\n[#3 1:02:05] Unknown speaker: Thanks, everyone.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
+  "linker/plain": "A recording was transcribed in parts. Each part labels its speakers A, B, C… on its own, so the same letter can be a different person in the two parts, and the same person can have a different letter. Part 2 starts exactly where part 1 ends (possibly mid-sentence).\n\nDecide which speaker in part 2 is which speaker in part 1.\n\nOnly these count as evidence:\n- handoff: someone passes the word to a named person (\"over to you, Elena\") and that person speaks next.\n- named: a speaker is called or addressed by name, so you can tell who they are in both parts.\n- answer: a reply that directly answers a question put to a specific person.\nMatching words, phrases, topics, opinions or responsibilities prove NOTHING about who is speaking: people repeat, quote and agree with each other. Never use them.\n\nList every cue you used, each with a few words copied exactly from the transcript as \"quote\". With fewer than three such cues, still give your best guess, but set confidence to 0.5 or less. If a part-2 speaker is clearly a new person, list them under \"new\".\n\nPART 1 (speakers: A, B) — last 4 turns:\nA: Thanks for joining, everyone.\nB: Happy to be here.\nA: Over to you, Marcus.\nB: So the budget is due Friday. And I will send it Thursday.\n\nPART 2 (speakers: A, B, C) — first 3 turns:\nA: Thursday works for me.\nB: Hannah, can you review it?\nC: Sorry I am late.\n\nReply with one JSON object only, no other text:\n{\"mapping\": {\"<part-2 label>\": \"<part-1 label>\", ...}, \"new\": [\"<part-2 label>\", ...], \"cues\": [{\"type\": \"handoff|named|answer\", \"part2\": \"<part-2 label>\", \"part1\": \"<part-1 label>\", \"quote\": \"<exact words from one turn>\"}, ...], \"confidence\": <0 to 1>, \"evidence\": \"<one sentence>\"}",
+  "linker/plain-two-turns": "A recording was transcribed in parts. Each part labels its speakers A, B, C… on its own, so the same letter can be a different person in the two parts, and the same person can have a different letter. Part 2 starts exactly where part 1 ends (possibly mid-sentence).\n\nDecide which speaker in part 2 is which speaker in part 1.\n\nOnly these count as evidence:\n- handoff: someone passes the word to a named person (\"over to you, Elena\") and that person speaks next.\n- named: a speaker is called or addressed by name, so you can tell who they are in both parts.\n- answer: a reply that directly answers a question put to a specific person.\nMatching words, phrases, topics, opinions or responsibilities prove NOTHING about who is speaking: people repeat, quote and agree with each other. Never use them.\n\nList every cue you used, each with a few words copied exactly from the transcript as \"quote\". With fewer than three such cues, still give your best guess, but set confidence to 0.5 or less. If a part-2 speaker is clearly a new person, list them under \"new\".\n\nPART 1 (speakers: A, B) — last 2 turns:\nA: Over to you, Marcus.\nB: So the budget is due Friday. And I will send it Thursday.\n\nPART 2 (speakers: A, B, C) — first 2 turns:\nA: Thursday works for me.\nB: Hannah, can you review it?\n\nReply with one JSON object only, no other text:\n{\"mapping\": {\"<part-2 label>\": \"<part-1 label>\", ...}, \"new\": [\"<part-2 label>\", ...], \"cues\": [{\"type\": \"handoff|named|answer\", \"part2\": \"<part-2 label>\", \"part1\": \"<part-1 label>\", \"quote\": \"<exact words from one turn>\"}, ...], \"confidence\": <0 to 1>, \"evidence\": \"<one sentence>\"}",
+  "linker/known-voices": "A recording was transcribed in parts. Each part labels its speakers A, B, C… on its own, so the same letter can be a different person in the two parts, and the same person can have a different letter. Part 2 starts exactly where part 1 ends (possibly mid-sentence).\n\nDecide which speaker in part 2 is which speaker in part 1.\n\nSpeakers shown by name (Sarah, Ben or Mike, Known voice) were recognised by their voice and are the same person in both parts: never map them and never use them as a label. Only map the lettered speakers.\n\nOnly these count as evidence:\n- handoff: someone passes the word to a named person (\"over to you, Elena\") and that person speaks next.\n- named: a speaker is called or addressed by name, so you can tell who they are in both parts.\n- answer: a reply that directly answers a question put to a specific person.\nMatching words, phrases, topics, opinions or responsibilities prove NOTHING about who is speaking: people repeat, quote and agree with each other. Never use them.\n\nList every cue you used, each with a few words copied exactly from the transcript as \"quote\". With fewer than three such cues, still give your best guess, but set confidence to 0.5 or less. If a part-2 speaker is clearly a new person, list them under \"new\".\n\nPART 1 (speakers: A) — last 3 turns:\nSarah: Morning, all.\nA: Morning, Sarah.\nBen or Mike: Let us start.\n\nPART 2 (speakers: B) — first 3 turns:\nSarah: First item is the budget.\nB: I have it here.\nKnown voice: Noted.\n\nReply with one JSON object only, no other text:\n{\"mapping\": {\"<part-2 label>\": \"<part-1 label>\", ...}, \"new\": [\"<part-2 label>\", ...], \"cues\": [{\"type\": \"handoff|named|answer\", \"part2\": \"<part-2 label>\", \"part1\": \"<part-1 label>\", \"quote\": \"<exact words from one turn>\"}, ...], \"confidence\": <0 to 1>, \"evidence\": \"<one sentence>\"}",
+  "voiceNames/parts": [
+    {
+      "text": "Voice samples of known people. Each sample is one person speaking alone."
+    },
+    {
+      "text": "Voice sample 1 of Person 1:"
+    },
+    {
+      "clip": "sarah-1"
+    },
+    {
+      "text": "Voice sample 2 of Person 1:"
+    },
+    {
+      "clip": "sarah-2"
+    },
+    {
+      "text": "Voice sample 1 of Person 2:"
+    },
+    {
+      "clip": "mike-1"
+    },
+    {
+      "text": "The recording to transcribe:"
+    },
+    {
+      "piece": "recording"
+    },
+    {
+      "text": "Transcribe the recording verbatim in its original language(s), split into speaker turns (a new turn whenever the speaker changes). Label each turn with the person's label (Person 1, Person 2) when the voice matches that person's samples. Anyone whose voice does not match a sample gets \"Unknown 1\", \"Unknown 2\" and so on. Not every known person necessarily speaks; never give a person's label to a voice that doesn't match its samples. start and end are seconds from the start of the recording (not counting the samples)."
+    }
+  ],
+  "voiceNames/labels": [
+    "Person 1",
+    "Person 3"
+  ],
+  "hint/transcriptLanguageHint": {
+    "english": {
+      "value": null,
+      "gist": null
+    },
+    "chinese": {
+      "value": "The transcript is mainly in Chinese; write every value in that language.",
+      "gist": "The transcript is mainly in Chinese; write the gist in that language."
+    },
+    "japanese": {
+      "value": "The transcript is mainly in Japanese; write every value in that language.",
+      "gist": "The transcript is mainly in Japanese; write the gist in that language."
+    },
+    "russian": {
+      "value": "The transcript is mainly in Russian or another Cyrillic-script language; write every value in that language.",
+      "gist": "The transcript is mainly in Russian or another Cyrillic-script language; write the gist in that language."
+    },
+    "hindi": {
+      "value": "The transcript is mainly in Hindi or another Devanagari-script language; write every value in that language.",
+      "gist": "The transcript is mainly in Hindi or another Devanagari-script language; write the gist in that language."
+    }
+  }
+}
