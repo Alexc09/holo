@@ -97,7 +97,6 @@ void main() async {
       await recordInstalledBefore112(prefs);
       // Custom models must be in memory before any cost lookup or model picker.
       await CustomModelStore.load();
-      await CustomModelKeys.load();
       break;
     } on PlatformException {
       await Future.delayed(Duration(milliseconds: 200 * (i + 1)));
@@ -109,6 +108,11 @@ void main() async {
       child: HoloApp(showOnboarding: !onboardingComplete),
     ),
   );
+
+  // Custom-model keys: read after the first frame is queued (E13), not
+  // before it. The settings load, which the first screen starts, reads them
+  // again along with the provider keys.
+  unawaited(CustomModelKeys.load());
 
   // Unsaved or shared backup zips from earlier runs (hundreds of MB each).
   unawaited(BackupService.deleteStaleBackups());

@@ -296,7 +296,16 @@ class CustomModelKeys {
 
   static Future<void> load() async {
     try {
-      final raw = await _storage.read(key: storageKey);
+      loadFrom(await _storage.read(key: storageKey));
+    } catch (_) {
+      // Unreadable: keep what is in memory rather than forgetting every key.
+    }
+  }
+
+  /// Sets the keys from [raw], the JSON saved under [storageKey], already
+  /// read (the settings load reads all of secure storage at once).
+  static void loadFrom(String? raw) {
+    try {
       final decoded = raw == null ? null : jsonDecode(raw);
       _keys = decoded is Map
           ? Map.unmodifiable({

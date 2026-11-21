@@ -231,11 +231,12 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // Refresh the custom-model registry: a settings import may have replaced
     // it since startup, and its ids count as valid model selections below.
     await CustomModelStore.load();
-    await CustomModelKeys.load();
+    // One secure-storage call for every key (E13): the provider keys and the
+    // custom-model keys.
+    final secure = await secureStorage.readAll();
+    CustomModelKeys.loadFrom(secure[CustomModelKeys.storageKey]);
 
-    final apiKeys = {
-      for (final p in ApiProvider.keyed) p: await secureStorage.read(key: p.secureStorageKey) ?? '',
-    };
+    final apiKeys = _providerKeysIn(secure);
     // Migrate API keys from SharedPreferences to secure storage (one-time).
     // Only OpenAI and Bedrock (v1) ever kept theirs in prefs, under the same
     // name.
@@ -548,12 +549,19 @@ final settingsProvider = AsyncNotifierProvider<SettingsNotifier, SettingsState>(
   SettingsNotifier.new,
 );
 
+/// Each one-key provider's key in [secure] (everything in secure storage,
+/// from one `readAll`); '' when none.
+Map<ApiProvider, String> _providerKeysIn(Map<String, String> secure) =>
+    {for (final p in ApiProvider.keyed) p: secure[p.secureStorageKey] ?? ''};
+
 /// Every one-key provider's saved key by its secure-storage name ('' when
-/// none), plus [PrefKeys.bedrockRegion] (null when unset).
+/// none), plus [PrefKeys.bedrockRegion] (null when unset). Read fresh on each
+/// call (one secure-storage call), so a job sees a key saved a moment ago.
 Future<Map<String, String?>> loadApiKeysSecure() async {
   final prefs = await SharedPreferences.getInstance();
+  final keys = _providerKeysIn(await secureStorage.readAll());
   return {
-    for (final p in ApiProvider.keyed) p.secureStorageKey: await secureStorage.read(key: p.secureStorageKey) ?? '',
+    for (final e in keys.entries) e.key.secureStorageKey: e.value,
     PrefKeys.bedrockRegion: prefs.getString(PrefKeys.bedrockRegion),
   };
 }
