@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/theme/theme_provider.dart';

@@ -13,6 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/device_storage.dart';
 import '../../../core/services/document_picker.dart';
