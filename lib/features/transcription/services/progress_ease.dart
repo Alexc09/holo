@@ -11,8 +11,17 @@ import 'transcription_service.dart';
 /// minutes), so between events it eases ([ProgressEase]) toward the next
 /// milestone, stepped once a second, instead of freezing.
 class JobProgress {
-  JobProgress(this.task, {required int audioSeconds, required this.onEased})
-      : _ease = ProgressEase(audioSeconds: audioSeconds);
+  JobProgress(
+    this.task, {
+    required int audioSeconds,
+    required this.onEased,
+    double tauPerAudioSecond = 0.6,
+    double minTauSeconds = 20,
+  }) : _ease = ProgressEase(
+         audioSeconds: audioSeconds,
+         tauPerAudioSecond: tauPerAudioSecond,
+         minTauSeconds: minTauSeconds,
+       );
 
   final TranscriptionTask task;
 
@@ -56,12 +65,16 @@ class JobProgress {
 
 /// Moves a job's fraction by time alone while the server works: from where
 /// it stands when the pending work changes, exponentially toward
-/// [TranscriptionProgress.easeCeiling]. The time constant is 60 % of one
-/// part's audio length (a whole file counts as one part), at least 20 s.
+/// [TranscriptionProgress.easeCeiling]. The time constant is
+/// [tauPerAudioSecond] (60 %) of one part's audio length (a whole file counts
+/// as one part), at least [minTauSeconds] (20 s); a faster provider passes
+/// its own (`SpeechTraits.easeSecondsPerAudioSecond`).
 class ProgressEase {
-  ProgressEase({required this.audioSeconds});
+  ProgressEase({required this.audioSeconds, this.tauPerAudioSecond = 0.6, this.minTauSeconds = 20});
 
   final int audioSeconds;
+  final double tauPerAudioSecond;
+  final double minTauSeconds;
   double tauSeconds = 20;
   double? _ceiling;
   double _base = 0;
@@ -79,7 +92,7 @@ class ProgressEase {
     _ceiling = c;
     _base = current;
     _since = now;
-    tauSeconds = math.max(20.0, audioSeconds / math.max(1, p.totalChunks) * 0.6);
+    tauSeconds = math.max(minTauSeconds, audioSeconds / math.max(1, p.totalChunks) * tauPerAudioSecond);
   }
 
   /// The eased fraction at [now]; null when nothing is pending.

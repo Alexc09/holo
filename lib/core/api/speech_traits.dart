@@ -20,7 +20,13 @@ const kOpenAiMaxVoicePeople = 4;
 /// A speech provider's facts that are read without a client
 /// (`ProviderRegistry.speechTraits`).
 class SpeechTraits {
-  const SpeechTraits({required this.maxChunkSeconds, required this.voiceStrategy, this.maxVoicePeople});
+  const SpeechTraits({
+    required this.maxChunkSeconds,
+    required this.voiceStrategy,
+    this.maxVoicePeople,
+    this.easeSecondsPerAudioSecond = 0.6,
+    this.minEaseSeconds = 20,
+  });
 
   /// The longest piece of a recording one request takes: the same number the
   /// provider's `TranscriptionClient.maxChunkSeconds` reports.
@@ -31,6 +37,14 @@ class SpeechTraits {
 
   /// How many people a transcription can be told about, or null for no limit.
   final int? maxVoicePeople;
+
+  /// The pace of the eased progress while the provider works on a sent
+  /// piece (`ProgressEase`): its time constant is this share of the piece's
+  /// audio length, at least [minEaseSeconds]. Gemini, OpenAI and Meta take a
+  /// good part of the audio's length; Deepgram answered a 39 s clip in about
+  /// a second after the upload (QA 2026-11-21).
+  final double easeSecondsPerAudioSecond;
+  final double minEaseSeconds;
 }
 
 /// What a transcription job hands the speech client it gets from

@@ -651,12 +651,16 @@ class TranscriptionService {
     bool uploadComplete = false;
     final stopwatch = Stopwatch()..start();
 
+    // "Uploading" only once there is something to send: a provider that
+    // converts the file, or a voice lead-in put in front (FFmpeg, seconds
+    // on a phone), keeps the card on "Preparing audio" until then.
+    final prepared = await client.prepareUpload(audioFilePath);
+    _log('[Transcription] Audio ready to send in ${stopwatch.elapsedMilliseconds}ms');
     onProgress?.call(const TranscriptionProgress(
       phase: TranscriptionPhase.uploading,
       progress: 0.0,
     ));
 
-    final prepared = await client.prepareUpload(audioFilePath);
     final TranscriptionResult result;
     try {
       result = await _transcribeWithRetry(

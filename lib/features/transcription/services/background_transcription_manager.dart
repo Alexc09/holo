@@ -564,7 +564,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             jobId, transcriptionNotificationText(recording.title, p, percent: task.percent));
       }
 
-      final jobProgress = progress = JobProgress(task, audioSeconds: audioSec, onEased: () {
+      final traits = ProviderRegistry.speechTraits(apiProvider);
+      final jobProgress = progress = JobProgress(task,
+          audioSeconds: audioSec,
+          tauPerAudioSecond: traits.easeSecondsPerAudioSecond,
+          minTauSeconds: traits.minEaseSeconds, onEased: () {
         _notify();
         showProgress();
       });

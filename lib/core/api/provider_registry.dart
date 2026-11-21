@@ -139,7 +139,14 @@ class ProviderRegistry {
             voiceStrategy: VoiceStrategy.namesFromGeneralModel,
           ),
         ApiProvider.meta => const SpeechTraits(maxChunkSeconds: 540, voiceStrategy: VoiceStrategy.leadIn),
-        ApiProvider.deepgram => const SpeechTraits(maxChunkSeconds: 1800, voiceStrategy: VoiceStrategy.leadIn),
+        // Answers in seconds: at Gemini's pace (20 s and more) the bar
+        // hardly moved before the transcript was back.
+        ApiProvider.deepgram => const SpeechTraits(
+            maxChunkSeconds: 1800,
+            voiceStrategy: VoiceStrategy.leadIn,
+            easeSecondsPerAudioSecond: 0.05,
+            minEaseSeconds: 2,
+          ),
         ApiProvider.anthropic ||
         ApiProvider.openrouter ||
         ApiProvider.bedrock ||
