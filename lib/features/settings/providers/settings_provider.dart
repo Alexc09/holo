@@ -6,6 +6,7 @@ import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../recording/services/audio_recorder_service.dart';
@@ -73,16 +74,23 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       }
     }
 
+    // The phone's own tag and speech models are saved picks too, but only on
+    // a phone that can run them (PhoneAiSupport); elsewhere they move to the
+    // replacement or default like any unknown id.
+    final phoneIds = await PhoneAiSupport.instance.isAvailable()
+        ? {AppConstants.tagModelLocal, AppConstants.transcriptionModelLocal}
+        : const <String>{};
     final validModelIds = {
       ...AppConstants.availableModels.map((m) => m.id),
       ...CustomModelStore.models.map((m) => m.id),
     };
     // A stale built-in id (from before a model-list upgrade) is remapped to
     // its replacement and persisted, so the picker and cost tracking agree.
-    Future<String> validModel(String key, String fallback) async {
+    // [phoneId]: the phone model this key may also hold.
+    Future<String> validModel(String key, String fallback, {String? phoneId}) async {
       final stored = prefs.getString(key);
       if (stored == null) return fallback;
-      if (validModelIds.contains(stored)) return stored;
+      if (validModelIds.contains(stored) || (stored == phoneId && phoneIds.contains(stored))) return stored;
       final replacement = AppConstants.replacementModelId(stored, fallback);
       await prefs.setString(key, replacement);
       return replacement;
@@ -94,7 +102,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // any other unknown id reads as the default.
     Future<String> validTranscriptionModel(String? stored) async {
       if (stored == null) return AppConstants.defaultTranscriptionModel;
-      if (validTranscriptionModelIds.contains(stored)) return stored;
+      final isPhonePick = stored == AppConstants.transcriptionModelLocal && phoneIds.contains(stored);
+      if (validTranscriptionModelIds.contains(stored) || isPhonePick) return stored;
       final replacement = AppConstants.replacementModelId(stored, AppConstants.defaultTranscriptionModel);
       if (!validTranscriptionModelIds.contains(replacement)) return AppConstants.defaultTranscriptionModel;
       await prefs.setString(_keyDefaultTranscriptionModel, replacement);
@@ -150,7 +159,9 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       bedrockRegion: prefs.getString(_keyBedrockRegion) ?? ApiConfig.defaultBedrockRegion,
       // Unset: the provider of the transcription model in use.
       voiceProvider: ApiProvider.fromId(prefs.getString(PrefKeys.voiceProvider)) ??
-          AppConstants.transcriptionModels.firstWhere((m) => m.id == transcriptionModel).apiProvider,
+          [...AppConstants.transcriptionModels, ...AppConstants.phoneModels]
+              .firstWhere((m) => m.id == transcriptionModel)
+              .apiProvider,
       // Unset: the provider of the chat model in use.
       textProvider: ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ??
           ApiProvider.fromId(ApiPricing.getProvider(chatModel)) ??
@@ -161,7 +172,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       autoTranscribe: prefs.getBool(_keyAutoTranscribe) ?? false,
       storageFolder: prefs.getString(_keyStorageFolder) ?? '',
       autoTag: prefs.getBool(_keyAutoTag) ?? true,
-      defaultTagModel: await validModel(_keyDefaultTagModel, AppConstants.defaultTagModel),
+      defaultTagModel: await validModel(_keyDefaultTagModel, AppConstants.defaultTagModel, phoneId: AppConstants.tagModelLocal),
       configuredTags: prefs.getStringList(_keyConfiguredTags) ?? [],
       // On unless the user turned it off (2026-11-11): an unset key means
       // they never touched the switch, so it gets the new default.
