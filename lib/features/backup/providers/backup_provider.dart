@@ -31,6 +31,9 @@ class BackupState {
   /// Recordings whose audio couldn't be read and isn't in the backup
   /// (Android 10 and older, Storage turned off); "Backup ready" says so.
   final int unreadableAudio;
+  /// The restore kept the voice profiles saved before it: the backup's
+  /// couldn't be read. "Restore complete" says so.
+  final bool voicesNotRestored;
 
   const BackupState({
     this.operation = BackupOperation.idle,
@@ -45,6 +48,7 @@ class BackupState {
     this.cancelled = false,
     this.blocked,
     this.unreadableAudio = 0,
+    this.voicesNotRestored = false,
   });
 
   bool get isRunning => operation != BackupOperation.idle;
@@ -122,7 +126,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     final token = _cancelToken = BackupCancelToken();
     state = const BackupState(operation: BackupOperation.importing, progress: 0, label: 'Starting...');
     try {
-      await _service.importBackup(
+      final result = await _service.importBackup(
         zipFilePath,
         onProgress: (progress, label) {
           state = state.copyWith(progress: progress, label: label);
@@ -131,11 +135,12 @@ class BackupNotifier extends StateNotifier<BackupState> {
         cancelToken: token,
         blocker: _restoreBlocker,
       );
-      state = const BackupState(
+      state = BackupState(
         operation: BackupOperation.idle,
         progress: 1.0,
         label: 'Restore complete',
         requiresRestart: true,
+        voicesNotRestored: result.voicesSkipped,
       );
     } on BackupCancelledException {
       state = const BackupState(cancelled: true);

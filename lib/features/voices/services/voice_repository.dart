@@ -214,6 +214,25 @@ class VoiceProfileRepository {
     await store.wipeAll();
   }
 
+  /// Makes [people] (rows as given, same ids) everyone saved, in one
+  /// transaction: either all of them are saved or the old rows stay. Clip
+  /// files aren't touched (restoring a backup).
+  Future<void> replaceAllRows(List<VoicePerson> people) async {
+    await _db.transaction(() async {
+      await _db.delete(_db.voiceProfileClips).go();
+      await _db.delete(_db.voiceProfiles).go();
+      for (final person in people) {
+        await _db.into(_db.voiceProfiles).insert(person.profile);
+        for (final c in person.clips) {
+          await _db.into(_db.voiceProfileClips).insert(c);
+        }
+      }
+    });
+    _names
+      ..clear()
+      ..addAll({for (final x in people) x.id: x.name});
+  }
+
   // ---- Clips ----
 
   Future<int> _nextClipOrder(String profileId) async {

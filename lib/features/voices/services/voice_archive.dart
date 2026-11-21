@@ -94,6 +94,29 @@ class VoiceArchiveContents {
   final List<VoiceArchivePerson> people;
 }
 
+/// What a full backup holds for voice profiles ([VoiceArchive.readBackup]).
+sealed class BackupVoices {
+  const BackupVoices();
+}
+
+/// No voices.json (v4 and older backups): the restore leaves nobody saved.
+class NoBackupVoices extends BackupVoices {
+  const NoBackupVoices();
+}
+
+/// voices.json is there but couldn't be read: the restore keeps the people
+/// saved now and says so (user decision, 2026-11-21).
+class UnreadableBackupVoices extends BackupVoices {
+  const UnreadableBackupVoices();
+}
+
+/// The backup's people (with the ids they had), to replace everyone saved.
+class BackupPeople extends BackupVoices {
+  const BackupPeople(this.people);
+
+  final List<VoiceArchivePerson> people;
+}
+
 class VoiceImportResult {
   const VoiceImportResult({required this.names, required this.undo});
 
@@ -295,19 +318,6 @@ class VoiceArchive {
     return null;
   }
 
-  /// [_decodeJson] for a backup opened by [BackupZipReader].
-  static Future<Map<String, dynamic>?> _decodeBackupJson(BackupZipReader archive) async {
-    final entry = archive.findFile(jsonEntry);
-    if (entry == null) return null;
-    try {
-      return _voicesJson(await archive.content(entry));
-    } catch (e) {
-      // Unreadable: the backup restores nobody; logged so it shows up.
-      if (kDebugMode) debugPrint('[VoiceArchive] voices.json in the backup not read: $e');
-    }
-    return null;
-  }
-
   static Map<String, dynamic>? _voicesJson(List<int> bytes) {
     final data = jsonDecode(utf8.decode(bytes));
     return data is Map<String, dynamic> && data['kind'] == kind ? data : null;
@@ -461,41 +471,22 @@ class VoiceArchive {
 
   // ---- Full backup restore ----
 
-  /// After a full backup's database is written: removes every saved person
-  /// and clip file, then adds the backup's people with the SAME ids (a
-  /// recording's last pick and a transcript's matches point at them). A
-  /// backup without voices.json (v4 and older) leaves nobody. The clips are
-  /// written by the restore's zip isolate.
-  static Future<void> replaceAllFromBackup(BackupZipReader archive, AppDatabase db) async {
-    final repo = VoiceProfileRepository(db);
-    await repo.deleteAll();
-    final json = await _decodeBackupJson(archive);
-    if (json == null) return;
-    final seenPeople = <String>{}, seenClips = <String>{};
-    for (final person in _people(json)) {
-      if (!seenPeople.add(person.archiveId)) continue;
-      final clips = <VoiceClipInput>[];
-      for (final clip in person.clips) {
-        final entry = archive.findFile(clip.file);
-        if (entry == null || !entry.isFile) continue;
-        // Written straight to its place in the store (adopt is then a no-op).
-        var clipId = clip.id ?? _uuid.v4();
-        if (!seenClips.add(clipId)) seenClips.add(clipId = _uuid.v4());
-        final path = await repo.store.absolute(VoiceClipStore.fileNameFor(person.archiveId, clipId));
-        await File(path).parent.create(recursive: true);
-        await archive.writeEntry(entry, path);
-        clips.add((
-          id: clipId,
-          audioPath: path,
-          durationMs: clip.durationMs,
-          source: clip.source,
-          recordingId: clip.recordingId,
-          sourceTitle: clip.sourceTitle,
-          sourceStartMs: clip.startMs,
-        ));
-      }
-      await repo.insertPersonWithClips(id: person.archiveId, name: person.name, colorIndex: person.color, clips: clips);
+  /// The voices part of a full backup, read and checked before the restore
+  /// changes anything ([VoiceBackupRestore] then applies it). voices.json
+  /// that isn't JSON, isn't a holo voices file or has no people list is
+  /// [UnreadableBackupVoices]; a broken person or clip inside a good file is
+  /// only left out, as in [read].
+  static Future<BackupVoices> readBackup(BackupZipReader archive) async {
+    final entry = archive.findFile(jsonEntry);
+    if (entry == null) return const NoBackupVoices();
+    try {
+      final json = _voicesJson(await archive.content(entry));
+      if (json != null && json['people'] is List) return BackupPeople(_people(json));
+      if (kDebugMode) debugPrint('[VoiceArchive] voices.json in the backup is not a holo voices file');
+    } catch (e) {
+      if (kDebugMode) debugPrint('[VoiceArchive] voices.json in the backup not read: $e');
     }
+    return const UnreadableBackupVoices();
   }
 
   /// Streams one zip entry to [path] (rewound first, as in backup_zip.dart).

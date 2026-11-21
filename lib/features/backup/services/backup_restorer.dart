@@ -7,10 +7,14 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../home/services/recording_rename.dart';
+import '../../voices/models/voice_models.dart';
 import '../../voices/services/voice_archive.dart';
+import '../../voices/services/voice_backup_restore.dart';
+import '../../voices/services/voice_repository.dart';
 import 'backup_errors.dart';
 import 'backup_writer.dart';
 import 'backup_zip.dart';
+import 'restore_result.dart';
 import 'settings_transfer.dart';
 import 'transcript_json.dart';
 import '../../../core/services/recordings_folder.dart';
@@ -38,7 +42,7 @@ class BackupRestorer {
   /// [blocker] is asked again right before the database is replaced (a
   /// recording may have started since Restore was tapped); when it gives a
   /// reason, that [RestoreBlockedException] is thrown and nothing changes.
-  Future<bool> importBackup(
+  Future<RestoreResult> importBackup(
     String zipFilePath, {
     void Function(double, String)? onProgress,
     AppDatabase? db,
@@ -66,7 +70,7 @@ class BackupRestorer {
     }
   }
 
-  Future<bool> _restoreArchive(
+  Future<RestoreResult> _restoreArchive(
     BackupZipReader archive,
     void Function(double, String)? onProgress,
     AppDatabase? db,
@@ -94,6 +98,10 @@ class BackupRestorer {
       throw Exception('This backup has no database in it.');
     }
 
+    // Read and checked before anything is touched: when they can't be read,
+    // the voice profiles saved now are kept.
+    final backupVoices = await VoiceArchive.readBackup(archive);
+
     // Last point where cancelling is safe: nothing has been changed yet.
     cancelToken?.throwIfCancelled();
 
@@ -105,6 +113,8 @@ class BackupRestorer {
     // only once the restore has fully succeeded, and only when no restored
     // recording uses them (see _deleteReplacedAudio).
     final replaced = await _currentRecordings(db);
+    // The voice profiles saved now, put back if the backup's can't be used.
+    final savedPeople = await _savedPeople(db);
 
     // Close existing connection before overwriting the database file
     onProgress?.call(0.3, 'Restoring database...');
@@ -122,14 +132,16 @@ class BackupRestorer {
 
     await archive.writeEntry(dbArchiveFile, dbPath);
 
-    // Voice profiles: replaced by the backup's, on every version (a v4 zip
-    // has none, so it leaves nobody). Past the point of no return, so a bad
-    // voices part must not fail the rest of the restore.
+    // Voice profiles: replaced by the backup's (a v4 zip has none, so it
+    // leaves nobody), or the saved ones kept when the backup's can't be read
+    // or written. Past the point of no return, so a bad voices part must not
+    // fail the rest of the restore: the result says it was skipped.
+    var voicesSkipped = false;
     final voiceDb = AppDatabase();
     try {
-      await VoiceArchive.replaceAllFromBackup(archive, voiceDb);
+      voicesSkipped = !await VoiceBackupRestore.apply(archive, voiceDb, voices: backupVoices, saved: savedPeople);
     } catch (e) {
-      // Not failed (see above), and the restore result has no place for a part that failed: logged.
+      voicesSkipped = true;
       if (kDebugMode) debugPrint('[Restore] voice profiles not restored: $e');
     } finally {
       await voiceDb.close();
@@ -262,7 +274,7 @@ class BackupRestorer {
     await _deleteReplacedAudio(replaced.values.map((r) => r.audioFilePath));
 
     onProgress?.call(1.0, 'Restore complete');
-    return true;
+    return RestoreResult(voicesSkipped: voicesSkipped);
   }
 
   /// Every recording in the database the restore is about to replace, by id.
@@ -273,6 +285,20 @@ class BackupRestorer {
       return {for (final r in await source.getAllRecordings()) r.id: r};
     } catch (_) {
       return const {};
+    } finally {
+      if (db == null) await source.close();
+    }
+  }
+
+  /// Everyone saved in voice profiles before the restore (rows only; their
+  /// clip files stay where they are). Empty when they can't be read.
+  static Future<List<VoicePerson>> _savedPeople(AppDatabase? db) async {
+    final source = db ?? AppDatabase();
+    try {
+      return await VoiceProfileRepository(source).getPeople();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Restore] saved voice profiles not read: $e');
+      return const [];
     } finally {
       if (db == null) await source.close();
     }

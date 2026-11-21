@@ -61,6 +61,10 @@ class BackupProgressDialog extends StatelessWidget {
       ? '1 recording’s audio couldn’t be read and wasn’t included. Everything else about it is in the backup.'
       : '$n recordings’ audio couldn’t be read and wasn’t included. Everything else about them is in the backup.';
 
+  /// Under "Restore complete" when the backup's voice profiles couldn't be
+  /// read and the ones saved before were kept.
+  static const voicesNotRestoredNote = 'Voice profiles weren’t restored: the backup’s voice file couldn’t be read.';
+
   /// Back and the scrim (in a dismissible route) can't close the dialog while
   /// a backup is being made, restored or saved, or while a cancel is
   /// finishing; once it is ready (or failed) they can. A finished restore
@@ -150,6 +154,9 @@ class BackupProgressDialog extends StatelessWidget {
         title: 'Restore complete',
         icon: HoloIcons.checkCircle,
         message: 'holo restarts to load your backup.',
+        body: state.voicesNotRestored
+            ? Text(voicesNotRestoredNote, style: h.textStyles.caption.copyWith(color: h.text))
+            : null,
         actions: [
           HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart),
         ],

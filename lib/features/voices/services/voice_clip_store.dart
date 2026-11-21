@@ -1,7 +1,8 @@
 // The voice clip files: `<app documents>/voices/<profileId>/<clipId>.m4a`.
 // A deleted clip is moved to `voices/.trash/<token>/` (same relative path)
 // so Undo can bring it back; trash older than an hour is removed the first
-// time the store is used in a run.
+// time the store is used in a run. A restore writes the backup's clips to
+// `voices/.restore/` first ([VoiceClipStore.staging]).
 
 import 'dart:io';
 import 'dart:math';
@@ -16,6 +17,7 @@ class VoiceClipStore {
 
   static const folderName = 'voices';
   static const _trashName = '.trash';
+  static const _stagingName = '.restore';
 
   /// Trash older than this (app.json `keptMinutes`) is removed on first use.
   static Duration get trashKeep => appTuning.voiceClipTrashKept;
@@ -99,6 +101,35 @@ class VoiceClipStore {
     final dir = await root();
     if (await dir.exists()) await dir.delete(recursive: true);
     await dir.create(recursive: true);
+  }
+
+  /// An empty folder inside the store for clips that aren't saved yet (a
+  /// restore writes the backup's clips here first). Emptied each time, so
+  /// one a stopped restore left behind goes too.
+  Future<Directory> staging() async {
+    final dir = Directory(p.join((await root()).path, _stagingName));
+    if (await dir.exists()) await dir.delete(recursive: true);
+    return dir.create(recursive: true);
+  }
+
+  /// Deletes every file in the store except [fileNames] (relative names),
+  /// trash and staging included, then the folders left empty.
+  Future<void> keepOnly(Set<String> fileNames) async {
+    final dir = await root();
+    final keep = {for (final name in fileNames) p.normalize(p.join(dir.path, name))};
+    final folders = <Directory>[];
+    for (final e in await dir.list(recursive: true).toList()) {
+      if (e is Directory) {
+        folders.add(e);
+      } else if (!keep.contains(p.normalize(e.path))) {
+        await e.delete();
+      }
+    }
+    // Deepest first, so a parent is empty once its children are gone.
+    folders.sort((a, b) => b.path.length.compareTo(a.path.length));
+    for (final folder in folders) {
+      await _dropIfEmpty(folder, dir);
+    }
   }
 
   /// Removes a person's folder once its last clip has left (deleting a

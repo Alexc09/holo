@@ -162,7 +162,7 @@ void main() {
 
   test('a backup made before E11 restores fully onto a wiped install', () async {
     final zip = await File(p.join(fixtures.path, 'before.zip')).copy(p.join(root.path, 'before.zip'));
-    expect(await service.importBackup(zip.path, db: db), isTrue);
+    expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
 
     final recs = {for (final r in await db.getAllRecordings()) r.id: r};
@@ -245,10 +245,14 @@ void main() {
       }
       final voices = read('lib/features/voices/services/voice_archive.dart');
       final backupPart = voices.substring(voices.indexOf('static Future<void> addToBackup'), voices.indexOf('/// Adds every clip of'));
-      final restorePart = voices.substring(voices.indexOf('static Future<void> replaceAllFromBackup'), voices.indexOf('/// Streams one zip entry'));
+      final readPart = voices.substring(voices.indexOf('static Future<BackupVoices> readBackup'), voices.indexOf('/// Streams one zip entry'));
+      final restorePart = read('lib/features/voices/services/voice_backup_restore.dart');
       expect(backupPart, contains('BackupZipWriter zip'));
+      expect(readPart, contains('BackupZipReader archive'));
       expect(restorePart, contains('BackupZipReader archive'));
-      expect(restorePart.contains('_writeEntry('), isFalse);
+      for (final call in ['ZipDecoder', 'writeContent(', '_writeEntry(']) {
+        expect(readPart.contains(call) || restorePart.contains(call), isFalse, reason: 'a backup\'s voices are read with $call');
+      }
       expect(read('lib/features/backup/services/backup_zip.dart'), contains('Isolate.spawn(_workerMain'));
     });
   });

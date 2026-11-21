@@ -13,9 +13,9 @@ import 'package:holo/features/settings/widgets/settings_kit.dart';
 const _done = BackupState(progress: 1, label: 'Restore complete', requiresRestart: true);
 const _hotkey = MethodChannel('holo/hotkey');
 
-Widget _app() => MaterialApp(
+Widget _app({BackupState state = _done}) => MaterialApp(
       theme: AppTheme.fromMode(HoloThemeId.light),
-      home: const Scaffold(body: BackupProgressDialog(state: _done, restoring: true)),
+      home: Scaffold(body: BackupProgressDialog(state: state, restoring: true)),
     );
 
 void main() {
@@ -52,6 +52,17 @@ void main() {
     expect(find.text('holo restarts to load your backup.'), findsOneWidget);
     expect(tester.widgetList<HoloButton>(find.byType(HoloButton)).map((b) => b.label).toList(), ['Restart holo']);
     expect(find.text('Close holo'), findsNothing);
+    expect(find.textContaining('Voice profiles'), findsNothing);
+  });
+
+  testWidgets('voice profiles kept: Restore complete says so, Restart holo as before', (tester) async {
+    await tester.pumpWidget(_app(
+      state: const BackupState(progress: 1, label: 'Restore complete', requiresRestart: true, voicesNotRestored: true),
+    ));
+    expect(find.text('Restore complete'), findsOneWidget);
+    expect(find.text('holo restarts to load your backup.'), findsOneWidget);
+    expect(find.text('Voice profiles weren’t restored: the backup’s voice file couldn’t be read.'), findsOneWidget);
+    expect(tester.widgetList<HoloButton>(find.byType(HoloButton)).map((b) => b.label).toList(), ['Restart holo']);
   });
 
   testWidgets('Restart holo asks Android to restart and does not close holo itself', (tester) async {

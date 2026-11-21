@@ -5,9 +5,11 @@ import 'backup_errors.dart';
 import 'backup_restorer.dart';
 import 'backup_saver.dart';
 import 'backup_writer.dart';
+import 'restore_result.dart';
 import 'settings_transfer.dart';
 
 export 'backup_errors.dart';
+export 'restore_result.dart';
 
 /// One door to the backup and settings files. The work is done by
 /// [BackupWriter] (the backup zip), [BackupSaver] (saving it to a folder,
@@ -50,7 +52,7 @@ class BackupService {
   static Future<RestoreBlockedException?> restoreBlocker(AppDatabase db, {required bool recording}) =>
       BackupRestorer.restoreBlocker(db, recording: recording);
 
-  Future<bool> importBackup(
+  Future<RestoreResult> importBackup(
     String zipFilePath, {
     void Function(double, String)? onProgress,
     AppDatabase? db,

@@ -283,7 +283,7 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     await db.getAllRecordings(); // opens (and creates) the empty DB
 
-    expect(await service.importBackup(zipCopy.path, db: db), isTrue);
+    expect((await service.importBackup(zipCopy.path, db: db)).isComplete, isTrue);
 
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final recs = {for (final r in await db.getAllRecordings()) r.id: r};
@@ -315,12 +315,12 @@ void main() {
     expect(settings['default_chat_model'], 'global.anthropic.claude-fable-5-1', reason: 'exported as saved');
 
     SharedPreferences.setMockInitialValues({});
-    expect(await service.importBackup(zip, db: db), isTrue);
+    expect((await service.importBackup(zip, db: db)).isComplete, isTrue);
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('default_chat_model'), 'global.anthropic.claude-fable-5-2');
     expect(prefs.getString('default_summary_model'), 'deepseek/deepseek-v4.1-flash-1017');
-    expect(prefs.getString('default_tag_model'), 'meta/muse-ember');
+    expect(prefs.getString('default_tag_model'), 'muse-ember-1.0');
   });
 
   test('Ask across recordings (1.1.3): library chats and gists come back with a restore', () async {
@@ -340,7 +340,7 @@ void main() {
     await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     await db.getAllRecordings();
-    expect(await service.importBackup(zip.path, db: db), isTrue);
+    expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
 
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     expect((await db.getTranscriptForRecording('a'))!.gist, 'Ann says hello.');
@@ -361,7 +361,7 @@ void main() {
     await File(p.join(storage, 'a.m4a')).writeAsBytes([7]);
     await File(p.join(storage, 'b.m4a')).writeAsBytes([7]);
 
-    expect(await service.importBackup(zip.path, db: db), isTrue);
+    expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final recs = {for (final r in await db.getAllRecordings()) r.id: r};
     expect(recs['a']!.audioFilePath, p.join(storage, 'Team sync (1).m4a'));
@@ -385,7 +385,7 @@ void main() {
       await File(p.join(storage, 'a.m4a')).writeAsBytes([7]); // differs: restore 1 copies a, keeps b
 
       for (var round = 1; round <= 3; round++) {
-        expect(await service.importBackup(zip.path, db: db), isTrue);
+        expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
         db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
         final recs = {for (final r in await db.getAllRecordings()) r.id: r};
         expect(filesIn(storage), {'Team sync.m4a', 'b.m4a', 'decoy.m4a'}, reason: 'round $round');
@@ -429,7 +429,7 @@ void main() {
     edited.addFile(ArchiveFile.string('transcripts/Team sync_1.json', jsonEncode({'fullText': 'second one'})));
     final zip = await File(p.join(root.path, 'edited.zip')).writeAsBytes(ZipEncoder().encode(edited));
 
-    expect(await service.importBackup(zip.path, db: db), isTrue);
+    expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final b = (await db.getAllRecordings()).firstWhere((r) => r.id == 'b');
     expect(File(b.audioFilePath).readAsBytesSync(), [4, 5]);
@@ -465,7 +465,7 @@ void main() {
     }
 
     Future<Map<String, Recording>> restore(String zip) async {
-      expect(await service.importBackup(zip, db: db), isTrue);
+      expect((await service.importBackup(zip, db: db)).isComplete, isTrue);
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
       return {for (final r in await db.getAllRecordings()) r.id: r};
     }
@@ -570,7 +570,7 @@ void main() {
       expect(File(mikeFile).existsSync(), isTrue);
       SharedPreferences.setMockInitialValues({});
 
-      expect(await service.importBackup(zip.path, db: db), isTrue);
+      expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
       final restored = VoiceProfileRepository(db);
       final people = await restored.getPeople();
@@ -602,7 +602,7 @@ void main() {
       final zip = await File(p.join(root.path, 'v4.zip')).writeAsBytes(ZipEncoder().encode(v4));
       expect(clipFiles(), hasLength(1));
 
-      expect(await service.importBackup(zip.path, db: db), isTrue);
+      expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue);
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
       expect(await VoiceProfileRepository(db).getPeople(), isEmpty);
       expect(clipFiles(), isEmpty);
@@ -680,7 +680,7 @@ void main() {
       await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
       await db.getAllRecordings();
-      expect(await service.importBackup(zip.path, db: db), isTrue, reason: zip.path);
+      expect((await service.importBackup(zip.path, db: db)).isComplete, isTrue, reason: zip.path);
       db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
       final rec = (await db.getAllRecordings()).firstWhere((r) => r.id == 'a');
       expect(File(rec.audioFilePath).readAsBytesSync(), big, reason: zip.path);
