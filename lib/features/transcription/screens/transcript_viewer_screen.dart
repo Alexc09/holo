@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,16 +14,11 @@ import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
-import '../../../core/utils/content_direction.dart';
-import '../../../core/utils/duration_formatter.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
-import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/dust_dissolve.dart';
-import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
-import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
@@ -38,9 +32,6 @@ import '../../chat/view_models/chat_view_model.dart';
 import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/citation_layout.dart';
 import '../../home/providers/recordings_provider.dart';
-import '../../../core/services/device_storage.dart';
-import '../../home/services/recording_rename.dart';
-import '../../home/widgets/home_formatting.dart' as home_fmt;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
@@ -52,7 +43,6 @@ import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
 import '../services/background_transcription_manager.dart';
 import '../services/summary_service.dart';
-import '../services/transcript_edit_service.dart';
 import '../widgets/audio_player_bar.dart';
 import '../widgets/export_format_sheet.dart';
 import '../widgets/recording_more_menu.dart';
@@ -68,6 +58,12 @@ import '../widgets/tag_chips.dart';
 import '../widgets/transcript_states.dart';
 import '../widgets/transcript_tab.dart';
 import '../widgets/waveform_scrubber.dart';
+import 'recording_actions.dart';
+import 'recording_bars.dart';
+import 'recording_header.dart';
+import 'recording_select_bar.dart';
+
+export 'recording_bars.dart' show RecordingBarIcon, RecordingTabsBar, RecordingTopBar;
 
 /// The recording page: player card, title, meta, tags, then the
 /// quiet tabs Summary · Transcript · Chat. One page replaces the v1 transcript
@@ -365,6 +361,11 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     });
   }
 
+  /// The page's database work ([RecordingActions]); the database is read
+  /// when an action runs, as before.
+  RecordingActions get _actions =>
+      RecordingActions(ref.read(databaseProvider), widget.recordingId, invalidate: ref.invalidate);
+
   ToastHandle _toast(String message, {ToastKind? kind, String? sub, ToastAction? action, VoidCallback? undo}) =>
       showHoloToast(context, message, kind: kind, sub: sub, action: action, undo: undo);
 
@@ -435,9 +436,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     // Before the reset, so a cancel or a Decline keeps the old transcript.
     final ids = await _beforeTranscribing(origin: origin != null && origin.mounted ? origin : null);
     if (ids == null || !mounted) return;
-    await ref.read(databaseProvider).resetTranscription(widget.recordingId);
-    ref.invalidate(transcriptProvider(widget.recordingId));
-    ref.invalidate(chatViewModelProvider(widget.recordingId));
+    await _actions.resetTranscription();
     if (mounted) await _runTranscription(ids);
   }
 
@@ -494,17 +493,14 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final name = await showRenameTray(context, current: r.title, origin: origin);
     if (name == null || name == r.title || !mounted) return;
     // The audio file follows the title when it can (recording_rename.dart).
-    await renameRecording(ref.read(databaseProvider), r.id, name);
-    ref.invalidate(recordingsProvider);
+    await _actions.rename(name);
     if (mounted) _toast('Renamed to “$name”');
   }
 
   Future<void> _moveToFolder(Recording r, {BuildContext? origin}) async {
     final folder = await showMoveToFolderTray(context, ref: ref, current: r.folder, origin: origin);
     if (folder == null || folder == r.folder || !mounted) return;
-    await ref.read(databaseProvider).updateRecording(RecordingsCompanion(id: Value(r.id), folder: Value(folder)));
-    ref.invalidate(recordingsProvider);
-    ref.invalidate(foldersProvider);
+    await _actions.moveToFolder(folder);
     if (mounted) _toast('Moved to $folder');
   }
 
@@ -545,7 +541,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   /// speaker has asks "Same person?"); the toast's Undo takes back the
   /// rename and the clip. Already called that: just the saved toast.
   Future<void> _afterVoiceSaved(TranscriptData data, String speakerId, AddClipResult saved) async {
-    final segments = await ref.read(databaseProvider).getSegments(data.transcript.id);
+    final segments = await _actions.segments(data.transcript.id);
     if (!mounted) return;
     final self = segments.where((s) => s.speakerId == speakerId).firstOrNull;
     final name = saved.profileName.trim();
@@ -566,7 +562,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   Future<void> _applySpeakerRename(TranscriptData data, String speakerId, String from, String to, {AddClipResult? saved}) async {
     // D23: the name is another speaker's here already (trimmed, any case)?
     // Offer to merge the two; "Keep separate" renames as before.
-    final segments = await ref.read(databaseProvider).getSegments(data.transcript.id);
+    final actions = _actions;
+    final segments = await actions.segments(data.transcript.id);
     if (!mounted) return;
     final key = to.trim().toLowerCase();
     final twin = segments.where((s) => s.speakerId != speakerId && TranscriptContext.displayName(s).toLowerCase() == key).firstOrNull;
@@ -585,23 +582,14 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       if (!mounted) return;
       if (merge) return _mergeSpeakerInto(data, from: speakerId, to: twin.speakerId, was: was, into: into, saved: saved);
     }
-    final db = ref.read(databaseProvider);
-    final service = TranscriptEditService(db);
     final shownAs = self == null ? from : TranscriptContext.displayName(self);
-    await service.renameSpeaker(data.transcript.id, speakerId, to);
     // A rename means a voice-profile match (or "sounded alike") was wrong.
-    final restoreMatch = await SpeakerMatchService(db, data.transcript.id).dropVoiceMatch(speakerId);
-    ref.invalidate(transcriptProvider(widget.recordingId));
+    final undo = await actions.renameSpeaker(data.transcript.id, speakerId, from: from, to: to, alsoUndo: saved?.undo);
     if (!mounted) return;
     _toast(
       saved == null ? '“$from” is now “$to”' : _savedMessage(saved),
       sub: saved == null ? 'Everywhere in this recording' : '$shownAs is now $to',
-      undo: () async {
-        await service.renameSpeaker(data.transcript.id, speakerId, from);
-        await restoreMatch?.call();
-        await saved?.undo();
-        ref.invalidate(transcriptProvider(widget.recordingId));
-      },
+      undo: undo,
     );
   }
 
@@ -610,19 +598,14 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   /// [saved]: the merge follows a voice save (its Undo takes the clip back too).
   Future<void> _mergeSpeakerInto(TranscriptData data,
       {required String from, required String to, required String was, required String into, AddClipResult? saved}) async {
-    final service = SpeakerMatchService(ref.read(databaseProvider), data.transcript.id);
     // Also drops [from]'s voice-profile match; Undo puts it back.
-    final undo = await service.mergeInto(SpeakerMatchService.of(data.transcript), from: from, to: to);
-    ref.invalidate(transcriptProvider(widget.recordingId));
+    final undo = await _actions.mergeSpeakerInto(data.transcript,
+        from: from, to: to, alsoUndo: saved?.undo, stillOpen: () => mounted);
     if (!mounted) return;
     _toast(
       saved == null ? '$was merged into $into' : _savedMessage(saved),
       sub: saved == null ? 'One person in this transcript now' : '$was merged into $into',
-      undo: () async {
-        await undo();
-        await saved?.undo();
-        if (mounted) ref.invalidate(transcriptProvider(widget.recordingId));
-      },
+      undo: undo,
     );
   }
 
@@ -680,7 +663,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         links: links,
         names: _speakerNames(data),
         colorFor: _speakerColorFor(data),
-        service: SpeakerMatchService(ref.read(databaseProvider), data.transcript.id),
+        service: _actions.matchService(data.transcript.id),
         onChanged: _linksChanged,
         toast: _matchToast,
         segments: data.segments,
@@ -695,7 +678,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         links: links,
         names: _speakerNames(data),
         colorFor: _speakerColorFor(data),
-        service: SpeakerMatchService(ref.read(databaseProvider), data.transcript.id),
+        service: _actions.matchService(data.transcript.id),
         onChanged: _linksChanged,
         toast: _matchToast,
         segments: data.segments,
@@ -749,41 +732,21 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
 
   Future<void> _editText(TranscriptSegment seg, String text) async {
     _editedInSession = true;
-    await TranscriptEditService(ref.read(databaseProvider)).editSegmentText(seg.id, text, seg.transcriptId);
-    ref.invalidate(transcriptProvider(widget.recordingId));
+    await _actions.editText(seg, text);
   }
 
   Future<void> _split(TranscriptSegment seg, int at) async {
     _editedInSession = true;
-    final service = TranscriptEditService(ref.read(databaseProvider));
-    await service.splitSegment(seg, at, seg.transcriptId);
-    ref.invalidate(transcriptProvider(widget.recordingId));
+    final undo = await _actions.split(seg, at);
     if (!mounted) return;
-    _toast(
-      'Line split',
-      undo: () async {
-        final first = await service.segmentById(seg.transcriptId, seg.id);
-        final second = await service.segmentAfter(seg.transcriptId, seg.id);
-        if (first == null || second == null) return;
-        await service.mergeSegments(first, second, seg.transcriptId);
-        ref.invalidate(transcriptProvider(widget.recordingId));
-      },
-    );
+    _toast('Line split', undo: undo);
   }
 
   Future<void> _merge(TranscriptSegment seg, TranscriptSegment next) async {
     _editedInSession = true;
-    final service = TranscriptEditService(ref.read(databaseProvider));
-    final sources = await service.mergeSegments(seg, next, seg.transcriptId);
-    ref.invalidate(transcriptProvider(widget.recordingId));
+    final undo = await _actions.merge(seg, next);
     if (!mounted) return;
-    _toast(
-      'Merged with the next line',
-      undo: () async {
-        await service.undoMerge(seg, next, sources);
-        ref.invalidate(transcriptProvider(widget.recordingId));
-      },
-    );
+    _toast('Merged with the next line', undo: undo);
   }
 
   void _copyAll(TranscriptData data) {
@@ -834,17 +797,10 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     await Future<void>.delayed(const Duration(milliseconds: 280));
     if (!mounted) return;
     final toasts = ref.read(glassToastsProvider);
-    final db = ref.read(databaseProvider);
+    final actions = _actions;
     await _dust.dissolve(
       onFrontPassed: () async {
-        try {
-          final f = File(r.audioFilePath);
-          if (await f.exists()) await f.delete();
-        } catch (_) {}
-        await db.deleteRecording(r.id);
-        ref.invalidate(recordingsProvider);
-        ref.invalidate(storageStatsProvider);
-        ref.invalidate(deviceStorageProvider);
+        await actions.delete(r.audioFilePath);
         if (mounted && context.mounted) context.pop();
         toasts.show('Deleted “${r.title}”', kind: ToastKind.delete);
       },
@@ -968,7 +924,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final showComposer = isChat && hasTranscript;
     _focusComposerForAsk(showComposer);
     final composerHeight = showComposer ? _composerHeight + HoloSpace.s3 : 0.0;
-    final bottomChrome = (_modes.select ? _SelectBar.height : composerHeight) + media.padding.bottom + (showComposer ? media.viewInsets.bottom : 0);
+    final bottomChrome = (_modes.select ? RecordingSelectBar.height : composerHeight) + media.padding.bottom + (showComposer ? media.viewInsets.bottom : 0);
     final listPadding = EdgeInsets.only(top: topChrome + _headerHeight + _tabsHeight, bottom: bottomChrome + HoloSpace.s4);
 
     final tr = live ?? data?.transcript;
@@ -1119,7 +1075,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                     child: AnimatedOpacity(
                       opacity: _deleting ? 0 : 1,
                       duration: HoloMotion.xs,
-                      child: _Header(
+                      child: RecordingHeader(
                         key: _headerKey,
                         recording: recording,
                         player: player,
@@ -1298,7 +1254,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                   right: HoloSpace.screenSide,
                   bottom: media.padding.bottom + HoloSpace.s3,
                   child: ToastAnchor(
-                    child: _SelectBar(
+                    child: RecordingSelectBar(
                       count: _modes.selectedIds.length,
                       onClose: _modes.exitSelect,
                       onSelectAll: () => _modes.selectAll(data.segments.map((s) => s.id)),
@@ -1312,426 +1268,6 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
           ),
         ),
       ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------ pieces
-
-class _Header extends StatelessWidget {
-  const _Header({
-    super.key,
-    required this.recording,
-    required this.player,
-    this.playerHidden = false,
-    required this.bars,
-    required this.segments,
-    required this.hasTranscript,
-    required this.cost,
-    this.costUnknown = false,
-    required this.editMode,
-    required this.tagsKey,
-    this.gist,
-    required this.onRename,
-    required this.onCost,
-  });
-
-  final Recording? recording;
-
-  /// The one-line gist ("Ask across recordings" reads it first), shown
-  /// read-only under the tags; nothing when there is none.
-  final String? gist;
-  final RecordingPlayer? player;
-
-  /// The card has scrolled under the top bar and the mini-player stands in
-  /// for it: keep it out of the accessibility tree (Q1 #21).
-  final bool playerHidden;
-  final List<double> bars;
-  final List<TranscriptSegment> segments;
-  final bool hasTranscript;
-  final Map<String, double> cost;
-  final bool costUnknown;
-  final bool editMode;
-  final GlobalKey<TagChipsState> tagsKey;
-  final void Function(BuildContext origin)? onRename;
-  final void Function(BuildContext origin) onCost;
-
-  String _meta(Recording r) {
-    final speakers = <String>{for (final s in segments) s.speakerId}.length;
-    final parts = <String>[
-      // "Today, 11:20 AM", "Yesterday, …", "Nov 4, 6:05 PM",
-      // the same as the home rows.
-      '${home_fmt.formatDay(r.createdAt)}, ${home_fmt.formatTime(r.createdAt)}',
-      DurationFormat.length(Duration(milliseconds: r.durationMs)),
-      if (speakers > 0) '$speakers speaker${speakers == 1 ? '' : 's'}',
-      r.folder,
-    ];
-    // `.d-meta span::before`: a 20 px-wide centred "·" (en spaces either side).
-    return parts.join('\u2002·\u2002');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final holo = context.holo;
-    final t = holo.textStyles;
-    final r = recording;
-    final total = cost.total;
-    return Padding(
-      // `.player` sits right under the 64 dp bar; `.d-head` adds 20 above the title.
-      // Bottom 16: `.tabs { margin-top: 16px }`.
-      padding: const EdgeInsets.fromLTRB(HoloSpace.screenSide, 0, HoloSpace.screenSide, HoloSpace.s4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // The "$X spent ›" link lives in the player's controls row (user
-          // request: in the tag row it read like a tag).
-          if (player != null)
-            ExcludeSemantics(
-              excluding: playerHidden,
-              child: PlayerCard(player: player!, bars: bars, cost: total, costUnknown: costUnknown, onCost: onCost),
-            ),
-          const SizedBox(height: HoloSpace.s5),
-          // `.d-head` / `.d-tags`: 20 dp sides (the player card keeps 16).
-          if (r != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s1),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                Builder(
-                  builder: (ctx) => Semantics(
-                    header: true,
-                    button: editMode,
-                    hint: editMode ? 'Tap to rename' : null,
-                    child: GestureDetector(
-                      onTap: editMode && onRename != null ? () => onRename!(ctx) : null,
-                      behavior: HitTestBehavior.opaque,
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Text(
-                        r.title,
-                        // Q3 #11: an Arabic/Hebrew title reads right-to-left
-                        // from the right edge (hence the full-width box).
-                        textDirection: contentDirection(r.title),
-                        style: t.dialogTitle.copyWith(
-                          decoration: editMode ? TextDecoration.underline : null,
-                          decorationColor: holo.textSubtle,
-                        ),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: HoloSpace.s2), // `.d-head` gap
-                Text.rich(HoloType.tabularDigits(_meta(r), t.meta)),
-                // No audio file, so no player card: the cost link sits under
-                // the meta line instead (still always shown, $0.00 too).
-                if (player == null) CostLink(total: total, unknown: costUnknown, onTap: onCost),
-                const SizedBox(height: HoloSpace.s3),
-                TagChips(
-                  key: tagsKey,
-                  recordingId: r.id,
-                  // No lines, nothing to tag from: no Suggest tags / Retag.
-                  hasTranscript: hasTranscript && segments.isNotEmpty,
-                ),
-                if (gist?.trim().isNotEmpty ?? false) ...[
-                  const SizedBox(height: HoloSpace.s2),
-                  // User content: may be right-to-left; wraps, at most 3 lines.
-                  SizedBox(
-                    width: double.infinity,
-                    child: Text(
-                      gist!.trim(),
-                      key: const ValueKey('recording-gist'),
-                      textDirection: contentDirection(gist!.trim()),
-                      style: t.secondary,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Sticky tabs: a page-colour wash at 82 % over strong glass,
-/// then a 16 dp fade below (`.tabs::after`, 88 % → 0). Public for the Help
-/// demos (D26), which draw the same bar.
-class RecordingTabsBar extends StatelessWidget {
-  const RecordingTabsBar({super.key, required this.controller, required this.height});
-  final TabController controller;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final holo = context.holo;
-    final bg = holo.background.withValues(alpha: .82);
-    // Wide screens: the bar's glass and fade run to the screen edges; the
-    // tabs stay in the content column.
-    return HoloBleed(
-      background: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GlassSurface(
-            strong: true,
-            borderRadius: BorderRadius.zero,
-            edge: false,
-            shadow: const [],
-            child: Container(height: height, color: bg),
-          ),
-          IgnorePointer(
-            child: Container(
-              height: 16,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [holo.background.withValues(alpha: .88), holo.background.withValues(alpha: 0)],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        // Stretch, or the content-width tab row is centred in the bar.
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: height,
-            child: QuietTabs(
-              controller: controller,
-              labels: const ['Summary', 'Transcript', 'Chat'],
-              semanticLabel: 'Recording sections',
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-}
-
-/// Back · title (once scrolled under) · trailing actions. Public, with
-/// [RecordingBarIcon], for the Help demos (D26).
-class RecordingTopBar extends StatelessWidget {
-  const RecordingTopBar({
-    super.key,
-    required this.title,
-    required this.showTitle,
-    required this.onBack,
-    required this.trailing,
-    this.veilProgress = 0,
-  });
-  final String title;
-  final bool showTitle;
-  final VoidCallback onBack;
-  final List<Widget> trailing;
-  final double veilProgress;
-
-  @override
-  Widget build(BuildContext context) {
-    final holo = context.holo;
-    final top = MediaQuery.paddingOf(context).top;
-    final bleed = HoloBleed.sidesOf(context);
-    return SizedBox(
-      height: top + HoloSpace.topBar,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Opaque (C1): the design's .d-bar sits above the scroll area, so
-          // nothing shows between it and the mini-player; 1 px hairline once scrolled.
-          // Wide screens: ground and hairline run to the screen edges.
-          Positioned(
-            left: -bleed.left,
-            right: -bleed.right,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: HoloBleed.ground(context, ScrollBlurVeil(progress: veilProgress, opaque: true)),
-            ),
-          ),
-          Positioned(
-            top: top,
-            left: HoloSpace.s2,
-            right: HoloSpace.s2,
-            height: HoloSpace.topBar,
-            child: Row(
-              children: [
-                RecordingBarIcon(icon: HoloIcons.back, label: 'Back', onTap: onBack),
-                Expanded(
-                  child: AnimatedOpacity(
-                    opacity: showTitle ? 1 : 0,
-                    duration: context.motionDuration(HoloMotion.xs),
-                    curve: HoloMotion.out,
-                    child: IgnorePointer(
-                      child: ExcludeSemantics(
-                        excluding: !showTitle,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s1),
-                          child: Text(
-                            title,
-                            style: holo.textStyles.barTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.start,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                ...trailing,
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RecordingBarIcon extends StatelessWidget {
-  const RecordingBarIcon({super.key, required this.icon, required this.label, required this.onTap});
-  final HoloIcons icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return HoloPressable(
-      onTap: onTap,
-      semanticLabel: label,
-      focusRadius: 24,
-      child: SizedBox(
-        width: HoloSpace.touchTarget,
-        height: HoloSpace.touchTarget,
-        child: Center(child: HoloIcon(icon, size: 24, color: context.holo.text)),
-      ),
-    );
-  }
-}
-
-/// Select mode bar: "Save as voice clip" on its own row (D1, note 6: a
-/// fifth button doesn't fit at 360 dp), then ✕ · "N lines selected" ·
-/// Select all · Copy.
-class _SelectBar extends StatelessWidget {
-  const _SelectBar({
-    required this.count,
-    required this.onClose,
-    required this.onSelectAll,
-    required this.onCopy,
-    required this.clipFrom,
-    required this.onSaveClip,
-  });
-  final int count;
-  final VoidCallback onClose;
-  final VoidCallback onSelectAll;
-  final VoidCallback? onCopy;
-
-  /// Whose lines are picked ("From Sarah"); null = not one speaker's, so
-  /// Save as voice clip is off ("Pick lines from one speaker").
-  final String? clipFrom;
-  final void Function(BuildContext origin) onSaveClip;
-
-  /// What the transcript list keeps clear above the bottom edge.
-  static const double height = 116;
-
-  @override
-  Widget build(BuildContext context) {
-    final holo = context.holo;
-    final t = holo.textStyles;
-    final on = clipFrom != null;
-    return GlassSurface(
-      strong: true,
-      borderRadius: BorderRadius.circular(HoloRadius.panel),
-      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s2, vertical: HoloSpace.s1),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(HoloSpace.s1, HoloSpace.s2, HoloSpace.s1, 0),
-            child: Row(
-              children: [
-                // At the largest text on a narrow phone the label wraps
-                // instead of pushing the row off the bar.
-                Flexible(
-                  flex: 3,
-                  child: Builder(
-                    builder: (ctx) => Opacity(
-                      opacity: on ? 1 : .45,
-                      child: HoloTonalButton(
-                        label: 'Save as voice clip',
-                        icon: HoloIcons.voiceMark,
-                        onTap: on ? () => onSaveClip(ctx) : null,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: HoloSpace.s3),
-                Expanded(
-                  flex: 2,
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      on ? 'From $clipFrom' : 'Pick lines from one speaker',
-                      style: t.caption.copyWith(color: holo.textMuted),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _selectRow(holo, t),
-        ],
-      ),
-    );
-  }
-
-  /// ✕ · "N lines selected" · Select all · Copy.
-  Widget _selectRow(HoloTheme holo, HoloType t) {
-    return LayoutBuilder(
-        builder: (context, c) => Row(
-          children: [
-            RecordingBarIcon(icon: HoloIcons.close, label: 'Leave selection', onTap: onClose),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  '$count line${count == 1 ? '' : 's'} selected',
-                  style: HoloType.tabular(t.rowTitle),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            // At the largest text on a narrow phone the pair shrinks to the
-            // room left of the close button instead of overflowing.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: math.max(0, c.maxWidth - HoloSpace.touchTarget)),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    HoloTextButton(label: 'Select all', onTap: onSelectAll, color: holo.textMuted),
-                    HoloTextButton(label: 'Copy', icon: HoloIcons.copy, onTap: onCopy),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
     );
   }
 }
