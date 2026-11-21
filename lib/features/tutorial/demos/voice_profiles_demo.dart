@@ -40,7 +40,6 @@ import 'package:flutter/rendering.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
-import '../../../core/utils/duration_formatter.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/holo_icon.dart';

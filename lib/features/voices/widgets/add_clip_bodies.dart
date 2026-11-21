@@ -195,7 +195,7 @@ class _TrimBody extends StatelessWidget {
           children: [
             _Sub(f.preparing
                 ? '${f.trimSourceName}. Getting the audio ready…'
-                : '${f.trimSourceName} · ${_len(f.window.sourceMs)}. Drag the handles to keep the clearest part.'),
+                : '${f.trimSourceName} · ${trimSourceLength(f.window.sourceMs)}. Drag the handles to keep the clearest part.'),
             if (f.prepError != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: HoloSpace.s4),

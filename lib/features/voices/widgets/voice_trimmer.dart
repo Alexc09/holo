@@ -123,6 +123,11 @@ class TrimWindow {
 /// "8.4 s" with one decimal (the big readout).
 String trimSeconds(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
 
+/// The source's length on the trim step ("0:15"), in whole seconds rounded
+/// down: a 1.5 s file read "0:02" while the trimmer called it too short
+/// (under 2 s; QA 2026-11-21 V3).
+String trimSourceLength(int ms) => DurationFormat.length(Duration(seconds: ms ~/ 1000));
+
 /// The readout, the waveform with its two handles, and the 0:00 … length
 /// row. [peaks] null = still loading (drawn flat, handles off).
 class VoiceTrimmer extends StatefulWidget {
@@ -355,7 +360,7 @@ class _VoiceTrimmerState extends State<VoiceTrimmer> {
                 children: [
                   Text('0:00', style: HoloType.tabular(h.textStyles.caption.copyWith(fontWeight: FontWeight.w400))),
                   Text(
-                    DurationFormat.length(Duration(milliseconds: w.sourceMs)),
+                    trimSourceLength(w.sourceMs),
                     style: HoloType.tabular(h.textStyles.caption.copyWith(fontWeight: FontWeight.w400)),
                   ),
                 ],

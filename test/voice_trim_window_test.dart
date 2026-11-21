@@ -33,6 +33,16 @@ void main() {
       expect(TrimWindow.initial(1500).tooShort, isTrue);
     });
 
+    // QA 2026-11-21 V3: a 1.5 s file's header read "0:02" while the trimmer
+    // called it too short.
+    test('the source length rounds down, so under 2 s never reads 0:02', () {
+      expect(trimSourceLength(1500), '0:01');
+      expect(trimSourceLength(1999), '0:01');
+      expect(trimSourceLength(2000), '0:02');
+      expect(trimSourceLength(15600), '0:15');
+      expect(trimSourceLength(90400), '1:30');
+    });
+
     test('the handles never get closer than 0.5 s', () {
       final w = TrimWindow.initial(10000);
       expect(w.moveEnd(0).endMs, TrimWindow.minGapMs);
@@ -131,6 +141,14 @@ void main() {
 
     testWidgets('too short turns the help red-flag copy on', (tester) async {
       await pump(tester, TrimWindow(sourceMs: 20000, startMs: 0, endMs: 1500));
+      expect(find.text('Too short · keep at least 2 s'), findsOneWidget);
+    });
+
+    testWidgets('a 1.5 s source ends at 0:01 under the waveform, not 0:02', (tester) async {
+      await pump(tester, TrimWindow.initial(1500));
+      expect(find.text('0:01'), findsOneWidget);
+      expect(find.text('0:02'), findsNothing);
+      expect(find.text('1.5 s'), findsOneWidget);
       expect(find.text('Too short · keep at least 2 s'), findsOneWidget);
     });
 

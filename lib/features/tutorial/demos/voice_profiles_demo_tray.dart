@@ -46,7 +46,7 @@ class _AddClipTray extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: HoloSpace.s3),
           // add_clip_bodies.dart `_TrimBody`: trimSourceName · length.
           child: Text(
-            'Speaker B · ${_StageState._passages} passages · ${DurationFormat.length(const Duration(milliseconds: clipMs))}. '
+            'Speaker B · ${_StageState._passages} passages · ${trimSourceLength(clipMs)}. '
             'Drag the handles to keep the clearest part.',
             style: type.secondary,
           ),
