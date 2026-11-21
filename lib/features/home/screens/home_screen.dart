@@ -537,7 +537,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         now: ref.read(clockProvider)(),
       );
     }
-    _repairZeroDurations(all.map((r) => r.recording).toList());
+    // Only once the list has loaded: the empty list while loading would use
+    // up the once-per-screen run (it never ran on a cold start).
+    if (rowsAsync.hasValue) _repairZeroDurations(all.map((r) => r.recording).toList());
     // Forget keys/controllers of rows that are gone.
     final ids = all.map((r) => r.recording.id).toSet();
     _rowKeys.removeWhere((k, _) => !ids.contains(k));
