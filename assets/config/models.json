@@ -175,7 +175,7 @@
       "description": "Low cost · careful reasoning",
       "creature": "owl",
       "price": {"input": 0.15, "output": 0.60},
-      "note": "The dated snapshot: the undated id bills more."
+      "note": "The dated snapshot. OpenRouter prices checked 2026-11-21 against GET openrouter.ai/api/v1/models: the undated deepseek/deepseek-v4.1-flash (retired here) now bills less, $0.0498 / $0.1992."
     },
     {
       "id": "global.anthropic.claude-fable-5-2",
@@ -307,7 +307,8 @@
       "id": "deepseek/deepseek-v4.1-flash",
       "name": "DeepSeek V4.1 Flash",
       "provider": "openrouter",
-      "price": {"input": 0.14, "output": 0.42}
+      "price": {"input": 0.0498, "output": 0.1992},
+      "note": "Was $0.14 / $0.42; OpenRouter's price on 2026-11-21 (GET openrouter.ai/api/v1/models)."
     },
     {
       "id": "meta-llama/llama-4-maverick",
@@ -327,7 +328,7 @@
       "id": "gpt-4o-transcribe",
       "provider": "openai",
       "perMinute": 0.006,
-      "note": "Used when speaker labels are off; never offered in a menu."
+      "note": "Used when speaker labels are off; never offered in a menu. OpenAI shuts it down 2027-02-26, with gpt-4o-transcribe-diarize (developers.openai.com/api/docs/deprecations)."
     }
   ],
   "unknownSpeechModelPerMinute": 0.006,
