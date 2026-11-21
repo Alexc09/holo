@@ -1,7 +1,7 @@
 name: holo
 description: "holo - Audio recording with AI transcription & chat"
 publish_to: 'none'
-version: 1.1.7+9
+version: 1.1.8+10
 
 environment:
   sdk: ^3.12.1
@@ -49,6 +49,10 @@ dependencies:
   archive: ^4.0.2
   pdf: ^3.11.1
   home_widget: ^0.7.0
+  # On-phone speech to text (1.1.8, V2_PORT_PLAN): FFI plugin, no Java code.
+  # Only its arm64 native libraries ship (android/app/build.gradle.kts,
+  # packaging.jniLibs.excludes): phone AI runs on arm64 only.
+  sherpa_onnx: 2.0.1 # pinned: the version holo v2 was benched and tested with
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +71,9 @@ flutter:
     - assets/fonts/OFL-Figtree.txt
     # FFmpeg and Lucide licence texts, registered in main.dart too.
     - assets/licenses/GPL-3.0.txt
+    # On-phone AI libraries (onnxruntime, LiteRT-LM), registered in main.dart.
+    - assets/licenses/MIT-onnxruntime.txt
+    - assets/licenses/LiteRT-LM-LICENSE.txt
     - assets/icons/LICENSE-lucide.txt
     # Editable files (CODING_BEST_PRACTICES §1), read by lib/config_files.dart:
     # what the app runs on, and the words people read. Each folder's README

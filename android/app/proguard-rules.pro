@@ -52,3 +52,16 @@
 
 # Keep annotations and generic signatures (needed by reflection-based libs)
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# LiteRT-LM (com.google.ai.edge.litertlm:litertlm-android, on-phone tags and
+# gists) ships no consumer rules. Its native library calls back into these
+# classes by name over JNI (callbacks, exceptions, handles), and its tool/JSON
+# code reads Kotlin metadata with kotlin-reflect and Gson, so nothing in the
+# package may be renamed or removed.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep interface com.google.ai.edge.litertlm.** { *; }
+-keepclasseswithmembernames class com.google.ai.edge.litertlm.** {
+    native <methods>;
+}
+-keep class kotlin.Metadata { *; }
+-dontwarn com.google.ai.edge.litertlm.**

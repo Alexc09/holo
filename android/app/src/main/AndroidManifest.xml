@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- On-phone transcription (1.1.8) runs under the mediaProcessing foreground-service type
+         (Android 15+), which has its own time budget instead of dataSync's 6 h a day. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- requestLegacyExternalStorage: Android 10 only (11+ ignores it at targetSdk 30+). Lets the
          recordings folder and backup "Save to phone" write to a picked shared folder once storage
@@ -17,6 +20,10 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true">
+        <!-- LiteRT-LM's GPU backend (OpenCL) for on-phone tags. Optional: without them the GPU
+             is just not offered and tags run on the CPU. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false"/>
+        <uses-native-library android:name="libvndksupport.so" android:required="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -53,7 +60,7 @@
             android:noHistory="true" />
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-            android:foregroundServiceType="microphone|dataSync"
+            android:foregroundServiceType="microphone|dataSync|mediaProcessing"
             android:stopWithTask="false"
             android:exported="false" />
         <receiver android:name=".RecordWidgetProvider" android:exported="true"

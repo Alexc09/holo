@@ -34,6 +34,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Phone AI (1.1.8) runs on arm64 only (PhoneAiSupport), so the on-phone
+    // libraries' other-ABI copies stay out of every APK and AAB split.
+    // --target-platform and ndk.abiFilters don't drop a plugin's or an AAR's
+    // jniLibs; only these excludes do (NOTES.md, holo bench).
+    packaging {
+        jniLibs {
+            for (abi in listOf("armeabi-v7a", "x86", "x86_64")) {
+                excludes += setOf(
+                    "lib/$abi/libonnxruntime.so",
+                    "lib/$abi/libsherpa-onnx-c-api.so",
+                    "lib/$abi/libsherpa-onnx-cxx-api.so",
+                    "lib/$abi/liblitertlm_jni.so",
+                )
+            }
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
@@ -89,4 +106,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // On-phone tags and gists (1.1.8): Google's LiteRT-LM runs LFM2.5 1.2B.
+    // It ships no consumer ProGuard rules: see proguard-rules.pro.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
 }
