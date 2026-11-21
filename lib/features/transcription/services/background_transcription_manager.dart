@@ -13,12 +13,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/api/deepgram_client.dart';
-import '../../../core/api/meta_client.dart';
 import '../../../core/api/gemini_client.dart';
-import '../../../core/api/openai_client.dart';
+import '../../../core/api/provider_registry.dart';
+import '../../../core/api/speech_traits.dart' show SpeechOptions;
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/provider_keys.dart' show ModelNotAvailableException;
 import '../../../core/database/app_database.dart';
 import '../../../core/router/app_router.dart' show appRouter;
 import '../../../core/router/holo_routes.dart';
@@ -554,10 +554,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
           : AppConstants.defaultTranscriptionModel;
       final provider = ApiPricing.getProvider(model);
       final keys = await loadProviderKeys();
-      final apiProvider = ApiProvider.fromId(provider) ?? ApiProvider.openai;
+      // Every listed speech model has a speech provider; anything else is an
+      // error, never quietly sent to OpenAI.
+      final apiProvider = ProviderRegistry.speechProviderOf(model) ?? (throw ModelNotAvailableException(model));
       providerLabel = apiProvider.label;
-      final key = keys[apiProvider];
-      if (key == null) {
+      if (!keys.has(apiProvider)) {
         await fail('No $providerLabel key yet. Add one in Settings › API keys.');
         return;
       }
@@ -636,19 +637,16 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       }
       final voiceLeadIn = leadIn;
 
-      final TranscriptionClient inner = switch (apiProvider) {
-        ApiProvider.meta => MetaClient(apiKey: key),
-        ApiProvider.deepgram => DeepgramClient(apiKey: key),
-        ApiProvider.gemini => GeminiClient(
-            apiKey: key,
-            transcriptionModel: model,
-            parts: GeminiClient.partsFor(audioSec),
-            onRateLimitWait: onRateLimitWait,
-            stop: stop,
-            turnBreaks: voiceLeadIn == null ? const [] : VoiceLeadInClient.turnBreaks(voiceLeadIn.plan),
-          ),
-        _ => OpenAIClient(apiKey: key),
-      };
+      final TranscriptionClient inner = ProviderRegistry.speech(
+        model,
+        keys,
+        SpeechOptions(
+          parts: GeminiClient.partsFor(audioSec),
+          onRateLimitWait: onRateLimitWait,
+          stop: stop,
+          turnBreaks: voiceLeadIn == null ? const [] : VoiceLeadInClient.turnBreaks(voiceLeadIn.plan),
+        ),
+      );
       VoiceLeadInClient? leadInClient;
       if (voiceLeadIn != null) {
         leadInClient = VoiceLeadInClient.wrap(inner, voiceLeadIn,

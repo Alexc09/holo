@@ -1,18 +1,26 @@
+import 'package:holo/core/api/deepgram_client.dart';
+import 'package:holo/core/api/gemini_client.dart';
+import 'package:holo/core/api/meta_client.dart';
+import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/providers/anthropic_text.dart';
 import 'package:holo/core/api/providers/bedrock_text.dart';
 import 'package:holo/core/api/providers/gemini_text.dart';
 import 'package:holo/core/api/providers/openai_compatible_text.dart';
 import 'package:holo/core/api/providers/openai_text.dart';
 import 'package:holo/core/api/providers/openrouter_text.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/api/text_model_client.dart';
+import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 
 /// Which company serves a model, and the client that talks to it. The one
-/// place a text request is routed: a new text provider is one adapter in
-/// `core/api/providers/` plus one line in [_client].
+/// place a text or speech request is routed: a new text provider is one
+/// adapter in `core/api/providers/` plus one line in [_client]; a new speech
+/// provider is one line in [speech] and one in [speechTraits].
 class ProviderRegistry {
   ProviderRegistry._();
 
@@ -74,6 +82,69 @@ class ProviderRegistry {
         ApiProvider.bedrock => BedrockText(key, region: keys.bedrockRegion),
         ApiProvider.openaiCompatible => OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key),
         ApiProvider.meta || ApiProvider.deepgram => throw ModelNotAvailableException(model),
+      };
+
+  /// The provider of the listed speech model [model], or null for any other
+  /// id (unknown, a text model, a provider without speech models): never
+  /// sent to a provider the user didn't choose.
+  static ApiProvider? speechProviderOf(String model) {
+    if (!AppConstants.transcriptionModels.any((m) => m.id == model)) return null;
+    final p = ApiProvider.fromId(ApiPricing.knownProvider(model));
+    return p != null && p.speech ? p : null;
+  }
+
+  /// The speech-to-text client for [model], signed with its provider's key
+  /// from [keys]. Throws [ModelNotAvailableException] for an id that isn't
+  /// a known speech model, and [MissingKeyException] when the key isn't
+  /// saved. Nothing is sent until the client is used.
+  static TranscriptionClient speech(String model, ProviderKeys keys, [SpeechOptions options = const SpeechOptions()]) {
+    final provider = speechProviderOf(model);
+    if (provider == null) throw ModelNotAvailableException(model);
+    final key = keys[provider];
+    if (key == null) throw MissingKeyException(provider);
+    return switch (provider) {
+      ApiProvider.openai => OpenAIClient(apiKey: key),
+      ApiProvider.gemini => GeminiClient(
+          apiKey: key,
+          transcriptionModel: model,
+          parts: options.parts,
+          onRateLimitWait: options.onRateLimitWait,
+          stop: options.stop,
+          turnBreaks: options.turnBreaks,
+        ),
+      ApiProvider.meta => MetaClient(apiKey: key),
+      ApiProvider.deepgram => DeepgramClient(apiKey: key),
+      ApiProvider.anthropic ||
+      ApiProvider.openrouter ||
+      ApiProvider.bedrock ||
+      ApiProvider.openaiCompatible =>
+        throw ModelNotAvailableException(model),
+    };
+  }
+
+  /// [p]'s speech facts, read without a client: `maxChunkSeconds` equals
+  /// what [speech]'s client reports (pinned by r4_provider_facts_test).
+  /// Throws [ArgumentError] for a provider without speech models.
+  static SpeechTraits speechTraits(ApiProvider p) => switch (p) {
+        ApiProvider.openai => const SpeechTraits(
+            maxChunkSeconds: 300,
+            voiceStrategy: VoiceStrategy.nativeReferences,
+            maxVoicePeople: kOpenAiMaxVoicePeople,
+          ),
+        // gemini-3.5-transcribe named people wrongly with a lead-in (live
+        // test 2026-11-21: up to 31% of words wrong); it can't take text
+        // either.
+        ApiProvider.gemini => const SpeechTraits(
+            maxChunkSeconds: 1200,
+            voiceStrategy: VoiceStrategy.namesFromGeneralModel,
+          ),
+        ApiProvider.meta => const SpeechTraits(maxChunkSeconds: 540, voiceStrategy: VoiceStrategy.leadIn),
+        ApiProvider.deepgram => const SpeechTraits(maxChunkSeconds: 1800, voiceStrategy: VoiceStrategy.leadIn),
+        ApiProvider.anthropic ||
+        ApiProvider.openrouter ||
+        ApiProvider.bedrock ||
+        ApiProvider.openaiCompatible =>
+          throw ArgumentError('${p.id} has no speech models'),
       };
 
   /// The address the OpenAI-compatible custom model [model] was saved with.

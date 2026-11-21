@@ -64,21 +64,6 @@ double _textWidth(BuildContext context, String text, TextStyle style) {
   return w;
 }
 
-/// Row glyph per provider: a non-creature tile and
-/// the same generic icons as Settings → API keys; no brand logos. The design
-/// shows each row's default-model creature, but every default is the
-/// cheapest tier, so those creatures were identical and told nothing apart.
-HoloIcons _glyph(ApiProvider p) => switch (p) {
-      ApiProvider.openai => HoloIcons.globe,
-      ApiProvider.anthropic => HoloIcons.prompt,
-      ApiProvider.gemini => HoloIcons.sun,
-      ApiProvider.openrouter => HoloIcons.share,
-      ApiProvider.bedrock => HoloIcons.cpu,
-      ApiProvider.meta => HoloIcons.captions,
-      ApiProvider.deepgram => HoloIcons.waveform,
-      ApiProvider.openaiCompatible => HoloIcons.sliders,
-    };
-
 /// How close to the end of the body counts as "scrolled to the bottom".
 const _bottomSlack = 4.0;
 
@@ -157,7 +142,11 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
           sub: r.model,
           meta: r.meta,
           stackAbove: stackAbove,
-          glyph: _glyph(r.p),
+          // A non-creature tile with the provider's icon (as in Settings ›
+          // API keys). The design shows each row's default-model creature,
+          // but every default is the cheapest tier, so those creatures were
+          // identical and told nothing apart.
+          glyph: r.p.icon,
           onTap: onTap,
         );
 

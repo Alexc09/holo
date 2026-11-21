@@ -1,3 +1,6 @@
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+
 /// The six services the app can hold a key for, in the order Settings ›
 /// API keys lists them ([keyed]), plus [openaiCompatible]: custom models at
 /// an address the user entered, each with its own key (saved in Settings ›
@@ -13,6 +16,9 @@ enum ApiProvider {
     longLabel: 'OpenAI',
     speech: true,
     text: true,
+    icon: HoloIcons.globe,
+    defaultTextModel: AppConstants.openAiTextModel,
+    defaultSpeechModel: AppConstants.transcriptionModelDiarize,
     keyLabel: 'OpenAI API key',
     keyPlaceholder: 'sk-…',
     keyHelp: 'Used for transcription, summaries and chat.',
@@ -29,6 +35,8 @@ enum ApiProvider {
     longLabel: 'Anthropic',
     speech: false,
     text: true,
+    icon: HoloIcons.prompt,
+    defaultTextModel: AppConstants.anthropicHaiku,
     keyLabel: 'Anthropic API key',
     keyPlaceholder: 'sk-ant-…',
     keyHelp: 'Get a key at console.anthropic.com.',
@@ -47,6 +55,9 @@ enum ApiProvider {
     longLabel: 'Google Gemini',
     speech: true,
     text: true,
+    icon: HoloIcons.sun,
+    defaultTextModel: AppConstants.geminiFlashLite,
+    defaultSpeechModel: AppConstants.transcriptionModelGemini,
     keyLabel: 'Google Gemini API key',
     keyPlaceholder: 'AIza… or AQ.…',
     keyHelp: 'Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.',
@@ -65,6 +76,8 @@ enum ApiProvider {
     longLabel: 'OpenRouter',
     speech: false,
     text: true,
+    icon: HoloIcons.share,
+    defaultTextModel: AppConstants.openRouterDeepSeek,
     keyLabel: 'OpenRouter API key',
     keyPlaceholder: 'sk-or-v1-…',
     keyHelp: 'Get a key at openrouter.ai/keys.',
@@ -84,6 +97,8 @@ enum ApiProvider {
     longLabel: 'AWS Bedrock',
     speech: false,
     text: true,
+    icon: HoloIcons.cpu,
+    defaultTextModel: 'global.anthropic.claude-haiku-5-5',
     keyLabel: 'AWS Bedrock API key',
     keyPlaceholder: 'Paste key',
     keyHelp: 'Optional. Adds Claude and other Bedrock models.',
@@ -100,6 +115,8 @@ enum ApiProvider {
     longLabel: 'Meta',
     speech: true,
     text: false,
+    icon: HoloIcons.captions,
+    defaultSpeechModel: AppConstants.transcriptionModelMuse,
     keyLabel: 'Meta API key',
     keyPlaceholder: 'Paste key',
     keyHelp: 'Optional. For Muse Voice Transcribe. Get a key at dev.meta.ai.',
@@ -116,6 +133,8 @@ enum ApiProvider {
     longLabel: 'Deepgram',
     speech: true,
     text: false,
+    icon: HoloIcons.waveform,
+    defaultSpeechModel: AppConstants.transcriptionModelDeepgram,
     keyLabel: 'Deepgram API key',
     keyPlaceholder: 'Paste key',
     keyHelp: 'Optional. For Deepgram Nova-3. Get a key at console.deepgram.com.',
@@ -141,6 +160,7 @@ enum ApiProvider {
     longLabel: 'OpenAI-compatible',
     speech: false,
     text: true,
+    icon: HoloIcons.sliders,
     keyLabel: 'API key',
     keyPlaceholder: 'Paste key',
     keyHelp: 'Sent only to the address you entered.',
@@ -159,6 +179,9 @@ enum ApiProvider {
     required this.longLabel,
     required this.speech,
     required this.text,
+    required this.icon,
+    this.defaultTextModel,
+    this.defaultSpeechModel,
     required this.keyLabel,
     required this.keyPlaceholder,
     required this.keyHelp,
@@ -189,6 +212,21 @@ enum ApiProvider {
 
   /// Offers summaries, chat and tags.
   final bool text;
+
+  /// Row glyph in Settings › API keys and onboarding's "Choose your AI":
+  /// generic icons, no brand logos.
+  final HoloIcons icon;
+
+  /// The text model (chat, summaries, tags) picked when this provider is
+  /// chosen for "Summaries, chat and tags": the cheapest tier (D-S11).
+  /// Null without text models (`AppConstants.defaultTextModelFor` then
+  /// falls back to Gemini's).
+  final String? defaultTextModel;
+
+  /// The speech model picked when this provider is chosen for "Turn speech
+  /// into text". Null without speech models
+  /// (`AppConstants.defaultTranscriptionModelFor` falls back to Gemini's).
+  final String? defaultSpeechModel;
 
   // Key tray / onboarding copy.
   final String keyLabel;

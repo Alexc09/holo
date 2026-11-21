@@ -1,4 +1,8 @@
+import 'package:holo/core/api/provider_registry.dart';
+import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_provider.dart';
+
+export 'package:holo/core/api/speech_traits.dart' show VoiceStrategy, kOpenAiMaxVoicePeople;
 
 /// Voice profiles: limits shared by the data layer, the add-a-clip flow and
 /// the transcription pipeline.
@@ -18,50 +22,15 @@ const kVoiceGapPeopleMs = 3000;
 /// Silence between the last voice sample and the recording.
 const kVoiceGapRecordingMs = 3000;
 
-/// OpenAI's `known_speaker_references[]` takes at most 4 people, one clip
-/// each (its length limit is `VoiceReferencesClient.maxReferenceMs`).
-const kOpenAiMaxVoicePeople = 4;
 const kVoiceRefMinMs = 2000;
 
-/// How a provider is told who is who.
-/// - [leadIn]: the people's clips are played in front of every piece of the
-///   recording ([VoiceLeadIn]) and the labels the provider gives them are
-///   mapped back ([LeadInMapper]).
-/// - [nativeReferences]: the provider takes named voice clips itself.
-/// - [namesFromGeneralModel] (Gemini): the speech model transcribes the
-///   plain piece; a general model hears the people's clips plus the same
-///   piece and names its speakers; each speech-model label takes the name
-///   ≥80% of its words got there, and a label holding two people is split
-///   line by line (`GeminiVoiceNamesClient`). Two requests per piece; the
-///   speech model never hears the clips.
-enum VoiceStrategy { leadIn, nativeReferences, namesFromGeneralModel }
-
-/// The one place to switch a provider's strategy (a live trial may change
-/// Gemini or turn a provider's voices off).
-VoiceStrategy voiceStrategyFor(ApiProvider p) {
-  switch (p) {
-    case ApiProvider.openai:
-      return VoiceStrategy.nativeReferences;
-    // gemini-3.5-transcribe named people wrongly with a lead-in (live test
-    // 2026-11-21: up to 31% of words wrong); it can't take text either.
-    case ApiProvider.gemini:
-      return VoiceStrategy.namesFromGeneralModel;
-    case ApiProvider.meta:
-      return VoiceStrategy.leadIn;
-    case ApiProvider.deepgram:
-      return VoiceStrategy.leadIn;
-    // Text-only providers never transcribe; listed so the switch stays
-    // exhaustive when a provider is added.
-    case ApiProvider.anthropic:
-    case ApiProvider.openrouter:
-    case ApiProvider.bedrock:
-    case ApiProvider.openaiCompatible:
-      return VoiceStrategy.leadIn;
-  }
-}
+/// The one place to switch a provider's strategy is its entry in
+/// `ProviderRegistry.speechTraits` (a live trial may change Gemini or turn a
+/// provider's voices off). Only for providers with speech models.
+VoiceStrategy voiceStrategyFor(ApiProvider p) => ProviderRegistry.speechTraits(p).voiceStrategy;
 
 /// How many people a transcription can be told about, or null for no limit.
-int? maxVoicePeopleFor(ApiProvider p) => p == ApiProvider.openai ? kOpenAiMaxVoicePeople : null;
+int? maxVoicePeopleFor(ApiProvider p) => ProviderRegistry.speechTraits(p).maxVoicePeople;
 
 /// Chunk maths when a lead-in rides in front of every request. Mirrors
 /// `TranscriptionService.transcribe`: one request when the recording is at

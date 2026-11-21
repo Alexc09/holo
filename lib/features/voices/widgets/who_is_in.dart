@@ -9,10 +9,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/deepgram_client.dart';
-import '../../../core/api/gemini_client.dart';
-import '../../../core/api/meta_client.dart';
-import '../../../core/api/openai_client.dart';
+import '../../../core/api/provider_registry.dart';
 import '../../../core/config/api_provider.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -48,22 +45,18 @@ bool shouldAskWhoWasSpeaking({
     autoTranscribe && consent && askPref && people > 0 && canAsk;
 
 /// The speech model a transcription would use now (the manager's rule: a
-/// stale id falls back to the default) and its provider.
+/// stale id falls back to the default) and its provider, always one with
+/// speech models.
 ({String model, ApiProvider provider}) currentSpeechModel(SettingsState s) {
   final model = AppConstants.transcriptionModels.any((m) => m.id == s.defaultTranscriptionModel)
       ? s.defaultTranscriptionModel
       : AppConstants.defaultTranscriptionModel;
-  return (model: model, provider: ApiProvider.fromId(ApiPricing.getProvider(model)) ?? ApiProvider.openai);
+  return (model: model, provider: ProviderRegistry.speechProviderOf(model) ?? ApiProvider.openai);
 }
 
-/// The longest piece of a recording one request to [p] takes (the client's
-/// own `maxChunkSeconds`).
-int speechChunkSecondsFor(ApiProvider p) => switch (p) {
-      ApiProvider.meta => MetaClient(apiKey: '').maxChunkSeconds,
-      ApiProvider.deepgram => DeepgramClient(apiKey: '').maxChunkSeconds,
-      ApiProvider.gemini => GeminiClient(apiKey: '').maxChunkSeconds,
-      _ => OpenAIClient(apiKey: '').maxChunkSeconds,
-    };
+/// The longest piece of a recording one request to [p] takes (the same
+/// number as the client's own `maxChunkSeconds`).
+int speechChunkSecondsFor(ApiProvider p) => ProviderRegistry.speechTraits(p).maxChunkSeconds;
 
 /// What picking people does with [provider]'s speech model, the start of
 /// the cost line.

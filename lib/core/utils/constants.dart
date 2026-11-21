@@ -324,34 +324,16 @@ class AppConstants {
   /// Default text model (chat + summaries) when [p] is the provider picked
   /// for "Summaries, chat and tags": the cheapest tier everywhere (D-S11:
   /// Luna / Haiku). Non-text providers fall back to Gemini's.
-  static String defaultTextModelFor(ApiProvider p) => switch (p) {
-        ApiProvider.anthropic => anthropicHaiku,
-        ApiProvider.openai => openAiTextModel,
-        ApiProvider.openrouter => openRouterDeepSeek,
-        ApiProvider.bedrock => 'global.anthropic.claude-haiku-5-5',
-        ApiProvider.gemini ||
-        ApiProvider.meta ||
-        ApiProvider.deepgram ||
-        ApiProvider.openaiCompatible =>
-          geminiFlashLite,
-      };
+  /// Each provider's own is `ApiProvider.defaultTextModel`.
+  static String defaultTextModelFor(ApiProvider p) => p.defaultTextModel ?? geminiFlashLite;
 
   /// Default tag model for [p]; the same cheapest tier.
   static String defaultTagModelFor(ApiProvider p) => defaultTextModelFor(p);
 
   /// Default speech-to-text model when [p] is the provider picked for "Turn
   /// speech into text". Non-speech providers fall back to Gemini's.
-  static String defaultTranscriptionModelFor(ApiProvider p) => switch (p) {
-        ApiProvider.openai => transcriptionModelDiarize,
-        ApiProvider.meta => transcriptionModelMuse,
-        ApiProvider.deepgram => transcriptionModelDeepgram,
-        ApiProvider.gemini ||
-        ApiProvider.anthropic ||
-        ApiProvider.openrouter ||
-        ApiProvider.bedrock ||
-        ApiProvider.openaiCompatible =>
-          defaultTranscriptionModel,
-      };
+  /// Each provider's own is `ApiProvider.defaultSpeechModel`.
+  static String defaultTranscriptionModelFor(ApiProvider p) => p.defaultSpeechModel ?? defaultTranscriptionModel;
 
   /// Replacement for a stored model id that is no longer built-in, e.g. a
   /// default saved before a model-list upgrade. Callers must first check that

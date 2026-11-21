@@ -51,18 +51,6 @@ class KeyRow extends ConsumerWidget {
   const KeyRow({super.key, required this.provider});
   final ApiProvider provider;
 
-  // Generic icons, no brand logos.
-  static HoloIcons _icon(ApiProvider p) => switch (p) {
-    ApiProvider.openai => HoloIcons.globe,
-    ApiProvider.anthropic => HoloIcons.prompt,
-    ApiProvider.gemini => HoloIcons.sun,
-    ApiProvider.openrouter => HoloIcons.share,
-    ApiProvider.bedrock => HoloIcons.cpu,
-    ApiProvider.meta => HoloIcons.captions,
-    ApiProvider.deepgram => HoloIcons.waveform,
-    ApiProvider.openaiCompatible => HoloIcons.sliders,
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final h = context.holo;
@@ -149,7 +137,7 @@ class KeyRow extends ConsumerWidget {
           height: 40,
           decoration: BoxDecoration(color: tileBg, borderRadius: BorderRadius.circular(HoloRadius.control)),
           alignment: Alignment.center,
-          child: HoloIcon(_icon(provider), size: 20, color: tileFg),
+          child: HoloIcon(provider.icon, size: 20, color: tileFg),
         ),
         const SizedBox(width: HoloSpace.s3),
         Expanded(

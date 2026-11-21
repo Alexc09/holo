@@ -112,136 +112,107 @@ class KeyVerifier {
         message: provider.keyFormatError(trimmed) ?? provider.keyRejectedMessage,
       );
     }
-    final result = switch (provider) {
-      ApiProvider.openai => await _verifyOpenAI(trimmed),
-      ApiProvider.anthropic => await _verifyAnthropic(trimmed),
-      ApiProvider.gemini => await _verifyGemini(trimmed),
-      ApiProvider.openrouter => await _verifyOpenRouter(trimmed),
-      ApiProvider.bedrock => await _verifyBedrock(
-          trimmed, (region == null || region.isEmpty) ? ApiConfig.defaultBedrockRegion : region),
-      ApiProvider.meta => await _verifyMeta(trimmed),
-      ApiProvider.deepgram => await _verifyDeepgram(trimmed),
-      // Checked per model with "Test connection" in the custom-model tray.
-      ApiProvider.openaiCompatible => KeyCheckResult(
-          provider: provider,
-          status: KeyCheckStatus.unavailable,
-          message: 'Use Test connection in Settings › Custom models.',
-        ),
-    };
+    final check = _checks[provider];
+    // OpenAI-compatible: checked per model with "Test connection" in the
+    // custom-model tray.
+    if (check == null) {
+      return KeyCheckResult(
+        provider: provider,
+        status: KeyCheckStatus.unavailable,
+        message: 'Use Test connection in Settings › Custom models.',
+      );
+    }
+    final where = (region == null || region.isEmpty) ? ApiConfig.defaultBedrockRegion : region;
+    final result = await _run(
+      provider,
+      () => check.request(_dio, trimmed, where),
+      ok: check.ok?.call(where) ?? 'Key works. Connected to ${provider.label}.',
+      invalid: provider.keyRejectedMessage,
+      region: provider == ApiProvider.bedrock ? where : null,
+      okStatuses: check.okStatuses,
+      invalidWhen: check.invalidWhen,
+    );
     if (result.isOk) await KeyHealth.reportSuccess(provider);
     return result;
   }
 
-  Future<KeyCheckResult> _verifyOpenAI(String key) => _run(
-        ApiProvider.openai,
-        () => _dio.get(
+  /// Each provider's check (see the class comment). A "didn't accept"
+  /// answer reads as the provider's `keyRejectedMessage`.
+  static final Map<ApiProvider, _KeyCheck> _checks = {
+    ApiProvider.openai: _KeyCheck((dio, key, _) => dio.get(
           '${ApiConfig.openAiBaseUrl}/v1/models',
           options: Options(headers: {'Authorization': 'Bearer $key'}),
-        ),
-        ok: 'Key works. Connected to OpenAI.',
-        invalid: 'OpenAI didn’t accept this key. Check that you copied all of it. '
-            'It starts with “sk-”.',
-      );
-
-  Future<KeyCheckResult> _verifyAnthropic(String key) => _run(
-        ApiProvider.anthropic,
-        () => _dio.get(
+        )),
+    ApiProvider.anthropic: _KeyCheck((dio, key, _) => dio.get(
           '${ApiConfig.anthropicBaseUrl}${ApiConfig.anthropicModelsPath}',
           queryParameters: const {'limit': 1},
           options: Options(headers: {
             'x-api-key': key,
             'anthropic-version': ApiConfig.anthropicVersion,
           }),
-        ),
-        ok: 'Key works. Connected to Anthropic.',
-        invalid: ApiProvider.anthropic.keyRejectedMessage,
-      );
-
-  Future<KeyCheckResult> _verifyGemini(String key) => _run(
-        ApiProvider.gemini,
-        () => _dio.get(
-          '${ApiConfig.geminiBaseUrl}${ApiConfig.geminiModelsPath}',
-          queryParameters: const {'pageSize': 1},
-          options: Options(headers: {'x-goog-api-key': key}),
-        ),
-        ok: 'Key works. Connected to Gemini.',
-        invalid: ApiProvider.gemini.keyRejectedMessage,
-        // Google answers a wrong key with 400 "API key not valid …", not 401.
-        invalidWhen: (code, server) => code == 400 && server.toLowerCase().contains('api key'),
-      );
-
-  Future<KeyCheckResult> _verifyOpenRouter(String key) => _run(
-        ApiProvider.openrouter,
-        () => _dio.get(
+        )),
+    ApiProvider.gemini: _KeyCheck(
+      (dio, key, _) => dio.get(
+        '${ApiConfig.geminiBaseUrl}${ApiConfig.geminiModelsPath}',
+        queryParameters: const {'pageSize': 1},
+        options: Options(headers: {'x-goog-api-key': key}),
+      ),
+      // Google answers a wrong key with 400 "API key not valid …", not 401.
+      invalidWhen: (code, server) => code == 400 && server.toLowerCase().contains('api key'),
+    ),
+    ApiProvider.openrouter: _KeyCheck((dio, key, _) => dio.get(
           '${ApiConfig.openRouterBaseUrl}${ApiConfig.openRouterKeyPath}',
           options: Options(headers: {'Authorization': 'Bearer $key'}),
-        ),
-        ok: 'Key works. Connected to OpenRouter.',
-        invalid: ApiProvider.openrouter.keyRejectedMessage,
-      );
-
-  Future<KeyCheckResult> _verifyBedrock(String key, String region) => _run(
-        ApiProvider.bedrock,
-        () => _dio.post(
-          ApiConfig.bedrockConverseUrl(region, bedrockCheckModel),
-          data: {
-            'messages': [
-              {
-                'role': 'user',
-                'content': [
-                  {'text': 'Hi'}
-                ],
-              }
-            ],
-            'inferenceConfig': {'maxTokens': 8},
-          },
-          options: Options(headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $key',
-          }),
-        ),
-        ok: 'Key works. Bedrock is reachable in $region.',
-        invalid: 'AWS didn’t accept this key. Check the key and that Bedrock is enabled '
-            'in the selected region.',
-        region: region,
-      );
-
-  Future<KeyCheckResult> _verifyMeta(String key) => _run(
-        ApiProvider.meta,
-        () => _dio.post(
-          '${ApiConfig.metaBaseUrl}/v1/asr/transcribe',
-          data: FormData.fromMap({
-            'request': MultipartFile.fromString(
-              '{"mode":"DIARIZATION","model":"muse-voice-transcribe-1.0","audioEncoding":"WAV"}',
-              contentType: DioMediaType('application', 'json'),
-            ),
-            'audio': MultipartFile.fromBytes(
-              silentWav(),
-              filename: 'check.wav',
-              contentType: DioMediaType('audio', 'wav'),
-            ),
-          }),
-          options: Options(
-            contentType: 'multipart/form-data',
-            headers: {'Authorization': 'Bearer $key'},
+        )),
+    ApiProvider.bedrock: _KeyCheck(
+      (dio, key, region) => dio.post(
+        ApiConfig.bedrockConverseUrl(region, bedrockCheckModel),
+        data: {
+          'messages': [
+            {
+              'role': 'user',
+              'content': [
+                {'text': 'Hi'}
+              ],
+            }
+          ],
+          'inferenceConfig': {'maxTokens': 8},
+        },
+        options: Options(headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $key',
+        }),
+      ),
+      ok: (region) => 'Key works. Bedrock is reachable in $region.',
+    ),
+    ApiProvider.meta: _KeyCheck(
+      (dio, key, _) => dio.post(
+        '${ApiConfig.metaBaseUrl}/v1/asr/transcribe',
+        data: FormData.fromMap({
+          'request': MultipartFile.fromString(
+            '{"mode":"DIARIZATION","model":"muse-voice-transcribe-1.0","audioEncoding":"WAV"}',
+            contentType: DioMediaType('application', 'json'),
           ),
+          'audio': MultipartFile.fromBytes(
+            silentWav(),
+            filename: 'check.wav',
+            contentType: DioMediaType('audio', 'wav'),
+          ),
+        }),
+        options: Options(
+          contentType: 'multipart/form-data',
+          headers: {'Authorization': 'Bearer $key'},
         ),
-        ok: 'Key works. Connected to Meta.',
-        invalid: 'Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.',
-        // Auth is checked before the body, so a 400/422 ("no speech", bad
-        // audio) still means the key got through.
-        okStatuses: const {400, 422},
-      );
-
-  Future<KeyCheckResult> _verifyDeepgram(String key) => _run(
-        ApiProvider.deepgram,
-        () => _dio.get(
+      ),
+      // Auth is checked before the body, so a 400/422 ("no speech", bad
+      // audio) still means the key got through.
+      okStatuses: const {400, 422},
+    ),
+    ApiProvider.deepgram: _KeyCheck((dio, key, _) => dio.get(
           '${ApiConfig.deepgramBaseUrl}/v1/projects',
           options: Options(headers: {'Authorization': 'Token $key'}),
-        ),
-        ok: 'Key works. Connected to Deepgram.',
-        invalid: ApiProvider.deepgram.keyRejectedMessage,
-      );
+        )),
+  };
 
   Future<KeyCheckResult> _run(
     ApiProvider provider,
@@ -394,6 +365,23 @@ class KeyVerifier {
     bytes.setUint32(40, dataBytes, Endian.little);
     return bytes.buffer.asUint8List();
   }
+}
+
+/// One provider's key check for [KeyVerifier]: the request ([region] is
+/// only Bedrock's) and how its answers read.
+class _KeyCheck {
+  const _KeyCheck(this.request, {this.ok, this.okStatuses = const {}, this.invalidWhen});
+
+  final Future<Response<dynamic>> Function(Dio dio, String key, String region) request;
+
+  /// The "Key works" sentence; null → "Key works. Connected to <label>.".
+  final String Function(String region)? ok;
+
+  /// Answers that still mean the key got through.
+  final Set<int> okStatuses;
+
+  /// Answers other than 401/403 that mean the key was refused.
+  final bool Function(int code, String server)? invalidWhen;
 }
 
 /// One shared verifier for the Settings key tray and onboarding.
