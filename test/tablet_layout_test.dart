@@ -4,8 +4,13 @@
 // fills the whole screen. Floating pieces (Record pill, chat composer,
 // toasts) stay in the column; sheets, trays and the recorder sheet are as
 // wide as it. At 600 dp (a 7" tablet in portrait) nothing changes.
+import 'dart:ffi' show Abi;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/content_column.dart';
@@ -15,6 +20,9 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/holo_screen_background.dart';
 import 'package:holo/features/chat/widgets/chat_composer.dart';
 import 'package:holo/features/home/widgets/record_dock.dart';
+import 'package:holo/features/local_ai/providers/local_ai_settings_provider.dart' show LocalCpuInfo, localCpuProvider;
+import 'package:holo/features/local_ai/providers/local_gpu.dart';
+import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
 
 import 'screens/harness.dart';
@@ -28,10 +36,37 @@ Rect _column(Size s) {
   return Rect.fromLTWH((s.width - w) / 2, 0, w, s.height);
 }
 
+class _FrozenModels extends StateNotifier<LocalModelsState> implements LocalModelsNotifier {
+  _FrozenModels() : super(LocalModelsState(catalog: phoneModelFacts.packs, loaded: true));
+
+  @override
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
+}
+
+class _FrozenGpu extends StateNotifier<GpuCheckState> implements LocalGpuNotifier {
+  _FrozenGpu() : super(const GpuCheckState(loaded: true));
+
+  @override
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
+}
+
+/// A phone that can run phone AI (1.1.8's Local inference page), nothing
+/// downloaded.
+List<Override> _phoneAi() {
+  PhoneAiSupport.instance = PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34);
+  addTearDown(() => PhoneAiSupport.instance = const PhoneAiSupport());
+  return [
+    phoneAiSupportProvider.overrideWith((ref) async => true),
+    localModelsProvider.overrideWith((ref) => _FrozenModels()),
+    localGpuCheckProvider.overrideWith((ref) => _FrozenGpu()),
+    localCpuProvider.overrideWith((ref) async => const LocalCpuInfo(cores: 8, fast: 4)),
+  ];
+}
+
 String _n(Size s) => '${s.width.toInt()}x${s.height.toInt()}';
 
 Future<ScreenHarness> _pump(WidgetTester tester, Size size,
-    {String route = '/', String scenario = 'week', bool onboardingComplete = true}) async {
+    {String route = '/', String scenario = 'week', bool onboardingComplete = true, List<Override> overrides = const []}) async {
   await loadAppFonts();
   final h = await ScreenHarness.pump(
     tester,
@@ -39,6 +74,7 @@ Future<ScreenHarness> _pump(WidgetTester tester, Size size,
     route: route,
     scenario: scenario,
     onboardingComplete: onboardingComplete,
+    overrides: overrides,
   );
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = size * 2;
@@ -177,6 +213,17 @@ void main() {
           }
         });
       }
+
+      testWidgets('Local inference (phone AI): column content, full ground, no overflow', (tester) async {
+        try {
+          await _pump(tester, size, route: HoloRoutes.settingsPage(SettingsPage.phone), overrides: _phoneAi());
+          expect(find.text('Nothing downloaded yet.'), findsOneWidget);
+          _expectPage(tester, size);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await ScreenHarness.finish(tester);
+        }
+      });
 
       testWidgets('onboarding: intro and the AI step fit, the header sits in the column', (tester) async {
         try {

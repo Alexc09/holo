@@ -5,28 +5,38 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
+import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/summary_language.dart';
 import 'package:holo/core/widgets/rich_select.dart';
+import 'package:holo/features/local_ai/providers/local_models_provider.dart' show LocalModelsState;
 import 'package:holo/features/settings/screens/models_page.dart' show summaryLanguageItems;
+import 'package:holo/features/settings/screens/phone/models_phone_parts.dart' show phoneMenuModels;
 import 'package:holo/features/settings/widgets/model_select.dart';
 
 import 'support/app_harness.dart';
 
-List<RichSelectItem<AIModel>> _speech() => modelSelectItems(
-  AppConstants.transcriptionModels,
-  needsKey: (m) => m.provider != 'gemini', // worst case: two rows lead with "Needs a key"
-  groups: kSpeechModelGroups,
-);
+/// [phone]: the phone's speech models first (1.1.8), greyed "Not downloaded".
+List<RichSelectItem<AIModel>> _speech({bool phone = false}) {
+  final local = phone
+      ? phoneMenuModels(LocalModelsState(catalog: phoneModelFacts.packs, loaded: true), speech: true)
+      : const <AIModel>[];
+  return modelSelectItems(
+    [...local, ...AppConstants.transcriptionModels],
+    needsKey: (m) => m.provider != 'gemini' && m.provider != 'local', // worst case: two rows lead with "Needs a key"
+    enabled: (m) => !local.contains(m),
+    groups: kSpeechModelGroups,
+  );
+}
 
-Future<void> _pump(WidgetTester tester, double scale) async {
+Future<void> _pump(WidgetTester tester, double scale, {bool phone = false}) async {
   await loadAppFonts();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(384, 900);
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final items = _speech();
+  final items = _speech(phone: phone);
   await tester.pumpWidget(
     testApp(RichSelect<AIModel>(items: items, value: items.first.value, onChanged: (_) {}, title: 'Transcription model')),
   );
@@ -61,6 +71,23 @@ void main() {
       }
     });
   }
+
+  testWidgets("speech menu with the phone's rows (greyed, Not downloaded) is not cut off at font 2.0", (tester) async {
+    await _pump(tester, 2.0, phone: true);
+    await tester.tap(find.byType(RichSelect<AIModel>));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final rows = tester.widgetList<RichMenuRow<AIModel>>(find.byType(RichMenuRow<AIModel>)).toList();
+    expect(rows, hasLength(6));
+    expect(rows.first.item.group, kPhoneModelGroup);
+    for (final r in rows) {
+      await tester.ensureVisible(find.byWidget(r));
+      await tester.pump();
+      _noEllipsis(tester, r.item.label);
+      _noEllipsis(tester, r.item.sub!);
+    }
+    expect(rows.where((r) => r.item.sub!.startsWith('Not downloaded')), hasLength(2));
+  });
 
   testWidgets('closed field shows the whole name at font 2.0', (tester) async {
     await _pump(tester, 2.0);
