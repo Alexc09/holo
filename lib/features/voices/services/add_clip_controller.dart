@@ -73,6 +73,7 @@ class AddClipResult {
     required this.clipId,
     required this.newPerson,
     required this.undo,
+    this.sub = '',
   });
 
   final String profileId;
@@ -80,6 +81,10 @@ class AddClipResult {
   final String clipId;
   final bool newPerson;
   final Future<void> Function() undo;
+
+  /// The saved toast's second line, as the flow shows it ("3 clips · 22 s
+  /// of 30 s · 1 clip removed"); empty when unknown.
+  final String sub;
 }
 
 // ───────────────────────────────────────────────────────────────── formatting
@@ -743,26 +748,27 @@ class AddClipController extends ChangeNotifier {
         }
       }
 
+      // Saved by now: a failed re-read only drops the toast's sub line.
+      final after = await repo.getPerson(profileId).catchError((_) => null);
       final result = AddClipResult(
         profileId: profileId,
         profileName: profileName,
         clipId: saved.id,
         newPerson: created,
         undo: undo,
+        sub: [
+          if (after != null) voicePersonUse(after),
+          if (removed > 0) '${_plural(removed, 'clip')} removed',
+        ].join(' · '),
       );
       unawaited(HoloHaptics.success());
-      // Saved by now: a failed re-read only drops the toast's sub line.
-      final after = await repo.getPerson(profileId).catchError((_) => null);
       tray?.close(result);
       if (showSavedToast) {
         toasts.undo(
           created ? '$profileName saved' : 'Clip saved to $profileName',
           () => unawaited(undo()),
           kind: ToastKind.success,
-          sub: [
-            if (after != null) voicePersonUse(after),
-            if (removed > 0) '${_plural(removed, 'clip')} removed',
-          ].join(' · '),
+          sub: result.sub,
         );
       }
     } catch (_) {

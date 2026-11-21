@@ -121,6 +121,20 @@ void main() {
       expect(clipUndos, ['Sarah']);
     });
 
+    test('Keep: the saved toast carries the flow’s usage line', () async {
+      await seed(twoSpeakers);
+      final withUse = AddClipResult(
+        profileId: 'p-Sarah',
+        profileName: 'Sarah',
+        clipId: 'c1',
+        newPerson: false,
+        undo: () async {},
+        sub: '3 clips · 22 s of 30 s',
+      );
+      await run(withUse);
+      expect(toasts, [('Clip saved to Sarah', '3 clips · 22 s of 30 s')]);
+    });
+
     test('Keep for a new person: “Sarah saved”, Undo takes the person back out', () async {
       await seed(twoSpeakers);
       await run(saved('Sarah', newPerson: true), rename: false);

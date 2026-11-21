@@ -85,7 +85,7 @@ class AfterVoiceSave {
     final segments = await actions.segments(transcript.id);
     if (!stillOpen()) return;
     final clipSaved = savedMessage(saved);
-    void savedToast() => toast(clipSaved, undo: saved.undo);
+    void savedToast() => toast(clipSaved, sub: saved.sub.isEmpty ? null : saved.sub, undo: saved.undo);
 
     final offer = renameOfferAfterVoiceSave(segments, speakerId: speakerId, personName: saved.profileName);
     if (offer == null) return savedToast();
