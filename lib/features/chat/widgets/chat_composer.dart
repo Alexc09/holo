@@ -15,6 +15,8 @@ import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/model_select.dart';
+import '../../transcription/providers/phone_ai_view.dart' show CloudAiLock;
+import '../../transcription/widgets/cloud_lock.dart' show CloudLockCard, cloudLockComposerAction;
 import '../providers/chat_drafts_provider.dart';
 import 'save_on_follow_ups.dart';
 
@@ -40,6 +42,7 @@ class ChatComposer extends ConsumerStatefulWidget {
     this.hint = 'Ask about this recording',
     this.estimateWhat = 'per question on this recording',
     this.canSend = true,
+    this.cloudLock,
   });
 
   final bool isSending;
@@ -70,6 +73,12 @@ class ChatComposer extends ConsumerStatefulWidget {
   /// False keeps the field editable but turns Send off (Ask across
   /// recordings while its scope has no recordings).
   final bool canSend;
+
+  /// No cloud AI for chat and Ask (1.1.8, HANDOFF 6.13; null when they
+  /// work, always in the cloud): the field is off with "Ask needs a cloud
+  /// key", and Add key (or Change where AI runs) sits where the model chip
+  /// and Send were. Unsent text stays kept ([draftKey]).
+  final CloudAiLock? cloudLock;
 
   @override
   ConsumerState<ChatComposer> createState() => _ChatComposerState();
@@ -130,16 +139,21 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   /// after a send), so a follow-up can be typed straight away.
   void _send() {
     final text = _controller.text.trim();
-    if (text.isEmpty || widget.isSending || !widget.enabled || !widget.canSend) return;
+    if (text.isEmpty || widget.isSending || !_enabled || !widget.canSend) return;
     _controller.clear();
     widget.onSend(text);
   }
+
+  bool get _enabled => widget.enabled && widget.cloudLock == null;
 
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
     final reduce = context.reduceMotion;
+    final lock = widget.cloudLock;
+    // Stop stays while an answer from before the lock is still coming.
+    final lockedAction = lock == null || widget.isSending ? null : cloudLockComposerAction(context, ref, lock);
     // Padding 12 8 8 16, textarea (8 dp top, 16/1.5),
     // 4 dp gap, then `.c-row` pulled 12 dp left so the chip's label lines up
     // with the text; send button bottom-right. 1 px glass ring at rest, 2 px
@@ -160,7 +174,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
             child: TextField(
               controller: _controller,
               focusNode: _focus,
-              enabled: widget.enabled,
+              enabled: _enabled,
               style: t.body,
               maxLines: null,
               minLines: 1,
@@ -168,7 +182,11 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
               textInputAction: TextInputAction.send,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: widget.enabled ? widget.hint : widget.disabledHint,
+                hintText: lock != null
+                    ? CloudLockCard.askTitle
+                    : widget.enabled
+                        ? widget.hint
+                        : widget.disabledHint,
                 hintStyle: t.body.copyWith(color: holo.textSubtle),
                 filled: false,
                 isCollapsed: true,
@@ -183,6 +201,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
             ),
           ),
           const SizedBox(height: HoloSpace.s1),
+          if (lockedAction != null)
+            Row(children: [const Spacer(), lockedAction])
+          else
           LayoutBuilder(
             builder: (context, c) => Row(
               children: [
@@ -200,7 +221,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                   valueListenable: _controller,
                   builder: (context, v, _) => _SendButton(
                     sending: widget.isSending,
-                    enabled: widget.enabled && widget.canSend && v.text.trim().isNotEmpty,
+                    enabled: _enabled && widget.canSend && v.text.trim().isNotEmpty,
                     onSend: _send,
                     onStop: widget.onStop,
                   ),

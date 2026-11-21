@@ -14,6 +14,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../transcription/providers/transcription_provider.dart';
@@ -381,6 +382,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   /// with the model selected now.
   Future<void> retry(ChatMessage question) async {
     if (state.valueOrNull?.isSending == true) return;
+    // 1.1.8, AI on this phone only: the question stays, unasked.
+    if (await cloudAiOff()) return;
     await _whileBusy(() async {
       await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
       await sendMessage(question.content);
@@ -493,6 +496,9 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     if (trimmed.isEmpty) return;
     final current = state.valueOrNull;
     if (current == null || current.isSending) return;
+    // 1.1.8: nothing goes to a cloud AI while AI runs on this phone only
+    // (the screen locks the composer; this is the backstop).
+    if (await cloudAiOff()) return;
 
     final recordingId = arg;
     final model = current.selectedModel;

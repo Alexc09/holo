@@ -18,6 +18,8 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
+import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
+import '../../transcription/widgets/cloud_lock.dart' show cloudLockCard;
 import '../../transcription/widgets/jump_to_end.dart';
 import '../../transcription/widgets/transcript_states.dart';
 import '../services/chat_service.dart';
@@ -211,6 +213,10 @@ class _ChatTabState extends ConsumerState<ChatTab> {
     }
 
     final vmAsync = ref.watch(chatViewModelProvider(widget.recordingId));
+    // 1.1.8: no cloud AI for chat (HANDOFF 6.13): the lock card in place of
+    // the suggestions, no Retry; past messages still show. Null in the
+    // cloud (1.1.7).
+    final lock = ref.watch(cloudLockProvider);
     return vmAsync.when(
       loading: () => ListView(
         controller: widget.controller,
@@ -239,7 +245,8 @@ class _ChatTabState extends ConsumerState<ChatTab> {
               ChatErrorFix.addKey => ToastAction('Add key', () => open(SettingsPage.keys)),
               ChatErrorFix.fixKey => ToastAction('Fix key', () => open(SettingsPage.keys)),
               ChatErrorFix.customModels => ToastAction('Custom models', () => open(SettingsPage.custom)),
-              ChatErrorFix.retry => failed == null ? null : ToastAction('Retry', () => _retry(failed)),
+              ChatErrorFix.retry =>
+                failed == null || ref.read(cloudLockProvider) != null ? null : ToastAction('Retry', () => _retry(failed)),
               null => null,
             };
             showHoloToast(
@@ -276,6 +283,9 @@ class _ChatTabState extends ConsumerState<ChatTab> {
             padding: widget.padding.add(_panelSides),
             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             children: [
+              if (lock != null)
+                KeyedSubtree(key: _emptyKey, child: cloudLockCard(context, ref, lock, ask: true))
+              else
               ChatEmptyState(
                 key: _emptyKey,
                 title: widget.recordingTitle,
@@ -341,7 +351,11 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                     final m = chat.messages[i];
                     item = m.role == 'user'
                         ? (unanswered.contains(m.id)
-                            ? NotAnswered(bubble: UserBubble(text: m.content), onRetry: chat.isSending ? null : () => _retry(m))
+                            ? NotAnswered(
+                                bubble: UserBubble(text: m.content),
+                                onRetry: chat.isSending ? null : () => _retry(m),
+                                showRetry: lock == null,
+                              )
                             : UserBubble(text: m.content))
                         : AiAnswer(
                           speakerColors: speakerColors,
@@ -434,11 +448,13 @@ Future<void> confirmClearChat(BuildContext context, WidgetRef ref, String record
 
 /// A question whose send failed: the bubble, then "Not answered · Retry"
 /// under its end. The toast said why; this stays so it can be asked again.
+/// No Retry while chat and Ask are locked (1.1.8, [showRetry] false).
 class NotAnswered extends StatelessWidget {
-  const NotAnswered({super.key, required this.bubble, required this.onRetry});
+  const NotAnswered({super.key, required this.bubble, required this.onRetry, this.showRetry = true});
 
   final Widget bubble;
   final VoidCallback? onRetry;
+  final bool showRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +467,7 @@ class NotAnswered extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text('Not answered', style: t.caption),
-            HoloTextButton(label: 'Retry', onTap: onRetry),
+            if (showRetry) HoloTextButton(label: 'Retry', onTap: onRetry),
           ],
         ),
       ],

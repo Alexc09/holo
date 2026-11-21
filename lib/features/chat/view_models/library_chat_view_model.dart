@@ -16,6 +16,7 @@ import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
@@ -301,6 +302,8 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
   Future<void> retry(LibraryMessage question) async {
     final current = state.valueOrNull;
     if (current == null || current.isSending) return;
+    // 1.1.8, AI on this phone only: the question stays, unasked.
+    if (await cloudAiOff()) return;
     await _db.deleteLibraryMessage(question.id);
     state = AsyncData(current.copyWith(activeThreadId: () => question.threadId));
     await sendMessage(question.content);
@@ -415,9 +418,10 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     if (trimmed.isEmpty) return;
     final current = state.valueOrNull;
     if (current == null || current.isSending) return;
-    // Nothing leaves the phone without data-use consent (the screen asks
-    // first; this is the backstop).
-    if (!await hasDataUseConsent()) return;
+    // Nothing leaves the phone without data-use consent, nor while AI runs
+    // on this phone only (1.1.8). The screen asks or locks first; this is
+    // the backstop.
+    if (!await hasDataUseConsent() || await cloudAiOff()) return;
 
     final model = current.selectedModel;
     const uuid = Uuid();

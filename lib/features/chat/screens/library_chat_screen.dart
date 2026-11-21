@@ -27,6 +27,8 @@ import '../../library/services/folder_service.dart' show folderProvider;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
+import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
+import '../../transcription/widgets/cloud_lock.dart' show cloudLockCard;
 import '../../transcription/widgets/jump_to_end.dart';
 import '../providers/chat_drafts_provider.dart';
 import '../providers/gist_backfill_provider.dart';
@@ -306,7 +308,8 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
         ChatErrorFix.addKey => ToastAction('Add key', () => open(SettingsPage.keys)),
         ChatErrorFix.fixKey => ToastAction('Fix key', () => open(SettingsPage.keys)),
         ChatErrorFix.customModels => ToastAction('Custom models', () => open(SettingsPage.custom)),
-        ChatErrorFix.retry => failed == null ? null : ToastAction('Retry', () => _retry(failed)),
+        ChatErrorFix.retry =>
+          failed == null || ref.read(cloudLockProvider) != null ? null : ToastAction('Retry', () => _retry(failed)),
         null => null,
       };
       showHoloToast(context, chat.errorTitle ?? chat.error!, kind: ToastKind.error, sub: chat.errorDetail, action: action);
@@ -515,6 +518,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                         isSending: chat?.isSending ?? false,
                         enabled: chat != null,
                         disabledHint: 'Opening…',
+                        cloudLock: ref.watch(cloudLockProvider),
                         hint: thread != null ? 'Ask a follow-up' : scope.askHint,
                         estimateWhat: 'per question across these recordings',
                         focusNode: _composerFocus,
@@ -550,6 +554,21 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
       );
     }
     final past = _pastThreads(chat).length;
+    // 1.1.8: no cloud AI for Ask (HANDOFF 6.13): the lock card in place of
+    // the intro and Prepare older recordings; past questions still open.
+    final lock = ref.watch(cloudLockProvider);
+    if (lock != null) {
+      return ListView(
+        padding: _sides.copyWith(top: HoloSpace.s2),
+        children: [
+          if (past > 0) AskPastEntry(count: past, onTap: () => setState(() => _past = true)),
+          Padding(
+            padding: const EdgeInsets.only(top: HoloSpace.s4),
+            child: cloudLockCard(context, ref, lock, ask: true),
+          ),
+        ],
+      );
+    }
     return ListView(
       padding: _sides.copyWith(top: HoloSpace.s2),
       children: [
@@ -614,6 +633,8 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
 
   /// One conversation: its questions and answers only.
   Widget _threadBody(BuildContext context, LibraryChatState chat, LibraryThread thread) {
+    // 1.1.8: no Retry while Ask is locked.
+    final locked = ref.watch(cloudLockProvider) != null;
     final h = context.holo;
     final t = h.textStyles;
     if (_shownThread != thread.id) {
@@ -650,7 +671,11 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
         );
       } else if (m.role == 'user') {
         item = unanswered.contains(m.id)
-            ? NotAnswered(bubble: UserBubble(text: m.content), onRetry: chat.isSending ? null : () => _retry(m))
+            ? NotAnswered(
+                bubble: UserBubble(text: m.content),
+                onRetry: chat.isSending ? null : () => _retry(m),
+                showRetry: !locked,
+              )
             : UserBubble(text: m.content);
       } else {
         final text = CitationParser.strip(m.content);
