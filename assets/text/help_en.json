@@ -183,7 +183,7 @@
         },
         {
           "title": "Save a voice from a transcript",
-          "text": "Tap a speaker’s name and pick Save voice to a profile, or hold lines by one speaker and tap Save as voice clip. That speaker then gets the person’s name. Undo takes back both.",
+          "text": "Tap a speaker’s name and pick Save voice to a profile, or hold lines by one speaker and tap Save as voice clip. Then holo asks whether to rename that speaker to the person’s name. Undo takes a rename back.",
           "icon": "voiceMark",
           "trick": "saveVoice"
         },
@@ -221,7 +221,8 @@
         },
         {
           "title": "How it knows who’s who",
-          "text": "holo sends a short clip of each person you ticked along with the recording. The AI listens to both and puts each person’s name on their lines. With an OpenAI speech model, you can pick up to 4 people."
+          "text": "holo sends a short clip of each person you ticked along with the recording. The AI listens to both and puts the right name on each voice.",
+          "picture": "howItKnows"
         },
         {
           "title": "When holo isn’t sure",

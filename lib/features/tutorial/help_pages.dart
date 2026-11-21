@@ -4,7 +4,8 @@
 // The words live in assets/text/help_en.json (how-to: assets/text/README.md):
 // pages in order, each with an id, a title and tips. This file turns them
 // into [HelpPage]s: the page id picks its demo from [helpDemos], and a tip's
-// icon and trick names map to [HoloIcons] and [HelpTrick].
+// icon, trick and picture names map to [HoloIcons], [HelpTrick] and
+// [helpPictures].
 // test/help_content_test.dart fails on an unknown name; at runtime a bad
 // name falls back (no demo, holo's logo, no trick) instead of crashing.
 //
@@ -31,6 +32,7 @@ import 'demos/record_demo.dart';
 import 'demos/recording_tabs_demo.dart';
 import 'demos/speakers_demo.dart';
 import 'demos/voice_profiles_demo.dart';
+import 'help_pictures.dart';
 
 /// Every quick trick the help must cover (one tip each, at least).
 enum HelpTrick {
@@ -59,16 +61,18 @@ enum HelpTrick {
   backgroundWork,
 }
 
-/// One tip: icon (null = the AI mark), title, text, and the trick it teaches.
+/// One tip: icon (null = the AI mark), title, text, the trick it teaches,
+/// and an optional still [picture] under it (help_pictures.dart).
 @immutable
 class HelpTip {
-  const HelpTip(this.icon, this.title, this.rawText, {this.trick});
+  const HelpTip(this.icon, this.title, this.rawText, {this.trick, this.picture});
   final HoloIcons? icon;
   final String title;
 
   /// The text as written, `{{placeholders}}` and all.
   final String rawText;
   final HelpTrick? trick;
+  final HelpPictureBuilder? picture;
 
   /// The text with [helpPlaceholders] filled in when it's read, so a value
   /// from another editable file (app.json) is current whichever file was
@@ -140,7 +144,7 @@ String fillHelpPlaceholders(String text) {
 const helpAsset = 'assets/text/help_en.json';
 
 /// Turns help JSON into pages. [problem] hears each entry that had to fall
-/// back: an unknown page id, icon, trick or placeholder, or an empty title
+/// back: an unknown page id, icon, trick, picture or placeholder, or an empty title
 /// or text.
 List<HelpPage> parseHelpPages(String json, {void Function(String problem)? problem}) {
   final report = problem ?? (_) {};
@@ -176,7 +180,10 @@ HelpTip _tip(Map<String, dynamic> t, String where, void Function(String) report)
   final trickName = t['trick'] as String?;
   final trick = trickName == null ? null : helpTricks[trickName];
   if (trickName != null && trick == null) report('$where: unknown trick "$trickName"');
-  return HelpTip(icon, title, raw, trick: trick);
+  final pictureName = t['picture'] as String?;
+  final picture = pictureName == null ? null : helpPictures[pictureName];
+  if (pictureName != null && picture == null) report('$where: unknown picture "$pictureName"');
+  return HelpTip(icon, title, raw, trick: trick, picture: picture);
 }
 
 List<HelpPage> _pages = const [];

@@ -9,11 +9,12 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/features/tutorial/help_pages.dart';
+import 'package:holo/features/tutorial/help_pictures.dart';
 
 void main() {
   final json = File(helpAsset).readAsStringSync();
 
-  test('the help file has no unknown page id, icon, trick or placeholder, and no empty title or text', () {
+  test('the help file has no unknown page id, icon, trick, picture or placeholder, and no empty title or text', () {
     final problems = <String>[];
     final pages = parseHelpPages(json, problem: problems.add);
     expect(problems, isEmpty);
@@ -42,30 +43,32 @@ void main() {
     for (final p in (root['pages'] as List).cast<Map<String, dynamic>>()) {
       expect(p.keys.toSet().difference({'id', 'title', 'tips'}), isEmpty, reason: '${p['id']}');
       for (final t in (p['tips'] as List).cast<Map<String, dynamic>>()) {
-        expect(t.keys.toSet().difference({'title', 'text', 'icon', 'trick'}), isEmpty, reason: '${p['id']} › ${t['title']}');
+        expect(t.keys.toSet().difference({'title', 'text', 'icon', 'trick', 'picture'}), isEmpty, reason: '${p['id']} › ${t['title']}');
       }
     }
   });
 
-  test('the how-to lists every allowed icon, trick and page id', () {
+  test('the how-to lists every allowed icon, trick, picture and page id', () {
     final readme = File('assets/text/README.md').readAsStringSync();
     final words = RegExp(r'[\w-]+').allMatches(readme).map((m) => m[0]).toSet();
-    for (final name in [...helpIcons.keys, ...helpTricks.keys, ...helpDemos.keys]) {
+    for (final name in [...helpIcons.keys, ...helpTricks.keys, ...helpPictures.keys, ...helpDemos.keys]) {
       expect(words, contains(name), reason: 'assets/text/README.md does not list "$name"');
     }
   });
 
   test('a bad entry falls back instead of crashing', () {
     const bad = '{"pages": [{"id": "nope", "title": "T", "tips": ['
-        '{"title": "A", "text": "x {{nope}}", "icon": "nope", "trick": "nope"}]}]}';
+        '{"title": "A", "text": "x {{nope}}", "icon": "nope", "trick": "nope", "picture": "nope"}]}]}';
     final problems = <String>[];
     final page = parseHelpPages(bad, problem: problems.add).single;
     expect(page.demo(true), isA<SizedBox>(), reason: 'an unknown page id shows no demo');
     final tip = page.tips.single;
     expect(tip.icon, isNull, reason: 'an unknown icon shows holo’s logo');
     expect(tip.trick, isNull);
+    expect(tip.picture, isNull, reason: 'an unknown picture shows none');
     expect(tip.text, 'x {{nope}}');
-    expect(problems, hasLength(4));
+    expect(problems, hasLength(5));
+    expect(problems, contains('nope › A: unknown picture "nope"'));
   });
 
   test('a broken file keeps the pages as they were', () {

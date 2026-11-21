@@ -19,7 +19,14 @@ String _capture() => const JsonEncoder.withIndent('  ').convert([
           'title': p.title,
           'demo': p.demo(false).runtimeType.toString(),
           'tips': [
-            for (final t in p.tips) {'icon': t.icon?.name, 'title': t.title, 'text': t.text, 'trick': t.trick?.name},
+            for (final t in p.tips)
+              {
+                'icon': t.icon?.name,
+                'title': t.title,
+                'text': t.text,
+                'trick': t.trick?.name,
+                if (t.picture != null) 'picture': t.picture!().runtimeType.toString(),
+              },
           ],
         },
     ]);

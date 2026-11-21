@@ -19,11 +19,15 @@ import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/settings/widgets/settings_kit.dart' show HoloButton;
+import 'package:holo/core/widgets/confirm_dialog.dart';
+import 'package:holo/core/widgets/holo_icon.dart';
+import 'package:holo/features/transcription/screens/recording_select_bar.dart';
 import 'package:holo/features/transcription/widgets/transcript_states.dart' show HoloPrimaryButton;
 import 'package:holo/features/transcription/widgets/transcript_tab.dart' show SpeakerChip;
 import 'package:holo/features/tutorial/demos/demo_kit.dart';
 import 'package:holo/features/tutorial/demos/name_speakers_demo.dart';
 import 'package:holo/features/tutorial/demos/voice_profiles_demo.dart';
+import 'package:holo/features/tutorial/pictures/how_it_knows_picture.dart';
 import 'package:holo/features/tutorial/screens/tutorial_screen.dart';
 import 'package:holo/features/voices/widgets/voice_trimmer.dart';
 import 'package:holo/features/voices/widgets/who_is_in.dart' show WhoIsInBody;
@@ -110,7 +114,7 @@ void main() {
         HelpTrick.speakerPreview: 'Hold a speaker name for 5 s of their voice (D24)',
         HelpTrick.renameMerge: 'Rename speakers; the same name offers a merge (D23)',
         HelpTrick.matchSpeakers: 'Match speakers in long recordings',
-        HelpTrick.saveVoice: 'Save a speaker\'s voice to a voice profile from a transcript; the speaker takes the name, with Undo (D1)',
+        HelpTrick.saveVoice: 'Save a speaker\'s voice to a voice profile from a transcript; holo asks to rename the speaker, with Undo (D1, D3)',
         HelpTrick.whoIsIn: 'Pick who\'s in a recording before transcribing; matching speakers get the name (D1)',
         HelpTrick.chatCitations: 'Chat answers; tap a citation to jump there',
         HelpTrick.newChat: 'New chat clears, with Undo (D22)',
@@ -342,39 +346,61 @@ void main() {
 
   // QA1 (2026-11-21): the Voice profiles demo drew a one-handle stand-in
   // trimmer reading "10 s" mid-drag while its alt text said "8 seconds".
+  // D3: every real step, from select mode to the rename question.
   group('voice profiles demo', () {
-    testWidgets('uses the real trimmer (12.0 s → 8.0 s) and the real Save to step (pick Sarah, then Save), as its alt text says',
+    testWidgets('select two lines, the real trimmer (17.0 s → 8.0 s), Save to Sarah, then “Rename Speaker B to Sarah?”, as its alt text says',
         (tester) async {
       await _phone(tester, 411);
       final db = memoryDb();
       await tester.pumpWidget(_app(db, child: const Scaffold(body: VoiceProfilesDemo())));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 2300)); // the tray is up, before the drag
+      RecordingSelectBar bar() => tester.widget<RecordingSelectBar>(find.byType(RecordingSelectBar));
+      await tester.pump(const Duration(milliseconds: 1500)); // 1500: held, select mode
+      expect(bar().count, 1);
+      expect(bar().clipFrom, 'Speaker B');
+      expect(find.text('From Speaker B'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1000)); // 2500: the second line
+      expect(bar().count, 2);
+
+      await tester.pump(const Duration(milliseconds: 1100)); // 3600: the tray is up, before the drag
       expect(find.byType(VoiceTrimmer), findsOneWidget);
       TrimWindow window() => tester.widget<VoiceTrimmer>(find.byType(VoiceTrimmer)).window;
-      expect(window().lengthMs, 12000);
-      expect(find.text('12.0 s'), findsOneWidget);
-      expect(find.text('Keep 2–30 s'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 1000)); // after the drag
+      expect(window().lengthMs, 17000);
+      expect(find.text('17.0 s'), findsOneWidget);
+      expect(find.text('Speaker B · 2 passages · 0:17. Drag the handles to keep the clearest part.'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1200)); // 4800: after the drag
       expect(window().startMs, 0, reason: 'the start handle stays');
       expect(window().endMs, 8000, reason: 'the end handle came in');
       expect(find.text('8.0 s'), findsOneWidget);
-      expect(VoiceProfilesDemo.semantics, contains('from 12.0 s to 8.0 s'));
+      expect(VoiceProfilesDemo.semantics, contains('from 17.0 s to 8.0 s'));
 
       // Save to, as the real step: the sub, the radio rows, Back / Save; Save
       // turns on once Sarah is picked, then the finger taps it.
       HoloPrimaryButton save() => tester.widget<HoloPrimaryButton>(find.widgetWithText(HoloPrimaryButton, 'Save'));
-      await tester.pump(const Duration(milliseconds: 1100)); // 4400: Save to, nothing picked
+      await tester.pump(const Duration(milliseconds: 900)); // 5700: Save to, nothing picked
       expect(find.text('Save to'), findsOneWidget);
       expect(find.text('Whose voice is this 8 s clip?'), findsOneWidget);
       for (final t in ['New person', 'Sarah', '14 s left', 'Mike', '18 s left', 'Back']) {
         expect(find.descendant(of: find.byType(DemoTray), matching: find.text(t)), findsOneWidget, reason: t);
       }
       expect(save().enabled, isFalse);
-      await tester.pump(const Duration(milliseconds: 500)); // 4900: Sarah picked
+      await tester.pump(const Duration(milliseconds: 500)); // 6200: Sarah picked
       expect(save().enabled, isTrue);
-      await tester.pump(const Duration(milliseconds: 1300)); // 6200: saved
+
+      // The rename question (D3.1), then every line reads Sarah.
+      await tester.pump(const Duration(milliseconds: 1600)); // 7800: saved, the dialog is up
+      expect(find.byType(RecordingSelectBar), findsNothing, reason: 'select mode ended');
+      final dialog = tester.widget<ConfirmDialog>(find.byType(ConfirmDialog));
+      expect(
+        (dialog.title, dialog.message, dialog.cancelLabel, dialog.confirmLabel, dialog.icon),
+        ('Rename Speaker B to Sarah?', 'Every Speaker B line in this transcript will show as Sarah.', 'Keep Speaker B', 'Rename', HoloIcons.rename),
+      );
+      expect(find.text('Speaker B'), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 1700)); // 9500: renamed
+      expect(find.text('Speaker B is now Sarah'), findsOneWidget);
       expect(find.text('Clip saved to Sarah'), findsOneWidget);
+      expect(find.text('Speaker B'), findsNothing);
+      expect(VoiceProfilesDemo.semantics, contains('Rename Speaker B to Sarah?'));
       expect(VoiceProfilesDemo.semantics, contains('picks Sarah, who has 14 s left, and taps Save'));
       await _teardown(tester, db);
     });
@@ -410,6 +436,57 @@ void main() {
       // Not the hidden tray's line ("…they stay Speaker A, B and so on").
       expect(find.textContaining(RegExp('^Speaker ')), findsNothing);
       expect(NameSpeakersDemo.semantics, contains('ticks Sarah and Mike'));
+      await _teardown(tester, db);
+    });
+  });
+  // D3: the still under Name speakers › “How it knows who’s who”.
+  group('how it knows picture', () {
+    test('only that tip has it', () {
+      final tips = [for (final p in helpPages) for (final t in p.tips) if (t.picture != null) '${p.title} › ${t.title}'];
+      expect(tips, ['Name speakers › How it knows who’s who']);
+    });
+
+    for (final theme in [HoloThemeId.light, HoloThemeId.midnight]) {
+      for (final dir in TextDirection.values) {
+        testWidgets('${theme.name} · ${dir.name}: fits a 280 dp tip column at 2.0× text, and describes itself', (tester) async {
+          final handle = tester.ensureSemantics();
+          await _phone(tester, 320);
+          final db = memoryDb();
+          await tester.pumpWidget(_app(
+            db,
+            theme: theme,
+            textScale: 2,
+            dir: dir,
+            child: const Scaffold(body: Center(child: SizedBox(width: 280, child: HowItKnowsPicture()))),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.bySemanticsLabel(HowItKnowsPicture.semantics), findsOneWidget);
+          for (final t in ['Sarah', 'Mike', 'Recording', 'AI listens', 'Speaker A']) {
+            expect(find.text(t), findsWidgets, reason: t);
+          }
+          expect(HowItKnowsPicture.semantics, isNot(contains('Gemini')), reason: 'no model names');
+          handle.dispose();
+          await _teardown(tester, db);
+        });
+      }
+    }
+
+    testWidgets('sits right under its tip on the Name speakers page', (tester) async {
+      await _phone(tester, 411, height: 2400);
+      final db = memoryDb();
+      await tester.pumpWidget(_app(db, reduceMotion: true));
+      await tester.pump();
+      while (_title(tester) != 'Name speakers') {
+        await tester.tap(_nextButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final tip = tester.getRect(find.textContaining('holo sends a short clip of each person you ticked'));
+      final picture = tester.getRect(find.byType(HowItKnowsPicture));
+      final next = tester.getRect(find.text('When holo isn’t sure'));
+      expect(picture.top, greaterThan(tip.bottom));
+      expect(picture.bottom, lessThan(next.top));
       await _teardown(tester, db);
     });
   });

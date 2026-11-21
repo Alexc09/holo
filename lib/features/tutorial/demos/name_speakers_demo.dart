@@ -155,10 +155,11 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
 
   // Timeline (ms).
   static const _period = 9500;
-  static const _cardTap = 900.0;
+  // Taps as the design's helpNsLoop (D3: 0.8, 2.0, 2.7 and 3.5 s).
+  static const _cardTap = 800.0;
   static const _trayUp = 1050.0;
-  static const _sarahTap = 2050.0, _mikeTap = 2750.0; // ticked on release
-  static const _goTap = 3550.0;
+  static const _sarahTap = 2000.0, _mikeTap = 2700.0; // ticked on release
+  static const _goTap = 3500.0;
   static const _closed = _goTap + 150; // the tray sinks
   static const _working = _closed + 100, _done = 5300.0; // the progress card
   static const _resetA = 9000.0, _resetB = 9250.0;

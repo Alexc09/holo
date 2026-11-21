@@ -245,7 +245,7 @@ class _HelpPageView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: HoloSpace.s4),
-          for (final tip in page.tips)
+          for (final tip in page.tips) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: HoloSpace.s2),
               child: MergeSemantics(
@@ -279,6 +279,10 @@ class _HelpPageView extends StatelessWidget {
                 ),
               ),
             ),
+            // A still under the tip (`.help-fig`: 8 below), help_pictures.dart.
+            if (tip.picture case final picture?)
+              Padding(padding: const EdgeInsets.only(bottom: HoloSpace.s2), child: picture()),
+          ],
         ],
       ),
     );

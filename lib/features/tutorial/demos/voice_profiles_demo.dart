@@ -1,27 +1,38 @@
-// Help demo: save a speaker's voice to a voice profile from a transcript
-// (D1). One 9 s loop, as the design's hvLoop (v2-settings.js):
+// Help demo: save a speaker's voice to a voice profile from a transcript,
+// then rename that speaker (D1, D3). One 14 s loop of every real step, as
+// the design's hvLoop (v2-settings.js, HANDOFF §6.16):
 // - The finger holds a Speaker B line: the transcript goes into select mode
-//   with that line ticked.
+//   with that line ticked, and the select bar shows "Save as voice clip ·
+//   From Speaker B". It taps the second Speaker B line (2 lines selected),
+//   then Save as voice clip.
 // - The add-a-clip tray rises (trayOpen spring, over the strong scrim) on
-//   "Keep the best part" (the real VoiceTrimmer, as in the app: the 12.0 s
-//   readout over the wave, two handles): the finger drags the end handle
-//   in, 12.0 s → 8.0 s, then taps Next.
+//   "Keep the best part" (the real VoiceTrimmer: both passages, 17.0 s):
+//   the finger drags the end handle in, 17.0 s → 8.0 s, then taps Next.
 // - The tray's content cross-fades to "Save to" (back arrow, "Whose voice is
 //   this 8 s clip?", the radio rows, Back / Save): the finger taps Sarah
 //   ("14 s left", so 8 s fits; her row lights with a ✓ and Save turns on),
 //   then Save.
-// - The tray sinks, select mode ends, the toast "Clip saved to Sarah ·
-//   Speaker B is now Sarah" (with Undo) comes in, and Speaker B's chip and
-//   lines become Sarah. A pause, then the page fades and it starts over.
-// Reduced motion: the end state as a still (Sarah on the lines, the toast),
+// - The tray sinks and select mode ends. Then the rename question, as the
+//   app asks it after a voice save (D3.1): "Rename Speaker B to Sarah?"
+//   (Keep Speaker B / Rename) fades and scales in (.96 → 1) over its scrim.
+//   The finger taps Rename.
+// - The dialog goes, every Speaker B line and the chip read Sarah, and the
+//   toast "Speaker B is now Sarah · Clip saved to Sarah" (with Undo) comes
+//   in. A pause, then the page fades and it starts over.
+// The one-time consent reminder before the first save is left out (D3
+// note 26). Unlike the prototype, the second line keeps the app demo's
+// longer text: the phone-width stage fits it.
+// Reduced motion: the last frame, still (Sarah on the lines, the toast up),
 // with the touch mark on the line that was held.
 //
 // Real widgets: the recording page chrome (DemoRecordingPage), SpeakerChip,
-// EditableSegmentTile (in select mode), the tray's own chrome (DemoTray),
-// VoiceTrimmer (its window and held handle driven by the demo clock),
-// HoloPrimaryButton / HoloTonalButton, SpeakerAvatar, voiceSec and the app's
-// toast (DemoToast). Drawn to match (private in add_clip_flow.dart): the
-// Save to step's `_Opt` radio rows, `_OptList` bleed and `_Footer`.
+// EditableSegmentTile (in select mode), RecordingSelectBar, the tray's own
+// chrome (DemoTray), VoiceTrimmer (its window and held handle driven by the
+// demo clock), HoloPrimaryButton / HoloTonalButton, SpeakerAvatar, voiceSec,
+// ConfirmDialog (embedded and centred, not pushed as a route, as the
+// Speakers demo) and the app's toast (DemoToast). Drawn to match (private
+// in add_clip_flow.dart): the Save to step's `_Opt` radio rows, `_OptList`
+// bleed and `_Footer` (voice_profiles_demo_tray.dart).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -29,25 +40,32 @@ import 'package:flutter/rendering.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/duration_formatter.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/holo_icon.dart';
+import '../../transcription/screens/recording_select_bar.dart';
 import '../../transcription/widgets/editable_segment_tile.dart';
 import '../../transcription/widgets/recording_trays.dart' show SpeakerAvatar;
 import '../../transcription/widgets/transcript_states.dart' show HoloPrimaryButton, HoloTonalButton, orderedSpeakerColors;
 import '../../transcription/widgets/waveform_scrubber.dart' show waveformBars;
 import '../../voices/widgets/voice_bar.dart' show voiceSec;
 import '../../voices/widgets/voice_trimmer.dart';
+import 'chat_demo.dart' show DemoFind;
 import 'demo_kit.dart';
 import 'recording_page_demo.dart';
+
+part 'voice_profiles_demo_tray.dart';
 
 class VoiceProfilesDemo extends StatelessWidget {
   const VoiceProfilesDemo({super.key, this.active = true});
   final bool active;
 
   static const semantics =
-      'Animation: a finger holds a Speaker B line. In Keep the best part it drags the end handle in, from '
-      '12.0 s to 8.0 s, and taps Next. In Save to it picks Sarah, who has 14 s left, and taps Save. '
-      'holo says Clip saved to Sarah, and Speaker B becomes Sarah.';
+      'Animation: a finger holds a Speaker B line, taps a second one, then taps Save as voice clip. In Keep the '
+      'best part it drags the end handle in, from 17.0 s to 8.0 s, and taps Next. In Save to it picks Sarah, '
+      'who has 14 s left, and taps Save. holo asks Rename Speaker B to Sarah? The finger taps Rename, holo '
+      'says Speaker B is now Sarah, and every Speaker B line reads Sarah.';
 
   @override
   Widget build(BuildContext context) => DemoLoop(
@@ -71,49 +89,62 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: 1);
   final _position = ValueNotifier(Duration.zero);
   final _line = GlobalKey();
+  final _line2 = GlobalKey();
+  final _bar = GlobalKey();
   final _handle = GlobalKey();
   final _next = GlobalKey();
   final _sarah = GlobalKey();
   final _save = GlobalKey();
+  final _dialog = GlobalKey();
 
   static const _duration = Duration(minutes: 24, seconds: 12);
   static const _person = 'Sarah';
+  static const _heldId = 2, _secondId = 4;
   static List<TranscriptSegment> _lines(String b) => [
         demoSegment(1, 'A', 'Mike', 4, 9, 'Let’s start with the launch date.'),
-        // The held line is the 12 s passage the trimmer opens on.
-        demoSegment(2, 'B', b, 9, 21, 'May 12 works if QA gets the full week.'),
+        // The two picked lines: 12 s + 5 s, the 17 s the trimmer opens on.
+        demoSegment(_heldId, 'B', b, 9, 21, 'May 12 works if QA gets the full week.'),
         demoSegment(3, 'A', 'Mike', 21, 26, 'Good. Can you send the plan?'),
-        demoSegment(4, 'B', b, 26, 31, 'Sure, I’ll share it by Friday.'),
+        demoSegment(_secondId, 'B', b, 26, 31, 'Sure, I’ll share it by Friday.'),
       ];
   static final _before = _lines('B');
   static final _after = _lines(_person);
 
-  // Timeline (ms).
-  static const _period = 9500;
+  // Timeline (ms), as hvLoop.
+  static const _period = 14000;
   static const _holdDown = 800.0, _holdB = 1300.0; // hold the line; select mode at the end
-  static const _trayUp = 1450.0;
-  static const _dragA = 2500.0, _dragB = 3200.0; // the right handle, 12 s → 8 s
-  static const _nextTap = 3800.0;
-  static const _stepAt = _nextTap + 120; // Keep the best part → Save to
-  static const _sarahTap = 4700.0; // Sarah's row lights, Save turns on
-  static const _saveTap = 5400.0;
+  static const _secondTap = 2050.0; // ticked on release
+  static const _clipTap = 2850.0;
+  static const _trayUp = _clipTap + 200;
+  static const _dragA = 3850.0, _dragB = 4550.0; // the end handle, 17 s → 8 s
+  static const _nextTap = 5100.0;
+  static const _stepAt = _nextTap + 150; // Keep the best part → Save to
+  static const _sarahTap = 5900.0; // Sarah's row lights, Save turns on
+  static const _saveTap = 6550.0;
   static const _saved = _saveTap + 200; // the tray sinks, select mode ends
-  static const _named = _saved + 250; // Speaker B → Sarah
-  static const _toastOut = 8700.0;
-  static const _resetA = 9000.0, _resetB = 9250.0;
+  static const _dialogIn = 7100.0;
+  static const _renameTap = 8400.0;
+  static const _renamed = _renameTap + 120; // the dialog goes
+  static const _named = 8700.0; // Speaker B → Sarah, the toast
+  static const _toastOut = 12600.0;
+  static const _resetA = 13500.0, _resetB = 13750.0;
 
   /// Reduced motion: the end state, toast up.
-  static const _still = 6500.0;
+  static const _still = 10000.0;
 
-  static const _clipMs = 12000, _keptMs = 8000;
+  static const _passages = 2;
+  static const _clipMs = 17000, _keptMs = 8000;
 
-  /// The window starts at the tabs' bottom edge: chips down to the toasts
-  /// and the tray (16 above the bottom), as the Speakers demo.
+  /// The window starts at the tabs' bottom edge: chips down to the select
+  /// bar, the toasts and the tray (16 above the bottom), as the Speakers demo.
   static const _windowTop = DemoRecordingPage.tabsTop + DemoRecordingPage.tabsHeight;
   static final _view = DemoPhone.screen.height - _windowTop;
 
   static final _trayIn = SpringCurve(HoloMotion.trayOpen, const Duration(milliseconds: 520));
   static final _trayOut = SpringCurve(HoloMotion.trayClose, const Duration(milliseconds: 400));
+
+  static bool _isClipButton(Widget w) => w is HoloTonalButton && w.label == 'Save as voice clip';
+  static bool _isRename(Widget w) => w is Text && w.data == 'Rename';
 
   @override
   void dispose() {
@@ -130,18 +161,28 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     final named = t.within(_named, _resetB);
     final lines = named ? _after : _before;
     final selecting = t.within(_holdB, _saved);
+    final picked = {_heldId, if (t.after(_secondTap + 100)) _secondId};
     final colors = orderedSpeakerColors(context, _before);
     Color color(TranscriptSegment s) => colors[s.speakerId] ?? h.speakerColorAt(0);
     final page = t.ms < _resetA ? 1.0 : (t.ms < _resetB ? 1 - t.span(_resetA, _resetB) : t.span(_resetB, _resetB + 250));
 
-    // The tray rises after the hold and sinks once Sarah is tapped.
+    // The tray rises after Save as voice clip and sinks once saved.
     final trayY = t.ms < _saved ? 1 - t.span(_trayUp, _trayUp + 520, _trayIn) : t.span(_saved, _saved + 400, _trayOut);
-    final scrim = t.ms < _saved
+    final trayScrim = t.ms < _saved
         ? t.span(_trayUp, _trayUp + HoloMotion.s.inMilliseconds)
         : 1 - t.span(_saved, _saved + HoloMotion.xs.inMilliseconds);
+    // The rename question and its scrim: in over HoloMotion.s, out over .xs.
+    final dialog = t.ms < _renamed
+        ? t.span(_dialogIn, _dialogIn + HoloMotion.s.inMilliseconds)
+        : 1 - t.span(_renamed, _renamed + HoloMotion.xs.inMilliseconds);
     final cut = t.span(_dragA, _dragB, HoloMotion.inOut); // 0 → 1: the window shrinks to 8 s
     final step = t.span(_stepAt, _stepAt + 180); // 0 trim, 1 save to
-    final picked = t.span(_sarahTap, _sarahTap + 120);
+    final sarahPicked = t.span(_sarahTap, _sarahTap + 120);
+
+    // A tap's finger: in at [from], over to [to], down at [at].
+    FingerMove tap(DemoAnchor from, DemoAnchor to, double at) =>
+        FingerMove(from: from, to: to, inA: at - 450, moveA: at - 400, moveB: at - 100, downA: at, outA: at + 200);
+    DemoAnchor near(GlobalKey key, [Offset by = const Offset(20, 50)]) => DemoAnchor.key(key, nudge: by);
 
     return Stack(
       children: [
@@ -164,14 +205,14 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                       lines: [
                         for (final s in lines)
                           KeyedSubtree(
-                            key: s.id == 2 ? _line : null,
+                            key: switch (s.id) { _heldId => _line, _secondId => _line2, _ => null },
                             child: EditableSegmentTile(
                               key: ValueKey(s.id),
                               segment: s,
                               speakerColor: color(s),
                               editMode: false,
                               selectMode: selecting,
-                              isSelected: selecting && s.id == 2,
+                              isSelected: selecting && picked.contains(s.id),
                               searchQuery: '',
                               onTapTimestamp: () {},
                               onLongPressSelect: () {},
@@ -185,7 +226,26 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   ),
                 ),
               ),
-              _Scrim(color: h.scrimStrong, t: scrim),
+              // transcript_viewer_screen: the select bar floats while select
+              // mode is on (no fade in the app).
+              if (selecting)
+                Positioned(
+                  left: HoloSpace.screenSide,
+                  right: HoloSpace.screenSide,
+                  bottom: HoloSpace.s3,
+                  child: KeyedSubtree(
+                    key: _bar,
+                    child: RecordingSelectBar(
+                      count: picked.length,
+                      onClose: () {},
+                      onSelectAll: () {},
+                      onCopy: () {},
+                      clipFrom: 'Speaker B',
+                      onSaveClip: (_) {},
+                    ),
+                  ),
+                ),
+              _Scrim(color: h.scrimStrong, t: trayScrim),
               // Stays mounted (invisible at rest) so the finger's anchors
               // read their keys while it fades out.
               Positioned(
@@ -201,7 +261,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                       step: step,
                       cut: cut,
                       held: t.within(_dragA - 50, _dragB + 50),
-                      picked: picked,
+                      picked: sarahPicked,
                       handleKey: _handle,
                       nextKey: _next,
                       sarahKey: _sarah,
@@ -212,15 +272,37 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   ),
                 ),
               ),
+              _Scrim(color: h.scrim, t: dialog),
+              Positioned.fill(
+                child: Center(
+                  child: Visibility.maintain(
+                    visible: dialog > 0,
+                    child: Opacity(
+                      opacity: dialog.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: .96 + .04 * dialog,
+                        child: ConfirmDialog(
+                          key: _dialog,
+                          title: 'Rename Speaker B to $_person?',
+                          message: 'Every Speaker B line in this transcript will show as $_person.',
+                          confirmLabel: 'Rename',
+                          cancelLabel: 'Keep Speaker B',
+                          icon: HoloIcons.rename,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               DemoToastSlot(
                 child: DemoToast(
-                  message: 'Clip saved to $_person',
-                  sub: 'Speaker B is now $_person',
+                  message: 'Speaker B is now $_person',
+                  sub: 'Clip saved to $_person',
                   kind: ToastKind.success,
                   undo: true,
-                  ring: 1 - t.span(_saved + 200, _saved + 5200, Curves.linear),
+                  ring: 1 - t.span(_named + 100, _named + 5100, Curves.linear),
                   clock: t,
-                  inAt: _saved + 100,
+                  inAt: _named,
                   outAt: _toastOut,
                 ),
               ),
@@ -245,6 +327,8 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   holdB: _holdB,
                   outA: _holdB + 150,
                 ),
+                tap(near(_line2, const Offset(30, 50)), DemoAnchor.key(_line2), _secondTap),
+                tap(DemoFind(_bar, _isClipButton, nudge: const Offset(20, 50)), DemoFind(_bar, _isClipButton), _clipTap),
                 FingerMove(
                   from: DemoAnchor.key(_handle, nudge: const Offset(30, 50)),
                   to: DemoAnchor.key(_handle),
@@ -259,32 +343,17 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   dragB: _dragB,
                   outA: _dragB + 100,
                 ),
+                tap(near(_next), DemoAnchor.key(_next), _nextTap),
+                tap(near(_sarah, const Offset(30, 50)), DemoAnchor.key(_sarah), _sarahTap),
+                tap(near(_save), DemoAnchor.key(_save), _saveTap),
                 FingerMove(
-                  from: DemoAnchor.key(_next, nudge: const Offset(20, 50)),
-                  to: DemoAnchor.key(_next),
-                  inA: _nextTap - 450,
-                  moveA: _nextTap - 400,
-                  moveB: _nextTap - 100,
-                  downA: _nextTap,
-                  outA: _nextTap + 200,
-                ),
-                FingerMove(
-                  from: DemoAnchor.key(_sarah, nudge: const Offset(30, 50)),
-                  to: DemoAnchor.key(_sarah),
-                  inA: _sarahTap - 450,
-                  moveA: _sarahTap - 400,
-                  moveB: _sarahTap - 100,
-                  downA: _sarahTap,
-                  outA: _sarahTap + 200,
-                ),
-                FingerMove(
-                  from: DemoAnchor.key(_save, nudge: const Offset(20, 50)),
-                  to: DemoAnchor.key(_save),
-                  inA: _saveTap - 450,
-                  moveA: _saveTap - 400,
-                  moveB: _saveTap - 100,
-                  downA: _saveTap,
-                  outA: _saveTap + 200,
+                  from: DemoFind(_dialog, _isRename, nudge: const Offset(-30, 60)),
+                  to: DemoFind(_dialog, _isRename),
+                  inA: _renameTap - 700,
+                  moveA: _renameTap - 650,
+                  moveB: _renameTap - 150,
+                  downA: _renameTap,
+                  outA: _renameTap + 250,
                 ),
               ],
             ],
@@ -306,258 +375,4 @@ class _Scrim extends StatelessWidget {
     if (t <= 0) return const SizedBox.shrink();
     return Positioned.fill(child: ColoredBox(color: color.withValues(alpha: color.a * t.clamp(0.0, 1.0))));
   }
-}
-
-/// The add-a-clip tray on its last two steps: "Keep the best part" (the
-/// real trimmer, its sub, Play selection and the Cancel / Next footer, as
-/// add_clip_flow.dart's first step from a transcript) cross-fading to "Save
-/// to" at [step]. [cut] 0 → 1 drags the window's end in from 12.0 s to
-/// 8.0 s, the end handle drawn [held] meanwhile; [picked] lights Sarah's row
-/// (and turns Save on).
-class _AddClipTray extends StatelessWidget {
-  const _AddClipTray({
-    required this.step,
-    required this.cut,
-    required this.held,
-    required this.picked,
-    required this.handleKey,
-    required this.nextKey,
-    required this.sarahKey,
-    required this.saveKey,
-    required this.speakerColor,
-    required this.otherColor,
-  });
-
-  final double step, cut, picked;
-  final bool held;
-  final GlobalKey handleKey, nextKey, sarahKey, saveKey;
-  final Color speakerColor, otherColor;
-
-  static final _peaks = waveformBars('voice-profiles-demo', count: 64);
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final type = h.textStyles;
-    // The window covers the whole passage, then its end comes in by a third.
-    final window = TrimWindow(
-      sourceMs: _StageState._clipMs,
-      endMs: (_StageState._clipMs - (_StageState._clipMs - _StageState._keptMs) * cut).round(),
-    );
-    final trim = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: HoloSpace.s3),
-          child: Text('Speaker B · 1 passage · 0:12. Drag the handles to keep the clearest part.', style: type.secondary),
-        ),
-        VoiceTrimmer(
-          window: window,
-          peaks: _peaks,
-          onChanged: (_) {},
-          held: held ? TrimHandle.end : null,
-          endHandleKey: handleKey,
-        ),
-        const SizedBox(height: HoloSpace.s3),
-        Center(child: HoloTonalButton(label: 'Play selection', icon: HoloIcons.play, onTap: () {})),
-        // The tray's pinned footer (16 above it, the body's padding below).
-        const SizedBox(height: HoloSpace.s4),
-        Row(
-          children: [
-            Expanded(child: HoloTonalButton(label: 'Cancel', expand: true, onTap: () {})),
-            const SizedBox(width: HoloSpace.s2),
-            Expanded(child: KeyedSubtree(key: nextKey, child: HoloPrimaryButton(label: 'Next', expand: true, onTap: () {}))),
-          ],
-        ),
-      ],
-    );
-    // add_clip_flow.dart `_SaveToBody`: the sub, then the radio rows.
-    final kept = _StageState._keptMs;
-    final saveTo = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: HoloSpace.s3),
-          child: Text('Whose voice is this ${voiceSec(kept)} clip?', style: type.secondary),
-        ),
-        _Bleed(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _OptRow(lead: HoloIcon(HoloIcons.plus, size: 22, color: h.textMuted), label: 'New person'),
-              const SizedBox(height: 2),
-              KeyedSubtree(
-                key: sarahKey,
-                child: _OptRow(
-                  lead: SpeakerAvatar(name: _StageState._person, color: speakerColor, size: 36),
-                  label: _StageState._person,
-                  help: '${voiceSec(14000)} left',
-                  on: picked,
-                ),
-              ),
-              const SizedBox(height: 2),
-              _OptRow(
-                lead: SpeakerAvatar(name: 'Mike', color: otherColor, size: 36),
-                label: 'Mike',
-                help: '${voiceSec(18000)} left',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: HoloSpace.s4),
-        Row(
-          children: [
-            Expanded(child: HoloTonalButton(label: 'Back', expand: true, onTap: () {})),
-            const SizedBox(width: HoloSpace.s2),
-            Expanded(
-              child: KeyedSubtree(
-                key: saveKey,
-                child: HoloPrimaryButton(label: 'Save', expand: true, enabled: picked >= 1, onTap: () {}),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-    return DemoTray(
-      title: step < .5 ? 'Keep the best part' : 'Save to',
-      back: step,
-      // The tray's height goes from the trimmer's to Save to's as the steps
-      // cross-fade (MorphingTray morphs its size between steps).
-      body: _MorphHeight(
-        t: step,
-        children: [
-          Visibility.maintain(visible: step < 1, child: Opacity(opacity: 1 - step, child: trim)),
-          Visibility.maintain(visible: step > 0, child: Opacity(opacity: step, child: saveTo)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A Save to radio row, drawn as add_clip_flow.dart's `_Opt` (radio): 52 dp
-/// min, the lead (22 dp icon or 36 dp avatar), 16/500 label, 12 help;
-/// accent-soft with a ✓ at the end when [on] (0 → 1).
-class _OptRow extends StatelessWidget {
-  const _OptRow({required this.lead, required this.label, this.help, this.on = 0});
-  final Widget lead;
-  final String label;
-  final String? help;
-  final double on;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final o = on.clamp(0.0, 1.0);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
-      decoration: BoxDecoration(
-        color: h.accentSoft.withValues(alpha: h.accentSoft.a * o),
-        borderRadius: BorderRadius.circular(HoloRadius.control),
-      ),
-      child: Row(
-        children: [
-          lead,
-          const SizedBox(width: HoloSpace.s3),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: h.textStyles.body.copyWith(fontWeight: FontWeight.w500, color: h.text),
-                ),
-                if (help != null)
-                  Text(help!, style: HoloType.tabular(h.textStyles.caption.copyWith(fontWeight: FontWeight.w400))),
-              ],
-            ),
-          ),
-          if (o > 0) ...[
-            const SizedBox(width: HoloSpace.s3),
-            Opacity(opacity: o, child: HoloIcon(HoloIcons.check, size: 20, color: h.accentText)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// `.opt-list`'s bleed: lays its child out [HoloSpace.s3] wider on each side
-/// (CSS `margin: 0 -12px`), as add_clip_flow.dart's `_OptList`.
-class _Bleed extends SingleChildRenderObjectWidget {
-  const _Bleed({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderBleed();
-}
-
-class _RenderBleed extends RenderShiftedBox {
-  _RenderBleed() : super(null);
-
-  static const _b = HoloSpace.s3;
-
-  @override
-  void performLayout() {
-    final c = child!;
-    final w = constraints.maxWidth + 2 * _b;
-    c.layout(constraints.copyWith(minWidth: w, maxWidth: w), parentUsesSize: true);
-    (c.parentData! as BoxParentData).offset = const Offset(-_b, 0);
-    size = constraints.constrain(Size(constraints.maxWidth, c.size.height));
-  }
-}
-
-/// Two children laid out at the full width, top-aligned on each other; its
-/// height goes from the first's ([t] 0) to the second's ([t] 1), clipped.
-class _MorphHeight extends MultiChildRenderObjectWidget {
-  const _MorphHeight({required this.t, required super.children});
-  final double t;
-
-  @override
-  _RenderMorphHeight createRenderObject(BuildContext context) => _RenderMorphHeight(t);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderMorphHeight renderObject) => renderObject.t = t;
-}
-
-class _RenderMorphHeight extends RenderBox
-    with ContainerRenderObjectMixin<RenderBox, StackParentData>, RenderBoxContainerDefaultsMixin<RenderBox, StackParentData> {
-  _RenderMorphHeight(this._t);
-  double _t;
-  set t(double v) {
-    if (v == _t) return;
-    _t = v;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! StackParentData) child.parentData = StackParentData();
-  }
-
-  @override
-  void performLayout() {
-    final w = constraints.maxWidth;
-    final heights = <double>[];
-    for (var c = firstChild; c != null; c = childAfter(c)) {
-      c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
-      heights.add(c.size.height);
-    }
-    final a = heights.isEmpty ? 0.0 : heights.first, b = heights.isEmpty ? 0.0 : heights.last;
-    size = constraints.constrain(Size(w, a + (b - a) * _t.clamp(0.0, 1.0)));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      context.pushClipRect(needsCompositing, offset, Offset.zero & size, defaultPaint);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }

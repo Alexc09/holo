@@ -15,8 +15,8 @@ All the words on the Help pages (Settings › How to use holo) live in
    Single braces such as `{speakers}` are shown exactly as typed.
 5. Check your edit:
    `flutter test test/help_content_test.dart test/help_golden_test.dart test/s6_help_demos_test.dart`.
-   The content test names any unknown icon, trick or page id, and any
-   straight quote. The s6 test checks each trick has one tip and every page
+   The content test names any unknown icon, trick, picture or page id, and
+   any straight quote. The s6 test checks each trick has one tip and every page
    fits. The golden test pins the old wording on purpose, so after
    a wanted change update it with
    `UPDATE_GOLDENS=1 flutter test test/help_golden_test.dart`.
@@ -57,11 +57,21 @@ is rebuilt and reinstalled (`flutter run` or a new APK). In a debug run, press
   matchSpeakers, saveVoice, whoIsIn, chatCitations, newChat, askAcross,
   holdModelPrice, holdPlaceholder, jumpButton, costLink, backgroundWork
 
+## The `picture` field
+
+- `picture` (optional): a still picture shown under the tip, in the app’s
+  theme colours. The pictures themselves are drawn in code
+  (`lib/features/tutorial/pictures/`, listed in
+  `lib/features/tutorial/help_pictures.dart`), so a new one needs a code
+  change; moving a `picture` line to another tip doesn't. Allowed names:
+
+  howItKnows
+
 ## Page ids
 
 record, find, hold-swipe, inside-recording, speakers, voice-profiles,
 name-speakers, chat, ask-across, long-transcripts, models-costs, prompts, away
 
 An unknown name never crashes the app: an unknown icon shows holo’s logo, an
-unknown trick is ignored, and an unknown page id shows the page without an
-animation. The content test fails on each of them, so run it after editing.
+unknown trick is ignored, an unknown picture shows no picture, and an unknown
+page id shows the page without an animation. The content test fails on each of them, so run it after editing.
