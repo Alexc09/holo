@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_audio/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_audio/return_code.dart';
@@ -32,6 +34,19 @@ abstract class AudioTools {
   /// Length in seconds from the container (FFprobe's format duration);
   /// null when unreadable.
   Future<double?> probeSeconds(String path);
+
+  /// [input] decoded to raw 16-bit little-endian mono PCM at [sampleRate]
+  /// (no header) in [output], for the phone's speech models: the recording
+  /// and each voice clip go through this one command (pinned in
+  /// test/r8_ffmpeg_commands_test.dart; the same arguments as
+  /// VoiceAudio.decodePcm, which reads its result into memory instead).
+  /// True when FFmpeg succeeded and wrote [output].
+  Future<bool> decodePcmFile(String input, String output, {required int sampleRate}) async =>
+      await ffmpegArgs([
+        '-y', '-i', input, '-vn', '-ac', '1', '-ar', '$sampleRate', //
+        '-f', 's16le', '-c:a', 'pcm_s16le', output,
+      ]) &&
+      await File(output).exists();
 }
 
 /// [AudioTools] through Riverpod (tests override it).

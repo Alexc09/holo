@@ -10,6 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:holo/core/api/meta_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/local_ai/local_ai_settings.dart';
+import 'package:holo/core/local_ai/local_model_store.dart';
+import 'package:holo/core/local_ai/local_pipeline.dart';
+import 'package:holo/core/local_ai/local_speech_engine.dart';
+import 'package:holo/core/local_ai/local_transcription_client.dart';
 import 'package:holo/features/transcription/services/reference_extractor.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 import 'package:holo/features/voices/services/voice_audio.dart';
@@ -95,6 +100,17 @@ class _Parts implements TranscriptionClient {
 
   @override
   int get maxUploadBytes => 1 << 30;
+}
+
+/// A phone speech engine that only notes the PCM file it was given.
+class _PcmEngine implements LocalSpeechEngine {
+  String? pcmPath;
+
+  @override
+  Future<LocalSpeechOutput> run(LocalSpeechJob job, void Function(LocalStage, double) onProgress) async {
+    pcmPath = job.pcmPath;
+    return const LocalSpeechOutput(asr: [AsrSeg(start: 0, end: 1, text: 'hi')]);
+  }
 }
 
 void main() {
@@ -224,6 +240,34 @@ void main() {
     expect(p.dirname(run.last), work);
     expect(p.basename(run.last), matches(RegExp(r'^pcm_\d+_\d+\.raw$')));
     expect(pcm, Uint8List.fromList([1, 0, 2, 0]));
+    expect(File(run.last).existsSync(), isFalse);
+  });
+
+  // 1.1.8: the phone's speech models read raw 16 kHz mono PCM, decoded
+  // through AudioTools.decodePcmFile (the same arguments as decodePcm).
+  test('phone transcription: raw s16le mono 16 kHz into the work folder, deleted after', () async {
+    final store = LocalModelStore(Directory(p.join(root.path, 'models')));
+    for (final id in [vadPackId, 'xasr']) {
+      File(p.join(store.dirOf(phonePack(id)).path, '.ok')).createSync(recursive: true);
+    }
+    final work = Directory(p.join(root.path, 'local asr'));
+    final engine = _PcmEngine();
+    final client = LocalTranscriptionClient(
+      store: store,
+      settings: const LocalAiSettings(speakersOn: false),
+      workDir: work,
+      threads: 1,
+      turnLimits: (maxGapSeconds: 1.5, maxTurnSeconds: 60, maxTurnChars: 1000),
+      engine: engine,
+    );
+    final r = await client.transcribe(src);
+    final run = ffmpeg.runs.single;
+    expect(run.sublist(0, run.length - 1),
+        ['-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-c:a', 'pcm_s16le']);
+    expect(p.dirname(run.last), work.path);
+    expect(p.basename(run.last), matches(RegExp(r'^local_\d+\.pcm$')));
+    expect(engine.pcmPath, run.last);
+    expect(r.segments.single.speaker, 'A');
     expect(File(run.last).existsSync(), isFalse);
   });
 
