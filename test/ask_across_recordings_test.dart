@@ -132,13 +132,13 @@ void main() {
       expect(LibraryAsk.keywords('one two three four five six seven eight nine ten eleven').length, 8);
     });
 
-    test('one line per recording: title, date, length, folder, tags, speakers, gist, keyword hits', () async {
+    test('one line per recording: title, date, length, folder, tags, speakers, gist, overview, keyword hits', () async {
       await addRecording(db, 'a', 'Weekly sync',
           at: DateTime(2026, 11, 7, 9),
           folder: 'Work',
           tags: ['meeting', 'budget'],
           summary: '**Budget review** for Q4.\nMore detail.',
-          gist: 'ignored when a summary exists',
+          gist: 'Q4 budget is tight',
           lines: [('Ann', 'The budget is tight.'), ('B', 'Budget again.'), ('Ann', 'Lunch?')]);
       await addRecording(db, 'b', 'Dentist call', at: DateTime(2026, 11, 3), gist: 'Booking a dentist appointment.',
           lines: [('A', 'Tuesday at nine works.')]);
@@ -149,10 +149,13 @@ void main() {
       expect(index.map((e) => e.number), [1, 2, 3]);
       expect(index[0].line,
           '#1 · "Weekly sync" · Sat 7 Nov 2026 · 10 min · folder Work · tags: meeting, budget · speakers: Ann, Speaker B · '
-          'gist: Budget review for Q4. · keyword hits: 2 lines');
+          'gist: Q4 budget is tight · overview: Budget review for Q4. · keyword hits: 2 lines',
+          reason: 'both the gist and the summary overview go out');
       expect(index[1].gist, 'Booking a dentist appointment.', reason: 'no summary: the stored gist');
+      expect(index[1].line, isNot(contains('overview:')));
       expect(index[2].gist, isNull, reason: 'neither: title, tags and keyword hits only');
       expect(index[2].line, isNot(contains('gist:')));
+      expect(index[2].line, isNot(contains('overview:')));
       // ~110 tokens a recording.
       for (final e in index) {
         expect(e.line.length / 4, lessThan(130));

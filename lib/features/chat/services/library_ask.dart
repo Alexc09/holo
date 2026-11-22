@@ -276,6 +276,7 @@ class LibraryIndexEntry {
     required this.recording,
     required this.transcriptId,
     this.gist,
+    this.overview,
     this.tags = const [],
     this.speakers = const [],
     this.keywordHits = 0,
@@ -286,8 +287,13 @@ class LibraryIndexEntry {
   final Recording recording;
   final String transcriptId;
 
-  /// The summary's first line, else `transcripts.gist`, else null.
+  /// `transcripts.gist`: one short sentence on the whole recording.
   final String? gist;
+
+  /// The summary's overview (its first line): 1–3 sentences on the whole
+  /// recording, with more names and topics than the gist. Both go out when
+  /// both are there (user, 2026-11-22).
+  final String? overview;
   final List<String> tags;
   final List<String> speakers;
 
@@ -305,6 +311,7 @@ class LibraryIndexEntry {
       if (tags.isNotEmpty) 'tags: ${tags.take(6).join(', ')}',
       if (speakers.isNotEmpty) 'speakers: ${speakers.take(6).join(', ')}',
       if (gist != null && gist!.trim().isNotEmpty) 'gist: ${_cut(gist!.trim(), 220)}',
+      if (overview != null && overview!.trim().isNotEmpty) 'overview: ${_cut(overview!.trim(), 220)}',
       'keyword hits: $keywordHits ${keywordHits == 1 ? 'line' : 'lines'}',
     ];
     return parts.join(' · ');
@@ -462,7 +469,8 @@ class LibraryAsk {
           number: i + 1,
           recording: scoped[i].recording,
           transcriptId: scoped[i].transcript.id,
-          gist: gistOf(scoped[i].transcript),
+          gist: storedGist(scoped[i].transcript),
+          overview: overviewOf(scoped[i].transcript),
           tags: tags[scoped[i].recording.id] ?? const [],
           speakers: {
             for (final (id, label) in speakers[scoped[i].transcript.id] ?? const <(String, String)>[])
@@ -473,14 +481,21 @@ class LibraryAsk {
     ];
   }
 
-  /// The summary's first line when there is a summary, else the stored gist.
-  static String? gistOf(Transcript t) {
+  /// The summary's overview (its first line) when there is a summary, else null.
+  static String? overviewOf(Transcript t) {
     final s = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
     final line = s == null ? '' : stripMarkdown(s.firstLine).trim();
-    if (line.isNotEmpty) return line;
+    return line.isEmpty ? null : line;
+  }
+
+  /// The stored one-line gist, else null.
+  static String? storedGist(Transcript t) {
     final g = t.gist?.trim() ?? '';
     return g.isEmpty ? null : g;
   }
+
+  /// What the index says the recording is about: the overview, else the gist.
+  static String? gistOf(Transcript t) => overviewOf(t) ?? storedGist(t);
 
   /// "Prepare older recordings": transcripts with neither a summary nor a
   /// gist, whose index line has only title, tags and keyword hits.

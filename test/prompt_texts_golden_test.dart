@@ -379,6 +379,7 @@ void main() {
           recording: recs[0],
           transcriptId: 't1',
           gist: 'Marcus sends the budget on Thursday',
+          overview: 'Hannah and Marcus agreed the Q4 budget; Marcus sends the final numbers on Thursday.',
           tags: const ['budget', 'meeting'],
           speakers: const ['Hannah', 'Marcus'],
           keywordHits: 3),
