@@ -140,8 +140,9 @@ final privacyPolicySections = <PolicySection>[
       lead: 'OpenAI-compatible custom models',
     ),
     PolicyLine.bullet(
-      ': the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the '
-      'scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks '
+      ': the titles, dates, lengths, folders, tags, speaker names and short summaries (the one-line gist and, '
+      'when there’s a summary, its overview) of the recordings in the scope you pick go to your chat model’s '
+      'provider, then the transcripts of the few recordings holo picks '
       '(up to 5; all of them when they’re small enough to fit). The one-line gists are written during the tagging or '
       'summarizing requests that already read each transcript, so nothing extra is sent for them; only if you '
       'tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.',

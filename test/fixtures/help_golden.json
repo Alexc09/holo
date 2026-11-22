@@ -583,7 +583,7 @@
       {
         "icon": "bell",
         "title": "Work keeps going",
-        "text": "Transcripts and summaries keep going when you switch apps or lock the phone. The notification shows how far along they are.",
+        "text": "Transcripts, summaries, tags and imports keep going when you switch apps, lock the phone, press Back or swipe holo away. The notification shows how far along they are.",
         "trick": "backgroundWork"
       },
       {
