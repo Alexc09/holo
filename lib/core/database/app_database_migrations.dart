@@ -88,10 +88,15 @@ extension AppDatabaseMigrations on AppDatabase {
       // from < 7 creates library_threads with these columns already.
       if (from >= 7 && from < 13) {
         // Ask reads only the picks that fit the model. Every earlier
-        // question read all its picks: 0 and null.
-        await m.addColumn(libraryThreads, libraryThreads.droppedPicks);
-        await m.addColumn(libraryThreads, libraryThreads.droppedForModel);
-        await m.addColumn(libraryThreads, libraryThreads.droppedForCapTokens);
+        // question read all its picks: 0 and null. holo 1.1.7.1 adds the
+        // same columns to a v10 database (it stays v10), so add only the
+        // ones that aren't there yet.
+        final have = {
+          for (final r in await customSelect('PRAGMA table_info(library_threads)').get()) r.read<String>('name'),
+        };
+        for (final c in [libraryThreads.droppedPicks, libraryThreads.droppedForModel, libraryThreads.droppedForCapTokens]) {
+          if (!have.contains(c.name)) await m.addColumn(libraryThreads, c);
+        }
       }
     },
   );

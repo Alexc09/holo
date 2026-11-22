@@ -221,6 +221,17 @@ void seedV12(dynamic raw) {
   raw.execute('PRAGMA user_version = 12');
 }
 
+/// holo 1.1.7.1: [seedV10] plus the three Ask columns of v13, still at
+/// `user_version = 10` (1.1.7.1 adds them without a new version). Its
+/// thread th-1 left 2 picks out over Ask's limit.
+void seedV10With1171(dynamic raw) {
+  seedV10(raw);
+  raw.execute('ALTER TABLE library_threads ADD COLUMN dropped_picks INTEGER NOT NULL DEFAULT 0');
+  raw.execute('ALTER TABLE library_threads ADD COLUMN dropped_for_model TEXT NULL');
+  raw.execute('ALTER TABLE library_threads ADD COLUMN dropped_for_cap_tokens INTEGER NULL');
+  raw.execute("UPDATE library_threads SET dropped_picks = 2, dropped_for_cap_tokens = 200000 WHERE id = 'th-1'");
+}
+
 const _tables = [
   'recordings',
   'transcripts',
@@ -516,5 +527,18 @@ void main() {
         const LibraryThreadsCompanion(id: Value('th-1'), droppedPicks: Value(3), droppedForCapTokens: Value(200000)));
     final after = (await db12.getLibraryThread('th-1'))!;
     expect((after.droppedPicks, after.droppedForModel, after.droppedForCapTokens), (3, null, 200000));
+  });
+
+  test('1.1.7.1 (v10 with the Ask columns) → v13 keeps them and what they hold; same schema as fresh', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV10With1171));
+    addTearDown(db.close);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 13);
+    for (final table in _tables) {
+      expect(await columnsOf(db, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    final thread = (await db.getLibraryThread('th-1'))!;
+    expect((thread.droppedPicks, thread.droppedForModel, thread.droppedForCapTokens), (2, null, 200000));
   });
 }
