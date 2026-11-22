@@ -52,6 +52,9 @@ class TaggingAction {
     if (t == null || t.fullText.isEmpty) return null;
 
     final model = settings.defaultTagModel;
+    // A summary kept from an earlier transcript (Transcribe only) may not
+    // match this text: tag from the transcript alone.
+    final summary = t.isSummaryFromEarlier ? null : t.summary;
     final TagReply reply;
     if (withGist) {
       reply = await _tags.generateTags(
@@ -61,7 +64,7 @@ class TaggingAction {
         allowedTags: scope.allowedTags,
         customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: scope.allowNew,
-        summary: t.summary,
+        summary: summary,
         withGist: true,
         gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
       );
@@ -73,7 +76,7 @@ class TaggingAction {
         allowedTags: scope.allowedTags,
         customPrompt: settings.effectiveTagPrompt,
         allowAiSuggestedTags: scope.allowNew,
-        summary: t.summary,
+        summary: summary,
       );
       reply = (
         tags: s.tags,

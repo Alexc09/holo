@@ -84,14 +84,31 @@ page id shows the page without an animation. The content test fails on each of t
 ## app_en.arb: messages on screen
 
 Messages shown outside Help, one per key, in Flutter's ARB format (the one
-its translation tools read). So far it holds the toast shown when Transcribe
-again doesn’t finish:
+its translation tools read). So far it holds Transcribe again's wording.
+
+The toast shown when Transcribe again doesn’t finish:
 
 - `transcribeAgainKeptTitle`: the bold line. `{title}` is replaced by the
   recording’s name in curly quotes; keep it in the text.
 - `transcribeAgainKept`: the line under it. A failure’s own reason (for
   example "Upload interrupted. Check your connection and try again.") goes
   before it.
+
+The confirm after ⋮ › Transcribe again:
+
+- `transcribeAgainTitle`: its title.
+- `transcribeAgainMessage`: the text under it. `{title}` is replaced by the
+  recording’s name (the quotes around it are in the text). Re-transcribe in
+  the cloud? ends with the same text.
+- `transcribeAgainButton`: the one button, when the recording has no summary
+  or AI runs on this phone only.
+- `transcribeOnly` and `transcribeAndSummarize`: the two buttons over a
+  summary: keep the summary, or make a new one.
+
+The Summary tab over a summary Transcribe only kept:
+
+- `summaryFromEarlier`: the line on top.
+- `summarizeAgain`: its button.
 
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes

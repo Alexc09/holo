@@ -80,6 +80,11 @@ extension AppDatabaseMigrations on AppDatabase {
         // Transcribe again keeps the old transcript until the new one is saved.
         await m.createTable(heldTranscripts);
       }
+      if (from < 12) {
+        // Transcribe only keeps the summary, marked as from the earlier
+        // transcript. Every summary so far was made from its own: null.
+        await m.addColumn(transcripts, transcripts.summaryTranscriptId);
+      }
     },
   );
 }

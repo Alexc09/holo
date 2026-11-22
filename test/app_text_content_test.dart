@@ -38,6 +38,14 @@ void main() {
     readAppText(_text);
     expect(AppText.transcribeAgainKeptTitle('“Kickoff”'), 'Couldn’t transcribe “Kickoff” again');
     expect(AppText.transcribeAgainKept, 'Your old transcript is kept.');
+    expect(AppText.transcribeAgainTitle, 'Transcribe again?');
+    expect(AppText.transcribeAgainMessage('Kickoff'),
+        'This makes a new transcript for “Kickoff”. Your chat and your own tags stay.');
+    expect(AppText.transcribeAgainButton, 'Transcribe again');
+    expect(AppText.transcribeOnly, 'Transcribe only');
+    expect(AppText.transcribeAndSummarize, 'Transcribe and summarize');
+    expect(AppText.summaryFromEarlier, 'Made from the earlier transcript.');
+    expect(AppText.summarizeAgain, 'Summarize again');
   });
 
   test('a bad edit is named and keeps the fallback', () {

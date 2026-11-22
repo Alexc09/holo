@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/transcription_client.dart';
@@ -99,6 +100,24 @@ void main() {
     final h = await ScreenHarness.pump(tester, theme: theme, route: _route('r1', RecordingTab.transcript));
     await h.jumpScroll(600);
     await h.shot('recording-miniplayer-$s');
+  });
+
+  // Transcribe again › Transcribe only kept r1's summary: the line on top.
+  forBothThemes('recording-summary-earlier', (tester, theme, s) async {
+    final h = await ScreenHarness.pump(tester, theme: theme, route: _route('r1', RecordingTab.summary), seedExtra: (db) async {
+      final t = (await db.getTranscriptForRecording('r1'))!;
+      await db.updateTranscript(TranscriptsCompanion(id: Value(t.id), summaryTranscriptId: const Value('older')));
+    });
+    await h.settle(800);
+    await h.shot('recording-summary-earlier-$s');
+  });
+
+  // ⋮ › Transcribe again over a summary: Transcribe only / Transcribe and summarize.
+  forBothThemes('recording-transcribe-again', (tester, theme, s) async {
+    final h = await ScreenHarness.pump(tester, theme: theme, route: _route('r1', RecordingTab.summary));
+    await h.tapLabel('More');
+    await h.tapText('Transcribe again', settleMs: 1200);
+    await h.shot('recording-transcribe-again-$s');
   });
 
   forBothThemes('recording-more-overlay', (tester, theme, s) async {

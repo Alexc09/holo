@@ -31,9 +31,10 @@ class RecordingActions {
   /// chat and your own tags stay) until the new run saves its transcript; a
   /// run that ends without one brings them back (HeldTranscriptQueries). The
   /// chat is not invalidated: it follows the transcript (ChatViewModel), so
-  /// an answer still coming in finishes and is kept.
-  Future<void> resetTranscription() async {
-    await db.resetTranscription(recordingId);
+  /// an answer still coming in finishes and is kept. [summary]: what the
+  /// new transcript does with the summary (the dialog's answer).
+  Future<void> resetTranscription({TranscribeAgainSummary summary = TranscribeAgainSummary.asSettings}) async {
+    await db.resetTranscription(recordingId, summary: summary);
     invalidate(transcriptProvider(recordingId));
   }
 

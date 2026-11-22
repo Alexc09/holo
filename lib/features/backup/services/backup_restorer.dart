@@ -392,6 +392,9 @@ class BackupRestorer {
       speakerLinks: Value(data[TranscriptJson.speakerLinks] as String?),
       gist: Value(data[TranscriptJson.gist] as String?),
       voiceMatches: Value(data[TranscriptJson.voiceMatches] as String?),
+      // Any id that isn't this transcript's marks the summary as earlier.
+      summaryTranscriptId:
+          Value(data[TranscriptJson.summaryFromEarlier] == true ? TranscriptJson.restoredOldTranscriptId : null),
     ));
 
     // Restore segments

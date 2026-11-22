@@ -81,6 +81,8 @@ extension TranscriptQueries on AppDatabase {
         summaryAt: Value(DateTime.now()),
         summaryPreset: Value(preset),
         summaryPrompt: Value(prompt),
+        // Made from this transcript, so no longer "from the earlier one".
+        summaryTranscriptId: const Value(null),
         summaryStatus: const Value(SummaryStatus.idle),
         summaryError: const Value(null),
         summaryErrorAt: const Value(null),
@@ -103,6 +105,7 @@ extension TranscriptQueries on AppDatabase {
         summaryAt: Value(null),
         summaryPreset: Value(null),
         summaryPrompt: Value(null),
+        summaryTranscriptId: Value(null),
         summaryStatus: Value(SummaryStatus.idle),
         summaryError: Value(null),
         summaryErrorAt: Value(null),
@@ -113,4 +116,14 @@ extension TranscriptQueries on AppDatabase {
   /// column only, so a job finishing late never undoes another edit.
   Future<void> saveGist(String transcriptId, String? gist) =>
       (update(transcripts)..where((t) => t.id.equals(transcriptId))).write(TranscriptsCompanion(gist: Value(gist)));
+}
+
+/// What the Summary tab, chat and tagging ask about a transcript's summary.
+extension TranscriptSummary on Transcript {
+  /// There is a summary (rough notes count): plain text or structured JSON.
+  bool get hasSummary => (summary?.trim().isNotEmpty ?? false) || (summaryJson?.trim().isNotEmpty ?? false);
+
+  /// The summary was made from an earlier transcript (Transcribe again ›
+  /// Transcribe only kept it), so it may not match this one.
+  bool get isSummaryFromEarlier => hasSummary && summaryTranscriptId != null && summaryTranscriptId != id;
 }

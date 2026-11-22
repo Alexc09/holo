@@ -202,6 +202,17 @@ void seedV10(dynamic raw) {
   raw.execute('PRAGMA user_version = 10');
 }
 
+/// [seedV10] plus v11's held_transcripts, with a summary on rec-1's
+/// transcript, at `user_version = 11`.
+void seedV11(dynamic raw) {
+  seedV10(raw);
+  raw.execute('CREATE TABLE "held_transcripts" ("recording_id" TEXT NOT NULL, "held" TEXT NOT NULL, '
+      '"created_at" INTEGER NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)), '
+      'PRIMARY KEY ("recording_id"))');
+  raw.execute("UPDATE transcripts SET summary = 'Budget due Monday.' WHERE id = 'tr-1'");
+  raw.execute('PRAGMA user_version = 11');
+}
+
 const _tables = [
   'recordings',
   'transcripts',
@@ -245,9 +256,9 @@ void main() {
     await fresh.close();
   });
 
-  test('v4 → v11 bumps user_version and ends with the same schema as a fresh install', () async {
+  test('v4 → v12 bumps user_version and ends with the same schema as a fresh install', () async {
     final version = await migrated.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
 
     for (final table in _tables) {
       expect(await columnsOf(migrated, table), await columnsOf(fresh, table), reason: 'columns of $table');
@@ -346,11 +357,11 @@ void main() {
     expect(msg3.stopped, isTrue);
   });
 
-  test('v5 → v11 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
+  test('v5 → v12 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
     final db5 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV5));
     addTearDown(db5.close);
     final version = await db5.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db5, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db5, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -366,11 +377,11 @@ void main() {
     expect((await db5.getTranscriptForRecording('rec-1'))!.speakerLinks, '{"v":1}');
   });
 
-  test('v6 → v11 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
+  test('v6 → v12 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
     final db6 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV6));
     addTearDown(db6.close);
     final version = await db6.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db6, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db6, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -391,11 +402,11 @@ void main() {
     expect((await db6.getLibraryMessages()).single.lookedIn, isNull);
   });
 
-  test('v7 → v11 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
+  test('v7 → v12 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
     final db7 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV7));
     addTearDown(db7.close);
     final version = await db7.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db7, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db7, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -409,11 +420,11 @@ void main() {
     expect((await db7.getLibraryMessages()).last.lookedIn, 3);
   });
 
-  test('v8 → v11 (holo 1.1.6 → voice profiles) adds the voice tables and columns; old data stays', () async {
+  test('v8 → v12 (holo 1.1.6 → voice profiles) adds the voice tables and columns; old data stays', () async {
     final db8 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV8));
     addTearDown(db8.close);
     final version = await db8.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db8, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db8, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -443,7 +454,7 @@ void main() {
     final db9 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV9));
     addTearDown(db9.close);
     final version = await db9.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db9, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db9, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -456,12 +467,26 @@ void main() {
     final db10 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV10));
     addTearDown(db10.close);
     final version = await db10.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 11);
+    expect(version.read<int>('user_version'), 12);
     for (final table in _tables) {
       expect(await columnsOf(db10, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db10, table), await indexesOf(fresh, table), reason: 'indexes of $table');
     }
     expect(await db10.select(db10.heldTranscripts).get(), isEmpty);
     expect(await db10.getTranscriptForRecording('rec-1'), isNotNull, reason: 'old data stays');
+  });
+
+  test('v11 → v12 (Transcribe only keeps the summary) adds summary_transcript_id, null; same schema as fresh', () async {
+    final db11 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV11));
+    addTearDown(db11.close);
+    final version = await db11.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 12);
+    for (final table in _tables) {
+      expect(await columnsOf(db11, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db11, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    final t = (await db11.getTranscriptForRecording('rec-1'))!;
+    expect((t.summary, t.summaryTranscriptId, t.isSummaryFromEarlier), ('Budget due Monday.', null, false),
+        reason: 'every summary so far was made from its own transcript');
   });
 }

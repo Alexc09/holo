@@ -433,6 +433,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         return;
       }
 
+      // Transcribe again's summary choice, read before the save drops it.
+      final summaryPlan = await db.heldSummaryPlan(recording.id);
       final service = TranscriptionService();
       final result = await service.transcribe(
         // Fresh from the row: the file may have been renamed since it was queued.
@@ -470,7 +472,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       task.noSpeech = hasNoSpeech(result.segments);
       final missed = await notePhoneTranscript(_ref,
           recordingId: recording.id, result: result, client: speech.inner, durationMs: recording.durationMs);
-      final skipped = task.noSpeech ? null : await _followUps.skippedForMissingKey();
+      final skipped = task.noSpeech ? null : await _followUps.skippedForMissingKey(summaryPlan: summaryPlan);
       task.complete();
       _notify();
       unawaited(task.noSpeech
@@ -481,7 +483,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // A silent recording has nothing to tag or summarize: skip both
       // quietly instead of paying for junk results.
       if (!task.noSpeech) {
-        job.afterLane = await _followUps.afterTranscript(recording, jobId: jobId, onDevice: onDevice, missed: missed);
+        job.afterLane = await _followUps.afterTranscript(recording,
+            jobId: jobId, onDevice: onDevice, missed: missed, summaryPlan: summaryPlan);
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] ${recording.id} failed: $e');

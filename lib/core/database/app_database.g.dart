@@ -969,6 +969,17 @@ class $TranscriptsTable extends Transcripts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _summaryTranscriptIdMeta =
+      const VerificationMeta('summaryTranscriptId');
+  @override
+  late final GeneratedColumn<String> summaryTranscriptId =
+      GeneratedColumn<String>(
+        'summary_transcript_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -988,6 +999,7 @@ class $TranscriptsTable extends Transcripts
     speakerLinks,
     gist,
     voiceMatches,
+    summaryTranscriptId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1130,6 +1142,15 @@ class $TranscriptsTable extends Transcripts
         ),
       );
     }
+    if (data.containsKey('summary_transcript_id')) {
+      context.handle(
+        _summaryTranscriptIdMeta,
+        summaryTranscriptId.isAcceptableOrUnknown(
+          data['summary_transcript_id']!,
+          _summaryTranscriptIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1209,6 +1230,10 @@ class $TranscriptsTable extends Transcripts
         DriftSqlType.string,
         data['${effectivePrefix}voice_matches'],
       ),
+      summaryTranscriptId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary_transcript_id'],
+      ),
     );
   }
 
@@ -1250,6 +1275,12 @@ class Transcript extends DataClass implements Insertable<Transcript> {
 
   /// `VoiceMatches` JSON: which speakers were named from voice profiles.
   final String? voiceMatches;
+
+  /// The transcript the summary was made from when it isn't this one:
+  /// Transcribe again › Transcribe only kept it (user decision, 2026-11-22),
+  /// and the Summary tab says so. Null: made from this transcript, like a
+  /// chat row's null transcript id. A new summary sets it back to null.
+  final String? summaryTranscriptId;
   const Transcript({
     required this.id,
     required this.recordingId,
@@ -1268,6 +1299,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     this.speakerLinks,
     this.gist,
     this.voiceMatches,
+    this.summaryTranscriptId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1317,6 +1349,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     if (!nullToAbsent || voiceMatches != null) {
       map['voice_matches'] = Variable<String>(voiceMatches);
     }
+    if (!nullToAbsent || summaryTranscriptId != null) {
+      map['summary_transcript_id'] = Variable<String>(summaryTranscriptId);
+    }
     return map;
   }
 
@@ -1361,6 +1396,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       voiceMatches: voiceMatches == null && nullToAbsent
           ? const Value.absent()
           : Value(voiceMatches),
+      summaryTranscriptId: summaryTranscriptId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summaryTranscriptId),
     );
   }
 
@@ -1391,6 +1429,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       speakerLinks: serializer.fromJson<String?>(json['speakerLinks']),
       gist: serializer.fromJson<String?>(json['gist']),
       voiceMatches: serializer.fromJson<String?>(json['voiceMatches']),
+      summaryTranscriptId: serializer.fromJson<String?>(
+        json['summaryTranscriptId'],
+      ),
     );
   }
   @override
@@ -1416,6 +1457,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       'speakerLinks': serializer.toJson<String?>(speakerLinks),
       'gist': serializer.toJson<String?>(gist),
       'voiceMatches': serializer.toJson<String?>(voiceMatches),
+      'summaryTranscriptId': serializer.toJson<String?>(summaryTranscriptId),
     };
   }
 
@@ -1437,6 +1479,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     Value<String?> speakerLinks = const Value.absent(),
     Value<String?> gist = const Value.absent(),
     Value<String?> voiceMatches = const Value.absent(),
+    Value<String?> summaryTranscriptId = const Value.absent(),
   }) => Transcript(
     id: id ?? this.id,
     recordingId: recordingId ?? this.recordingId,
@@ -1463,6 +1506,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     speakerLinks: speakerLinks.present ? speakerLinks.value : this.speakerLinks,
     gist: gist.present ? gist.value : this.gist,
     voiceMatches: voiceMatches.present ? voiceMatches.value : this.voiceMatches,
+    summaryTranscriptId: summaryTranscriptId.present
+        ? summaryTranscriptId.value
+        : this.summaryTranscriptId,
   );
   Transcript copyWithCompanion(TranscriptsCompanion data) {
     return Transcript(
@@ -1505,6 +1551,9 @@ class Transcript extends DataClass implements Insertable<Transcript> {
       voiceMatches: data.voiceMatches.present
           ? data.voiceMatches.value
           : this.voiceMatches,
+      summaryTranscriptId: data.summaryTranscriptId.present
+          ? data.summaryTranscriptId.value
+          : this.summaryTranscriptId,
     );
   }
 
@@ -1527,7 +1576,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           ..write('summaryErrorModel: $summaryErrorModel, ')
           ..write('speakerLinks: $speakerLinks, ')
           ..write('gist: $gist, ')
-          ..write('voiceMatches: $voiceMatches')
+          ..write('voiceMatches: $voiceMatches, ')
+          ..write('summaryTranscriptId: $summaryTranscriptId')
           ..write(')'))
         .toString();
   }
@@ -1551,6 +1601,7 @@ class Transcript extends DataClass implements Insertable<Transcript> {
     speakerLinks,
     gist,
     voiceMatches,
+    summaryTranscriptId,
   );
   @override
   bool operator ==(Object other) =>
@@ -1572,7 +1623,8 @@ class Transcript extends DataClass implements Insertable<Transcript> {
           other.summaryErrorModel == this.summaryErrorModel &&
           other.speakerLinks == this.speakerLinks &&
           other.gist == this.gist &&
-          other.voiceMatches == this.voiceMatches);
+          other.voiceMatches == this.voiceMatches &&
+          other.summaryTranscriptId == this.summaryTranscriptId);
 }
 
 class TranscriptsCompanion extends UpdateCompanion<Transcript> {
@@ -1593,6 +1645,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
   final Value<String?> speakerLinks;
   final Value<String?> gist;
   final Value<String?> voiceMatches;
+  final Value<String?> summaryTranscriptId;
   final Value<int> rowid;
   const TranscriptsCompanion({
     this.id = const Value.absent(),
@@ -1612,6 +1665,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.speakerLinks = const Value.absent(),
     this.gist = const Value.absent(),
     this.voiceMatches = const Value.absent(),
+    this.summaryTranscriptId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TranscriptsCompanion.insert({
@@ -1632,6 +1686,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     this.speakerLinks = const Value.absent(),
     this.gist = const Value.absent(),
     this.voiceMatches = const Value.absent(),
+    this.summaryTranscriptId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        recordingId = Value(recordingId),
@@ -1654,6 +1709,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Expression<String>? speakerLinks,
     Expression<String>? gist,
     Expression<String>? voiceMatches,
+    Expression<String>? summaryTranscriptId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1674,6 +1730,8 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       if (speakerLinks != null) 'speaker_links': speakerLinks,
       if (gist != null) 'gist': gist,
       if (voiceMatches != null) 'voice_matches': voiceMatches,
+      if (summaryTranscriptId != null)
+        'summary_transcript_id': summaryTranscriptId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1696,6 +1754,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     Value<String?>? speakerLinks,
     Value<String?>? gist,
     Value<String?>? voiceMatches,
+    Value<String?>? summaryTranscriptId,
     Value<int>? rowid,
   }) {
     return TranscriptsCompanion(
@@ -1716,6 +1775,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
       speakerLinks: speakerLinks ?? this.speakerLinks,
       gist: gist ?? this.gist,
       voiceMatches: voiceMatches ?? this.voiceMatches,
+      summaryTranscriptId: summaryTranscriptId ?? this.summaryTranscriptId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1776,6 +1836,11 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
     if (voiceMatches.present) {
       map['voice_matches'] = Variable<String>(voiceMatches.value);
     }
+    if (summaryTranscriptId.present) {
+      map['summary_transcript_id'] = Variable<String>(
+        summaryTranscriptId.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1802,6 +1867,7 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
           ..write('speakerLinks: $speakerLinks, ')
           ..write('gist: $gist, ')
           ..write('voiceMatches: $voiceMatches, ')
+          ..write('summaryTranscriptId: $summaryTranscriptId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6685,6 +6751,7 @@ typedef $$TranscriptsTableCreateCompanionBuilder =
       Value<String?> speakerLinks,
       Value<String?> gist,
       Value<String?> voiceMatches,
+      Value<String?> summaryTranscriptId,
       Value<int> rowid,
     });
 typedef $$TranscriptsTableUpdateCompanionBuilder =
@@ -6706,6 +6773,7 @@ typedef $$TranscriptsTableUpdateCompanionBuilder =
       Value<String?> speakerLinks,
       Value<String?> gist,
       Value<String?> voiceMatches,
+      Value<String?> summaryTranscriptId,
       Value<int> rowid,
     });
 
@@ -6803,6 +6871,11 @@ class $$TranscriptsTableFilterComposer
     column: $table.voiceMatches,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get summaryTranscriptId => $composableBuilder(
+    column: $table.summaryTranscriptId,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TranscriptsTableOrderingComposer
@@ -6898,6 +6971,11 @@ class $$TranscriptsTableOrderingComposer
     column: $table.voiceMatches,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get summaryTranscriptId => $composableBuilder(
+    column: $table.summaryTranscriptId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TranscriptsTableAnnotationComposer
@@ -6982,6 +7060,11 @@ class $$TranscriptsTableAnnotationComposer
     column: $table.voiceMatches,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get summaryTranscriptId => $composableBuilder(
+    column: $table.summaryTranscriptId,
+    builder: (column) => column,
+  );
 }
 
 class $$TranscriptsTableTableManager
@@ -7032,6 +7115,7 @@ class $$TranscriptsTableTableManager
                 Value<String?> speakerLinks = const Value.absent(),
                 Value<String?> gist = const Value.absent(),
                 Value<String?> voiceMatches = const Value.absent(),
+                Value<String?> summaryTranscriptId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion(
                 id: id,
@@ -7051,6 +7135,7 @@ class $$TranscriptsTableTableManager
                 speakerLinks: speakerLinks,
                 gist: gist,
                 voiceMatches: voiceMatches,
+                summaryTranscriptId: summaryTranscriptId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7072,6 +7157,7 @@ class $$TranscriptsTableTableManager
                 Value<String?> speakerLinks = const Value.absent(),
                 Value<String?> gist = const Value.absent(),
                 Value<String?> voiceMatches = const Value.absent(),
+                Value<String?> summaryTranscriptId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TranscriptsCompanion.insert(
                 id: id,
@@ -7091,6 +7177,7 @@ class $$TranscriptsTableTableManager
                 speakerLinks: speakerLinks,
                 gist: gist,
                 voiceMatches: voiceMatches,
+                summaryTranscriptId: summaryTranscriptId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

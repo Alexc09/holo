@@ -4,6 +4,22 @@ import 'package:drift/drift.dart';
 
 import 'app_database.dart';
 
+/// What happens to the summary when Transcribe again's new transcript is
+/// saved (user decision, 2026-11-22; the dialog: transcribe_again_dialog.dart).
+enum TranscribeAgainSummary {
+  /// No summary to keep: Settings › Auto-summarize decides, as before.
+  asSettings,
+
+  /// "Transcribe only" (and on this phone only, where no cloud summary can
+  /// run): the summary moves onto the new transcript, marked as made from
+  /// the earlier one; no auto-summary for this run.
+  keep,
+
+  /// "Transcribe and summarize": the old summary goes and a new one is made
+  /// with the default summary model, whatever Auto-summarize says.
+  remake,
+}
+
 /// Transcribe again's old transcript (user decision, 2026-11-22): while the
 /// new run works the screen looks as before Transcribe again (no transcript,
 /// the progress card), but the old transcript, its segments, its summary,
@@ -17,8 +33,10 @@ extension HeldTranscriptQueries on AppDatabase {
   /// tags and usage logs. The chat's rows keep the old transcript's id, so
   /// they show as from an older transcript (ChatState.isOld). Leaves the
   /// recording not transcribed with an idle job so the caller can start a
-  /// fresh transcription.
-  Future<void> resetTranscription(String recordingId) async {
+  /// fresh transcription. [summary]: what the new transcript's save does
+  /// with the summary, kept with the held transcript.
+  Future<void> resetTranscription(String recordingId,
+      {TranscribeAgainSummary summary = TranscribeAgainSummary.asSettings}) async {
     await transaction(() async {
       final transcript = await getTranscriptForRecording(recordingId);
       if (transcript != null) {
@@ -37,6 +55,7 @@ extension HeldTranscriptQueries on AppDatabase {
             segments: segments,
             autoTags: autoTags,
             pinnedChatIds: [for (final m in pinned) m.id],
+            summaryPlan: summary,
           ).encode(),
         ));
         heldThisRun.add(recordingId);
@@ -56,11 +75,36 @@ extension HeldTranscriptQueries on AppDatabase {
     });
   }
 
-  /// The new transcript is saved: the held one goes for good. Call inside
-  /// the save's transaction, so a run never ends with both or neither.
-  Future<void> dropHeldTranscript(String recordingId) async {
+  /// The new transcript [newTranscriptId] is saved: the held one goes for
+  /// good. Transcribe only first moves its summary onto the new transcript,
+  /// marked as made from the earlier one (an already marked summary keeps
+  /// the transcript it came from). Call inside the save's transaction, so a
+  /// run never ends with both or neither.
+  Future<void> dropHeldTranscript(String recordingId, {required String newTranscriptId}) async {
+    final row = await (select(heldTranscripts)..where((t) => t.recordingId.equals(recordingId))).getSingleOrNull();
+    final held = row == null ? null : HeldTranscript.decode(row.held);
+    if (held != null && held.summaryPlan == TranscribeAgainSummary.keep && held.transcript.hasSummary) {
+      final old = held.transcript;
+      await (update(transcripts)..where((t) => t.id.equals(newTranscriptId))).write(TranscriptsCompanion(
+        summary: Value(old.summary),
+        summaryJson: Value(old.summaryJson),
+        summaryModel: Value(old.summaryModel),
+        summaryAt: Value(old.summaryAt),
+        summaryPreset: Value(old.summaryPreset),
+        summaryPrompt: Value(old.summaryPrompt),
+        summaryTranscriptId: Value(old.isSummaryFromEarlier ? old.summaryTranscriptId : old.id),
+      ));
+    }
     await (delete(heldTranscripts)..where((t) => t.recordingId.equals(recordingId))).go();
     heldThisRun.remove(recordingId);
+  }
+
+  /// What the running Transcribe again does with the summary
+  /// ([TranscribeAgainSummary.asSettings] when nothing is held: a plain
+  /// transcription). Read before the new transcript is saved.
+  Future<TranscribeAgainSummary> heldSummaryPlan(String recordingId) async {
+    final row = await (select(heldTranscripts)..where((t) => t.recordingId.equals(recordingId))).getSingleOrNull();
+    return row == null ? TranscribeAgainSummary.asSettings : HeldTranscript.decode(row.held).summaryPlan;
   }
 
   /// The run ended without a new transcript (failed, stopped, the app
@@ -120,6 +164,7 @@ class HeldTranscript {
     required this.segments,
     required this.autoTags,
     required this.pinnedChatIds,
+    this.summaryPlan = TranscribeAgainSummary.asSettings,
   });
 
   final Transcript transcript;
@@ -130,11 +175,15 @@ class HeldTranscript {
   /// id, which means the current one).
   final List<String> pinnedChatIds;
 
+  /// What the new transcript's save does with [transcript]'s summary.
+  final TranscribeAgainSummary summaryPlan;
+
   String encode() => jsonEncode({
         'transcript': transcript.toJson(),
         'segments': [for (final s in segments) s.toJson()],
         'autoTags': [for (final t in autoTags) t.toJson()],
         'pinnedChatIds': pinnedChatIds,
+        'summaryPlan': summaryPlan.name,
       });
 
   factory HeldTranscript.decode(String text) {
@@ -144,6 +193,8 @@ class HeldTranscript {
       segments: [for (final s in json['segments'] as List) TranscriptSegment.fromJson(s as Map<String, dynamic>)],
       autoTags: [for (final t in json['autoTags'] as List) RecordingTag.fromJson(t as Map<String, dynamic>)],
       pinnedChatIds: [for (final id in json['pinnedChatIds'] as List) id as String],
+      // Held before the choice existed (schema v11): as before.
+      summaryPlan: TranscribeAgainSummary.values.asNameMap()[json['summaryPlan']] ?? TranscribeAgainSummary.asSettings,
     );
   }
 }

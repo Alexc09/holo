@@ -100,12 +100,16 @@ class AutoFollowUps {
   /// phone's lane, and returns its cloud tags and summary to run once the
   /// lane is free; they end background work [jobId]. Null when all ran here.
   /// [missed]: the phone missed the speech, so nothing is tagged.
+  /// [summaryPlan]: Transcribe again's summary choice ([summaryWanted]).
   Future<Future<void> Function()?> afterTranscript(Recording recording,
-      {required String jobId, required bool onDevice, required bool missed}) async {
+      {required String jobId,
+      required bool onDevice,
+      required bool missed,
+      TranscribeAgainSummary summaryPlan = TranscribeAgainSummary.asSettings}) async {
     // Started before this job lets go of the foreground service, so the
     // summary can keep using it (Android 14 won't start a new one from the
     // background).
-    final autoSummary = maybeAutoSummarize(recording.id);
+    final autoSummary = maybeAutoSummarize(recording.id, summaryPlan: summaryPlan);
     final picked = _ref.read(settingsProvider).valueOrNull?.defaultTagModel;
     // Both falls back to the cloud tag model without the phone's.
     final tagsOnPhone = picked != null && isLocalTagModel(await resolveTagModel(picked));
@@ -139,8 +143,9 @@ class AutoFollowUps {
   }
 
   /// Auto-summary / auto-tag that are on but whose model has no key, so
-  /// [maybeAutoSummarize] / [maybeAutoTag] will skip them. Never throws.
-  Future<SkippedAutoJobs?> skippedForMissingKey() async {
+  /// [maybeAutoSummarize] / [maybeAutoTag] will skip them. [summaryPlan]:
+  /// Transcribe again's summary choice. Never throws.
+  Future<SkippedAutoJobs?> skippedForMissingKey({TranscribeAgainSummary summaryPlan = TranscribeAgainSummary.asSettings}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final settings = await _ref.read(settingsProvider.future);
@@ -153,7 +158,7 @@ class AutoFollowUps {
       }
 
       // On this phone only, summaries are off: nothing was skipped.
-      final summaryOn = (prefs.getBool(PrefKeys.autoSummary) ?? false) && !await cloudAiOff();
+      final summaryOn = summaryWanted(summaryPlan, prefs) && !await cloudAiOff();
       final tagsOn = settings.autoTag && (settings.configuredTags.isNotEmpty || settings.allowAiSuggestedTags);
       final tagModel = await resolveTagModel(settings.defaultTagModel);
       final summary = summaryOn ? keyless(settings.defaultSummaryModel) : null;
@@ -197,14 +202,25 @@ class AutoFollowUps {
     }
   }
 
-  /// Settings › "Summarize automatically" (pref `auto_summary`, default off):
-  /// queue a summary with the default summary model once the transcript is
-  /// saved. Skipped when that model's key is missing, so a missing key never
-  /// turns into a failed-summary row; [skippedForMissingKey] says so.
-  Future<void> maybeAutoSummarize(String recordingId) async {
+  /// Whether a summary follows the new transcript: Settings › "Summarize
+  /// automatically" (pref `auto_summary`, default off), unless Transcribe
+  /// again chose (user decision, 2026-11-22): Transcribe only keeps the old
+  /// summary, Transcribe and summarize always makes one.
+  static bool summaryWanted(TranscribeAgainSummary summaryPlan, SharedPreferences prefs) => switch (summaryPlan) {
+        TranscribeAgainSummary.keep => false,
+        TranscribeAgainSummary.remake => true,
+        TranscribeAgainSummary.asSettings => prefs.getBool(PrefKeys.autoSummary) ?? false,
+      };
+
+  /// Queues a summary with the default summary model once the transcript is
+  /// saved, when [summaryWanted]. Skipped when that model's key is missing,
+  /// so a missing key never turns into a failed-summary row;
+  /// [skippedForMissingKey] says so.
+  Future<void> maybeAutoSummarize(String recordingId,
+      {TranscribeAgainSummary summaryPlan = TranscribeAgainSummary.asSettings}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!(prefs.getBool(PrefKeys.autoSummary) ?? false)) return;
+      if (!summaryWanted(summaryPlan, prefs)) return;
       // On this phone only: summaries are off.
       if (await cloudAiOff()) return;
 

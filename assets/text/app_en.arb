@@ -8,5 +8,34 @@
   "transcribeAgainKept": "Your old transcript is kept.",
   "@transcribeAgainKept": {
     "description": "The line under that toast. A failure’s own reason goes before it."
+  },
+  "transcribeAgainTitle": "Transcribe again?",
+  "@transcribeAgainTitle": {
+    "description": "Title of the confirm after ⋮ › Transcribe again on a recording that has a transcript."
+  },
+  "transcribeAgainMessage": "This makes a new transcript for “{title}”. Your chat and your own tags stay.",
+  "@transcribeAgainMessage": {
+    "description": "The text under that title. Re-transcribe in the cloud? ends with it too.",
+    "placeholders": {"title": {"description": "The recording’s name."}}
+  },
+  "transcribeAgainButton": "Transcribe again",
+  "@transcribeAgainButton": {
+    "description": "Its button when the recording has no summary, or AI runs on this phone only (the summary then stays)."
+  },
+  "transcribeOnly": "Transcribe only",
+  "@transcribeOnly": {
+    "description": "Its first button when the recording has a summary a cloud AI can remake: the summary stays, marked as made from the earlier transcript."
+  },
+  "transcribeAndSummarize": "Transcribe and summarize",
+  "@transcribeAndSummarize": {
+    "description": "Its second button: a new transcript, then a new summary with the default summary model."
+  },
+  "summaryFromEarlier": "Made from the earlier transcript.",
+  "@summaryFromEarlier": {
+    "description": "Line on top of a summary that Transcribe only kept."
+  },
+  "summarizeAgain": "Summarize again",
+  "@summarizeAgain": {
+    "description": "The button on that line: makes a new summary, like Regenerate."
   }
 }

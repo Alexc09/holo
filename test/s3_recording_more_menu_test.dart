@@ -405,7 +405,7 @@ void main() {
         final h = await _open(tester, 'r1');
         await _openMenu(h);
         await _pick(h, 'Transcribe again', settleMs: 1200);
-        expect(find.textContaining(RegExp(r'^This replaces the transcript and summary for “.+”\. Your chat and your own tags stay\.$')),
+        expect(find.textContaining(RegExp(r'^This makes a new transcript for “.+”\. Your chat and your own tags stay\.$')),
             findsOneWidget);
       });
     });

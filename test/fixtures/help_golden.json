@@ -208,6 +208,12 @@
         "trick": "moreMenu"
       },
       {
+        "icon": "waveform",
+        "title": "Transcribe again",
+        "text": "⋮ › Transcribe again makes a new transcript. Over a summary, pick Transcribe only to keep it, marked Made from the earlier transcript, with Summarize again for a new one. Or pick Transcribe and summarize.",
+        "trick": null
+      },
+      {
         "icon": "share",
         "title": "Share or export",
         "text": "Tap the share icon to copy the transcript or summary, or export text, SubRip or WebVTT captions, a PDF or the audio. Before transcribing, it shares the audio.",

@@ -20,6 +20,16 @@ final List<ConfigFile> appTextConfigFiles = [(asset: appTextAsset, read: readApp
 const appTextMessages = <String, ({List<String> placeholders, String fallback})>{
   'transcribeAgainKeptTitle': (placeholders: ['title'], fallback: 'Couldn’t transcribe {title} again'),
   'transcribeAgainKept': (placeholders: [], fallback: 'Your old transcript is kept.'),
+  'transcribeAgainTitle': (placeholders: [], fallback: 'Transcribe again?'),
+  'transcribeAgainMessage': (
+    placeholders: ['title'],
+    fallback: 'This makes a new transcript for “{title}”. Your chat and your own tags stay.'
+  ),
+  'transcribeAgainButton': (placeholders: [], fallback: 'Transcribe again'),
+  'transcribeOnly': (placeholders: [], fallback: 'Transcribe only'),
+  'transcribeAndSummarize': (placeholders: [], fallback: 'Transcribe and summarize'),
+  'summaryFromEarlier': (placeholders: [], fallback: 'Made from the earlier transcript.'),
+  'summarizeAgain': (placeholders: [], fallback: 'Summarize again'),
 };
 
 /// The messages, read from the file.
@@ -29,6 +39,26 @@ abstract final class AppText {
   static String transcribeAgainKeptTitle(String title) => _fill('transcribeAgainKeptTitle', {'title': title});
 
   static String get transcribeAgainKept => _fill('transcribeAgainKept', const {});
+
+  /// ⋮ › Transcribe again's confirm: the title, the message ([title] is the
+  /// recording's name, without quotes) and the one button.
+  static String get transcribeAgainTitle => _fill('transcribeAgainTitle', const {});
+
+  static String transcribeAgainMessage(String title) => _fill('transcribeAgainMessage', {'title': title});
+
+  static String get transcribeAgainButton => _fill('transcribeAgainButton', const {});
+
+  /// Its two buttons over a summary a cloud AI can remake: keep the summary,
+  /// or make a new one.
+  static String get transcribeOnly => _fill('transcribeOnly', const {});
+
+  static String get transcribeAndSummarize => _fill('transcribeAndSummarize', const {});
+
+  /// The Summary tab's line over a summary Transcribe only kept, and its
+  /// button.
+  static String get summaryFromEarlier => _fill('summaryFromEarlier', const {});
+
+  static String get summarizeAgain => _fill('summarizeAgain', const {});
 }
 
 Map<String, String> _texts = const {};

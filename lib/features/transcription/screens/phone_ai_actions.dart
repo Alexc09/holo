@@ -11,16 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart' show hasKeyProvider;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
-import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/phone_glyph.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
 import '../../local_ai/providers/ai_place.dart' show cloudAiOff, cloudTranscriptionModel;
@@ -37,6 +36,7 @@ import '../../voices/widgets/who_is_in.dart' show askWhoIsIn;
 import '../providers/phone_ai_view.dart';
 import '../services/background_transcription_manager.dart';
 import '../widgets/cloud_lock.dart';
+import '../widgets/transcribe_again_dialog.dart';
 import '../widgets/recording_trays.dart' show PhoneCostRows, TranscribeWhere, phoneCostRowsOf, showTranscribeWhereTray;
 import 'recording_actions.dart';
 
@@ -111,20 +111,22 @@ class PhoneAiActions {
     if (!context.mounted) return;
     BuildContext? from() => origin != null && origin.mounted ? origin : null;
     if (settings.apiKeyFor(provider).isEmpty) return openKeyTray(context, provider, origin: from());
-    final ok = await showConfirmDialog(
+    // Over a summary: Transcribe only or Transcribe and summarize.
+    final summary = await askTranscribeAgain(
       context,
+      ref,
+      recordingId: recordingId,
       title: 'Re-transcribe in the cloud?',
       message: 'The audio goes to ${provider.longLabel}. '
           '${aboutCostSentence(ApiPricing.calculateTranscriptionCost(r.durationMs ~/ 1000, model: model), 'for this recording')}. '
-          'This replaces the transcript and summary for “${r.title}”. Your chat and your own tags stay.',
+          '${AppText.transcribeAgainMessage(r.title)}',
       confirmLabel: 'Re-transcribe',
-      icon: HoloIcons.waveform,
     );
-    if (!ok || !context.mounted) return;
+    if (summary == null || !context.mounted) return;
     final ids = await askWhoIsIn(context, ref, recordingId: recordingId, origin: from(), model: model);
     if (ids == null || !context.mounted) return;
     if (!await ensureDataUseConsent(context) || !context.mounted) return;
-    await _actions.resetTranscription();
+    await _actions.resetTranscription(summary: summary);
     await ref
         .read(backgroundTranscriptionProvider.notifier)
         .startTranscription(recordingId, voiceProfileIds: ids, model: model);

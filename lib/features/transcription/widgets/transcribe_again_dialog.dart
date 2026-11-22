@@ -1,0 +1,59 @@
+// Transcribe again's confirm (user decision, 2026-11-22). Over a summary a
+// cloud AI can remake it asks what happens to the summary: Transcribe only
+// keeps it, marked as made from the earlier transcript; Transcribe and
+// summarize makes a new one with the default summary model, whatever
+// Settings › Auto-summarize says. Without a summary, or while AI runs on
+// this phone only (no cloud summaries), it keeps one button; on the phone a
+// summary stays, marked the same way. Wording: assets/text/app_en.arb.
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/app_text.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/holo_icon.dart';
+import '../../home/providers/recordings_provider.dart' show databaseProvider;
+import '../providers/phone_ai_view.dart' show JobPlace, aiRoutingProvider;
+
+/// Asks before Transcribe again on [recordingId]. [title], [message] and
+/// [confirmLabel] are the one-button dialog's ([destructive] styles that
+/// button); the two-button one keeps [title] and [message]. Null: cancelled
+/// (Cancel, a scrim tap, Back).
+Future<TranscribeAgainSummary?> askTranscribeAgain(
+  BuildContext context,
+  WidgetRef ref, {
+  required String recordingId,
+  required String title,
+  required String message,
+  required String confirmLabel,
+  bool destructive = false,
+}) async {
+  final transcript = await ref.read(databaseProvider).getTranscriptForRecording(recordingId);
+  if (!context.mounted) return null;
+  final hasSummary = transcript?.hasSummary ?? false;
+  final cloudSummaries = ref.read(aiRoutingProvider).summaries == JobPlace.cloud;
+  if (hasSummary && cloudSummaries) {
+    return showChoiceDialog<TranscribeAgainSummary>(
+      context,
+      title: title,
+      message: message,
+      icon: HoloIcons.waveform,
+      choices: [
+        DialogChoice(label: AppText.transcribeOnly, value: TranscribeAgainSummary.keep),
+        DialogChoice(
+            label: AppText.transcribeAndSummarize, value: TranscribeAgainSummary.remake, style: DialogButtonStyle.primary),
+      ],
+    );
+  }
+  final ok = await showConfirmDialog(
+    context,
+    title: title,
+    message: message,
+    confirmLabel: confirmLabel,
+    destructive: destructive,
+    icon: HoloIcons.waveform,
+  );
+  if (!ok) return null;
+  // On this phone only a cloud summary can't be remade: it stays, marked.
+  return hasSummary ? TranscribeAgainSummary.keep : TranscribeAgainSummary.asSettings;
+}

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
@@ -16,7 +17,6 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/dust_dissolve.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -55,6 +55,7 @@ import '../widgets/recording_trays.dart';
 import '../widgets/summarize_tray.dart';
 import '../widgets/summary_tab.dart';
 import '../widgets/tag_chips.dart';
+import '../widgets/transcribe_again_dialog.dart';
 import '../widgets/transcript_states.dart';
 import '../widgets/transcript_tab.dart';
 import '../widgets/waveform_scrubber.dart';
@@ -425,19 +426,21 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     if (!hasTranscript) return _startTranscription();
     // AI uses the phone: pick where it runs first (HANDOFF 6.13).
     if (!await _phone.goOnWithTranscribeAgain(r, origin: origin) || !mounted) return;
-    final ok = await showConfirmDialog(
+    // Over a summary: Transcribe only or Transcribe and summarize.
+    final summary = await askTranscribeAgain(
       context,
-      title: 'Transcribe again?',
-      message: 'This replaces the transcript and summary for “${r.title}”. Your chat and your own tags stay.',
-      confirmLabel: 'Transcribe again',
+      ref,
+      recordingId: widget.recordingId,
+      title: AppText.transcribeAgainTitle,
+      message: AppText.transcribeAgainMessage(r.title),
+      confirmLabel: AppText.transcribeAgainButton,
       destructive: true,
-      icon: HoloIcons.waveform,
     );
-    if (!ok || !mounted) return;
+    if (summary == null || !mounted) return;
     // Before the reset, so a cancel or a Decline keeps the old transcript.
     final ids = await _beforeTranscribing(origin: origin != null && origin.mounted ? origin : null);
     if (ids == null || !mounted) return;
-    await _actions.resetTranscription();
+    await _actions.resetTranscription(summary: summary);
     if (mounted) await _runTranscription(ids);
   }
 

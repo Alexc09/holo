@@ -1045,7 +1045,7 @@ class TranscriptionService {
       // moment earlier could undo a rename (title and audio path) or a move
       // that landed in between. updateRecording is a no-op for a deleted row.
       await database.updateRecording(RecordingsCompanion(id: Value(recordingId), isTranscribed: const Value(true)));
-      await database.dropHeldTranscript(recordingId);
+      await database.dropHeldTranscript(recordingId, newTranscriptId: transcriptId);
     });
   }
 }

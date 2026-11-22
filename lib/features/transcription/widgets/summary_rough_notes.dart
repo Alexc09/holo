@@ -326,6 +326,12 @@ class _RoughNotesBody extends StatelessWidget {
         const SizedBox(height: HoloSpace.s3),
         const SummaryWaveRule(),
         const SizedBox(height: HoloSpace.s3),
+        // Kept by Transcribe only: Write again / Get a cloud summary below
+        // remake them.
+        if (transcript.isSummaryFromEarlier) ...[
+          const EarlierTranscriptLine(),
+          const SizedBox(height: HoloSpace.s3),
+        ],
         if (error != null && v != null) ...[
           Row(
             children: [

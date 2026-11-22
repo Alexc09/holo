@@ -520,10 +520,14 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     final segments = await _db.getSegments(transcript.id);
     final citable = TranscriptContext.citable(segments);
     final context = citable.isEmpty ? transcript.fullText : citable.text;
-    final summary = SummaryParser.fromStored(
-      summaryJson: transcript.summaryJson,
-      summaryText: transcript.summary,
-    );
+    // A summary kept from an earlier transcript (Transcribe only) isn't
+    // sent: new questions use only the new transcript.
+    final summary = transcript.isSummaryFromEarlier
+        ? null
+        : SummaryParser.fromStored(
+            summaryJson: transcript.summaryJson,
+            summaryText: transcript.summary,
+          );
 
     await _db.insertChatMessage(ChatMessagesCompanion(
       id: Value(uuid.v4()),

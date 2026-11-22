@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
@@ -154,6 +155,8 @@ class SummaryTab extends StatelessWidget {
         modelLabel: _modelName(tr.summaryModel),
         failedReason: tr.summaryStatus == SummaryStatus.failed ? tr.summaryError : null,
         onRegenerate: onGenerate,
+        // No cloud summary can run (the lock): the line only says so.
+        onSummarizeAgain: locked == null ? onGenerate : null,
         onAskFollowUp: onAskFollowUp,
       );
     }
@@ -198,6 +201,7 @@ class _SummaryBody extends StatelessWidget {
     required this.modelLabel,
     required this.failedReason,
     required this.onRegenerate,
+    required this.onSummarizeAgain,
     required this.onAskFollowUp,
   });
 
@@ -210,6 +214,9 @@ class _SummaryBody extends StatelessWidget {
   /// A regenerate attempt failed after this summary existed.
   final String? failedReason;
   final VoidCallback onRegenerate;
+
+  /// The earlier-transcript line's Summarize again; null hides it.
+  final VoidCallback? onSummarizeAgain;
   final VoidCallback onAskFollowUp;
 
   /// Owner name → speaker id (case-insensitive, first-name match as fallback).
@@ -276,6 +283,10 @@ class _SummaryBody extends StatelessWidget {
         // D15: a slow wave; flat and static under reduced motion.
         const SummaryWaveRule(),
         const SizedBox(height: HoloSpace.s3),
+        if (transcript.isSummaryFromEarlier) ...[
+          EarlierTranscriptLine(onSummarizeAgain: onSummarizeAgain),
+          const SizedBox(height: HoloSpace.s3),
+        ],
         if (failedReason != null) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
@@ -441,5 +452,42 @@ class _InlineMd extends StatelessWidget {
     final dir = contentDirection(text);
     final out = Text.rich(TextSpan(style: style, children: inlineMarkdown(text.trim(), style, code: code)), textDirection: dir);
     return dir == TextDirection.rtl ? SizedBox(width: double.infinity, child: out) : out;
+  }
+}
+
+/// Over a summary Transcribe again › Transcribe only kept (user decision,
+/// 2026-11-22): "Made from the earlier transcript." with [onSummarizeAgain]
+/// (the tab's Summarize path) under it; without it, the line alone (no cloud
+/// summary can run, or rough notes, whose own buttons write them again).
+class EarlierTranscriptLine extends StatelessWidget {
+  const EarlierTranscriptLine({super.key, this.onSummarizeAgain});
+
+  final VoidCallback? onSummarizeAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final holo = context.holo;
+    final t = holo.textStyles;
+    final again = onSummarizeAgain;
+    return Container(
+      key: const ValueKey('summary-from-earlier'),
+      padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3, vertical: HoloSpace.s2),
+      decoration: BoxDecoration(color: holo.surface, borderRadius: BorderRadius.circular(HoloRadius.control)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HoloIcon(HoloIcons.history, size: 18, color: holo.textMuted),
+              const SizedBox(width: HoloSpace.s2),
+              Expanded(child: Text(AppText.summaryFromEarlier, style: t.caption)),
+            ],
+          ),
+          if (again != null)
+            // Its own width (HoloTextButton fills the line otherwise).
+            IntrinsicWidth(child: HoloTextButton(label: AppText.summarizeAgain, icon: HoloIcons.refresh, onTap: again)),
+        ],
+      ),
+    );
   }
 }
