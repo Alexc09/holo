@@ -24,6 +24,7 @@ import 'package:holo/core/config/app_tuning.dart' show appTuning;
 import 'package:holo/core/config/phone_ai_tuning.dart';
 import 'package:holo/core/services/ai_report.dart';
 import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/settings/screens/about_page.dart' show ffmpegNotice;
@@ -170,6 +171,11 @@ Future<String> _capture(Directory cache) async {
       'Retry-After 7 s': await _retry(audio, 2, retryAfter: const Duration(seconds: 7)),
     },
     'phoneAi': _phoneAi(appTuning.phoneAi),
+    'askAcrossRecordings': {
+      'maxPicks': LibraryAsk.maxPicks,
+      'readAllUnderTokens': LibraryAsk.readAllUnderTokens,
+      'maxCitations': LibraryAsk.maxCitations,
+    },
   };
   return const JsonEncoder.withIndent('  ').convert(data);
 }

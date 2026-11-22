@@ -157,10 +157,22 @@ class AskScopeBar extends StatelessWidget {
 /// answer it says what it searches. "New question" (to the clean page) sits
 /// right of the last line when it fits, else on its own row.
 class AskReadBar extends StatelessWidget {
-  const AskReadBar({super.key, required this.thread, required this.scope, required this.count, required this.onShow, required this.onNewQuestion});
+  const AskReadBar({
+    super.key,
+    required this.thread,
+    required this.scope,
+    required this.count,
+    required this.onShow,
+    required this.onNewQuestion,
+    this.tooLong,
+  });
   final LibraryThread thread;
   final LibraryScope scope;
   final int? count;
+
+  /// Picks left out because they didn't fit the model, said after what it
+  /// read (the thread's droppedPicks, with the model's name).
+  final PicksTooLong? tooLong;
   final VoidCallback? onShow;
   final VoidCallback onNewQuestion;
 
@@ -176,7 +188,8 @@ class AskReadBar extends StatelessWidget {
     final h = context.holo;
     final t = h.textStyles;
     final picks = thread.recordingIds == null ? null : AppDatabase.decodeIdList(thread.recordingIds);
-    final parts = picks == null ? null : scope.readParts(read: picks.length, of: thread.scopeCount, picked: thread.picked);
+    final parts =
+        picks == null ? null : scope.readParts(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong);
     final what = parts?.what ?? (count == null ? '' : scope.coverage(count!));
     final tappable = onShow != null && picks!.isNotEmpty;
     final followStyle = t.secondary.copyWith(color: h.textSubtle);
@@ -194,7 +207,8 @@ class AskReadBar extends StatelessWidget {
     );
     final first = tappable
         ? HoloPressable(
-            semanticLabel: '${scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked)}. Show the recordings it read',
+            semanticLabel:
+                '${scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong)}. Show the recordings it read',
             onTap: onShow,
             scale: .98,
             focusRadius: HoloRadius.control,

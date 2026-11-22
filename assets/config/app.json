@@ -13,6 +13,15 @@
   "aiReport": {"maxChars": 4000},
   "outputTokenCaps": {"anthropic": 16000, "anthropicStream": 64000, "bedrock": 4096, "openaiCompatibleTest": 16},
   "chatQuestionEstimate": {"charsPerToken": 4, "promptOverheadTokens": 400, "answerTokens": 300},
+  "askAcrossRecordings": {
+    "maxPicks": 5,
+    "readAllUnderTokens": 80000,
+    "maxCitations": 5,
+    "maxPickTokens": 200000,
+    "promptReserveTokens": 20000,
+    "answerReserveTokens": 65536,
+    "defaultMaxInputTokens": 128000
+  },
   "recording": {
     "sampleRateHz": 44100,
     "qualities": {

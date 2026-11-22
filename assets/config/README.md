@@ -115,6 +115,13 @@ An id may appear only once across all lists.
   hummingbird (quick), parrot (speech), blob (custom)
 - `notice` (optional): a short warning that leads the line under the name,
   such as `Ends May 2027` for a model the provider is shutting down.
+- `maxInputTokens` (optional, text models): the most input tokens the
+  model takes, a whole number from the provider's model page. Where input
+  and answer share one window (Claude, Gemini 4, Meta), give the window:
+  Ask across recordings keeps room for the answer itself (app.json
+  `askAcrossRecordings`). Ask uses it to send only as many picked
+  recordings as fit. A model without it, and every custom model, uses
+  app.json's `defaultMaxInputTokens`. Put the source in `note`.
 - `price`: text models, in US dollars per 1 million tokens:
   `{"input": 2.00, "output": 10.00}` (output includes thinking). Only for
   openai, anthropic, gemini, openrouter, bedrock, meta and local models
@@ -294,6 +301,23 @@ with `UPDATE_GOLDENS=1` and check the diff.
 - `chatQuestionEstimate`: the "About $0.01 per question" before a chat
   question: the transcript's characters / `charsPerToken`, plus
   `promptOverheadTokens` in, `answerTokens` out.
+- `askAcrossRecordings` (Ask across recordings): `maxPicks` (the most
+  recordings holo picks to read for one question), `readAllUnderTokens`
+  (a scope whose transcripts are smaller than this is read whole, without
+  picking, when it also fits the model), `maxCitations` (source cards per
+  answer), `maxPickTokens` (the most the picked transcripts of one
+  question may take, whatever the model; at least `readAllUnderTokens`).
+  The transcripts of one question get the smaller of `maxPickTokens` and
+  the model's `maxInputTokens` (models.json; `defaultMaxInputTokens` for
+  custom models and models without one) minus `promptReserveTokens` (the
+  instructions, the question and a follow-up's earlier questions and
+  answers) and minus `answerReserveTokens` (the answer, where it shares
+  the window: Claude's streamed cap is `outputTokenCaps.anthropicStream`,
+  Gemini's default answer 65,536). The picks go in pick order, each whole;
+  one that doesn't fit in the room left is left out (the top pick is
+  always read), and the line over the conversation says how many and
+  which limit it was: Ask's own (`maxPickTokens`) or the model's.
+  `defaultMaxInputTokens` must be more than the two reserves together.
 - `recording`: `sampleRateHz` for every recording; `qualities` (`standard`,
   `high`: Settings › Recording quality) and `voiceTake` (a clip recorded
   for a voice) each with `channels` and `bitRate` (bits per second, AAC).

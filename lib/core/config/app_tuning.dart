@@ -25,6 +25,22 @@ typedef AudioFormat = ({int channels, int bitRate});
 /// The estimate shown before a chat question is asked.
 typedef ChatQuestionEstimate = ({int charsPerToken, int promptOverheadTokens, int answerTokens});
 
+/// Ask across recordings: how many recordings one question reads, when it
+/// reads a whole scope, the most its picked transcripts may take
+/// ([maxPickTokens]), and the room it keeps in a model's input limit
+/// (models.json `maxInputTokens`, else [defaultMaxInputTokens]) for the
+/// instructions, question and follow-ups ([promptReserveTokens]) and the
+/// answer ([answerReserveTokens]).
+typedef AskTuning = ({
+  int maxPicks,
+  int readAllUnderTokens,
+  int maxCitations,
+  int maxPickTokens,
+  int promptReserveTokens,
+  int answerReserveTokens,
+  int defaultMaxInputTokens,
+});
+
 @immutable
 class AppTuning {
   const AppTuning({
@@ -37,6 +53,7 @@ class AppTuning {
     required this.bedrockMaxTokens,
     required this.openAiCompatibleTestMaxTokens,
     required this.chatQuestionEstimate,
+    required this.ask,
     required this.recordingSampleRateHz,
     required this.recordingQualities,
     required this.voiceTake,
@@ -71,6 +88,7 @@ class AppTuning {
   /// The reply length of a custom OpenAI-compatible model's "Test connection".
   final int openAiCompatibleTestMaxTokens;
   final ChatQuestionEstimate chatQuestionEstimate;
+  final AskTuning ask;
 
   final int recordingSampleRateHz;
 
@@ -137,6 +155,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
     'aiReport',
     'outputTokenCaps',
     'chatQuestionEstimate',
+    'askAcrossRecordings',
     'recording',
     'storage',
     'transcription',
@@ -157,6 +176,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
   final report = root.object('aiReport')..onlyKeys({'maxChars'});
   final caps = root.object('outputTokenCaps')..onlyKeys({'anthropic', 'anthropicStream', 'bedrock', 'openaiCompatibleTest'});
   final estimate = root.object('chatQuestionEstimate')..onlyKeys({'charsPerToken', 'promptOverheadTokens', 'answerTokens'});
+  final ask = _ask(root.object('askAcrossRecordings'));
 
   final rec = root.object('recording')..onlyKeys({'sampleRateHz', 'qualities', 'voiceTake'});
   AudioFormat format(ConfigReader f) {
@@ -186,6 +206,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
       promptOverheadTokens: estimate.whole('promptOverheadTokens', fallback: 0),
       answerTokens: estimate.whole('answerTokens', fallback: 0),
     ),
+    ask: ask,
     recordingSampleRateHz: rec.whole('sampleRateHz', fallback: 44100, min: 8000),
     recordingQualities: Map.unmodifiable({
       for (final id in qualities.keys) id: format(qualities.object(id)),
@@ -205,6 +226,49 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
     voicePreviewLengthMs: preview.whole('lengthMs', fallback: 5000, min: 500),
     voicePreviewTailMs: preview.whole('tailMs', fallback: 500),
     phoneAi: parsePhoneAiTuning(root.object('phoneAi')),
+  );
+}
+
+const _askReadAllUnder = 80000;
+const _askMaxPickTokens = 200000;
+const _askPromptReserve = 20000;
+const _askAnswerReserve = 65536;
+const _askDefaultMaxInput = 128000;
+
+AskTuning _ask(ConfigReader a) {
+  a.onlyKeys({
+    'maxPicks',
+    'readAllUnderTokens',
+    'maxCitations',
+    'maxPickTokens',
+    'promptReserveTokens',
+    'answerReserveTokens',
+    'defaultMaxInputTokens',
+  });
+  var prompt = a.whole('promptReserveTokens', fallback: _askPromptReserve, min: 1);
+  var answer = a.whole('answerReserveTokens', fallback: _askAnswerReserve, min: 1);
+  var window = a.whole('defaultMaxInputTokens', fallback: _askDefaultMaxInput, min: 1);
+  // Without room left for a transcript, every question would read only its
+  // top pick: all three fall back together.
+  if (window <= prompt + answer) {
+    a.report('${a.where}: "defaultMaxInputTokens" must be more than "promptReserveTokens" + "answerReserveTokens"');
+    (prompt, answer, window) = (_askPromptReserve, _askAnswerReserve, _askDefaultMaxInput);
+  }
+  var readAll = a.whole('readAllUnderTokens', fallback: _askReadAllUnder, min: 1);
+  var cap = a.whole('maxPickTokens', fallback: _askMaxPickTokens, min: 1);
+  // A scope read whole must not be larger than what picks may take.
+  if (readAll > cap) {
+    a.report('${a.where}: "readAllUnderTokens" must be at most "maxPickTokens"');
+    (readAll, cap) = (_askReadAllUnder, _askMaxPickTokens);
+  }
+  return (
+    maxPicks: a.whole('maxPicks', fallback: 5, min: 1),
+    readAllUnderTokens: readAll,
+    maxCitations: a.whole('maxCitations', fallback: 5, min: 1),
+    maxPickTokens: cap,
+    promptReserveTokens: prompt,
+    answerReserveTokens: answer,
+    defaultMaxInputTokens: window,
   );
 }
 

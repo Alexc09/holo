@@ -84,7 +84,7 @@ page id shows the page without an animation. The content test fails on each of t
 ## app_en.arb: messages on screen
 
 Messages shown outside Help, one per key, in Flutter's ARB format (the one
-its translation tools read). So far it holds Transcribe again's wording.
+its translation tools read). So far it holds Transcribe again's wording and Ask's note on picks that were too long.
 
 The toast shown when Transcribe again doesn’t finish:
 
@@ -109,6 +109,17 @@ The Summary tab over a summary Transcribe only kept:
 
 - `summaryFromEarlier`: the line on top.
 - `summarizeAgain`: its button.
+
+Ask across recordings, after "Read 2 of 12 recordings" in the line over a
+conversation and on top of Recordings it read, when picks were left out
+because together they were too long for the AI model:
+
+- `askPickTooLong`: one pick left out. `{model}` is the model’s name.
+- `askPicksTooLong`: two or more. `{count}` is how many, `{model}` the
+  model’s name.
+- `askPickOverCap` and `askPicksOverCap`: the same when the picks went over
+  Ask’s own limit (app.json `askAcrossRecordings.maxPickTokens`) rather
+  than the model’s. `{limit}` is that limit with commas ("200,000").
 
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes

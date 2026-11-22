@@ -432,6 +432,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                     count: count,
                     onShow: thread.recordingIds == null ? null : () => showAskRecordingsRead(context, ref, thread),
                     onNewQuestion: _newQuestion,
+                    tooLong: askPicksTooLong(ref, thread),
                   ),
                 Expanded(
                   child: chat == null

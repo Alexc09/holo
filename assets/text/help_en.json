@@ -387,7 +387,7 @@
         },
         {
           "title": "How it picks",
-          "text": "First holo reads one line about each recording: its title, date, tags, speakers, gist and summary overview. From those it picks up to 5 to read in full. If they all fit, it reads every one.",
+          "text": "holo reads all recordings if they fit. Otherwise it picks up to 5 from one line on each (title, date, tags, speakers, gist, summary overview) and reads those in full, or as many as fit, saying so.",
           "icon": "info"
         },
         {

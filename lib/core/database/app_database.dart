@@ -193,6 +193,17 @@ class LibraryThreads extends Table {
   /// True when holo chose a few recordings from the scope (it was too big to
   /// read whole), false when it read all of them.
   BoolColumn get picked => boolean().withDefault(const Constant(false))();
+
+  /// Picks left out because, with the others, they didn't fit the model's
+  /// input limit (LibraryAsk.fitPicks); 0 when every pick was read.
+  IntColumn get droppedPicks => integer().withDefault(const Constant(0))();
+
+  /// Which limit they went over, for the line that says so: the model id
+  /// whose input limit was the smaller one, or else Ask's own limit in
+  /// tokens (app.json maxPickTokens when asked). Both null when none was
+  /// left out.
+  TextColumn get droppedForModel => text().nullable()();
+  IntColumn get droppedForCapTokens => integer().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
@@ -459,7 +470,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => migrationStrategy;

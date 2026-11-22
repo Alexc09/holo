@@ -85,6 +85,14 @@ extension AppDatabaseMigrations on AppDatabase {
         // transcript. Every summary so far was made from its own: null.
         await m.addColumn(transcripts, transcripts.summaryTranscriptId);
       }
+      // from < 7 creates library_threads with these columns already.
+      if (from >= 7 && from < 13) {
+        // Ask reads only the picks that fit the model. Every earlier
+        // question read all its picks: 0 and null.
+        await m.addColumn(libraryThreads, libraryThreads.droppedPicks);
+        await m.addColumn(libraryThreads, libraryThreads.droppedForModel);
+        await m.addColumn(libraryThreads, libraryThreads.droppedForCapTokens);
+      }
     },
   );
 }

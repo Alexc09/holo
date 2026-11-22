@@ -46,6 +46,10 @@ void main() {
     expect(AppText.transcribeAndSummarize, 'Transcribe and summarize');
     expect(AppText.summaryFromEarlier, 'Made from the earlier transcript.');
     expect(AppText.summarizeAgain, 'Summarize again');
+    expect(AppText.askPickTooLong('Claude Haiku 5.5'), '1 more picked was too long for Claude Haiku 5.5');
+    expect(AppText.askPicksTooLong(3, 'Claude Haiku 5.5'), '3 more picked were too long for Claude Haiku 5.5');
+    expect(AppText.askPickOverCap('200,000'), '1 more picked didn’t fit in Ask’s 200,000-token limit');
+    expect(AppText.askPicksOverCap(3, '200,000'), '3 more picked didn’t fit in Ask’s 200,000-token limit');
   });
 
   test('a bad edit is named and keeps the fallback', () {

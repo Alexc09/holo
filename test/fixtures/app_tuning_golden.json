@@ -199,5 +199,10 @@
       "lookAlikeMargin": 0.1,
       "minSpeakerSeconds": 4.0
     }
+  },
+  "askAcrossRecordings": {
+    "maxPicks": 5,
+    "readAllUnderTokens": 80000,
+    "maxCitations": 5
   }
 }

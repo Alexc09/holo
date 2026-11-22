@@ -9,6 +9,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/model_names.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -16,6 +17,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/holo_context_sheet.dart';
 import '../../home/widgets/home_empty_state.dart' show SmallEmptyState;
 import '../../home/widgets/home_formatting.dart' show formatDay, formatDuration;
+import '../../settings/providers/custom_models_provider.dart';
 import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
 import '../../transcription/widgets/cloud_lock.dart' show cloudLockCard;
 import '../providers/gist_backfill_provider.dart';
@@ -155,9 +157,24 @@ class AskPastPage extends ConsumerWidget {
   }
 }
 
+/// [thread]'s picks left out and the limit they went over: the model it was
+/// asked with (by name) or Ask's own; null when every pick was read.
+PicksTooLong? askPicksTooLong(WidgetRef ref, LibraryThread thread) {
+  final model = thread.droppedForModel;
+  final cap = thread.droppedForCapTokens;
+  if (thread.droppedPicks <= 0 || (model == null && cap == null)) return null;
+  return (
+    count: thread.droppedPicks,
+    model: model == null ? null : modelDisplayName(ref.read(allModelsProvider), model),
+    capTokens: cap,
+  );
+}
+
 /// The pinned line's sheet: the titles of the recordings the conversation
-/// read; each opens its recording.
+/// read; each opens its recording. Picks left out because they were too
+/// long are said on top, as on the line.
 Future<void> showAskRecordingsRead(BuildContext context, WidgetRef ref, LibraryThread thread) async {
+  final tooLong = askPicksTooLong(ref, thread);
   final db = ref.read(databaseProvider);
   final recs = <Recording>[];
   for (final id in AppDatabase.decodeIdList(thread.recordingIds)) {
@@ -168,6 +185,13 @@ Future<void> showAskRecordingsRead(BuildContext context, WidgetRef ref, LibraryT
   await showHoloContextSheet(
     context,
     title: 'Recordings it read',
+    body: tooLong == null
+        ? null
+        : Padding(
+            key: const ValueKey('ask-read-too-long'),
+            padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s2, HoloSpace.s3, HoloSpace.s2),
+            child: Text(tooLong.note, style: context.holo.textStyles.secondary),
+          ),
     items: [
       for (final r in recs)
         ContextSheetItem(

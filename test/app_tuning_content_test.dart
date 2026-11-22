@@ -29,6 +29,13 @@ void main() {
   group('the shipped file', () {
     test('reads with no problem', () => expect(_problems(_text), isEmpty));
 
+    test('Ask across recordings leaves room for a transcript in the default input limit', () {
+      final ask = parseAppTuning(_text).ask;
+      expect(ask.defaultMaxInputTokens, greaterThan(ask.promptReserveTokens + ask.answerReserveTokens));
+      expect(ask.answerReserveTokens, greaterThanOrEqualTo(parseAppTuning(_text).anthropicStreamMaxTokens),
+          reason: 'a streamed Claude answer shares the window');
+    });
+
     test('has a format for every recording quality, and no other', () {
       expect(parseAppTuning(_text).recordingQualities.keys.toSet(), {for (final q in RecordingQuality.values) q.id});
     });
@@ -119,6 +126,25 @@ void main() {
       final tuning = parseAppTuning(json);
       expect(tuning.transcriptionJobsAtOnce, 1);
       expect(tuning.voiceTake.bitRate, 64000);
+    });
+
+    test('Ask across recordings: a wrong type, or a default input limit inside the reserves, falls back', () {
+      final json = _edited((r) {
+        final ask = r['askAcrossRecordings'] as Map;
+        ask['maxPicks'] = 0;
+        ask['defaultMaxInputTokens'] = 50000;
+        ask['maxPickTokens'] = 60000;
+      });
+      expect(_problems(json), [
+        'app.json.askAcrossRecordings: "defaultMaxInputTokens" must be more than "promptReserveTokens" + "answerReserveTokens"',
+        'app.json.askAcrossRecordings: "readAllUnderTokens" must be at most "maxPickTokens"',
+        'app.json.askAcrossRecordings: "maxPicks" must be a whole number of 1 or more, not "0"',
+      ]);
+      final ask = parseAppTuning(json).ask;
+      expect((ask.maxPicks, ask.defaultMaxInputTokens, ask.promptReserveTokens, ask.answerReserveTokens), (5, 128000, 20000, 65536));
+      expect((ask.readAllUnderTokens, ask.maxPickTokens), (80000, 200000));
+      expect(parseAppTuning(_edited((r) => r.remove('askAcrossRecordings'))).ask, parseAppTuning(_text).ask,
+          reason: 'without the object: the shipped numbers');
     });
 
     test('a non-https link, a bad email and an unknown placeholder', () {

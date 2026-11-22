@@ -30,6 +30,10 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'transcribeAndSummarize': (placeholders: [], fallback: 'Transcribe and summarize'),
   'summaryFromEarlier': (placeholders: [], fallback: 'Made from the earlier transcript.'),
   'summarizeAgain': (placeholders: [], fallback: 'Summarize again'),
+  'askPickTooLong': (placeholders: ['model'], fallback: '1 more picked was too long for {model}'),
+  'askPicksTooLong': (placeholders: ['count', 'model'], fallback: '{count} more picked were too long for {model}'),
+  'askPickOverCap': (placeholders: ['limit'], fallback: '1 more picked didn’t fit in Ask’s {limit}-token limit'),
+  'askPicksOverCap': (placeholders: ['count', 'limit'], fallback: '{count} more picked didn’t fit in Ask’s {limit}-token limit'),
 };
 
 /// The messages, read from the file.
@@ -59,6 +63,21 @@ abstract final class AppText {
   static String get summaryFromEarlier => _fill('summaryFromEarlier', const {});
 
   static String get summarizeAgain => _fill('summarizeAgain', const {});
+
+  /// Ask across recordings: after "Read 2 of 12 recordings" when picks were
+  /// left out because, with the others, they didn't fit the model's input
+  /// limit ([model] is its name): one pick, or [count] of them.
+  static String askPickTooLong(String model) => _fill('askPickTooLong', {'model': model});
+
+  static String askPicksTooLong(int count, String model) =>
+      _fill('askPicksTooLong', {'count': '$count', 'model': model});
+
+  /// The same when Ask's own limit (app.json `maxPickTokens`, which [limit]
+  /// gives as "200,000") was the smaller one.
+  static String askPickOverCap(String limit) => _fill('askPickOverCap', {'limit': limit});
+
+  static String askPicksOverCap(int count, String limit) =>
+      _fill('askPicksOverCap', {'count': '$count', 'limit': limit});
 }
 
 Map<String, String> _texts = const {};

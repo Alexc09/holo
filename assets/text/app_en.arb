@@ -37,5 +37,31 @@
   "summarizeAgain": "Summarize again",
   "@summarizeAgain": {
     "description": "The button on that line: makes a new summary, like Regenerate."
+  },
+  "askPickTooLong": "1 more picked was too long for {model}",
+  "@askPickTooLong": {
+    "description": "Ask across recordings: after “Read 2 of 12 recordings” in the line over a conversation (and in Recordings it read), when one recording holo picked was left out because, with the others, it didn’t fit what the AI model can take in.",
+    "placeholders": {"model": {"description": "The AI model’s name, such as Claude Haiku 5.5."}}
+  },
+  "askPicksTooLong": "{count} more picked were too long for {model}",
+  "@askPicksTooLong": {
+    "description": "The same for two or more picks left out.",
+    "placeholders": {
+      "count": {"description": "How many picks were left out, 2 or more."},
+      "model": {"description": "The AI model’s name."}
+    }
+  },
+  "askPickOverCap": "1 more picked didn’t fit in Ask’s {limit}-token limit",
+  "@askPickOverCap": {
+    "description": "The same when the picks went over Ask’s own limit on how much it sends (app.json askAcrossRecordings.maxPickTokens), not the model’s.",
+    "placeholders": {"limit": {"description": "That limit with thousands commas, such as 200,000."}}
+  },
+  "askPicksOverCap": "{count} more picked didn’t fit in Ask’s {limit}-token limit",
+  "@askPicksOverCap": {
+    "description": "The same for two or more picks left out.",
+    "placeholders": {
+      "count": {"description": "How many picks were left out, 2 or more."},
+      "limit": {"description": "The limit with thousands commas."}
+    }
   }
 }
