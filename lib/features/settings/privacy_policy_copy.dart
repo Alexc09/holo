@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 21 November 2026';
+const privacyPolicyUpdated = 'Last updated: 22 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -124,7 +124,7 @@ final privacyPolicySections = <PolicySection>[
     PolicyLine.bullet(
       ': the titles, dates, tags, speaker names and short summaries (one-line gists) of the recordings in the '
       'scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks '
-      '(up to 5; all of them when the scope is small). The one-line gists are written during the tagging or '
+      '(up to 5; all of them when they’re small enough to fit). The one-line gists are written during the tagging or '
       'summarizing requests that already read each transcript, so nothing extra is sent for them; only if you '
       'tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.',
       lead: 'Asking across recordings',
