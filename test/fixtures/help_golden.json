@@ -106,6 +106,12 @@
         "trick": null
       },
       {
+        "icon": "info",
+        "title": "Where a gist comes from",
+        "text": "Auto-tag writes a gist after each transcription, from the summary or else the whole transcript. On the phone it reads the summary, or about the first 15 minutes. Summarize and Settings › Tags › Re-tag all recordings write a new one too.",
+        "trick": null
+      },
+      {
         "icon": "check",
         "title": "Transcribed on the phone",
         "text": "A recording transcribed on the phone says On this phone after its date and length. When AI runs only on the phone, rows leave it out, since every one would say it.",
@@ -262,10 +268,22 @@
         "trick": "renameMerge"
       },
       {
+        "icon": "play",
+        "title": "Hear a passage first",
+        "text": "When you save a voice, tap ▶ next to a passage to hear it before you tick it. Tap ■ to stop. Then Keep the best part trims what you picked.",
+        "trick": null
+      },
+      {
         "icon": "users",
         "title": "Fix mixed-up voices",
         "text": "If a long recording says Speakers in later parts may not match, tap Check. Answer Looks right, Same person or Swap names, or pick who a new voice is.",
         "trick": "matchSpeakers"
+      },
+      {
+        "icon": "users",
+        "title": "A dotted ring",
+        "text": "A dotted ring on a speaker’s circle means holo isn’t sure this voice in a later part is someone from earlier. Tap Check above the transcript, then pick who it is or keep them separate. The ring turns solid.",
+        "trick": null
       }
     ]
   },
@@ -410,6 +428,12 @@
         "icon": "info",
         "title": "What it read",
         "text": "The line at the top, like Read 4 of 12 recordings, shows how many holo read. Tap it to see which ones. Follow-ups use the same recordings.",
+        "trick": null
+      },
+      {
+        "icon": "info",
+        "title": "How it picks",
+        "text": "First holo reads one line about each recording: its title, date, tags, speakers, gist and summary overview. From those it picks up to 5 to read in full. If they all fit, it reads every one.",
         "trick": null
       },
       {
