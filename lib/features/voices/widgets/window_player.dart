@@ -15,11 +15,16 @@ class WindowPlayer {
   StreamSubscription<Duration>? _pos;
   StreamSubscription<PlayerState>? _state;
   int _offset = 0;
+
+  /// Goes up on every play and stop, so a stop while a file is still
+  /// loading keeps that play from starting once it has loaded.
+  int _gen = 0;
   final ValueNotifier<int?> position = ValueNotifier(null);
   final ValueNotifier<bool> playing = ValueNotifier(false);
 
   Future<void> play(String path, TrimWindow w) async {
     final pl = _player ??= AudioPlayer();
+    final gen = ++_gen;
     try {
       if (_loaded != path) {
         await pl.setFilePath(path);
@@ -27,6 +32,7 @@ class WindowPlayer {
       }
       await pl.setClip(start: Duration(milliseconds: w.startMs), end: Duration(milliseconds: w.endMs));
       await pl.seek(Duration.zero);
+      if (gen != _gen) return; // stopped (or played again) while loading
       _offset = w.startMs;
       playing.value = true;
       position.value = w.startMs;
@@ -47,6 +53,7 @@ class WindowPlayer {
   }
 
   Future<void> stop() async {
+    _gen++;
     playing.value = false;
     position.value = null;
     await _pos?.cancel();

@@ -120,7 +120,10 @@ TrayStep _passagesStep(AddClipController f) => TrayStep(
             left: HoloTonalButton(
               label: tray.canGoBack ? 'Back' : 'Cancel',
               expand: true,
-              onTap: () => tray.canGoBack ? tray.back() : tray.close(),
+              onTap: () {
+                unawaited(f.stopPlay());
+                tray.canGoBack ? tray.back() : tray.close();
+              },
             ),
             right: HoloPrimaryButton(
               label: f.picked.isEmpty ? 'Pick a passage' : 'Next · ${voiceSec(f.pickedMs)}',

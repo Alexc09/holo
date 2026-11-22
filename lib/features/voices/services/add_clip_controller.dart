@@ -220,9 +220,15 @@ class AddClipController extends ChangeNotifier {
   Set<String> drop = {};
 
   bool busy = false;
-  final _player = WindowPlayer();
+  late final _player = WindowPlayer()..playing.addListener(_onPlaying);
   ValueListenable<int?> get playhead => _player.position;
   ValueListenable<bool> get playing => _player.playing;
+
+  /// A passage's ▶ turns back once the player stops (its end, Stop, another
+  /// passage, or the next step).
+  void _onPlaying() {
+    if (!_player.playing.value) playingPassage.value = null;
+  }
 
   void changed() {
     if (!_disposed) notifyListeners();
@@ -232,7 +238,9 @@ class AddClipController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _gen++;
+    _player.playing.removeListener(_onPlaying);
     _player.dispose();
+    playingPassage.dispose();
     take?.dispose();
     take = null;
     for (final t in _oldTakes) {
@@ -494,6 +502,20 @@ class AddClipController extends ChangeNotifier {
   }
 
   Future<void> stopPlay() => _player.stop();
+
+  /// The passage playing from the passages list (its ▶), or null. Shares the
+  /// trimmer's player, so only one thing plays at a time.
+  final ValueNotifier<int?> playingPassage = ValueNotifier(null);
+
+  /// Plays [s] from the recording's own audio, or stops it if it's playing.
+  Future<void> togglePassagePlay(TranscriptSegment s) async {
+    final again = playingPassage.value == s.id;
+    playingPassage.value = null; // also while the audio is still loading
+    await _player.stop();
+    if (again || rec == null) return;
+    playingPassage.value = s.id;
+    await _player.play(rec!.recording.audioFilePath, TrimWindow(sourceMs: s.endMs, startMs: s.startMs, endMs: s.endMs));
+  }
 
   String get trimSourceName {
     switch (source) {
