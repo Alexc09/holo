@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/bedrock_client.dart';
 import 'package:holo/core/api/openai_client.dart';
+import 'package:holo/core/config/api_config.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/provider_keys.dart';
 
 /// Plain-English reason for a failed AI call, for the "didn't finish" card
@@ -52,6 +55,13 @@ String describeAiError(Object error) {
   }
 
   final lower = message.toLowerCase();
+  // Bedrock: the model (Claude Fable 5 and later) runs only on an account
+  // opted in to AWS review in this region, and this one isn't. AWS's words
+  // for it are in providers.json `awsReviewErrors`; checked first, since
+  // the text also says "not available".
+  if (error is BedrockException && ApiConfig.bedrockAwsReviewErrors.any(lower.contains)) {
+    return AppText.awsReviewNeeded;
+  }
   if (status == 401 || lower.contains('invalid api key') || lower.contains('unauthorized')) {
     return 'Key rejected';
   }

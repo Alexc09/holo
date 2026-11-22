@@ -37,6 +37,13 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'noSpeechFound': (placeholders: [], fallback: 'No speech found'),
   'passagePlay': (placeholders: [], fallback: 'Play this passage'),
   'passageStop': (placeholders: [], fallback: 'Stop'),
+  'awsReviewNeeded': (placeholders: [], fallback: 'Needs AWS review data retention turned on in this AWS region'),
+  'awsReviewNeededTitle': (placeholders: [], fallback: 'Bedrock needs AWS review turned on'),
+  'awsReviewNeededDetail': (
+    placeholders: [],
+    fallback: 'This model runs only when your AWS account has AWS review data retention turned on in the selected '
+        'region. Turn it on with AWS’s Data Retention API, then tap Retry, or pick another model.'
+  ),
 };
 
 /// The messages, read from the file.
@@ -91,6 +98,16 @@ abstract final class AppText {
   static String get passagePlay => _fill('passagePlay', const {});
 
   static String get passageStop => _fill('passageStop', const {});
+
+  /// A Bedrock model that needs the account opted in to AWS review (data
+  /// retention mode aws_review; Claude Fable 5 and later) was refused
+  /// because it isn't, in this region: the reason a failed summary shows,
+  /// and the chat error card's title and text.
+  static String get awsReviewNeeded => _fill('awsReviewNeeded', const {});
+
+  static String get awsReviewNeededTitle => _fill('awsReviewNeededTitle', const {});
+
+  static String get awsReviewNeededDetail => _fill('awsReviewNeededDetail', const {});
 }
 
 Map<String, String> _texts = const {};

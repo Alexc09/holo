@@ -117,6 +117,10 @@ class ApiConfig {
   /// Regions offered in the Settings dropdown.
   static List<String> get bedrockRegions => _bedrock.regions;
 
+  /// Words in a Bedrock error that mean the model needs AWS review data
+  /// retention turned on in this region (providers.json `awsReviewErrors`).
+  static List<String> get bedrockAwsReviewErrors => _bedrock.awsReviewErrors;
+
   static String bedrockConverseUrl(String region, String modelId) =>
       fillTemplate(_bedrock.url('converse'), {'region': region, 'model': modelId});
 

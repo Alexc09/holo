@@ -131,6 +131,14 @@ Save voice, the list of a speaker’s passages, the ▶ next to each passage:
 - `passagePlay`: what a screen reader says for it.
 - `passageStop`: the same while that passage plays (■).
 
+When AWS Bedrock refuses a model (Claude Fable 5.2) because the AWS account
+isn’t opted in to AWS review (data retention mode `aws_review`) in the
+selected region:
+
+- `awsReviewNeeded`: the reason on the Summary tab’s failed card.
+- `awsReviewNeededTitle` and `awsReviewNeededDetail`: the chat error card’s
+  title and the text under it (the card has a Retry button).
+
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes
 and apostrophes. Check your edit with

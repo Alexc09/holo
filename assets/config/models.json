@@ -210,10 +210,11 @@
       "provider": "bedrock",
       "description": "Deepest reasoning · most careful",
       "creature": "dragon",
+      "notice": "Needs AWS review data retention turned on",
       "maxInputTokens": 1000000,
       "price": {"input": 8.00, "output": 40.00},
       "cache": {"write": 10.00, "read": 0.20},
-      "note": "Bedrock global endpoints (regional ones cost about 10% more). Checked 2026-11-16 against the AWS Price List API (ap-southeast-1, global). Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
+      "note": "Bedrock global endpoints (regional ones cost about 10% more). Checked 2026-11-16 against the AWS Price List API (ap-southeast-1, global). Only for an AWS account opted in to AWS review (data retention mode aws_review, set with the Data Retention API; the model card's Data Retention section, checked 2026-11-22), hence the notice; holo's error for a refused request: providers.json bedrock awsReviewErrors, worded in app_en.arb awsReviewNeeded. Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
     },
     {
       "id": "global.anthropic.claude-opus-5-5",
@@ -247,6 +248,29 @@
       "price": {"input": 0.10, "output": 0.50},
       "cache": {"write": 0.125, "read": 0.01},
       "note": "Above 100K prompt tokens it bills $0.50/$2.50; not modelled. Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
+    },
+    {
+      "id": "muse-wonder-1.0",
+      "name": "Meta Muse Wonder",
+      "provider": "meta",
+      "description": "Most capable Muse · deepest reasoning",
+      "creature": "dragon",
+      "notice": "Preview",
+      "maxInputTokens": 1048576,
+      "price": {"input": 4.00, "output": 20.00},
+      "cache": {"write": 4.00, "read": 0.20, "automatic": true},
+      "note": "Added 2026-11-22. In preview (dev.meta.ai/docs/models, dev.meta.ai/docs/muse-wonder). Checked that day on dev.meta.ai/docs/pricing-rate-limits (Standard mode; Meta offers no Contributor mode for it on Model API): no long-context premium, the same rate at any input length. Meta caches prompt prefixes by itself with no write fee and no opt-out (dev.meta.ai/docs/prompt-caching), so write = input. Reasoning effort defaults to max; holo sends none. Input limit: the 1,048,576-token window, shared with the answer, checked 2026-11-22 on dev.meta.ai/docs/muse-wonder; Meta's pages give no max output for it."
+    },
+    {
+      "id": "muse-spark-1.3",
+      "name": "Meta Muse Spark 1.3",
+      "provider": "meta",
+      "description": "Strong reasoning · long meetings",
+      "creature": "wolf",
+      "maxInputTokens": 1048576,
+      "price": {"input": 1.25, "output": 4.25},
+      "cache": {"write": 1.25, "read": 0.15, "automatic": true},
+      "note": "Added 2026-11-22. Checked that day on dev.meta.ai/docs/pricing-rate-limits (Standard mode; holo doesn't offer muse-spark-1.3-contributor, which lets Meta train on what's sent): no long-context premium, the same rate at any input length. Meta caches prompt prefixes by itself with no write fee and no opt-out (dev.meta.ai/docs/prompt-caching), so write = input. Reasoning effort defaults to high; holo sends none. Audio input on 1.3 may be degraded (dev.meta.ai/docs/muse-spark); holo sends it text only. Input limit: the 1,048,576-token window, shared with the answer, checked 2026-11-22 on dev.meta.ai/docs/muse-spark; Meta's pages give no max output for it."
     },
     {
       "id": "muse-ember-1.0",
@@ -413,8 +437,8 @@
     {"pattern": "transcri|whisper|\\basr\\b|speech|voice|audio", "creature": "parrot"},
     {"pattern": "deepseek|\\br1\\b|\\bcarbon\\b", "creature": "owl"},
     {"pattern": "flash-lite|flash lite", "creature": "hummingbird"},
-    {"pattern": "fable|astra", "creature": "dragon"},
-    {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon|\\bneon\\b", "creature": "wolf"},
+    {"pattern": "fable|astra|\\bwonder\\b", "creature": "dragon"},
+    {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon|\\bneon\\b|\\bspark\\b", "creature": "wolf"},
     {"pattern": "sonnet|terra|\\bflash\\b|maverick|hydrogen|\\bember\\b", "creature": "fox"},
     {"pattern": "haiku|luna|\\bmini\\b|\\bsmall\\b|\\bnano\\b|\\blite\\b", "creature": "hummingbird"}
   ],

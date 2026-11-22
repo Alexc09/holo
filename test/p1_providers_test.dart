@@ -1318,6 +1318,8 @@ void main() {
       expect(ModelCreature.forName('gemini-4-carbon Gemini 4 Carbon'), ModelCreature.owl);
       expect(ModelCreature.forName('gemini-4-hydrogen Gemini 4 Hydrogen'), ModelCreature.fox);
       expect(ModelCreature.forName('meta/muse-ember Meta Muse Ember'), ModelCreature.fox);
+      expect(ModelCreature.forName('meta/muse-wonder Muse Wonder'), ModelCreature.dragon);
+      expect(ModelCreature.forName('meta/muse-spark-1.2 Muse Spark 1.2'), ModelCreature.wolf);
       expect(ModelCreature.forName('december-model December'), ModelCreature.blob);
       expect(ModelCreature.forName('qwen/qwen3-235b Qwen'), ModelCreature.blob);
       for (final m in AppConstants.availableModels) {

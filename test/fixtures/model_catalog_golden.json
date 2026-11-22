@@ -253,7 +253,7 @@
       "provider": "bedrock",
       "strength": "Deepest reasoning · most careful",
       "creature": "dragon",
-      "notice": null,
+      "notice": "Needs AWS review data retention turned on",
       "tier": 4,
       "strengthLabel": "Deepest reasoning · most careful",
       "providerLabel": "AWS Bedrock",
@@ -298,6 +298,32 @@
       "providerLabel": "AWS Bedrock",
       "apiProvider": "bedrock",
       "forModel": "hummingbird"
+    },
+    {
+      "id": "muse-wonder-1.0",
+      "displayName": "Meta Muse Wonder",
+      "provider": "meta",
+      "strength": "Most capable Muse · deepest reasoning",
+      "creature": "dragon",
+      "notice": "Preview",
+      "tier": 4,
+      "strengthLabel": "Most capable Muse · deepest reasoning",
+      "providerLabel": "Meta",
+      "apiProvider": "meta",
+      "forModel": "dragon"
+    },
+    {
+      "id": "muse-spark-1.3",
+      "displayName": "Meta Muse Spark 1.3",
+      "provider": "meta",
+      "strength": "Strong reasoning · long meetings",
+      "creature": "wolf",
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Strong reasoning · long meetings",
+      "providerLabel": "Meta",
+      "apiProvider": "meta",
+      "forModel": "wolf"
     },
     {
       "id": "muse-ember-1.0",
@@ -618,6 +644,8 @@
     "global.anthropic.claude-opus-5-5": "global.anthropic.claude-opus-5-5",
     "global.anthropic.claude-sonnet-5-5": "global.anthropic.claude-sonnet-5-5",
     "global.anthropic.claude-haiku-5-5": "FALLBACK",
+    "muse-wonder-1.0": "FALLBACK",
+    "muse-spark-1.3": "FALLBACK",
     "muse-ember-1.0": "FALLBACK",
     "gemini-3.5-transcribe": "FALLBACK",
     "gpt-4o-transcribe-diarize": "gpt-6-luna",
@@ -684,6 +712,8 @@
     "global.anthropic.claude-opus-5-5": "wolf",
     "global.anthropic.claude-sonnet-5-5": "fox",
     "global.anthropic.claude-haiku-5-5": "hummingbird",
+    "muse-wonder-1.0": "dragon",
+    "muse-spark-1.3": "wolf",
     "muse-ember-1.0": "fox",
     "gemini-3.5-transcribe": "parrot",
     "gpt-4o-transcribe-diarize": "parrot",
@@ -982,6 +1012,14 @@
     "muse-ember-1.0": [
       0.1,
       0.004
+    ],
+    "muse-spark-1.3": [
+      1.25,
+      0.15
+    ],
+    "muse-wonder-1.0": [
+      4.0,
+      0.2
     ]
   },
   "priceChanges": [
@@ -3269,6 +3307,202 @@
         "usd": 0.0013175,
         "unknown": false,
         "label": "<$0.01"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "muse-wonder-1.0": {
+      "knownProvider": "meta",
+      "getProvider": "meta",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0588642,
+      "cacheCostWriteOnly": 0.012,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.064,
+      "formatCostPerHour": "$0.06/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "muse-wonder-1.0",
+      "billingModelServed": "muse-wonder-1.0",
+      "billingModelRequested": "muse-wonder-1.0",
+      "chatRatesNow": [
+        4.0,
+        20.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.651624,
+        "2026-11-30T23:59:59.000Z": 0.651624,
+        "2026-12-01T00:00:00.000Z": 0.651624,
+        "2026-12-31T23:59:59.000Z": 0.651624,
+        "2027-01-01T00:00:00.000Z": 0.651624,
+        "2027-06-01T00:00:00.000Z": 0.651624
+      },
+      "chatCostNow": 0.018000000000000002,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0644,
+        "unknown": false,
+        "label": "≈ $0.06"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.032732,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.012199999999999999,
+        "unknown": false,
+        "label": "≈ $0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0031,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0527,
+        "unknown": false,
+        "label": "≈ $0.05"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "muse-spark-1.3": {
+      "knownProvider": "meta",
+      "getProvider": "meta",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.12,
+      "cacheCost": 0.023148150000000003,
+      "cacheCostWriteOnly": 0.00375,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0184,
+      "formatCostPerHour": "$0.02/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "muse-spark-1.3",
+      "billingModelServed": "muse-spark-1.3",
+      "billingModelRequested": "muse-spark-1.3",
+      "chatRatesNow": [
+        1.25,
+        4.25
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          1.25,
+          4.25
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          1.25,
+          4.25
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          1.25,
+          4.25
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          1.25,
+          4.25
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          1.25,
+          4.25
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          1.25,
+          4.25
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.1878525,
+        "2026-11-30T23:59:59.000Z": 0.1878525,
+        "2026-12-01T00:00:00.000Z": 0.1878525,
+        "2026-12-31T23:59:59.000Z": 0.1878525,
+        "2027-01-01T00:00:00.000Z": 0.1878525,
+        "2027-06-01T00:00:00.000Z": 0.1878525
+      },
+      "chatCostNow": 0.004825,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.018725,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.00812875,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0028325,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00091875,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.015618749999999999,
+        "unknown": false,
+        "label": "≈ $0.02"
       },
       "retagPast": {
         "in": 1950,

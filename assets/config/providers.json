@@ -152,7 +152,8 @@
           "converseStream": "https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse-stream"
         },
         "regions": ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
-        "seconds": {"connectTimeout": 30, "receiveTimeout": 300}
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300},
+        "awsReviewErrors": ["data retention", "aws_review"]
       }
     },
     "meta": {
@@ -161,10 +162,10 @@
       "key": {
         "label": "Meta API key",
         "placeholder": "Paste key",
-        "help": "Optional. For Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
+        "help": "Optional. For Muse Wonder, Muse Spark, Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
         "where": "Create one at dev.meta.ai.",
         "pageUrl": "https://dev.meta.ai",
-        "noneHint": "Not added · Muse Ember and Muse Voice Transcribe",
+        "noneHint": "Not added · Muse models and Muse Voice Transcribe",
         "rejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
         "forms": [{"prefix": "", "minLength": 12}],
         "formatIsStrict": true

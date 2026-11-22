@@ -239,6 +239,13 @@ speakers, bench 2026-11-11).
     prompt-caching guide; OpenRouter documents the same for its OpenAI
     models). Chat never gets it. `noCacheModelPrefix` (openrouter):
     `"openai/"`, how OpenRouter names those models.
+  - `awsReviewErrors` (bedrock): words (any case) in a Bedrock error that
+    mean the model runs only on an AWS account opted in to AWS review
+    (data retention mode `aws_review`) in that region, as Claude Fable 5.2
+    does. holo then shows app_en.arb's `awsReviewNeeded` wording instead of
+    a general error. Today `["data retention", "aws_review"]`, from AWS's
+    data retention guide (docs.aws.amazon.com/bedrock/latest/userguide/
+    data-retention.html).
 - `speech` (speech providers only):
   - `maxChunkSeconds`: the longest piece of a recording per request.
   - `maxConcurrentRequests`, `maxUploadMiB` (1 MiB = 1,048,576 bytes): the

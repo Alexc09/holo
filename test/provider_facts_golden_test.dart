@@ -140,6 +140,7 @@ Map<String, Object?> _apiConfig() => {
       'bedrockConnectTimeout': _ms(ApiConfig.bedrockConnectTimeout),
       'bedrockReceiveTimeout': _ms(ApiConfig.bedrockReceiveTimeout),
       'bedrockRegions': ApiConfig.bedrockRegions,
+      'bedrockAwsReviewErrors': ApiConfig.bedrockAwsReviewErrors,
       'bedrockConverseUrl': ApiConfig.bedrockConverseUrl('eu-west-1', 'model.x:0'),
       'bedrockConverseStreamUrl': ApiConfig.bedrockConverseStreamUrl('eu-west-1', 'model.x:0'),
       'chatMaxAttempts': ApiConfig.chatMaxAttempts,

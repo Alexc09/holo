@@ -630,10 +630,10 @@
       "defaultSpeechModel": "muse-voice-transcribe-1.0",
       "keyLabel": "Meta API key",
       "keyPlaceholder": "Paste key",
-      "keyHelp": "Optional. For Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
+      "keyHelp": "Optional. For Muse Wonder, Muse Spark, Muse Ember and Muse Voice Transcribe. Get a key at dev.meta.ai.",
       "keyWhere": "Create one at dev.meta.ai.",
       "keyUrl": "https://dev.meta.ai",
-      "keyNoneHint": "Not added · Muse Ember and Muse Voice Transcribe",
+      "keyNoneHint": "Not added · Muse models and Muse Voice Transcribe",
       "keyRejectedMessage": "Meta didn’t accept this key. Create a new one at dev.meta.ai and paste it here.",
       "keyForms": [
         {
@@ -1085,6 +1085,10 @@
       "us-west-2",
       "eu-west-1",
       "ap-southeast-1"
+    ],
+    "bedrockAwsReviewErrors": [
+      "data retention",
+      "aws_review"
     ],
     "bedrockConverseUrl": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/model.x:0/converse",
     "bedrockConverseStreamUrl": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/model.x:0/converse-stream",

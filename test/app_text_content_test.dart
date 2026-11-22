@@ -53,6 +53,9 @@ void main() {
     expect(AppText.noSpeechFound, 'No speech found');
     expect(AppText.passagePlay, 'Play this passage');
     expect(AppText.passageStop, 'Stop');
+    expect(AppText.awsReviewNeeded, 'Needs AWS review data retention turned on in this AWS region');
+    expect(AppText.awsReviewNeededTitle, 'Bedrock needs AWS review turned on');
+    expect(AppText.awsReviewNeededDetail, startsWith('This model runs only when your AWS account has AWS review'));
   });
 
   test('a bad edit is named and keeps the fallback', () {

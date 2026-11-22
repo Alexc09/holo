@@ -54,6 +54,7 @@ class ApiFacts {
     this.waits = const {},
     this.noCacheFields = const {},
     this.noCacheModelPrefix = '',
+    this.awsReviewErrors = const [],
   });
 
   final String baseUrl;
@@ -73,6 +74,11 @@ class ApiFacts {
   /// How the provider names those models: "openai/" on OpenRouter, "" for
   /// OpenAI itself.
   final String noCacheModelPrefix;
+
+  /// Bedrock: words in an error that mean the model needs the AWS account
+  /// opted in to AWS review in this region (data retention mode
+  /// `aws_review`; Claude Fable 5 and later), compared in lower case.
+  final List<String> awsReviewErrors;
 
   String path(String name) => paths[name] ?? '';
   String url(String name) => urls[name] ?? '';
@@ -192,6 +198,7 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'regions',
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
+    'awsReviewErrors',
   },
   ApiProvider.meta: {
     'baseUrl',
@@ -333,6 +340,7 @@ ApiFacts _api(ApiProvider p, ConfigReader r) {
         : Map.unmodifiable({for (final n in wantedWaits) n: waits.seconds(n, fallback: _safeWait(n))}),
     noCacheFields: needs.contains('noCacheFields') ? r.jsonObject('noCacheFields') : const {},
     noCacheModelPrefix: needs.contains('noCacheModelPrefix') ? r.text('noCacheModelPrefix', fallback: '') : '',
+    awsReviewErrors: needs.contains('awsReviewErrors') ? r.texts('awsReviewErrors') : const [],
   );
 }
 

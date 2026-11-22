@@ -157,6 +157,8 @@ final privacyPolicySections = <PolicySection>[
         'ever get text. OpenRouter passes your request on to the company that runs the model you picked.'),
     PolicyLine('Each provider handles what you send under its own privacy policy and the terms of your account '
         'with it.'),
+    PolicyLine('Claude Fable 5.2 on AWS Bedrock needs AWS review turned on in your AWS account: AWS then keeps what '
+        'you send it for up to 30 days and may have people review it.'),
   ]),
   PolicySection('The providers and their privacy policies', [
     PolicyLine.bullet(' (audio and text, api.openai.com): https://openai.com/policies/privacy-policy', lead: 'OpenAI'),

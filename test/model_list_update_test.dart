@@ -110,12 +110,16 @@ void main() {
       expect(AppConstants.defaultTextModelFor(ApiProvider.gemini), AppConstants.geminiFlashLite);
     });
 
-    test('OpenRouter: Mistral Large 4 and the dated DeepSeek snapshot (default); Meta Muse Ember is Meta’s own', () {
+    test('OpenRouter: Mistral Large 4 and the dated DeepSeek snapshot (default); Meta’s Muse models are Meta’s own', () {
       expect([for (final m in _of('openrouter')) (m.id, m.displayName)], [
         ('mistralai/mistral-large-4-0', 'Mistral Large 4'),
         ('deepseek/deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash'),
       ]);
-      expect([for (final m in _of('meta')) (m.id, m.displayName)], [(AppConstants.metaMuseEmber, 'Meta Muse Ember')]);
+      expect([for (final m in _of('meta')) (m.id, m.displayName)], [
+        ('muse-wonder-1.0', 'Meta Muse Wonder'),
+        ('muse-spark-1.3', 'Meta Muse Spark 1.3'),
+        (AppConstants.metaMuseEmber, 'Meta Muse Ember'),
+      ]);
       expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.15, 0.60));
       expect(ApiPricing.chatRates('meta/muse-ember'), (0.10, 0.50));
       expect(AppConstants.defaultTextModelFor(ApiProvider.openrouter), 'deepseek/deepseek-v4.1-flash-1017');

@@ -75,5 +75,17 @@
   "passageStop": "Stop",
   "@passageStop": {
     "description": "The same button while its passage plays (it shows ■ and stops it)."
+  },
+  "awsReviewNeeded": "Needs AWS review data retention turned on in this AWS region",
+  "@awsReviewNeeded": {
+    "description": "Why a request to an AWS Bedrock model failed when the model (Claude Fable 5.2) runs only on an AWS account opted in to AWS review (data retention mode aws_review), and the account isn’t in the selected region. Shown as the reason on the Summary tab’s failed card, and kept with the summary."
+  },
+  "awsReviewNeededTitle": "Bedrock needs AWS review turned on",
+  "@awsReviewNeededTitle": {
+    "description": "Chat: the title of the error card for the same refusal."
+  },
+  "awsReviewNeededDetail": "This model runs only when your AWS account has AWS review data retention turned on in the selected region. Turn it on with AWS’s Data Retention API, then tap Retry, or pick another model.",
+  "@awsReviewNeededDetail": {
+    "description": "Chat: the text under that title. The card has a Retry button."
   }
 }

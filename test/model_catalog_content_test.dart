@@ -114,6 +114,29 @@ void main() {
     }
   });
 
+  // Checked 2026-11-22 on Meta's own pages (dev.meta.ai/docs/models,
+  // /pricing-rate-limits, /muse-spark, /muse-wonder) and AWS's Fable 5.2
+  // model card (Data Retention). A change here means checking them again.
+  test('Meta’s Muse models and Bedrock Fable 5.2 are as their providers’ pages give them', () {
+    final byId = {for (final m in AppConstants.availableModels) m.id: m};
+    final c = modelCatalog;
+    for (final (id, name, rates, cacheRead, creature, notice) in [
+      ('muse-wonder-1.0', 'Meta Muse Wonder', (4.00, 20.00), 0.20, ModelCreature.dragon, 'Preview'),
+      ('muse-spark-1.3', 'Meta Muse Spark 1.3', (1.25, 4.25), 0.15, ModelCreature.wolf, null),
+      ('muse-ember-1.0', 'Meta Muse Ember', (0.10, 0.50), 0.004, ModelCreature.fox, null),
+    ]) {
+      final m = byId[id]!;
+      expect((m.displayName, m.provider, m.notice, m.maxInputTokens), (name, 'meta', notice, 1048576), reason: id);
+      expect(ModelCreature.forModel(m), creature, reason: id);
+      expect(ApiPricing.chatRates(id), rates, reason: id);
+      // Meta bills no cache write (write = input) and caches by itself.
+      expect(c.promptCachePricing[id], (rates.$1, cacheRead), reason: id);
+      expect(c.automaticCacheModels, contains(id), reason: id);
+    }
+    final fable = byId[AppConstants.bedrockFable]!;
+    expect((fable.provider, fable.notice), ('bedrock', 'Needs AWS review data retention turned on'));
+  });
+
   test('the how-to lists every provider, creature, list and key', () {
     final readme = File('assets/config/README.md').readAsStringSync();
     final words = RegExp(r'[\w-]+').allMatches(readme).map((m) => m[0]).toSet();

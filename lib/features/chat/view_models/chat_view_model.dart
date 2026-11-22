@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
@@ -466,6 +467,12 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           '$name rejected your key',
           'Update it in Settings › API keys, then tap Retry.',
           ChatErrorFix.fixKey,
+        ),
+      // Claude Fable 5.2 on Bedrock without the AWS review opt-in.
+      _ when reason == AppText.awsReviewNeeded => (
+          AppText.awsReviewNeededTitle,
+          AppText.awsReviewNeededDetail,
+          ChatErrorFix.retry,
         ),
       'Model not available in this region' => (
           'Model not available in this region',
