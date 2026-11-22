@@ -481,8 +481,11 @@ class LibraryAsk {
     ];
   }
 
-  /// The summary's overview (its first line) when there is a summary, else null.
+  /// The summary's overview (its first line) when there is a summary, else
+  /// null. Not a summary kept from an earlier transcript (Transcribe only):
+  /// it may not match this one, as in tagging and chat.
   static String? overviewOf(Transcript t) {
+    if (t.isSummaryFromEarlier) return null;
     final s = SummaryParser.fromStored(summaryJson: t.summaryJson, summaryText: t.summary);
     final line = s == null ? '' : stripMarkdown(s.firstLine).trim();
     return line.isEmpty ? null : line;

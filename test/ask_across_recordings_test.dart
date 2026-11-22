@@ -161,6 +161,18 @@ void main() {
         expect(e.line.length / 4, lessThan(130));
       }
     });
+
+    test('a summary kept from an earlier transcript (Transcribe only) sends no overview, only the gist', () async {
+      await addRecording(db, 'a', 'Weekly sync',
+          at: DateTime(2026, 11, 7, 9), summary: 'Old budget review.', gist: 'New gist', lines: [('A', 'Hi.')]);
+      await (db.update(db.transcripts)..where((t) => t.id.equals('t-a')))
+          .write(const TranscriptsCompanion(summaryTranscriptId: Value('t-old')));
+      final scoped = await resolveLibraryScope(db, const LibraryScope.all(), now: _now);
+      final index = await LibraryAsk.buildIndex(db, scoped, 'budget');
+      expect(index.single.overview, isNull);
+      expect(index.single.line, contains('gist: New gist'));
+      expect(index.single.line, isNot(contains('overview:')));
+    });
   });
 
   group('step 1 reply parsing', () {
