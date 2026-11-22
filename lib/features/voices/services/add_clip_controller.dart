@@ -114,11 +114,11 @@ class MakeRoomPlan {
 
   bool get fits => overMs == 0;
 
-  /// "Remove 8.4 s more" (rounded up, so it never reads 0 while over) or
-  /// "Fits · 29.4 s of 30 s".
+  /// "Remove 8.4 s more" (never 0: less than 0.1 s over fits) or "Fits ·
+  /// 29.4 s of 30 s" (never past 30 s: a clip that fits can be a few ms over).
   String get status => fits
-      ? 'Fits · ${voiceSec(keptMs + newClipMs)} of ${kVoiceMaxMs ~/ 1000} s'
-      : 'Remove ${voiceSec((overMs / 100).ceil() * 100)} more';
+      ? 'Fits · ${voiceSec((keptMs + newClipMs).clamp(0, kVoiceMaxMs))} of ${kVoiceMaxMs ~/ 1000} s'
+      : 'Remove ${voiceSec(overMs)} more';
 
   String get button => drop.isEmpty ? 'Save' : 'Remove ${_plural(drop.length, 'clip')} and save';
 }
@@ -220,9 +220,15 @@ class AddClipController extends ChangeNotifier {
   Set<String> drop = {};
 
   bool busy = false;
-  final _player = WindowPlayer();
+  late final _player = WindowPlayer()..playing.addListener(_onPlaying);
   ValueListenable<int?> get playhead => _player.position;
   ValueListenable<bool> get playing => _player.playing;
+
+  /// A passage's ▶ turns back once the player stops (its end, Stop, another
+  /// passage, or the next step).
+  void _onPlaying() {
+    if (!_player.playing.value) playingPassage.value = null;
+  }
 
   void changed() {
     if (!_disposed) notifyListeners();
@@ -232,7 +238,9 @@ class AddClipController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _gen++;
+    _player.playing.removeListener(_onPlaying);
     _player.dispose();
+    playingPassage.dispose();
     take?.dispose();
     take = null;
     for (final t in _oldTakes) {
@@ -495,6 +503,20 @@ class AddClipController extends ChangeNotifier {
 
   Future<void> stopPlay() => _player.stop();
 
+  /// The passage playing from the passages list (its ▶), or null. Shares the
+  /// trimmer's player, so only one thing plays at a time.
+  final ValueNotifier<int?> playingPassage = ValueNotifier(null);
+
+  /// Plays [s] from the recording's own audio, or stops it if it's playing.
+  Future<void> togglePassagePlay(TranscriptSegment s) async {
+    final again = playingPassage.value == s.id;
+    playingPassage.value = null; // also while the audio is still loading
+    await _player.stop();
+    if (again || rec == null) return;
+    playingPassage.value = s.id;
+    await _player.play(rec!.recording.audioFilePath, TrimWindow(sourceMs: s.endMs, startMs: s.startMs, endMs: s.endMs));
+  }
+
   String get trimSourceName {
     switch (source) {
       case AddClipSource.existing:
@@ -636,7 +658,7 @@ class AddClipController extends ChangeNotifier {
         return;
       }
       targetPerson = person;
-      if (!VoiceBudget.fits(person.clips.map((c) => c.durationMs), window.lengthMs)) {
+      if (!person.hasRoomFor(window.lengthMs)) {
         drop = {};
         tray?.go(step(AddClipStep.makeRoom));
         return;

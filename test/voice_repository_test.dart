@@ -46,7 +46,10 @@ void main() {
       expect(VoiceBudget.mustRemoveMs([9000, 7000, 8000], 8400), 2400);
       expect(VoiceBudget.mustRemoveMs([], 31000), 1000);
       expect(VoiceBudget.fits([12000], 18000), isTrue);
-      expect(VoiceBudget.fits([12000], 18001), isFalse);
+      expect(VoiceBudget.fits([12000], 18099), isTrue, reason: 'under 0.1 s over reads as the same length');
+      expect(VoiceBudget.mustRemoveMs([12000], 18099), 0);
+      expect(VoiceBudget.fits([12000], 18100), isFalse);
+      expect(VoiceBudget.mustRemoveMs([12000], 18100), 100);
     });
   });
 

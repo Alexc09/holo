@@ -77,6 +77,7 @@ Before the refactor, adding Deepgram touched 19 files. Now each fact about a pro
   - add a `from < N` step that backfills existing rows;
   - extend `test/app_database_migration_test.dart`: an old seed migrates, and the result has the same schema as a fresh install.
 - **The backup format grows by optional keys only.** A missing key means the old behaviour, and an old app ignores the new key. Add a round-trip test, plus a test that a backup without the key restores as before.
+- **SQLite's `TRIM(x)` takes off spaces only.** For "has words", pass the whitespace set (`TRIM(x, ?)` with `LibraryQueries._whitespace`, or `' ' || char(9, 10, 13)`), or a transcript of line breaks counts as text.
 - **Don't delete user data as a side effect without asking the user.** For example, Transcribe again now keeps the chat and marks the old part.
 
 ## 6. Side effects behind seams
@@ -160,6 +161,7 @@ Added 2026-11-21 from three articles, checked against this codebase: ByteByteGo'
 - **Names say what a thing is, in the app's words.** Use the user's words where there are some (`WhoPick` for "Any known speakers?", `renameOfferAfterVoiceSave`). Never `data`, `res`, `tmp`, `val`, `obj`. Put units in the name (`durationMs`, `maxChunkSeconds`). Booleans read as questions (`isRunning`, `hasProfiles`, `canAskPeople`). If a name needs a comment to explain it, rename it.
 - **No magic numbers or strings.** A bare value in logic gets a name that says what it is (`kVoiceGapSameMs`, `LeadInMapper.minSpeakerConfidence`). If it can change over time, it goes in an editable file (§1). Exceptions: 0, 1 and plain layout padding.
 - **One source for each fact (DRY).** A value or rule written twice drifts. On 2026-11-21 the speech chunk lengths were in `provider_registry.dart` and again in four clients, and the 2 GB storage threshold was in two files. Read the one source instead, and when you find a copy, remove it.
+- **An animation's end is its status, not its value.** An `AnimationController` reaches its end value one frame before it reports `completed`/`dismissed` (the simulation hits the end at t == duration; it's done only at t > duration). Code that stops and restarts a controller decides "finished" with `isDismissed`/`isCompleted`, never `value <= 0`. QA 1.1.8 bug 3: `ToastCard._syncTimer` wouldn't restart a toast timer at 0, so a toast paused in that one frame stayed on screen, Undo and all, for 16 minutes (test/toast_timer_end_test.dart; fake-time pumps of the exact duration land on that frame).
 - **Let the code explain itself.** A named boolean or a small function beats a comment that explains a tangled line: `final isPremium = …; if (isPremium) …`. If a line needs a comment to say what it does, rewrite it.
 - **Readable beats clever.** Prefer the plain version a tired reader understands in one pass over a dense one-liner. Speed tricks need a measured reason (§7).
 - **Comments explain why, not what.** Say the reason, the rule or the user decision behind the code, and point to it (a design note like D3.1, a NOTES.md entry, a provider's doc). Update or delete a comment in the same change that makes it stale.

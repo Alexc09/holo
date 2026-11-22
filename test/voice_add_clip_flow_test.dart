@@ -125,6 +125,22 @@ void main() {
     expect(find.text('Next · 7 s'), findsOneWidget, reason: 'Back keeps the step’s action row');
   });
 
+  testWidgets('each passage has its own play button, which plays without ticking it', (tester) async {
+    await tester.runAsync(seedRecording);
+    await open(tester, const AddClipFromSpeaker(recordingId: 'r1', speakerId: 'B'));
+    expect(find.text('Speaker B’s passages'), findsOneWidget);
+    expect(find.bySemanticsLabel('Play this passage'), findsNWidgets(2));
+    expect(find.text('Next · 3.2 s'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Play this passage').last);
+    await tester.pump();
+    expect(find.text('Next · 3.2 s'), findsOneWidget, reason: 'playing a passage doesn’t pick it');
+    expect(find.bySemanticsLabel('Stop'), findsOneWidget, reason: 'only the tapped passage turns to Stop');
+    expect(find.bySemanticsLabel('Play this passage'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Stop'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Play this passage'), findsNWidgets(2));
+  });
+
   testWidgets('a cut that fails says so and keeps Next off', (tester) async {
     await tester.runAsync(seedRecording);
     await open(tester, const AddClipFromSegments(recordingId: 'r1', speakerId: 'B', segmentIds: [4]));

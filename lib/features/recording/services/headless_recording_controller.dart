@@ -7,13 +7,13 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/audio/audio_tools.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/recording_host.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
 import '../../widgets/services/widget_data_service.dart';
 import '../providers/recording_provider.dart';
 import '../widgets/recorder_format.dart';
 import 'audio_recorder_service.dart';
-import 'recording_host.dart';
 import 'recording_journal.dart';
 import 'recording_notification.dart';
 import 'stop_recording.dart';

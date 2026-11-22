@@ -85,7 +85,8 @@ page id shows the page without an animation. The content test fails on each of t
 
 Messages shown outside Help, one per key, in Flutter's ARB format (the one
 its translation tools read). So far it holds Ask's note on picks that were
-too long.
+too long, Home's No speech found line and the Save voice play button's
+screen-reader labels.
 
 Ask across recordings, after "Read 2 of 12 recordings" in the line over a
 conversation and on top of Recordings it read, when picks were left out
@@ -97,6 +98,16 @@ because together they were too long for the AI model:
 - `askPickOverCap` and `askPicksOverCap`: the same when the picks went over
   Ask’s own limit (app.json `askAcrossRecordings.maxPickTokens`) rather
   than the model’s. `{limit}` is that limit with commas ("200,000").
+
+Home, under a recording’s title when its transcript has no words (a silent
+recording):
+
+- `noSpeechFound`: as the notification says it.
+
+Save voice, the list of a speaker’s passages, the ▶ next to each passage:
+
+- `passagePlay`: what a screen reader says for it.
+- `passageStop`: the same while that passage plays (■).
 
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes

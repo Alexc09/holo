@@ -224,7 +224,11 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
       if (_life.isAnimating) _life.stop();
       return;
     }
-    if (_life.isAnimating || _life.value <= 0) return;
+    // Only a finished timer stays put. Flutter empties the ring one frame
+    // before it reports the end (dismissed, which closes the toast), so a
+    // pause in that frame leaves it at 0 unfinished: resume it like any other
+    // (QA 1.1.8 bug 3: such a toast stayed for 16 minutes, Undo and all).
+    if (_life.isAnimating || _life.isDismissed) return;
     final ms = widget.toast.duration.inMilliseconds;
     // Never resume with less than 400 ms left.
     final floor = ms <= 0 ? 0.0 : (400 / ms).clamp(0.0, 1.0);
@@ -237,7 +241,12 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
     if (_exitStarted) return;
     _exitStarted = true;
     _life.stop();
-    widget.onHeld(false);
+    // Let go only of this card's own hold, and after this frame: this runs in
+    // didUpdateWidget, inside the host's build, where the host can't rebuild.
+    if (_pointer != null) {
+      final onHeld = widget.onHeld;
+      SchedulerBinding.instance.addPostFrameCallback((_) => onHeld(false));
+    }
     if (_flinging) return; // the throw is already carrying it off
     if (_mode == _EnterMode.pending) {
       _finish();
@@ -311,6 +320,8 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
     _onButton = false;
     widget.onHeld(false);
     widget.controller.setDragging(null);
+    // The finger outlived the card (it left mid-drag): nothing left to move.
+    if (!mounted) return;
     if (axis == null) {
       if (!cancelled && !onButton && !widget.leaving) widget.onTap();
       _syncTimer();

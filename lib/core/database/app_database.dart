@@ -265,14 +265,19 @@ class TranscriptBrief {
   final String? summaryJson;
   final SummaryStatus summaryStatus;
   final String? gist;
-  const TranscriptBrief({this.summary, this.summaryJson, this.summaryStatus = SummaryStatus.idle, this.gist});
+
+  /// False when the transcript is blank: no speech was found.
+  final bool hasWords;
+  const TranscriptBrief(
+      {this.summary, this.summaryJson, this.summaryStatus = SummaryStatus.idle, this.gist, this.hasWords = true});
 
   /// The brief of a full row (Help demos, tests).
   TranscriptBrief.of(Transcript t)
       : summary = t.summary,
         summaryJson = t.summaryJson,
         summaryStatus = t.summaryStatus,
-        gist = t.gist;
+        gist = t.gist,
+        hasWords = t.fullText.trim().isNotEmpty;
 }
 
 /// A recording with its transcript's [TranscriptBrief] (null when not

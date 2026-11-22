@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/services/key_health.dart';
@@ -318,7 +319,7 @@ class _StatusLine extends StatelessWidget {
     final overview = _overview(t);
     if (overview != null) return overview;
     if (t?.summaryStatus == SummaryStatus.failed) return 'Transcribed, summary didn’t finish';
-    if (recording.isTranscribed) return 'Transcribed, no summary yet';
+    if (recording.isTranscribed) return t?.hasWords == false ? AppText.noSpeechFound : 'Transcribed, no summary yet';
     return hasKey ? 'Not transcribed' : 'Add a key to transcribe';
   }
 
@@ -411,7 +412,9 @@ class _StatusLine extends StatelessWidget {
       return Text('Transcribed · summary didn’t finish', maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
     if (recording.isTranscribed) {
-      return Text('Transcribed · no summary yet', maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+      // A blank transcript has nothing to summarize (QA 1.1.8 Bug 7).
+      return Text(t?.hasWords == false ? AppText.noSpeechFound : 'Transcribed · no summary yet',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
     if (!hasKey) {
       return iconText(HoloIcon(HoloIcons.key, size: 16, color: h.textSubtle), 'Add a key to transcribe',

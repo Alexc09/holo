@@ -17,7 +17,7 @@ import '../voice_limits.dart';
 
 /// "8.4 s", "24 s": seconds to a tenth, without a trailing ".0" (`vpSec`).
 String voiceSec(int ms) {
-  final tenths = (ms / 100).round();
+  final tenths = (ms / kVoiceShownStepMs).round();
   return tenths % 10 == 0 ? '${tenths ~/ 10} s' : '${(tenths / 10).toStringAsFixed(1)} s';
 }
 

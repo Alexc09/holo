@@ -211,7 +211,7 @@ void main() {
     test('the Ask scope, its count and the index leave it out', () async {
       final db = memoryDb();
       addTearDown(db.close);
-      for (final (id, text) in [('talk', 'The budget is tight.'), ('silent', '   ')]) {
+      for (final (id, text) in [('talk', 'The budget is tight.'), ('silent', '   '), ('breaks', ' \n\n\t ')]) {
         await seedRecording(db, id, title: id, audioPath: '/$id.m4a', transcribed: true);
         await seedTranscript(db, id, id: 't$id', fullText: text);
       }

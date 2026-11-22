@@ -25,5 +25,17 @@
       "count": {"description": "How many picks were left out, 2 or more."},
       "limit": {"description": "The limit with thousands commas."}
     }
+  },
+  "noSpeechFound": "No speech found",
+  "@noSpeechFound": {
+    "description": "Home: the line under a recording’s title when it was transcribed but no words were found in it (a silent recording). The same words as the notification."
+  },
+  "passagePlay": "Play this passage",
+  "@passagePlay": {
+    "description": "Save voice, the list of a speaker’s passages: what a screen reader says for the ▶ button next to a passage, which plays it before you tick it."
+  },
+  "passageStop": "Stop",
+  "@passageStop": {
+    "description": "The same button while its passage plays (it shows ■ and stops it)."
   }
 }

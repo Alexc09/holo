@@ -184,6 +184,12 @@
         "trick": "renameMerge"
       },
       {
+        "icon": "play",
+        "title": "Hear a passage first",
+        "text": "When you save a voice, tap ▶ next to a passage to hear it before you tick it. Tap ■ to stop. Then Keep the best part trims what you picked.",
+        "trick": null
+      },
+      {
         "icon": "users",
         "title": "Fix mixed-up voices",
         "text": "If a long recording says Speakers in later parts may not match, tap Check. Answer Looks right, Same person or Swap names, or pick who a new voice is.",

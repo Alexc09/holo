@@ -96,7 +96,7 @@ void main() {
         'plain: Plain summary | Plain text summary line',
         'running: Summarizing | Writing the summary…',
         'sumfail: Summary failed | Transcribed · summary didn’t finish',
-        'silent: Silent | Transcribed · no summary yet',
+        'silent: Silent | No speech found',
         'raw: Raw audio | Not transcribed',
         'failed: Job failed | Couldn’t transcribe · Network error | Retry',
         'nosum: No summary | Transcribed · no summary yet',

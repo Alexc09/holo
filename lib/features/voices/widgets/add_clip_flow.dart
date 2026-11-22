@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -120,7 +121,10 @@ TrayStep _passagesStep(AddClipController f) => TrayStep(
             left: HoloTonalButton(
               label: tray.canGoBack ? 'Back' : 'Cancel',
               expand: true,
-              onTap: () => tray.canGoBack ? tray.back() : tray.close(),
+              onTap: () {
+                unawaited(f.stopPlay());
+                tray.canGoBack ? tray.back() : tray.close();
+              },
             ),
             right: HoloPrimaryButton(
               label: f.picked.isEmpty ? 'Pick a passage' : 'Next · ${voiceSec(f.pickedMs)}',
@@ -194,7 +198,7 @@ TrayStep _saveToStep(AddClipController f) => TrayStep(
           final tray = MorphingTray.of(context);
           final t = f.target;
           final existing = t != null && t != 'new' ? f.people.where((x) => x.id == t).firstOrNull : null;
-          final needsRoom = existing != null && existing.leftMs < f.window.lengthMs;
+          final needsRoom = existing != null && !existing.hasRoomFor(f.window.lengthMs);
           return _Footer(
             left: HoloTonalButton(label: 'Back', expand: true, onTap: tray.back),
             right: HoloPrimaryButton(

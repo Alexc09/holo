@@ -13,12 +13,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/services/recording_host.dart';
 import 'package:holo/core/services/unfinished_audio.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/recording/providers/recording_provider.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
-import 'package:holo/features/recording/services/recording_host.dart';
 import 'package:holo/features/recording/services/recording_journal.dart';
 
 import 'screens/harness.dart';

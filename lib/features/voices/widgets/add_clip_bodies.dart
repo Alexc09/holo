@@ -139,21 +139,66 @@ class _PassagesBody extends StatelessWidget {
           const _Sub('Pick one or more. You’ll keep the best part next.'),
           _OptList(children: [
             for (final s in f.passagesOf(f.speakerId ?? ''))
-              _Opt(
-                checkbox: true,
-                on: f.picked.contains(s.id),
-                alignTop: true,
-                label: '“${s.segmentText.trim()}”',
-                labelStyle: h.textStyles.secondary.copyWith(color: h.text),
-                labelLines: 2,
-                help: '${_len(s.startMs)} · ${voiceSec(s.endMs - s.startMs)}',
-                onTap: () {
-                  HoloHaptics.selection();
-                  f.togglePassage(s.id);
-                },
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _Opt(
+                      checkbox: true,
+                      on: f.picked.contains(s.id),
+                      alignTop: true,
+                      label: '“${s.segmentText.trim()}”',
+                      labelStyle: h.textStyles.secondary.copyWith(color: h.text),
+                      labelLines: 2,
+                      help: '${_len(s.startMs)} · ${voiceSec(s.endMs - s.startMs)}',
+                      onTap: () {
+                        HoloHaptics.selection();
+                        f.togglePassage(s.id);
+                      },
+                    ),
+                  ),
+                  ValueListenableBuilder<int?>(
+                    valueListenable: f.playingPassage,
+                    builder: (context, playingId, _) => _PassagePlay(
+                      playing: playingId == s.id,
+                      onTap: () => unawaited(f.togglePassagePlay(s)),
+                    ),
+                  ),
+                ],
               ),
           ]),
         ],
+      ),
+    );
+  }
+}
+
+/// A passage's ▶ / ■ (the Match speakers line's look): hear it before ticking it.
+class _PassagePlay extends StatelessWidget {
+  const _PassagePlay({required this.playing, required this.onTap});
+  final bool playing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = context.holo;
+    return HoloPressable(
+      onTap: onTap,
+      semanticLabel: playing ? AppText.passageStop : AppText.passagePlay,
+      focusRadius: HoloRadius.pill,
+      child: SizedBox(
+        width: HoloSpace.touchTargetMin,
+        height: 52,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: h.accentSoft, shape: BoxShape.circle),
+            child: Center(
+              child: HoloIcon(playing ? HoloIcons.stopFill : HoloIcons.play, size: 16, color: h.accentText),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -276,7 +321,7 @@ class _SaveToBody extends StatelessWidget {
                 _Opt(
                   leading: SpeakerAvatar(name: person.name, color: h.speakerColorAt(person.profile.colorIndex), size: 36),
                   label: person.name,
-                  help: person.leftMs >= len
+                  help: person.hasRoomFor(len)
                       ? '${voiceSec(person.leftMs)} left'
                       : person.leftMs > 0
                           ? '${voiceSec(person.leftMs)} left · you’ll remove a clip'

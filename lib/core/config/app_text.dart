@@ -22,6 +22,9 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'askPicksTooLong': (placeholders: ['count', 'model'], fallback: '{count} more picked were too long for {model}'),
   'askPickOverCap': (placeholders: ['limit'], fallback: '1 more picked didn’t fit in Ask’s {limit}-token limit'),
   'askPicksOverCap': (placeholders: ['count', 'limit'], fallback: '{count} more picked didn’t fit in Ask’s {limit}-token limit'),
+  'noSpeechFound': (placeholders: [], fallback: 'No speech found'),
+  'passagePlay': (placeholders: [], fallback: 'Play this passage'),
+  'passageStop': (placeholders: [], fallback: 'Stop'),
 };
 
 /// The messages, read from the file.
@@ -40,6 +43,16 @@ abstract final class AppText {
 
   static String askPicksOverCap(int count, String limit) =>
       _fill('askPicksOverCap', {'count': '$count', 'limit': limit});
+
+  /// Home's row for a recording whose transcript has no words in it, as the
+  /// notification says.
+  static String get noSpeechFound => _fill('noSpeechFound', const {});
+
+  /// Save voice › a speaker's passages: the screen-reader label of the ▶
+  /// next to each passage, and of its ■ while that passage plays.
+  static String get passagePlay => _fill('passagePlay', const {});
+
+  static String get passageStop => _fill('passageStop', const {});
 }
 
 Map<String, String> _texts = const {};

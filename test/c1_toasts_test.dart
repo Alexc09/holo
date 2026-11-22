@@ -266,6 +266,29 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a tap elsewhere folds the spread stack; each timer goes on from where it paused', (tester) async {
+      final c = GlassToasts();
+      await tester.pumpWidget(_app(c));
+      c.show('Moved to Study', undo: () {}); // Undo toasts last 5 s
+      await tester.pump(const Duration(milliseconds: 50));
+      c.show('Moved to Work', undo: () {});
+      for (var i = 0; i < 35; i++) {
+        await tester.pump(const Duration(milliseconds: 100)); // 3.5 s of the 5 s
+      }
+      await tester.tap(find.text('Moved to Work'));
+      await tester.pump();
+      expect(c.expanded, isTrue);
+      await tester.pump(const Duration(seconds: 30));
+      expect(c.toasts, hasLength(2), reason: 'spread: nothing times out');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(c.expanded, isFalse);
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(c.toasts, isEmpty, reason: 'about 1.5 s was left, not a fresh 5 s');
+    });
+
     testWidgets('glass capsule blurs; reduce transparency → solid, no blur', (tester) async {
       final c = GlassToasts();
       await tester.pumpWidget(_app(c));

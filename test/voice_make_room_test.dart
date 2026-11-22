@@ -29,10 +29,18 @@ void main() {
       expect(MakeRoomPlan(clipMs: sarah, newClipMs: 14400, drop: {'c2', 'c3'}).button, 'Remove 2 clips and save');
     });
 
-    test('a few ms over never reads "Remove 0 s more"', () {
-      const plan = MakeRoomPlan(clipMs: {'a': 20000}, newClipMs: 10030, drop: {});
-      expect(plan.fits, isFalse);
-      expect(plan.status, 'Remove 0.1 s more');
+    test('over by less than the 0.1 s the screen shows: fits (QA 1.1.8 Bug 5)', () {
+      // Kevin: 10 s + 10 s, so "10 s left"; the imported clip is 10.008 s
+      // and reads "10 s" too.
+      const kevin = MakeRoomPlan(clipMs: {'a': 10000, 'b': 10000}, newClipMs: 10008, drop: {});
+      expect((kevin.overMs, kevin.fits, kevin.status, kevin.button), (0, true, 'Fits · 30 s of 30 s', 'Save'));
+      const almost = MakeRoomPlan(clipMs: {'a': 20000}, newClipMs: 10099, drop: {});
+      expect((almost.fits, almost.status), (true, 'Fits · 30 s of 30 s'), reason: 'never reads more than 30 s');
+    });
+
+    test('a tenth or more over: the remove line never reads 0', () {
+      const plan = MakeRoomPlan(clipMs: {'a': 20000}, newClipMs: 10100, drop: {});
+      expect((plan.overMs, plan.fits, plan.status), (100, false, 'Remove 0.1 s more'));
     });
 
     test('exactly 30 s fits', () {
