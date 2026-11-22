@@ -5954,6 +5954,279 @@ class VoiceProfileClipsCompanion extends UpdateCompanion<ProfileClip> {
   }
 }
 
+class $HeldTranscriptsTable extends HeldTranscripts
+    with TableInfo<$HeldTranscriptsTable, HeldTranscript> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeldTranscriptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _recordingIdMeta = const VerificationMeta(
+    'recordingId',
+  );
+  @override
+  late final GeneratedColumn<String> recordingId = GeneratedColumn<String>(
+    'recording_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _heldMeta = const VerificationMeta('held');
+  @override
+  late final GeneratedColumn<String> held = GeneratedColumn<String>(
+    'held',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [recordingId, held, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'held_transcripts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeldTranscript> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('recording_id')) {
+      context.handle(
+        _recordingIdMeta,
+        recordingId.isAcceptableOrUnknown(
+          data['recording_id']!,
+          _recordingIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_recordingIdMeta);
+    }
+    if (data.containsKey('held')) {
+      context.handle(
+        _heldMeta,
+        held.isAcceptableOrUnknown(data['held']!, _heldMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_heldMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {recordingId};
+  @override
+  HeldTranscript map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeldTranscript(
+      recordingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recording_id'],
+      )!,
+      held: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}held'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HeldTranscriptsTable createAlias(String alias) {
+    return $HeldTranscriptsTable(attachedDatabase, alias);
+  }
+}
+
+class HeldTranscript extends DataClass implements Insertable<HeldTranscript> {
+  final String recordingId;
+
+  /// JSON: the transcript row, its segments, the auto tags and the chat rows
+  /// the reset pinned to it ([HeldTranscript]).
+  final String held;
+  final DateTime createdAt;
+  const HeldTranscript({
+    required this.recordingId,
+    required this.held,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['recording_id'] = Variable<String>(recordingId);
+    map['held'] = Variable<String>(held);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  HeldTranscriptsCompanion toCompanion(bool nullToAbsent) {
+    return HeldTranscriptsCompanion(
+      recordingId: Value(recordingId),
+      held: Value(held),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory HeldTranscript.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeldTranscript(
+      recordingId: serializer.fromJson<String>(json['recordingId']),
+      held: serializer.fromJson<String>(json['held']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'recordingId': serializer.toJson<String>(recordingId),
+      'held': serializer.toJson<String>(held),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  HeldTranscript copyWith({
+    String? recordingId,
+    String? held,
+    DateTime? createdAt,
+  }) => HeldTranscript(
+    recordingId: recordingId ?? this.recordingId,
+    held: held ?? this.held,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  HeldTranscript copyWithCompanion(HeldTranscriptsCompanion data) {
+    return HeldTranscript(
+      recordingId: data.recordingId.present
+          ? data.recordingId.value
+          : this.recordingId,
+      held: data.held.present ? data.held.value : this.held,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeldTranscript(')
+          ..write('recordingId: $recordingId, ')
+          ..write('held: $held, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(recordingId, held, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeldTranscript &&
+          other.recordingId == this.recordingId &&
+          other.held == this.held &&
+          other.createdAt == this.createdAt);
+}
+
+class HeldTranscriptsCompanion extends UpdateCompanion<HeldTranscript> {
+  final Value<String> recordingId;
+  final Value<String> held;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const HeldTranscriptsCompanion({
+    this.recordingId = const Value.absent(),
+    this.held = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeldTranscriptsCompanion.insert({
+    required String recordingId,
+    required String held,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : recordingId = Value(recordingId),
+       held = Value(held);
+  static Insertable<HeldTranscript> custom({
+    Expression<String>? recordingId,
+    Expression<String>? held,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (recordingId != null) 'recording_id': recordingId,
+      if (held != null) 'held': held,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeldTranscriptsCompanion copyWith({
+    Value<String>? recordingId,
+    Value<String>? held,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return HeldTranscriptsCompanion(
+      recordingId: recordingId ?? this.recordingId,
+      held: held ?? this.held,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (recordingId.present) {
+      map['recording_id'] = Variable<String>(recordingId.value);
+    }
+    if (held.present) {
+      map['held'] = Variable<String>(held.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeldTranscriptsCompanion(')
+          ..write('recordingId: $recordingId, ')
+          ..write('held: $held, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5971,6 +6244,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VoiceProfilesTable voiceProfiles = $VoiceProfilesTable(this);
   late final $VoiceProfileClipsTable voiceProfileClips =
       $VoiceProfileClipsTable(this);
+  late final $HeldTranscriptsTable heldTranscripts = $HeldTranscriptsTable(
+    this,
+  );
   late final Index idxTranscriptsRecordingId = Index(
     'idx_transcripts_recording_id',
     'CREATE INDEX idx_transcripts_recording_id ON transcripts (recording_id)',
@@ -6018,6 +6294,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     libraryMessages,
     voiceProfiles,
     voiceProfileClips,
+    heldTranscripts,
     idxTranscriptsRecordingId,
     idxSegmentsTranscriptId,
     idxChatMessagesRecordingId,
@@ -8942,6 +9219,176 @@ typedef $$VoiceProfileClipsTableProcessedTableManager =
       ProfileClip,
       PrefetchHooks Function()
     >;
+typedef $$HeldTranscriptsTableCreateCompanionBuilder =
+    HeldTranscriptsCompanion Function({
+      required String recordingId,
+      required String held,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$HeldTranscriptsTableUpdateCompanionBuilder =
+    HeldTranscriptsCompanion Function({
+      Value<String> recordingId,
+      Value<String> held,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$HeldTranscriptsTableFilterComposer
+    extends Composer<_$AppDatabase, $HeldTranscriptsTable> {
+  $$HeldTranscriptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get held => $composableBuilder(
+    column: $table.held,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeldTranscriptsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeldTranscriptsTable> {
+  $$HeldTranscriptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get held => $composableBuilder(
+    column: $table.held,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeldTranscriptsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeldTranscriptsTable> {
+  $$HeldTranscriptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get recordingId => $composableBuilder(
+    column: $table.recordingId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get held =>
+      $composableBuilder(column: $table.held, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$HeldTranscriptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeldTranscriptsTable,
+          HeldTranscript,
+          $$HeldTranscriptsTableFilterComposer,
+          $$HeldTranscriptsTableOrderingComposer,
+          $$HeldTranscriptsTableAnnotationComposer,
+          $$HeldTranscriptsTableCreateCompanionBuilder,
+          $$HeldTranscriptsTableUpdateCompanionBuilder,
+          (
+            HeldTranscript,
+            BaseReferences<
+              _$AppDatabase,
+              $HeldTranscriptsTable,
+              HeldTranscript
+            >,
+          ),
+          HeldTranscript,
+          PrefetchHooks Function()
+        > {
+  $$HeldTranscriptsTableTableManager(
+    _$AppDatabase db,
+    $HeldTranscriptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeldTranscriptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeldTranscriptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeldTranscriptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> recordingId = const Value.absent(),
+                Value<String> held = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeldTranscriptsCompanion(
+                recordingId: recordingId,
+                held: held,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String recordingId,
+                required String held,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeldTranscriptsCompanion.insert(
+                recordingId: recordingId,
+                held: held,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeldTranscriptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeldTranscriptsTable,
+      HeldTranscript,
+      $$HeldTranscriptsTableFilterComposer,
+      $$HeldTranscriptsTableOrderingComposer,
+      $$HeldTranscriptsTableAnnotationComposer,
+      $$HeldTranscriptsTableCreateCompanionBuilder,
+      $$HeldTranscriptsTableUpdateCompanionBuilder,
+      (
+        HeldTranscript,
+        BaseReferences<_$AppDatabase, $HeldTranscriptsTable, HeldTranscript>,
+      ),
+      HeldTranscript,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8966,4 +9413,6 @@ class $AppDatabaseManager {
       $$VoiceProfilesTableTableManager(_db, _db.voiceProfiles);
   $$VoiceProfileClipsTableTableManager get voiceProfileClips =>
       $$VoiceProfileClipsTableTableManager(_db, _db.voiceProfileClips);
+  $$HeldTranscriptsTableTableManager get heldTranscripts =>
+      $$HeldTranscriptsTableTableManager(_db, _db.heldTranscripts);
 }

@@ -1,4 +1,9 @@
-# Editing "How to use holo"
+# Editing holo's words
+
+This folder holds two files: `help_en.json` (the Help pages, below) and
+`app_en.arb` (other messages on screen, at the end).
+
+## Editing "How to use holo"
 
 All the words on the Help pages (Settings › How to use holo) live in
 `help_en.json` in this folder. This README ships inside the app too (the whole folder is listed in pubspec.yaml); it is a few KB.
@@ -75,3 +80,24 @@ name-speakers, chat, ask-across, long-transcripts, models-costs, prompts, away
 An unknown name never crashes the app: an unknown icon shows holo’s logo, an
 unknown trick is ignored, an unknown picture shows no picture, and an unknown
 page id shows the page without an animation. The content test fails on each of them, so run it after editing.
+
+## app_en.arb: messages on screen
+
+Messages shown outside Help, one per key, in Flutter's ARB format (the one
+its translation tools read). So far it holds the toast shown when Transcribe
+again doesn’t finish:
+
+- `transcribeAgainKeptTitle`: the bold line. `{title}` is replaced by the
+  recording’s name in curly quotes; keep it in the text.
+- `transcribeAgainKept`: the line under it. A failure’s own reason (for
+  example "Upload interrupted. Check your connection and try again.") goes
+  before it.
+
+Change the text after the key; leave the `@` entries (notes for whoever
+edits next) as they are, or update their `description`. Use curly quotes
+and apostrophes. Check your edit with
+`flutter test test/app_text_content_test.dart`: it names an unknown or
+missing key, an empty message and a dropped `{placeholder}`. In the app such
+a message falls back to its built-in wording, and the problem is printed in
+the debug log on a line starting `Text:`. Like Help, the file is read once
+at startup (rebuild, or `R` in a debug run).

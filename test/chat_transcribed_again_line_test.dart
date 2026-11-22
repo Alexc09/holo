@@ -55,6 +55,6 @@ void main() {
     final chat = helpPages.firstWhere((p) => p.title == 'Chat');
     final tip = chat.tips.firstWhere((t) => t.title == 'Transcribe again');
     expect(tip.text,
-        'Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript.');
+        'Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript. If it doesn’t finish, your old transcript is kept.');
   });
 }

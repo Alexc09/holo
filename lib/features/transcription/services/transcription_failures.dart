@@ -4,20 +4,35 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/transcription_client.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/local_transcription_client.dart' show LocalTranscriptionException;
+import '../../../core/services/job_notifications.dart';
+import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../providers/transcription_provider.dart';
 import 'phone_transcription_queue.dart';
 import 'transcription_service.dart';
 
 /// Recording rows left as importing/transcribing by a process that died
 /// (swipe-away, crash) are turned into "failed" rows with Retry, once per app
 /// start. Both background managers await this before marking a job running,
-/// so it can never clobber a job started in this session.
+/// so it can never clobber a job started in this session. A Transcribe
+/// again the app died in gets its old transcript back instead
+/// ([keepOldTranscript]).
 final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
   // A phone job the app was killed in left its decoded audio behind. Jobs
   // wait for this provider, so none is running yet.
   await sweepInterruptedPhoneRuns();
+  try {
+    // Before the failures below, so these rows end transcribed, not failed.
+    final db = ref.read(databaseProvider);
+    for (final id in await db.restoreEarlierHeldTranscripts()) {
+      await _toastKept(ref, id);
+    }
+  } catch (e) {
+    if (kDebugMode) debugPrint('[Transcription] held transcripts not restored: $e');
+  }
   try {
     return await ref.read(databaseProvider).markInterruptedJobs(
           error: 'Stopped when the app closed. Tap Retry to start again.',
@@ -27,6 +42,40 @@ final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
     return 0;
   }
 });
+
+/// Transcribe again ended without a new transcript (failed, stopped): the
+/// old transcript, summary, auto tags and chat come back as they were
+/// (HeldTranscriptQueries), with a toast saying so; [reason] is the
+/// failure's own message, shown before "Your old transcript is kept.". True
+/// when the old one came back; false when none was held, so the caller marks
+/// the job as before.
+Future<bool> keepOldTranscript(Ref ref, String recordingId, {String? reason}) async {
+  final bool kept;
+  try {
+    kept = await ref.read(databaseProvider).restoreHeldTranscript(recordingId);
+  } catch (e) {
+    // Left held: the next start tries again. The run's failure shows as before.
+    if (kDebugMode) debugPrint('[Transcription] old transcript not restored: $e');
+    return false;
+  }
+  if (kept) await _toastKept(ref, recordingId, reason: reason);
+  return kept;
+}
+
+Future<void> _toastKept(Ref ref, String recordingId, {String? reason}) async {
+  ref.invalidate(transcriptProvider(recordingId));
+  try {
+    final title = (await ref.read(databaseProvider).getRecording(recordingId))?.title ?? '';
+    ref.read(glassToastsProvider).show(
+          AppText.transcribeAgainKeptTitle(JobNotifications.quote(title)),
+          kind: ToastKind.error,
+          sub: [?reason, AppText.transcribeAgainKept].join(' '),
+        );
+  } catch (e) {
+    // The old transcript is back either way; only the note is missing.
+    if (kDebugMode) debugPrint('[Transcription] kept-transcript toast: $e');
+  }
+}
 
 /// A transcription stopped on purpose ([TranscriptionStop]), not a failure.
 bool isStoppedFailure(Object error) =>

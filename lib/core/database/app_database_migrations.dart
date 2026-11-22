@@ -76,6 +76,10 @@ extension AppDatabaseMigrations on AppDatabase {
         await customStatement('UPDATE chat_messages SET transcript_id = '
             '(SELECT t.id FROM transcripts t WHERE t.recording_id = chat_messages.recording_id LIMIT 1)');
       }
+      if (from < 11) {
+        // Transcribe again keeps the old transcript until the new one is saved.
+        await m.createTable(heldTranscripts);
+      }
     },
   );
 }

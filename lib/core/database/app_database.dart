@@ -11,6 +11,7 @@ import 'segments_queries.dart';
 import 'transcripts_queries.dart';
 
 export 'chat_queries.dart';
+export 'held_transcript_queries.dart';
 export 'library_queries.dart';
 export 'recordings_queries.dart';
 export 'segments_queries.dart';
@@ -125,6 +126,23 @@ class ChatMessages extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// v11: Transcribe again's old transcript, out of sight while the new run
+/// works (held_transcript_queries.dart). Every reader of transcripts,
+/// segments, tags and chat reads the other tables, so none sees it. The new
+/// transcript's save deletes it for good; a run that fails, is stopped or
+/// dies with the app puts it back.
+class HeldTranscripts extends Table {
+  TextColumn get recordingId => text()();
+
+  /// JSON: the transcript row, its segments, the auto tags and the chat rows
+  /// the reset pinned to it ([HeldTranscript]).
+  TextColumn get held => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {recordingId};
 }
 
 @TableIndex(name: 'idx_usage_logs_recording_id', columns: {#recordingId})
@@ -404,6 +422,7 @@ class AudioStorageTotals {
   LibraryMessages,
   VoiceProfiles,
   VoiceProfileClips,
+  HeldTranscripts,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -420,6 +439,12 @@ class AppDatabase extends _$AppDatabase {
   /// queue drops their waiting jobs, banner and notification with them.
   Stream<String> get deletedRecordings => _deleted.stream;
 
+  /// Recordings whose old transcript this process put on hold (Transcribe
+  /// again): their run is still to end, so [restoreEarlierHeldTranscripts]
+  /// at startup leaves them alone. Any other held row is from a run the app
+  /// died in.
+  final heldThisRun = <String>{};
+
   /// Absolute path of the on-disk database (`<docs>/holo.sqlite`). Shared
   /// with the backup service so the two never disagree.
   static Future<String> databasePath() async {
@@ -428,7 +453,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => migrationStrategy;
@@ -457,6 +482,8 @@ class AppDatabase extends _$AppDatabase {
     }
     await (delete(chatMessages)..where((t) => t.recordingId.equals(id))).go();
     await (delete(recordingTags)..where((t) => t.recordingId.equals(id))).go();
+    await (delete(heldTranscripts)..where((t) => t.recordingId.equals(id))).go();
+    heldThisRun.remove(id);
     await _dropFromLibraryThreads(id);
     await (delete(recordings)..where((t) => t.id.equals(id))).go();
     _deleted.add(id);

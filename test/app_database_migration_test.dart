@@ -195,6 +195,13 @@ void seedV9(dynamic raw) {
   raw.execute('PRAGMA user_version = 9');
 }
 
+/// [seedV9] plus v10's chat `transcript_id`, at `user_version = 10`.
+void seedV10(dynamic raw) {
+  seedV9(raw);
+  raw.execute('ALTER TABLE chat_messages ADD COLUMN transcript_id TEXT NULL');
+  raw.execute('PRAGMA user_version = 10');
+}
+
 const _tables = [
   'recordings',
   'transcripts',
@@ -206,6 +213,7 @@ const _tables = [
   'library_messages',
   'voice_profiles',
   'voice_profile_clips',
+  'held_transcripts',
 ];
 
 Future<List<String>> columnsOf(AppDatabase db, String table) async {
@@ -237,9 +245,9 @@ void main() {
     await fresh.close();
   });
 
-  test('v4 → v10 bumps user_version and ends with the same schema as a fresh install', () async {
+  test('v4 → v11 bumps user_version and ends with the same schema as a fresh install', () async {
     final version = await migrated.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
 
     for (final table in _tables) {
       expect(await columnsOf(migrated, table), await columnsOf(fresh, table), reason: 'columns of $table');
@@ -338,11 +346,11 @@ void main() {
     expect(msg3.stopped, isTrue);
   });
 
-  test('v5 → v10 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
+  test('v5 → v11 keeps v5 data, adds speaker_links (null), same schema as fresh', () async {
     final db5 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV5));
     addTearDown(db5.close);
     final version = await db5.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     for (final table in _tables) {
       expect(await columnsOf(db5, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db5, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -358,11 +366,11 @@ void main() {
     expect((await db5.getTranscriptForRecording('rec-1'))!.speakerLinks, '{"v":1}');
   });
 
-  test('v6 → v10 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
+  test('v6 → v11 (holo 1.1.2 → 1.1.3) adds the gist and the library chat; old data stays', () async {
     final db6 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV6));
     addTearDown(db6.close);
     final version = await db6.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     for (final table in _tables) {
       expect(await columnsOf(db6, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db6, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -383,11 +391,11 @@ void main() {
     expect((await db6.getLibraryMessages()).single.lookedIn, isNull);
   });
 
-  test('v7 → v10 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
+  test('v7 → v11 (1.1.3 QA builds) adds looked_in; library chat stays', () async {
     final db7 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV7));
     addTearDown(db7.close);
     final version = await db7.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     for (final table in _tables) {
       expect(await columnsOf(db7, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db7, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -401,11 +409,11 @@ void main() {
     expect((await db7.getLibraryMessages()).last.lookedIn, 3);
   });
 
-  test('v8 → v10 (holo 1.1.6 → voice profiles) adds the voice tables and columns; old data stays', () async {
+  test('v8 → v11 (holo 1.1.6 → voice profiles) adds the voice tables and columns; old data stays', () async {
     final db8 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV8));
     addTearDown(db8.close);
     final version = await db8.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     for (final table in _tables) {
       expect(await columnsOf(db8, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db8, table), await indexesOf(fresh, table), reason: 'indexes of $table');
@@ -435,12 +443,25 @@ void main() {
     final db9 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV9));
     addTearDown(db9.close);
     final version = await db9.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     for (final table in _tables) {
       expect(await columnsOf(db9, table), await columnsOf(fresh, table), reason: 'columns of $table');
       expect(await indexesOf(db9, table), await indexesOf(fresh, table), reason: 'indexes of $table');
     }
     expect([for (final m in await db9.getChatMessages('rec-1')) (m.id, m.transcriptId)], [('msg-1', 'tr-1'), ('msg-2', 'tr-1')]);
     expect((await db9.getChatMessages('rec-2')).single.transcriptId, isNull, reason: 'no transcript: counts as current');
+  });
+
+  test('v10 → v11 (Transcribe again keeps the old transcript) adds held_transcripts, empty; same schema as fresh', () async {
+    final db10 = AppDatabase.forTesting(NativeDatabase.memory(setup: seedV10));
+    addTearDown(db10.close);
+    final version = await db10.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 11);
+    for (final table in _tables) {
+      expect(await columnsOf(db10, table), await columnsOf(fresh, table), reason: 'columns of $table');
+      expect(await indexesOf(db10, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+    }
+    expect(await db10.select(db10.heldTranscripts).get(), isEmpty);
+    expect(await db10.getTranscriptForRecording('rec-1'), isNotNull, reason: 'old data stays');
   });
 }

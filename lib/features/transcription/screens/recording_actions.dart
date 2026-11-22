@@ -27,9 +27,11 @@ class RecordingActions {
   final String recordingId;
   final void Function(ProviderOrFamily provider) invalidate;
 
-  /// Transcribe again: drops the transcript and summary (the chat and your
-  /// own tags stay). The chat is not invalidated: it follows the transcript
-  /// (ChatViewModel), so an answer still coming in finishes and is kept.
+  /// Transcribe again: takes the transcript and summary out of sight (the
+  /// chat and your own tags stay) until the new run saves its transcript; a
+  /// run that ends without one brings them back (HeldTranscriptQueries). The
+  /// chat is not invalidated: it follows the transcript (ChatViewModel), so
+  /// an answer still coming in finishes and is kept.
   Future<void> resetTranscription() async {
     await db.resetTranscription(recordingId);
     invalidate(transcriptProvider(recordingId));

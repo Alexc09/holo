@@ -212,6 +212,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     // don't start, so the row stays "Not transcribed".
     if (!onDevice && !await hasDataUseConsent()) {
       state = Map.of(state)..remove(recordingId);
+      await keepOldTranscript(_ref, recordingId);
       return;
     }
 
@@ -237,6 +238,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     if (audioNeverFinished(recording.audioFilePath)) {
       state = Map.of(state)..remove(recordingId);
       try {
+        if (await keepOldTranscript(_ref, recordingId, reason: unfinishedAudioMessage)) return;
         await db.markJobFailed(recordingId, unfinishedAudioMessage);
       } catch (e) {
         // The job is already off the line; only the saved status lags.
@@ -305,6 +307,13 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     SpeechPipeline? pipeline;
 
     Future<void> fail(String message, {String? raw}) async {
+      // Transcribe again: the old transcript comes back with a toast, so
+      // there is no failure row or notification.
+      if (await keepOldTranscript(_ref, recording.id, reason: message)) {
+        task.complete(error: 'Cancelled');
+        state = Map.of(state)..remove(recording.id);
+        return;
+      }
       task.complete(error: message, rawError: raw ?? message);
       _notify();
       unawaited(JobNotifications.transcriptFailed(recording.id, recording.title));
@@ -339,6 +348,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         task.complete(error: 'Cancelled');
         state = Map.of(state)..remove(recording.id);
         await db.markJobIdle(recording.id);
+        await keepOldTranscript(_ref, recording.id);
         return;
       }
 
@@ -483,6 +493,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         state = Map.of(state)..remove(recording.id);
         try {
           await db.markJobIdle(recording.id);
+          await keepOldTranscript(_ref, recording.id);
         } catch (e) {
           // Stopped either way (the recording may be gone); only the saved status lags.
           if (kDebugMode) debugPrint('[Transcription] could not mark the job idle: $e');
@@ -541,7 +552,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
   /// Puts a job that is still waiting (queued or offline) back to "Not
   /// transcribed". Running jobs can't be stopped. True when a job was taken
-  /// out (swipe-delete's Undo puts it back).
+  /// out (swipe-delete's Undo puts it back). A Transcribe again's old
+  /// transcript stays held: the Undo's new run replaces it, the delete takes
+  /// it, or the next start brings it back.
   Future<bool> cancelQueued(String recordingId) async {
     final index = _queue.indexWhere((j) => j.recording.id == recordingId);
     final job = index >= 0 ? _queue.removeAt(index) : _phoneQueue.removeWhere((j) => j.recording.id == recordingId);
@@ -567,6 +580,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     }
     for (final id in [for (final j in _queue) j.recording.id]) {
       await cancelQueued(id);
+      await keepOldTranscript(_ref, id);
     }
   }
 

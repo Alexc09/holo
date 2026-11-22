@@ -1010,37 +1010,42 @@ class TranscriptionService {
   }) async {
     final transcriptId = _uuid.v4();
 
-    await database.insertTranscript(TranscriptsCompanion(
-      id: Value(transcriptId),
-      recordingId: Value(recordingId),
-      fullText: Value(result.fullText),
-      // How chunk labels were joined (null for a single request).
-      speakerLinks: Value(result.speakerLinks?.encode()),
-      // Speakers named from voice profiles (null when nobody was matched).
-      voiceMatches: Value(voiceMatches?.encode()),
-    ));
+    // One transaction with dropping Transcribe again's held transcript: the
+    // run ends with the new transcript or, if it dies first, the old one.
+    await database.transaction(() async {
+      await database.insertTranscript(TranscriptsCompanion(
+        id: Value(transcriptId),
+        recordingId: Value(recordingId),
+        fullText: Value(result.fullText),
+        // How chunk labels were joined (null for a single request).
+        speakerLinks: Value(result.speakerLinks?.encode()),
+        // Speakers named from voice profiles (null when nobody was matched).
+        voiceMatches: Value(voiceMatches?.encode()),
+      ));
 
-    if (result.segments.isNotEmpty) {
-      final segmentEntries = result.segments.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final seg = entry.value;
-        return TranscriptSegmentsCompanion(
-          transcriptId: Value(transcriptId),
-          speakerId: Value(seg.speaker),
-          speakerLabel: Value(seg.label ?? seg.speaker),
-          startMs: Value((seg.start * 1000).round()),
-          endMs: Value((seg.end * 1000).round()),
-          segmentText: Value(seg.text),
-          orderIndex: Value(idx),
-        );
-      }).toList();
+      if (result.segments.isNotEmpty) {
+        final segmentEntries = result.segments.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final seg = entry.value;
+          return TranscriptSegmentsCompanion(
+            transcriptId: Value(transcriptId),
+            speakerId: Value(seg.speaker),
+            speakerLabel: Value(seg.label ?? seg.speaker),
+            startMs: Value((seg.start * 1000).round()),
+            endMs: Value((seg.end * 1000).round()),
+            segmentText: Value(seg.text),
+            orderIndex: Value(idx),
+          );
+        }).toList();
 
-      await database.insertSegments(segmentEntries);
-    }
+        await database.insertSegments(segmentEntries);
+      }
 
-    // Only this job's own field: rewriting the whole row from a read made a
-    // moment earlier could undo a rename (title and audio path) or a move
-    // that landed in between. updateRecording is a no-op for a deleted row.
-    await database.updateRecording(RecordingsCompanion(id: Value(recordingId), isTranscribed: const Value(true)));
+      // Only this job's own field: rewriting the whole row from a read made a
+      // moment earlier could undo a rename (title and audio path) or a move
+      // that landed in between. updateRecording is a no-op for a deleted row.
+      await database.updateRecording(RecordingsCompanion(id: Value(recordingId), isTranscribed: const Value(true)));
+      await database.dropHeldTranscript(recordingId);
+    });
   }
 }

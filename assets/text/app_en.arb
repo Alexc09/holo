@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "transcribeAgainKeptTitle": "Couldn’t transcribe {title} again",
+  "@transcribeAgainKeptTitle": {
+    "description": "Toast when Transcribe again fails, is stopped or the app closes before the new transcript is saved.",
+    "placeholders": {"title": {"description": "The recording’s name in curly quotes, cut to 40 characters."}}
+  },
+  "transcribeAgainKept": "Your old transcript is kept.",
+  "@transcribeAgainKept": {
+    "description": "The line under that toast. A failure’s own reason goes before it."
+  }
+}

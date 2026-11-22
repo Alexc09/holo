@@ -361,7 +361,7 @@
       {
         "icon": "waveform",
         "title": "Transcribe again",
-        "text": "Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript.",
+        "text": "Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript. If it doesn’t finish, your old transcript is kept.",
         "trick": null
       },
       {

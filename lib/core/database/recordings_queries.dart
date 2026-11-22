@@ -44,32 +44,6 @@ extension RecordingQueries on AppDatabase {
   Future<int> insertRecording(RecordingsCompanion entry) =>
       into(recordings).insert(entry);
 
-  /// "Transcribe again" (D-R10): drops the transcript, its segments and the
-  /// AI-generated tags; keeps the chat, manual tags and usage logs. The chat's
-  /// rows keep the old transcript's id, so they show as from an older
-  /// transcript (ChatState.isOld). Leaves the recording not transcribed with
-  /// an idle job so the caller can start a fresh transcription.
-  Future<void> resetTranscription(String recordingId) async {
-    await transaction(() async {
-      final transcript = await getTranscriptForRecording(recordingId);
-      if (transcript != null) {
-        await (delete(transcriptSegments)..where((t) => t.transcriptId.equals(transcript.id))).go();
-        await (delete(transcripts)..where((t) => t.id.equals(transcript.id))).go();
-        // A row with no transcript id counts as the current one: pin it to this one.
-        await (update(chatMessages)..where((t) => t.recordingId.equals(recordingId) & t.transcriptId.isNull()))
-            .write(ChatMessagesCompanion(transcriptId: Value(transcript.id)));
-      }
-      await deleteAutoTagsForRecording(recordingId);
-      await (update(recordings)..where((t) => t.id.equals(recordingId))).write(const RecordingsCompanion(
-        isTranscribed: Value(false),
-        jobStatus: Value(JobStatus.idle),
-        jobProgress: Value(null),
-        jobError: Value(null),
-        jobErrorAt: Value(null),
-      ));
-    });
-  }
-
   Future<int> renameFolder(String oldName, String newName) =>
       (update(recordings)..where((t) => t.folder.equals(oldName)))
           .write(RecordingsCompanion(folder: Value(newName)));
