@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';

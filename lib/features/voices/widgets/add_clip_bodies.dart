@@ -184,7 +184,7 @@ class _PassagePlay extends StatelessWidget {
     final h = context.holo;
     return HoloPressable(
       onTap: onTap,
-      semanticLabel: playing ? 'Stop' : 'Play this passage',
+      semanticLabel: playing ? AppText.passageStop : AppText.passagePlay,
       focusRadius: HoloRadius.pill,
       child: SizedBox(
         width: HoloSpace.touchTargetMin,

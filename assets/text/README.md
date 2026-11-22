@@ -121,6 +121,16 @@ because together they were too long for the AI model:
   Ask’s own limit (app.json `askAcrossRecordings.maxPickTokens`) rather
   than the model’s. `{limit}` is that limit with commas ("200,000").
 
+Home, under a recording’s title when its transcript has no words (a silent
+recording):
+
+- `noSpeechFound`: as the notification says it.
+
+Save voice, the list of a speaker’s passages, the ▶ next to each passage:
+
+- `passagePlay`: what a screen reader says for it.
+- `passageStop`: the same while that passage plays (■).
+
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes
 and apostrophes. Check your edit with

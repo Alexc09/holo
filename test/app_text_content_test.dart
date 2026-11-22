@@ -50,6 +50,9 @@ void main() {
     expect(AppText.askPicksTooLong(3, 'Claude Haiku 5.5'), '3 more picked were too long for Claude Haiku 5.5');
     expect(AppText.askPickOverCap('200,000'), '1 more picked didn’t fit in Ask’s 200,000-token limit');
     expect(AppText.askPicksOverCap(3, '200,000'), '3 more picked didn’t fit in Ask’s 200,000-token limit');
+    expect(AppText.noSpeechFound, 'No speech found');
+    expect(AppText.passagePlay, 'Play this passage');
+    expect(AppText.passageStop, 'Stop');
   });
 
   test('a bad edit is named and keeps the fallback', () {

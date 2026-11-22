@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/motion/motion.dart';
@@ -371,9 +372,6 @@ class _StatusLine extends StatelessWidget {
 
   static const waitingForModels = 'Waiting for the phone models';
 
-  /// A transcript with no words in it, as the notification says.
-  static const noSpeech = 'No speech found';
-
   String get semanticsText {
     if (status.isQueued || status.isWaitingForNetwork) return status.rowLabel ?? 'Waiting';
     switch (status.state) {
@@ -391,7 +389,7 @@ class _StatusLine extends StatelessWidget {
     final overview = _overview(t);
     if (overview != null) return overview;
     if (t?.summaryStatus == SummaryStatus.failed) return 'Transcribed, summary didn’t finish';
-    if (recording.isTranscribed) return t?.hasWords == false ? noSpeech : 'Transcribed, no summary yet';
+    if (recording.isTranscribed) return t?.hasWords == false ? AppText.noSpeechFound : 'Transcribed, no summary yet';
     if (speech == JobPlace.none) return waitingForModels;
     return hasKey || speech == JobPlace.phone ? 'Not transcribed' : 'Add a key to transcribe';
   }
@@ -486,7 +484,7 @@ class _StatusLine extends StatelessWidget {
     }
     if (recording.isTranscribed) {
       // A blank transcript has nothing to summarize (QA 1.1.8 Bug 7).
-      return Text(t?.hasWords == false ? _StatusLine.noSpeech : 'Transcribed · no summary yet',
+      return Text(t?.hasWords == false ? AppText.noSpeechFound : 'Transcribed · no summary yet',
           maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
     }
     if (speech == JobPlace.none) {
