@@ -77,5 +77,22 @@ extension AppDatabaseMigrations on AppDatabase {
             '(SELECT t.id FROM transcripts t WHERE t.recording_id = chat_messages.recording_id LIMIT 1)');
       }
     },
+    beforeOpen: (_) => _addAskFitColumns(),
   );
+
+  /// 1.1.7.1: Ask reads only the picks that fit the model, and each thread
+  /// keeps how many were left out. The schema stays at 10, because 1.1.8
+  /// owns v11 to v13 (its v13 adds these same columns, each only when
+  /// missing), so a phone going 1.1.7 → 1.1.7.1 → 1.1.8 never clashes. A
+  /// fresh install gets them from createAll; a 1.1.7 database gets them
+  /// here, on every open, only when missing. Every earlier question read
+  /// all its picks: 0 and null.
+  Future<void> _addAskFitColumns() async {
+    final rows = await customSelect('PRAGMA table_info(library_threads)').get();
+    final present = {for (final r in rows) r.read<String>('name')};
+    final m = Migrator(this);
+    for (final column in [libraryThreads.droppedPicks, libraryThreads.droppedForModel, libraryThreads.droppedForCapTokens]) {
+      if (!present.contains(column.name)) await m.addColumn(libraryThreads, column);
+    }
+  }
 }

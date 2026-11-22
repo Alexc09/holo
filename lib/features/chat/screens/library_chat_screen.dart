@@ -409,8 +409,10 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
       ];
 
   /// The pinned line's sheet: the titles of the recordings the conversation
-  /// read; each opens its recording.
+  /// read; each opens its recording. Picks left out because they were too
+  /// long are said on top, as on the line.
   Future<void> _showRead(LibraryThread thread) async {
+    final tooLong = askPicksTooLong(ref, thread);
     final db = ref.read(databaseProvider);
     final recs = <Recording>[];
     for (final id in AppDatabase.decodeIdList(thread.recordingIds)) {
@@ -421,6 +423,13 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
     await showHoloContextSheet(
       context,
       title: 'Recordings it read',
+      body: tooLong == null
+          ? null
+          : Padding(
+              key: const ValueKey('ask-read-too-long'),
+              padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s2, HoloSpace.s3, HoloSpace.s2),
+              child: Text(tooLong.note, style: context.holo.textStyles.secondary),
+            ),
       items: [
         for (final r in recs)
           ContextSheetItem(
@@ -496,6 +505,7 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                     count: count,
                     onShow: thread.recordingIds == null ? null : () => _showRead(thread),
                     onNewQuestion: _newQuestion,
+                    tooLong: askPicksTooLong(ref, thread),
                   ),
                 Expanded(
                   child: chat == null

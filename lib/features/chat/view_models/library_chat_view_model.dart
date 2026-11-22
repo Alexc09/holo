@@ -485,9 +485,16 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
         }
         scopeCount = scoped.length;
         final lines = await _db.countSegmentsByTranscript();
-        final tokens = scoped.fold<int>(
-            0, (s, r) => s + LibraryAsk.transcriptTokens(r.transcript.fullText, lines[r.transcript.id] ?? 0));
-        if (tokens < LibraryAsk.readAllUnderTokens) {
+        final tokensById = {
+          for (final r in scoped)
+            r.recording.id: LibraryAsk.transcriptTokens(r.transcript.fullText, lines[r.transcript.id] ?? 0),
+        };
+        final tokens = tokensById.values.fold<int>(0, (s, t) => s + t);
+        // Read whole only when the scope is small and fits the budget (Ask's
+        // cap, or the model's limit) too; else pick (user rule, 2026-11-22).
+        final budget = LibraryAsk.transcriptBudget(model.maxInputTokens);
+        var dropped = 0;
+        if (tokens < LibraryAsk.readAllUnderTokens && tokens <= budget.tokens) {
           picks = [for (final r in scoped) r.recording.id];
           picked = false;
         } else {
@@ -505,7 +512,11 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           var numbers = LibraryAsk.parsePicks(reply.text, index.length);
           if (numbers == null || numbers.isEmpty) numbers = LibraryAsk.fallbackPicks(index);
           final byNumber = {for (final e in index) e.number: e.recording.id};
-          picks = [for (final n in numbers) byNumber[n]!];
+          // Every pick is read whole; only those that don't fit the model
+          // together are left out, and the line over the thread says so.
+          final fit = LibraryAsk.fitPicks([for (final n in numbers) byNumber[n]!], tokensById, budget.tokens);
+          picks = fit.kept;
+          dropped = fit.dropped;
           picked = true;
         }
         await _db.updateLibraryThread(LibraryThreadsCompanion(
@@ -513,6 +524,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           recordingIds: Value(AppDatabase.encodeIdList(picks)),
           scopeCount: Value(scopeCount),
           picked: Value(picked),
+          droppedPicks: Value(dropped),
+          droppedForModel: Value(dropped > 0 && !budget.isAsksCap ? model.id : null),
+          droppedForCapTokens: Value(dropped > 0 && budget.isAsksCap ? budget.tokens : null),
         ));
         final live = state.valueOrNull;
         if (live != null) state = AsyncData(live.copyWith(threads: await _db.getLibraryThreads(), picking: false));

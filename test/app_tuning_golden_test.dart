@@ -22,6 +22,7 @@ import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/services/ai_report.dart';
 import 'package:holo/core/services/device_storage.dart';
+import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/settings/screens/about_page.dart' show ffmpegNotice;
@@ -166,6 +167,11 @@ Future<String> _capture(Directory cache) async {
       'fails 3 times': await _retry(audio, 3),
       'always fails': await _retry(audio, 99),
       'Retry-After 7 s': await _retry(audio, 2, retryAfter: const Duration(seconds: 7)),
+    },
+    'askAcrossRecordings': {
+      'maxPicks': LibraryAsk.maxPicks,
+      'readAllUnderTokens': LibraryAsk.readAllUnderTokens,
+      'maxCitations': LibraryAsk.maxCitations,
     },
   };
   return const JsonEncoder.withIndent('  ').convert(data);

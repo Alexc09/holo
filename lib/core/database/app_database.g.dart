@@ -3984,6 +3984,39 @@ class $LibraryThreadsTable extends LibraryThreads
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _droppedPicksMeta = const VerificationMeta(
+    'droppedPicks',
+  );
+  @override
+  late final GeneratedColumn<int> droppedPicks = GeneratedColumn<int>(
+    'dropped_picks',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _droppedForModelMeta = const VerificationMeta(
+    'droppedForModel',
+  );
+  @override
+  late final GeneratedColumn<String> droppedForModel = GeneratedColumn<String>(
+    'dropped_for_model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _droppedForCapTokensMeta =
+      const VerificationMeta('droppedForCapTokens');
+  @override
+  late final GeneratedColumn<int> droppedForCapTokens = GeneratedColumn<int>(
+    'dropped_for_cap_tokens',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4003,6 +4036,9 @@ class $LibraryThreadsTable extends LibraryThreads
     recordingIds,
     scopeCount,
     picked,
+    droppedPicks,
+    droppedForModel,
+    droppedForCapTokens,
     createdAt,
   ];
   @override
@@ -4051,6 +4087,33 @@ class $LibraryThreadsTable extends LibraryThreads
         picked.isAcceptableOrUnknown(data['picked']!, _pickedMeta),
       );
     }
+    if (data.containsKey('dropped_picks')) {
+      context.handle(
+        _droppedPicksMeta,
+        droppedPicks.isAcceptableOrUnknown(
+          data['dropped_picks']!,
+          _droppedPicksMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dropped_for_model')) {
+      context.handle(
+        _droppedForModelMeta,
+        droppedForModel.isAcceptableOrUnknown(
+          data['dropped_for_model']!,
+          _droppedForModelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dropped_for_cap_tokens')) {
+      context.handle(
+        _droppedForCapTokensMeta,
+        droppedForCapTokens.isAcceptableOrUnknown(
+          data['dropped_for_cap_tokens']!,
+          _droppedForCapTokensMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -4086,6 +4149,18 @@ class $LibraryThreadsTable extends LibraryThreads
         DriftSqlType.bool,
         data['${effectivePrefix}picked'],
       )!,
+      droppedPicks: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dropped_picks'],
+      )!,
+      droppedForModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dropped_for_model'],
+      ),
+      droppedForCapTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dropped_for_cap_tokens'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -4115,6 +4190,17 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
   /// True when holo chose a few recordings from the scope (it was too big to
   /// read whole), false when it read all of them.
   final bool picked;
+
+  /// Picks left out because, with the others, they didn't fit the model's
+  /// input limit (LibraryAsk.fitPicks); 0 when every pick was read.
+  final int droppedPicks;
+
+  /// Which limit they went over, for the line that says so: the model id
+  /// whose input limit was the smaller one, or else Ask's own limit in
+  /// tokens (app.json maxPickTokens when asked). Both null when none was
+  /// left out.
+  final String? droppedForModel;
+  final int? droppedForCapTokens;
   final DateTime createdAt;
   const LibraryThread({
     required this.id,
@@ -4122,6 +4208,9 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
     this.recordingIds,
     required this.scopeCount,
     required this.picked,
+    required this.droppedPicks,
+    this.droppedForModel,
+    this.droppedForCapTokens,
     required this.createdAt,
   });
   @override
@@ -4134,6 +4223,13 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
     }
     map['scope_count'] = Variable<int>(scopeCount);
     map['picked'] = Variable<bool>(picked);
+    map['dropped_picks'] = Variable<int>(droppedPicks);
+    if (!nullToAbsent || droppedForModel != null) {
+      map['dropped_for_model'] = Variable<String>(droppedForModel);
+    }
+    if (!nullToAbsent || droppedForCapTokens != null) {
+      map['dropped_for_cap_tokens'] = Variable<int>(droppedForCapTokens);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -4147,6 +4243,13 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
           : Value(recordingIds),
       scopeCount: Value(scopeCount),
       picked: Value(picked),
+      droppedPicks: Value(droppedPicks),
+      droppedForModel: droppedForModel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(droppedForModel),
+      droppedForCapTokens: droppedForCapTokens == null && nullToAbsent
+          ? const Value.absent()
+          : Value(droppedForCapTokens),
       createdAt: Value(createdAt),
     );
   }
@@ -4162,6 +4265,11 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
       recordingIds: serializer.fromJson<String?>(json['recordingIds']),
       scopeCount: serializer.fromJson<int>(json['scopeCount']),
       picked: serializer.fromJson<bool>(json['picked']),
+      droppedPicks: serializer.fromJson<int>(json['droppedPicks']),
+      droppedForModel: serializer.fromJson<String?>(json['droppedForModel']),
+      droppedForCapTokens: serializer.fromJson<int?>(
+        json['droppedForCapTokens'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -4174,6 +4282,9 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
       'recordingIds': serializer.toJson<String?>(recordingIds),
       'scopeCount': serializer.toJson<int>(scopeCount),
       'picked': serializer.toJson<bool>(picked),
+      'droppedPicks': serializer.toJson<int>(droppedPicks),
+      'droppedForModel': serializer.toJson<String?>(droppedForModel),
+      'droppedForCapTokens': serializer.toJson<int?>(droppedForCapTokens),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -4184,6 +4295,9 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
     Value<String?> recordingIds = const Value.absent(),
     int? scopeCount,
     bool? picked,
+    int? droppedPicks,
+    Value<String?> droppedForModel = const Value.absent(),
+    Value<int?> droppedForCapTokens = const Value.absent(),
     DateTime? createdAt,
   }) => LibraryThread(
     id: id ?? this.id,
@@ -4191,6 +4305,13 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
     recordingIds: recordingIds.present ? recordingIds.value : this.recordingIds,
     scopeCount: scopeCount ?? this.scopeCount,
     picked: picked ?? this.picked,
+    droppedPicks: droppedPicks ?? this.droppedPicks,
+    droppedForModel: droppedForModel.present
+        ? droppedForModel.value
+        : this.droppedForModel,
+    droppedForCapTokens: droppedForCapTokens.present
+        ? droppedForCapTokens.value
+        : this.droppedForCapTokens,
     createdAt: createdAt ?? this.createdAt,
   );
   LibraryThread copyWithCompanion(LibraryThreadsCompanion data) {
@@ -4204,6 +4325,15 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
           ? data.scopeCount.value
           : this.scopeCount,
       picked: data.picked.present ? data.picked.value : this.picked,
+      droppedPicks: data.droppedPicks.present
+          ? data.droppedPicks.value
+          : this.droppedPicks,
+      droppedForModel: data.droppedForModel.present
+          ? data.droppedForModel.value
+          : this.droppedForModel,
+      droppedForCapTokens: data.droppedForCapTokens.present
+          ? data.droppedForCapTokens.value
+          : this.droppedForCapTokens,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -4216,14 +4346,26 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
           ..write('recordingIds: $recordingIds, ')
           ..write('scopeCount: $scopeCount, ')
           ..write('picked: $picked, ')
+          ..write('droppedPicks: $droppedPicks, ')
+          ..write('droppedForModel: $droppedForModel, ')
+          ..write('droppedForCapTokens: $droppedForCapTokens, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, scope, recordingIds, scopeCount, picked, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    scope,
+    recordingIds,
+    scopeCount,
+    picked,
+    droppedPicks,
+    droppedForModel,
+    droppedForCapTokens,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4233,6 +4375,9 @@ class LibraryThread extends DataClass implements Insertable<LibraryThread> {
           other.recordingIds == this.recordingIds &&
           other.scopeCount == this.scopeCount &&
           other.picked == this.picked &&
+          other.droppedPicks == this.droppedPicks &&
+          other.droppedForModel == this.droppedForModel &&
+          other.droppedForCapTokens == this.droppedForCapTokens &&
           other.createdAt == this.createdAt);
 }
 
@@ -4242,6 +4387,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
   final Value<String?> recordingIds;
   final Value<int> scopeCount;
   final Value<bool> picked;
+  final Value<int> droppedPicks;
+  final Value<String?> droppedForModel;
+  final Value<int?> droppedForCapTokens;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const LibraryThreadsCompanion({
@@ -4250,6 +4398,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
     this.recordingIds = const Value.absent(),
     this.scopeCount = const Value.absent(),
     this.picked = const Value.absent(),
+    this.droppedPicks = const Value.absent(),
+    this.droppedForModel = const Value.absent(),
+    this.droppedForCapTokens = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -4259,6 +4410,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
     this.recordingIds = const Value.absent(),
     this.scopeCount = const Value.absent(),
     this.picked = const Value.absent(),
+    this.droppedPicks = const Value.absent(),
+    this.droppedForModel = const Value.absent(),
+    this.droppedForCapTokens = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -4269,6 +4423,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
     Expression<String>? recordingIds,
     Expression<int>? scopeCount,
     Expression<bool>? picked,
+    Expression<int>? droppedPicks,
+    Expression<String>? droppedForModel,
+    Expression<int>? droppedForCapTokens,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -4278,6 +4435,10 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
       if (recordingIds != null) 'recording_ids': recordingIds,
       if (scopeCount != null) 'scope_count': scopeCount,
       if (picked != null) 'picked': picked,
+      if (droppedPicks != null) 'dropped_picks': droppedPicks,
+      if (droppedForModel != null) 'dropped_for_model': droppedForModel,
+      if (droppedForCapTokens != null)
+        'dropped_for_cap_tokens': droppedForCapTokens,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -4289,6 +4450,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
     Value<String?>? recordingIds,
     Value<int>? scopeCount,
     Value<bool>? picked,
+    Value<int>? droppedPicks,
+    Value<String?>? droppedForModel,
+    Value<int?>? droppedForCapTokens,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
@@ -4298,6 +4462,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
       recordingIds: recordingIds ?? this.recordingIds,
       scopeCount: scopeCount ?? this.scopeCount,
       picked: picked ?? this.picked,
+      droppedPicks: droppedPicks ?? this.droppedPicks,
+      droppedForModel: droppedForModel ?? this.droppedForModel,
+      droppedForCapTokens: droppedForCapTokens ?? this.droppedForCapTokens,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -4321,6 +4488,15 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
     if (picked.present) {
       map['picked'] = Variable<bool>(picked.value);
     }
+    if (droppedPicks.present) {
+      map['dropped_picks'] = Variable<int>(droppedPicks.value);
+    }
+    if (droppedForModel.present) {
+      map['dropped_for_model'] = Variable<String>(droppedForModel.value);
+    }
+    if (droppedForCapTokens.present) {
+      map['dropped_for_cap_tokens'] = Variable<int>(droppedForCapTokens.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -4338,6 +4514,9 @@ class LibraryThreadsCompanion extends UpdateCompanion<LibraryThread> {
           ..write('recordingIds: $recordingIds, ')
           ..write('scopeCount: $scopeCount, ')
           ..write('picked: $picked, ')
+          ..write('droppedPicks: $droppedPicks, ')
+          ..write('droppedForModel: $droppedForModel, ')
+          ..write('droppedForCapTokens: $droppedForCapTokens, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -7910,6 +8089,9 @@ typedef $$LibraryThreadsTableCreateCompanionBuilder =
       Value<String?> recordingIds,
       Value<int> scopeCount,
       Value<bool> picked,
+      Value<int> droppedPicks,
+      Value<String?> droppedForModel,
+      Value<int?> droppedForCapTokens,
       Value<DateTime> createdAt,
       Value<int> rowid,
     });
@@ -7920,6 +8102,9 @@ typedef $$LibraryThreadsTableUpdateCompanionBuilder =
       Value<String?> recordingIds,
       Value<int> scopeCount,
       Value<bool> picked,
+      Value<int> droppedPicks,
+      Value<String?> droppedForModel,
+      Value<int?> droppedForCapTokens,
       Value<DateTime> createdAt,
       Value<int> rowid,
     });
@@ -7955,6 +8140,21 @@ class $$LibraryThreadsTableFilterComposer
 
   ColumnFilters<bool> get picked => $composableBuilder(
     column: $table.picked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get droppedPicks => $composableBuilder(
+    column: $table.droppedPicks,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get droppedForModel => $composableBuilder(
+    column: $table.droppedForModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get droppedForCapTokens => $composableBuilder(
+    column: $table.droppedForCapTokens,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7998,6 +8198,21 @@ class $$LibraryThreadsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get droppedPicks => $composableBuilder(
+    column: $table.droppedPicks,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get droppedForModel => $composableBuilder(
+    column: $table.droppedForModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get droppedForCapTokens => $composableBuilder(
+    column: $table.droppedForCapTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -8031,6 +8246,21 @@ class $$LibraryThreadsTableAnnotationComposer
 
   GeneratedColumn<bool> get picked =>
       $composableBuilder(column: $table.picked, builder: (column) => column);
+
+  GeneratedColumn<int> get droppedPicks => $composableBuilder(
+    column: $table.droppedPicks,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get droppedForModel => $composableBuilder(
+    column: $table.droppedForModel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get droppedForCapTokens => $composableBuilder(
+    column: $table.droppedForCapTokens,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -8074,6 +8304,9 @@ class $$LibraryThreadsTableTableManager
                 Value<String?> recordingIds = const Value.absent(),
                 Value<int> scopeCount = const Value.absent(),
                 Value<bool> picked = const Value.absent(),
+                Value<int> droppedPicks = const Value.absent(),
+                Value<String?> droppedForModel = const Value.absent(),
+                Value<int?> droppedForCapTokens = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LibraryThreadsCompanion(
@@ -8082,6 +8315,9 @@ class $$LibraryThreadsTableTableManager
                 recordingIds: recordingIds,
                 scopeCount: scopeCount,
                 picked: picked,
+                droppedPicks: droppedPicks,
+                droppedForModel: droppedForModel,
+                droppedForCapTokens: droppedForCapTokens,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -8092,6 +8328,9 @@ class $$LibraryThreadsTableTableManager
                 Value<String?> recordingIds = const Value.absent(),
                 Value<int> scopeCount = const Value.absent(),
                 Value<bool> picked = const Value.absent(),
+                Value<int> droppedPicks = const Value.absent(),
+                Value<String?> droppedForModel = const Value.absent(),
+                Value<int?> droppedForCapTokens = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LibraryThreadsCompanion.insert(
@@ -8100,6 +8339,9 @@ class $$LibraryThreadsTableTableManager
                 recordingIds: recordingIds,
                 scopeCount: scopeCount,
                 picked: picked,
+                droppedPicks: droppedPicks,
+                droppedForModel: droppedForModel,
+                droppedForCapTokens: droppedForCapTokens,
                 createdAt: createdAt,
                 rowid: rowid,
               ),

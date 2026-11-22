@@ -36,7 +36,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'openai_api_key': 'sk-test-openai'});
   });
 
-  Future<AppDatabase> seed(WidgetTester tester, {int? lookedIn, bool big = false}) async {
+  Future<AppDatabase> seed(WidgetTester tester, {int? lookedIn, bool big = false, int dropped = 0, bool overCap = false}) async {
     final db = memoryDb();
     await tester.runAsync(() async {
       for (final (id, title, lines) in [
@@ -71,7 +71,10 @@ void main() {
           scope: const LibraryScope.all().encode(),
           recordingIds: const Value('["a","b"]'),
           scopeCount: const Value(5),
-          picked: const Value(true)));
+          picked: const Value(true),
+          droppedPicks: Value(dropped),
+          droppedForModel: Value(dropped > 0 && !overCap ? 'claude-haiku-5-5' : null),
+          droppedForCapTokens: Value(dropped > 0 && overCap ? 200000 : null)));
       await db.insertLibraryMessage(LibraryMessagesCompanion.insert(
           id: 'q',
           threadId: 'th',
@@ -173,6 +176,56 @@ void main() {
     await tester.tap(find.text('Dentist'));
     await settleAsync(tester);
     expect(find.text('transcript b '), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('picks too long for the model: the line and Recordings it read say how many and for which model', (tester) async {
+    final db = await seed(tester, dropped: 3);
+    await pump(tester, db);
+    await openThread(tester);
+    expect(readLine(tester), 'Read 2 of 5 recordings · 3 more picked were too long for Claude Haiku 5.5 · Follow-ups use these 2');
+    await tester.tap(find.bySemanticsLabel(
+        'Read 2 of 5 recordings · 3 more picked were too long for Claude Haiku 5.5 · Follow-ups use these 2. Show the recordings it read'));
+    await settleAsync(tester);
+    expect(find.text('RECORDINGS IT READ'), findsOneWidget);
+    expect(find.text('3 more picked were too long for Claude Haiku 5.5'), findsOneWidget);
+    expect(find.text('Weekly sync'), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('picks over Ask’s own limit: the line and Recordings it read name that limit, not a model', (tester) async {
+    final db = await seed(tester, dropped: 3, overCap: true);
+    await pump(tester, db);
+    await openThread(tester);
+    expect(readLine(tester), 'Read 2 of 5 recordings · 3 more picked didn’t fit in Ask’s 200,000-token limit · Follow-ups use these 2');
+    await tester.tap(find.bySemanticsLabel(RegExp('^Read 2 of 5 recordings · 3 more picked didn’t fit')));
+    await settleAsync(tester);
+    expect(find.text('3 more picked didn’t fit in Ask’s 200,000-token limit'), findsOneWidget);
+    await done(tester, db);
+  });
+
+  testWidgets('picks too long: the line wraps at 320 dp, font 2.0 and right to left without overflow', (tester) async {
+    await loadAppFonts();
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final db = await seed(tester, dropped: 1);
+    tester.view.physicalSize = const Size(320 * 3, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    router = GoRouter(initialLocation: '/ask', routes: [
+      GoRoute(path: '/ask', builder: (_, _) => GlassToastsScope(controller: GlassToasts(), child: const LibraryChatScreen())),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: MaterialApp.router(
+            theme: AppTheme.fromMode(HoloThemeId.pastel),
+            routerConfig: router,
+            builder: (_, child) => Directionality(textDirection: TextDirection.rtl, child: child!))));
+    await settleAsync(tester);
+    await openThread(tester);
+    expect(readLine(tester), 'Read 2 of 5 recordings · 1 more picked was too long for Claude Haiku 5.5 · Follow-ups use these 2');
+    expect(tester.getSize(find.byKey(const ValueKey('ask-read-line'))).width, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
     await done(tester, db);
   });
 

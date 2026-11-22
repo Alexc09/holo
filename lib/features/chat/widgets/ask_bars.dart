@@ -8,9 +8,11 @@ import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/model_names.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../home/widgets/home_formatting.dart' show plural;
+import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/widgets/settings_kit.dart' show HoloIconButton, settingsBack;
 import '../../transcription/widgets/transcript_states.dart' show HoloTextButton;
 import '../providers/gist_backfill_provider.dart';
@@ -157,10 +159,22 @@ class AskScopeBar extends StatelessWidget {
 /// answer it says what it searches. "New question" (to the clean page) sits
 /// right of the last line when it fits, else on its own row.
 class AskReadBar extends StatelessWidget {
-  const AskReadBar({super.key, required this.thread, required this.scope, required this.count, required this.onShow, required this.onNewQuestion});
+  const AskReadBar({
+    super.key,
+    required this.thread,
+    required this.scope,
+    required this.count,
+    required this.onShow,
+    required this.onNewQuestion,
+    this.tooLong,
+  });
   final LibraryThread thread;
   final LibraryScope scope;
   final int? count;
+
+  /// Picks left out because they didn't fit the model, said after what it
+  /// read (the thread's droppedPicks, with the model's name).
+  final PicksTooLong? tooLong;
   final VoidCallback? onShow;
   final VoidCallback onNewQuestion;
 
@@ -176,7 +190,8 @@ class AskReadBar extends StatelessWidget {
     final h = context.holo;
     final t = h.textStyles;
     final picks = thread.recordingIds == null ? null : AppDatabase.decodeIdList(thread.recordingIds);
-    final parts = picks == null ? null : scope.readParts(read: picks.length, of: thread.scopeCount, picked: thread.picked);
+    final parts =
+        picks == null ? null : scope.readParts(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong);
     final what = parts?.what ?? (count == null ? '' : scope.coverage(count!));
     final tappable = onShow != null && picks!.isNotEmpty;
     final followStyle = t.secondary.copyWith(color: h.textSubtle);
@@ -194,7 +209,8 @@ class AskReadBar extends StatelessWidget {
     );
     final first = tappable
         ? HoloPressable(
-            semanticLabel: '${scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked)}. Show the recordings it read',
+            semanticLabel:
+                '${scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong)}. Show the recordings it read',
             onTap: onShow,
             scale: .98,
             focusRadius: HoloRadius.control,
@@ -251,6 +267,19 @@ class AskReadBar extends StatelessWidget {
       }),
     );
   }
+}
+
+/// [thread]'s picks left out and the limit they went over: the model it was
+/// asked with (by name) or Ask's own; null when every pick was read.
+PicksTooLong? askPicksTooLong(WidgetRef ref, LibraryThread thread) {
+  final model = thread.droppedForModel;
+  final cap = thread.droppedForCapTokens;
+  if (thread.droppedPicks <= 0 || (model == null && cap == null)) return null;
+  return (
+    count: thread.droppedPicks,
+    model: model == null ? null : modelDisplayName(ref.read(allModelsProvider), model),
+    capTokens: cap,
+  );
 }
 
 /// "Past questions (3) ›" on the New question page.

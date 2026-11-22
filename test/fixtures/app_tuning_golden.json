@@ -125,5 +125,10 @@
       ],
       "outcome": "answered"
     }
+  },
+  "askAcrossRecordings": {
+    "maxPicks": 5,
+    "readAllUnderTokens": 80000,
+    "maxCitations": 5
   }
 }

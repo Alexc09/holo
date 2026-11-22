@@ -57,6 +57,11 @@ class AIModel {
   /// does: "Ends Feb 2027" for a model the provider is shutting down.
   final String? notice;
 
+  /// The most input tokens the model takes (models.json `maxInputTokens`).
+  /// Null for custom models and models without one: Ask across recordings
+  /// then uses app.json's `defaultMaxInputTokens`.
+  final int? maxInputTokens;
+
   const AIModel({
     required this.id,
     required this.displayName,
@@ -64,6 +69,7 @@ class AIModel {
     this.strength,
     this.creature,
     this.notice,
+    this.maxInputTokens,
   });
 
   /// Capability tier 0–4, from the creature.

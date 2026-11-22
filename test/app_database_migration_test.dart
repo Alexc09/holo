@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,6 +196,18 @@ void seedV9(dynamic raw) {
     VALUES ('msg-x', 'rec-2', 'user', 'Anything?', 'gpt-6-luna', 1762400300)''');
   raw.execute('PRAGMA user_version = 9');
 }
+
+/// A v10 database as holo 1.1.7 shipped it: [seedV9] plus
+/// `chat_messages.transcript_id`, at `user_version = 10`, so library_threads
+/// has none of 1.1.7.1's three Ask columns.
+void seedV10(dynamic raw) {
+  seedV9(raw);
+  raw.execute('ALTER TABLE chat_messages ADD COLUMN transcript_id TEXT NULL');
+  raw.execute("UPDATE chat_messages SET transcript_id = 'tr-1' WHERE recording_id = 'rec-1'");
+  raw.execute('PRAGMA user_version = 10');
+}
+
+const _askFitColumns = ['dropped_for_cap_tokens', 'dropped_for_model', 'dropped_picks'];
 
 const _tables = [
   'recordings',
@@ -442,5 +456,57 @@ void main() {
     }
     expect([for (final m in await db9.getChatMessages('rec-1')) (m.id, m.transcriptId)], [('msg-1', 'tr-1'), ('msg-2', 'tr-1')]);
     expect((await db9.getChatMessages('rec-2')).single.transcriptId, isNull, reason: 'no transcript: counts as current');
+  });
+
+  group('1.1.7.1: Ask’s three library_threads columns at schema 10 (1.1.8 owns v11 to v13)', () {
+    test('a fresh install has them', () async {
+      final version = await fresh.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 10);
+      expect(await columnsOf(fresh, 'library_threads'), containsAll(_askFitColumns));
+    });
+
+    test('a 1.1.7 database (v10 without them) gets them on open: old threads 0 and null, same schema as fresh', () async {
+      final db10 = AppDatabase.forTesting(NativeDatabase.memory(setup: (raw) {
+        seedV10(raw);
+        final before = raw.select('PRAGMA table_info(library_threads)').map((r) => r['name'] as String).toSet();
+        expect(before.intersection(_askFitColumns.toSet()), isEmpty, reason: 'the seed is 1.1.7\'s shape');
+      }));
+      addTearDown(db10.close);
+      final version = await db10.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 10, reason: 'no v11: 1.1.8 owns it');
+      for (final table in _tables) {
+        expect(await columnsOf(db10, table), await columnsOf(fresh, table), reason: 'columns of $table');
+        expect(await indexesOf(db10, table), await indexesOf(fresh, table), reason: 'indexes of $table');
+      }
+      final old = (await db10.getLibraryThread('th-1'))!;
+      expect((old.scopeCount, old.picked, old.droppedPicks, old.droppedForModel, old.droppedForCapTokens), (4, true, 0, null, null));
+      expect((await db10.getLibraryMessages()).map((m) => m.content), ['Budget?', 'It is fine.']);
+      await db10.updateLibraryThread(const LibraryThreadsCompanion(
+          id: Value('th-1'), droppedPicks: Value(2), droppedForModel: Value('claude-haiku-5-5')));
+      final updated = (await db10.getLibraryThread('th-1'))!;
+      expect((updated.droppedPicks, updated.droppedForModel, updated.droppedForCapTokens), (2, 'claude-haiku-5-5', null));
+    });
+
+    test('opening the same database again adds nothing twice and keeps the rows', () async {
+      final dir = Directory.systemTemp.createTempSync('holo_ask_fit_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/holo.sqlite');
+      final first = AppDatabase.forTesting(NativeDatabase(file, setup: (raw) {
+        final version = raw.select('PRAGMA user_version').first['user_version'] as int;
+        if (version == 0) seedV10(raw);
+      }));
+      await first.updateLibraryThread(const LibraryThreadsCompanion(
+          id: Value('th-1'), droppedPicks: Value(1), droppedForCapTokens: Value(200000)));
+      final columns = await columnsOf(first, 'library_threads');
+      await first.close();
+      for (var i = 0; i < 2; i++) {
+        final again = AppDatabase.forTesting(NativeDatabase(file));
+        expect(await columnsOf(again, 'library_threads'), columns);
+        final th = (await again.getLibraryThread('th-1'))!;
+        expect((th.droppedPicks, th.droppedForModel, th.droppedForCapTokens), (1, null, 200000));
+        await again.close();
+      }
+      expect(columns, await columnsOf(fresh, 'library_threads'));
+    });
   });
 }

@@ -1,4 +1,9 @@
-# Editing "How to use holo"
+# Editing holo's words
+
+This folder holds two files: `help_en.json` (the Help pages, below) and
+`app_en.arb` (other messages on screen, at the end).
+
+## Editing "How to use holo"
 
 All the words on the Help pages (Settings › How to use holo) live in
 `help_en.json` in this folder. This README ships inside the app too (the whole folder is listed in pubspec.yaml); it is a few KB.
@@ -75,3 +80,29 @@ name-speakers, chat, ask-across, long-transcripts, models-costs, prompts, away
 An unknown name never crashes the app: an unknown icon shows holo’s logo, an
 unknown trick is ignored, an unknown picture shows no picture, and an unknown
 page id shows the page without an animation. The content test fails on each of them, so run it after editing.
+
+## app_en.arb: messages on screen
+
+Messages shown outside Help, one per key, in Flutter's ARB format (the one
+its translation tools read). So far it holds Ask's note on picks that were
+too long.
+
+Ask across recordings, after "Read 2 of 12 recordings" in the line over a
+conversation and on top of Recordings it read, when picks were left out
+because together they were too long for the AI model:
+
+- `askPickTooLong`: one pick left out. `{model}` is the model’s name.
+- `askPicksTooLong`: two or more. `{count}` is how many, `{model}` the
+  model’s name.
+- `askPickOverCap` and `askPicksOverCap`: the same when the picks went over
+  Ask’s own limit (app.json `askAcrossRecordings.maxPickTokens`) rather
+  than the model’s. `{limit}` is that limit with commas ("200,000").
+
+Change the text after the key; leave the `@` entries (notes for whoever
+edits next) as they are, or update their `description`. Use curly quotes
+and apostrophes. Check your edit with
+`flutter test test/app_text_content_test.dart`: it names an unknown or
+missing key, an empty message and a dropped `{placeholder}`. In the app such
+a message falls back to its built-in wording, and the problem is printed in
+the debug log on a line starting `Text:`. Like Help, the file is read once
+at startup (rebuild, or `R` in a debug run).

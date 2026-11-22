@@ -335,6 +335,12 @@
         "trick": null
       },
       {
+        "icon": "info",
+        "title": "How it picks",
+        "text": "holo reads all recordings if they fit. Otherwise it picks up to 5 from one line on each (title, date, tags, speakers, gist) and reads those in full, or as many as fit, saying so.",
+        "trick": null
+      },
+      {
         "icon": "plus",
         "title": "New question or follow-up",
         "text": "New question starts fresh and searches again, so new recordings count too. To stay with the same recordings, ask a follow-up instead.",

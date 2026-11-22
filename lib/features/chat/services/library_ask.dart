@@ -9,11 +9,16 @@
 // 2. Those recordings' transcripts go out as ONE citable text with
 //    continuous [#n] handles and a header per recording ([LibraryContext]),
 //    and the answer streams like a recording's chat.
-// A scope under [LibraryAsk.readAllUnderTokens] skips step 1 and sends it all.
+// A scope under [LibraryAsk.readAllUnderTokens] that also fits the budget
+// ([LibraryAsk.transcriptBudget]: Ask's own cap or the model's input limit)
+// skips step 1 and sends it all. Picks that don't fit the budget together
+// are left out ([LibraryAsk.fitPicks]) and the line says which limit.
 import 'dart:convert';
 
 import 'package:intl/intl.dart';
 
+import '../../../core/config/app_text.dart';
+import '../../../core/config/app_tuning.dart';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/gist_style.dart';
@@ -127,23 +132,27 @@ class LibraryScope {
   /// use. [read] recordings of the [of] in scope when it was asked;
   /// [picked] false means it read them all. "Read 4 of 12 recordings tagged
   /// #budget · Follow-ups use these 4" · "Read all 4 recordings in Work ·
-  /// Follow-ups use these 4".
-  String readLine({required int read, required int of, required bool picked}) {
-    final p = readParts(read: read, of: of, picked: picked);
+  /// Follow-ups use these 4". [tooLong]: the picks left out and the limit
+  /// they went over, said after what it read: "Read 2 of 12 recordings · 3
+  /// more picked were too long for Claude Haiku 5.5 · Follow-ups use these
+  /// 2" (or "… didn’t fit in Ask’s 200,000-token limit …").
+  String readLine({required int read, required int of, required bool picked, PicksTooLong? tooLong}) {
+    final p = readParts(read: read, of: of, picked: picked, tooLong: tooLong);
     return '${p.what} · ${p.followUps}';
   }
 
   /// [readLine]'s two halves, shown on two lines: what it read ("Read 4 of
-  /// 12 recordings tagged #budget") and what follow-ups use ("Follow-ups
-  /// use these 4").
-  ({String what, String followUps}) readParts({required int read, required int of, required bool picked}) {
+  /// 12 recordings tagged #budget", plus any picks that were too long) and
+  /// what follow-ups use ("Follow-ups use these 4").
+  ({String what, String followUps}) readParts(
+      {required int read, required int of, required bool picked, PicksTooLong? tooLong}) {
     if (read == 0) return (what: 'The recordings it read are gone', followUps: 'Ask a new question to search again');
     final where = _where.map((p) => ' $p').join();
     final use = read == 1 ? 'Follow-ups use this one' : 'Follow-ups use these $read';
-    if (!picked || read >= of) {
-      return (what: read == 1 ? 'Read 1 recording$where' : 'Read all $read recordings$where', followUps: use);
-    }
-    return (what: 'Read $read of $of recordings$where', followUps: use);
+    final what = !picked || read >= of
+        ? (read == 1 ? 'Read 1 recording$where' : 'Read all $read recordings$where')
+        : 'Read $read of $of recordings$where';
+    return (what: tooLong == null ? what : '$what · ${tooLong.note}', followUps: use);
   }
 
   /// This scope with its folder / tag / speaker changed (pass null to remove
@@ -204,6 +213,23 @@ class LibraryScope {
 
   @override
   int get hashCode => isAll ? 0 : Object.hash(kind, folder, tag, speaker);
+}
+
+/// Picks a question left out ([count], 1 or more) because, with the
+/// others, they were too long for [model] (its name), or, when [model] is
+/// null, over Ask's own limit of [capTokens].
+typedef PicksTooLong = ({int count, String? model, int? capTokens});
+
+extension PicksTooLongNote on PicksTooLong {
+  /// "3 more picked were too long for Claude Haiku 5.5" ("1 more picked was
+  /// too long for …"), or "3 more picked didn’t fit in Ask’s 200,000-token
+  /// limit".
+  String get note {
+    final name = model;
+    if (name != null) return count == 1 ? AppText.askPickTooLong(name) : AppText.askPicksTooLong(count, name);
+    final limit = NumberFormat.decimalPattern('en_US').format(capTokens ?? 0);
+    return count == 1 ? AppText.askPickOverCap(limit) : AppText.askPicksOverCap(count, limit);
+  }
 }
 
 /// A transcribed recording in scope.
@@ -400,15 +426,47 @@ class LibraryContext {
 class LibraryAsk {
   LibraryAsk._();
 
-  /// At most this many recordings are read for one question.
-  static const maxPicks = 5;
+  /// At most this many recordings are picked for one question (app.json
+  /// `askAcrossRecordings`, like the two below).
+  static int get maxPicks => appTuning.ask.maxPicks;
 
   /// Citations per library answer (a recording's chat allows 3).
-  static const maxCitations = 5;
+  static int get maxCitations => appTuning.ask.maxCitations;
 
   /// A scope whose transcripts are smaller than this is read whole (no
-  /// picking call).
-  static const readAllUnderTokens = 80000;
+  /// picking call), when it also fits [transcriptBudget].
+  static int get readAllUnderTokens => appTuning.ask.readAllUnderTokens;
+
+  /// Tokens the transcripts of one question may take with a model that
+  /// takes [maxInputTokens] (models.json; null: app.json's default): the
+  /// smaller of Ask's own cap (app.json `maxPickTokens`, user decision
+  /// 2026-11-22) and what the model has left after the room kept for the
+  /// instructions, question, a follow-up's history and the answer.
+  /// [isAsksCap]: the cap is the smaller one, so a pick left out is said
+  /// to be over Ask's limit, not the model's.
+  static ({int tokens, bool isAsksCap}) transcriptBudget(int? maxInputTokens) {
+    final ask = appTuning.ask;
+    final model = (maxInputTokens ?? ask.defaultMaxInputTokens) - ask.promptReserveTokens - ask.answerReserveTokens;
+    return ask.maxPickTokens < model ? (tokens: ask.maxPickTokens, isAsksCap: true) : (tokens: model, isAsksCap: false);
+  }
+
+  /// The picks one question reads (user rule, 2026-11-22: every pick is read
+  /// whole, never cut). In pick order, each pick is kept when its
+  /// transcript ([tokensById], as [transcriptTokens] counts it) fits in what
+  /// [budget] has left, else left out; the top pick is always kept, so a
+  /// question reads at least one recording. [dropped]: how many were left
+  /// out, for the line that says so.
+  static ({List<String> kept, int dropped}) fitPicks(List<String> picks, Map<String, int> tokensById, int budget) {
+    final kept = <String>[];
+    var left = budget;
+    for (final id in picks) {
+      final tokens = tokensById[id] ?? 0;
+      if (kept.isNotEmpty && tokens > left) continue;
+      kept.add(id);
+      left -= tokens;
+    }
+    return (kept: kept, dropped: picks.length - kept.length);
+  }
 
   /// "Fri 7 Nov 2026": unambiguous for the model, whatever the phone's locale.
   static String day(DateTime d) => DateFormat('EEE d MMM yyyy', 'en_US').format(d);

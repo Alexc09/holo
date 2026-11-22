@@ -62,6 +62,7 @@ const _modelKeys = {
   'description',
   'creature',
   'notice',
+  'maxInputTokens',
   'price',
   'cache',
   'priceChanges',
@@ -381,6 +382,10 @@ class _Parser {
       if (rates != null && automatic == true) automaticCache.add(id);
     }
     _changes(m['priceChanges'], id, where, hasPrice: price != null);
+    final maxInput = m['maxInputTokens'];
+    if (maxInput != null && (maxInput is! int || maxInput < 1)) {
+      report('$where: "maxInputTokens" must be a whole number of 1 or more, not "$maxInput"');
+    }
 
     return AIModel(
       id: id,
@@ -389,6 +394,7 @@ class _Parser {
       strength: text('description'),
       creature: creature,
       notice: text('notice'),
+      maxInputTokens: maxInput is int && maxInput >= 1 ? maxInput : null,
     );
   }
 
