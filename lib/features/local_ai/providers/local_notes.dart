@@ -6,6 +6,8 @@
 //   English only (X-ASR), so a recording in another language comes back
 //   (nearly) empty, or as made-up English-looking words [Transcribe in the
 //   cloud].
+// - Speakers missed: speaker detection failed on the phone, so the
+//   transcript has one speaker.
 // Kept in SharedPreferences by recording id (PrefKeys.localRecordingNotes,
 // PrefKeys.localSpeechModels), so holo's database stays as it is; per phone,
 // never in backups (V2_PORT_PLAN §2e).
@@ -27,6 +29,10 @@ enum LocalNote {
   /// A phone transcript with little or no text, or made-up English words
   /// ([localSpeechMissed]).
   littleSpeech,
+
+  /// Speaker detection failed on the phone, so the transcript has one
+  /// speaker (TranscriptionResult.speakersMissed).
+  speakersMissed,
 }
 
 /// The language check reads only recordings at least this long: a short
@@ -209,6 +215,6 @@ final localSpeechModelsProvider = StateNotifierProvider<LocalSpeechModelsNotifie
 
 /// The phone speech model of recording [recordingId]'s transcript, or null
 /// (not transcribed on the phone). autoDispose: per recording
-/// (CODING_BEST_PRACTICES §4).
+/// (CODING_STANDARDS §4).
 final localSpeechModelProvider = Provider.autoDispose
     .family<LocalAsrModel?, String>((ref, recordingId) => ref.watch(localSpeechModelsProvider)[recordingId]);

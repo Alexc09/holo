@@ -1,6 +1,6 @@
 // Where AI runs (1.1.8, from holo v2): the one setting moves the speech and
 // tag picks (and back), Models & defaults picks move the place, where each
-// job runs (Both falls back to the cloud while a phone model is missing),
+// job runs (a phone pick waits while its models are missing, Both too),
 // and when summaries / chat / Ask are locked. Someone upgrading from 1.1.7
 // (nothing saved) stays in the cloud with nothing changed, and a phone that
 // can't run phone AI is always in the cloud. No model runs.
@@ -200,63 +200,93 @@ void main() {
     expect(await loadAiPlace(), AiPlace.cloud);
   });
 
-  test('Models & defaults: a cloud pick moves AI to the cloud; the phone pick turns on Phone and cloud', () async {
+  test('Settings entering Both keeps every pick; a start-up in Both moves none (picks are per job)', () async {
     final c = await make(cloudPicks);
     final n = c.read(aiPlaceProvider.notifier);
-    await n.set(AiPlace.both);
-    expect(await n.pickSpeechModel(AppConstants.transcriptionModelGemini), isTrue);
-    expect(c.read(aiPlaceProvider), AiPlace.cloud);
-    expect(c.read(settingsProvider).value!.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
-    expect(c.read(settingsProvider).value!.defaultTagModel, 'gpt-6-luna', reason: 'both jobs move together');
+    await n.set(AiPlace.both, movePicks: false);
+    final s = c.read(settingsProvider).value!;
+    expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
+    expect(s.defaultTagModel, 'gpt-6-luna');
+    expect(await loadAiPlace(), AiPlace.both);
 
-    expect(await n.pickTagModel('claude-haiku-5-5'), isFalse, reason: 'already in the cloud');
-    expect(c.read(settingsProvider).value!.defaultTagModel, 'claude-haiku-5-5');
+    // A cloud tags pick next to a phone speech pick stays as it is.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(PrefKeys.defaultTranscriptionModel, AppConstants.transcriptionModelLocal);
+    await prefs.setString(PrefKeys.defaultTagModel, 'gpt-6-luna');
+    await primeAiPlace();
+    expect(prefs.getString(PrefKeys.defaultTranscriptionModel), AppConstants.transcriptionModelLocal);
+    expect(prefs.getString(PrefKeys.defaultTagModel), 'gpt-6-luna');
 
-    expect(await n.pickTagModel(AppConstants.tagModelLocal), isTrue);
-    expect(c.read(aiPlaceProvider), AiPlace.both);
-    expect(c.read(settingsProvider).value!.defaultTagModel, AppConstants.tagModelLocal);
-    expect(await n.pickTagModel(AppConstants.tagModelLocal), isFalse);
+    // In the cloud, the phone summary model gives way to the text provider's.
+    await prefs.setString(PrefKeys.defaultSummaryModel, AppConstants.roughNotesModelLocal);
+    await alignPicksToAiPlace(place: AiPlace.cloud);
+    expect(prefs.getString(PrefKeys.defaultSummaryModel), isNot(AppConstants.roughNotesModelLocal));
   });
 
-  test('where jobs run: the phone when its models are there; Both falls back to the cloud, phone only can\'t', () async {
+  test('where jobs run: the phone when its models are there; a phone pick without them waits, Both too (never the cloud)',
+      () async {
     final c = await make(cloudPicks);
     final n = c.read(aiPlaceProvider.notifier);
     await n.set(AiPlace.both);
     await modelsLoaded(c);
     var r = c.read(aiRoutingProvider);
-    expect((r.speech, r.tags, r.summaries), (JobPlace.cloud, JobPlace.cloud, JobPlace.cloud));
-    expect(await transcribesOnPhone(), isFalse, reason: 'Both without the speech models: the cloud');
-    expect(await resolveTagModel(AppConstants.tagModelLocal), 'gpt-6-luna');
+    expect((r.speech, r.tags, r.summaries), (JobPlace.none, JobPlace.none, JobPlace.cloud),
+        reason: 'Both without the phone models: they wait, nothing goes to a cloud model instead');
+    expect(await transcribesOnPhone(), isTrue);
+    expect(await phoneSpeechMissing(), isTrue, reason: 'so a new transcription doesn\'t start');
+    expect(await resolveTagModel(AppConstants.tagModelLocal), AppConstants.tagModelLocal,
+        reason: 'the tag job says the tags model is missing; never the cloud tag model quietly');
 
     ready([phonePack(vadPackId), phoneAsrPack(LocalAsrModel.xasr), phoneModelFacts.tagsPack!]);
     await c.read(localModelsProvider.notifier).refresh();
     r = c.read(aiRoutingProvider);
+    // The speech pack without the speaker packs isn't enough (2026-11-22).
+    expect((r.speech, r.tags), (JobPlace.none, JobPlace.phone));
+    expect(await phoneSpeechMissing(), isTrue, reason: 'Both without the speaker models: waits');
+    ready([phonePack(segmentationPackId), phonePack(speakerEmbeddingPackId)]);
+    await c.read(localModelsProvider.notifier).refresh();
+    r = c.read(aiRoutingProvider);
     expect((r.speech, r.tags), (JobPlace.phone, JobPlace.phone));
     expect(await transcribesOnPhone(), isTrue);
+    expect(await phoneSpeechMissing(), isFalse);
     expect(await resolveTagModel(AppConstants.tagModelLocal), AppConstants.tagModelLocal);
 
     await n.set(AiPlace.phone);
-    expect(c.read(aiRoutingProvider).summaries, JobPlace.none);
+    expect(c.read(aiRoutingProvider).summaries, JobPlace.phone,
+        reason: 'On this phone moves the Summaries pick to the phone summary model too (QA 1.1.8 N1)');
     Directory('${support.path}/${LocalModelStore.folderName}').deleteSync(recursive: true);
     await c.read(localModelsProvider.notifier).refresh();
     r = c.read(aiRoutingProvider);
     expect((r.speech, r.tags), (JobPlace.none, JobPlace.none));
-    expect(await transcribesOnPhone(), isTrue, reason: 'phone only: the job says the models are missing');
+    expect(await transcribesOnPhone(), isTrue);
+    expect(await phoneSpeechMissing(), isTrue);
     expect(await resolveTagModel(AppConstants.tagModelLocal), AppConstants.tagModelLocal);
+
+    // Both with a cloud speech pick: the cloud, whatever is on the phone.
+    await n.set(AiPlace.both, movePicks: false);
+    await c.read(settingsProvider.notifier).setTranscriptionModel(AppConstants.transcriptionModelGemini);
+    expect(c.read(aiRoutingProvider).speech, JobPlace.cloud);
+    expect(await transcribesOnPhone(), isFalse);
+    expect(await phoneSpeechMissing(), isFalse);
   });
 
   test('summaries, chat and Ask: locked without a key, or on this phone only', () async {
     Future<CloudAiLock> lock(AiPlace place, SettingsState s) async {
       final c = await make(s);
       await c.read(aiPlaceProvider.notifier).set(place);
-      ready([phonePack(vadPackId), phoneAsrPack(LocalAsrModel.xasr)]);
+      ready([
+        phonePack(vadPackId),
+        phoneAsrPack(LocalAsrModel.xasr),
+        phonePack(segmentationPackId),
+        phonePack(speakerEmbeddingPackId),
+      ]);
       await modelsLoaded(c);
       await c.read(localModelsProvider.notifier).refresh();
       return c.read(cloudAiLockProvider);
     }
 
     const keyed = SettingsState(apiKeys: {ApiProvider.gemini: 'g'});
-    expect(await lock(AiPlace.phone, const SettingsState()), CloudAiLock.needsKey);
+    expect(await lock(AiPlace.phone, const SettingsState()), CloudAiLock.phoneOnly, reason: 'the mode, not the key');
     expect(await lock(AiPlace.phone, keyed), CloudAiLock.phoneOnly);
     expect(await lock(AiPlace.both, const SettingsState()), CloudAiLock.needsKey);
     expect(await lock(AiPlace.both, keyed), CloudAiLock.open);

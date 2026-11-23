@@ -20,7 +20,7 @@ void main() {
   group('model metadata', () {
     test('creatureFor delegates to D3 (built-ins explicit, custom by name)', () {
       expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6-luna')), ModelCreature.hummingbird);
-      expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6-astra')), ModelCreature.dragon);
+      expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6.2-astra')), ModelCreature.dragon);
       expect(creatureFor(_custom), ModelCreature.fox, reason: 'D-S14: custom models by name pattern');
       expect(creatureFor(_blobby), ModelCreature.blob);
       expect(creatureFor(AppConstants.transcriptionModels.first), ModelCreature.parrot);
@@ -96,15 +96,15 @@ void main() {
       expect(luna.getSemanticsData().flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(find.bySemanticsLabel(RegExp('^Claude 3\\.5 Sonnet \\(mine\\), Your Bedrock model.*$n of $n\$')), findsOneWidget);
 
-      await tester.tap(find.text('GPT-6.1 Sol'));
+      await tester.tap(find.text('GPT-6.2 Sol'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(picked, isNull, reason: 'the ✓ draws, then the menu closes, then onChanged');
       await tester.pump(const Duration(milliseconds: 200)); // 190 ms pick delay
       await tester.pump(const Duration(milliseconds: 300)); // close (160 ms)
-      expect(picked?.id, 'gpt-6.1-sol');
+      expect(picked?.id, 'gpt-6.2-sol');
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('OPENAI'), findsNothing);
-      expect(find.text('GPT-6.1 Sol'), findsOneWidget);
+      expect(find.text('GPT-6.2 Sol'), findsOneWidget);
       handle.dispose();
     });
 

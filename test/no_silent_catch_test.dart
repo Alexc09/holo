@@ -1,4 +1,4 @@
-// Silent-catch guard (CODING_BEST_PRACTICES.md §11, "Errors are handled or
+// Silent-catch guard (CODING_STANDARDS.md §11, "Errors are handled or
 // explained, never swallowed"). Dart's `empty_catches` lint lets
 // `catch (_) {}` through because the variable is named `_`, so this test
 // reads every file in lib/ (generated *.g.dart files excluded) and fails on:
@@ -90,7 +90,7 @@ void main() {
       problems,
       isEmpty,
       reason: 'Each catch needs handling, a log, or a one-line comment inside saying why '
-          'ignoring is safe (CODING_BEST_PRACTICES.md §11):\n${problems.join('\n')}',
+          'ignoring is safe (CODING_STANDARDS.md §11):\n${problems.join('\n')}',
     );
   });
 }

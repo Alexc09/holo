@@ -1,9 +1,10 @@
-// Transcribe again's confirm (user decision, 2026-11-22). Over a summary a
-// cloud AI can remake it asks what happens to the summary: Transcribe only
-// keeps it, marked as made from the earlier transcript; Transcribe and
-// summarize makes a new one with the default summary model, whatever
-// Settings › Auto-summarize says. Without a summary, or while AI runs on
-// this phone only (no cloud summaries), it keeps one button; on the phone a
+// Transcribe again's confirm (user decision, 2026-11-22). Over a summary
+// the Summaries pick can remake (a cloud model, or the phone's summary
+// model) it asks what happens to the summary: Transcribe only keeps it,
+// marked as made from the earlier transcript; Transcribe and summarize
+// makes a new one with the default summary model, whatever Settings ›
+// Auto-summarize says. Without a summary, or while AI runs on this phone
+// only with a cloud Summaries pick, it keeps one button; on the phone a
 // summary stays, marked the same way. Wording: assets/text/app_en.arb.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,8 +32,10 @@ Future<TranscribeAgainSummary?> askTranscribeAgain(
   final transcript = await ref.read(databaseProvider).getTranscriptForRecording(recordingId);
   if (!context.mounted) return null;
   final hasSummary = transcript?.hasSummary ?? false;
-  final cloudSummaries = ref.read(aiRoutingProvider).summaries == JobPlace.cloud;
-  if (hasSummary && cloudSummaries) {
+  // The phone's summary model remakes it too (one job, one flow, whatever
+  // runs it).
+  final canSummarize = ref.read(aiRoutingProvider).summaries != JobPlace.none;
+  if (hasSummary && canSummarize) {
     return showChoiceDialog<TranscribeAgainSummary>(
       context,
       title: title,

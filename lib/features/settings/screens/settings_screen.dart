@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
@@ -88,12 +89,16 @@ class SettingsScreen extends ConsumerWidget {
     // Local inference only where this phone can run phone AI; elsewhere the
     // AI group is 1.1.7's.
     final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
+    // Why Ask can't run, named as its lock card names it.
+    final chatLine = switch (phoneAi ? ref.watch(cloudAiLockProvider) : CloudAiLock.open) {
+      CloudAiLock.needsKey => 'Ask needs a cloud key',
+      CloudAiLock.phoneOnly => AppText.phoneOnlyLockTitle,
+      CloudAiLock.open => 'Chat: ${chat.displayName}',
+    };
     String help(SettingsPage p) => switch (p) {
           SettingsPage.appearance => '${theme.label} theme',
           SettingsPage.keys => '$connected of ${ApiProvider.keyed.length} providers connected',
-          SettingsPage.models =>
-            '${phoneAi && ref.watch(cloudAiLockProvider) == CloudAiLock.needsKey ? 'Rough notes on this phone, Ask needs a cloud key' : 'Chat: ${chat.displayName}'}'
-                ' · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
+          SettingsPage.models => '$chatLine · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
           SettingsPage.phone => 'Phone models, GPU and CPU',
           SettingsPage.tags =>
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',

@@ -22,6 +22,7 @@ import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/local_ai/services/rough_notes.dart';
+import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/rough_notes_manager.dart';
 
 import 'support/app_harness.dart';
@@ -287,6 +288,30 @@ void main() {
       expect(t.summary, contains('Emily walks through the launch plan.'));
       expect(t.gist, 'Emily’s launch plan');
       expect(c.read(roughNotesProvider)['r'], isNull, reason: 'a finished run leaves the map');
+    });
+
+    test('Summarize with the phone\'s model (the menu pick) runs this job through the normal summary path', () async {
+      var cloudCalls = 0;
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (
+                  call: (p, max) async => _isOverview(p) ? 'Overview: Emily plans the launch.\nGist: The launch' : '- a point',
+                  cancel: () {},
+                ))),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(backgroundSummaryProvider, (_, _) => cloudCalls++);
+      await c.read(backgroundSummaryProvider.notifier).startSummary('r', modelId: AppConstants.roughNotesModelLocal);
+      // The phone job runs on its own; let it finish.
+      while (c.read(roughNotesProvider)['r']?.isRunning ?? false) {
+        await pumpEventQueue();
+      }
+      await pumpEventQueue();
+      final t = (await db.getTranscriptForRecording('r'))!;
+      expect(t.summaryModel, AppConstants.roughNotesModelLocal);
+      expect(t.summary, contains('Emily plans the launch.'));
+      expect(c.read(backgroundSummaryProvider), isEmpty, reason: 'no cloud summary job');
+      expect(cloudCalls, 0);
     });
 
     test('a gist the tags wrote stays', () async {

@@ -100,8 +100,8 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     if (ref.read(retagProvider).isRunning) return;
     final s = await ref.read(settingsProvider.future);
     if (!mounted) return;
-    // Tags on the phone send nothing: no data-use disclosure. In Both, the
-    // cloud tag model while LFM2.5 isn't on the phone, like auto-tag.
+    // Tags on the phone send nothing: no data-use disclosure. A phone pick
+    // without LFM2.5 on the phone says so (Re-tag all), like auto-tag.
     final tagModel = await resolveTagModel(s.defaultTagModel);
     if (!mounted) return;
     final onPhone = isLocalTagModel(tagModel);

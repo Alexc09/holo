@@ -191,7 +191,15 @@ void main() {
     expect(inRow(_sense, 'Optional'), findsOneWidget);
 
     // Detect speakers waits for both speaker models; no Number of speakers.
-    expect(find.text('Download both speaker models above first'), findsOneWidget);
+    expect(find.text('Download both speaker models above first. Phone transcription needs them.'), findsOneWidget);
+    // A speech model's Download brings both speaker models: its row says so,
+    // with the whole size (2026-11-22); the speaker and tags rows don't.
+    final withSpeakers = formatModelSize(_xasr.installedBytes + _seg.installedBytes + _campplus.installedBytes);
+    expect(inRow(_xasr, 'Also downloads speaker detection · $withSpeakers in all'), findsOneWidget);
+    expect(find.bySemanticsLabel('Download X-ASR, $withSpeakers'), findsOneWidget);
+    for (final p in [_vad, _seg, _campplus, _lfm]) {
+      expect(find.descendant(of: row(p), matching: find.textContaining('Also downloads')), findsNothing, reason: p.id);
+    }
     expect(find.text('Number of speakers'), findsNothing);
     // Advanced starts closed.
     expect(find.text('Voice detection sensitivity'), findsNothing);
@@ -218,7 +226,8 @@ void main() {
     expect(inRow(_lfm, 'Pause'), findsOneWidget);
     expect(inRow(_sense, '${size(_sense)} · Paused at 86 MB'), findsOneWidget);
     expect(inRow(_sense, 'Resume'), findsOneWidget);
-    expect(find.text('Download both speaker models above first'), findsNothing);
+    expect(find.text('Download both speaker models above first. Phone transcription needs them.'), findsNothing);
+    expect(find.textContaining('Also downloads speaker detection'), findsNothing, reason: 'both are on the phone');
     expect(find.text('Detect speakers'), findsOneWidget);
     expect(localInferenceStatus(f.models.state, AiPlace.both), 'Downloading 42%');
     expect(localInferenceStatus(f.models.state, AiPlace.cloud), 'Off');
@@ -258,7 +267,31 @@ void main() {
     );
     // Not read yet: pickable (no flash of "Not downloaded").
     expect(localPickMissing(LocalModelsState(catalog: phoneModelFacts.packs), [_lfm]), isNull);
-    expect(localSpeechPacks(LocalAsrModel.senseVoice).map((p) => p.id), [_vad.id, _sense.id]);
+    expect(localSpeechPacks(LocalAsrModel.senseVoice).map((p) => p.id), [_vad.id, _sense.id, _seg.id, _campplus.id]);
+  });
+
+  test('the phone speech model in a menu needs both speaker models: "Download speaker detection first" (2026-11-22)',
+      () {
+    final base = LocalModelsState(catalog: phoneModelFacts.packs, loaded: true);
+    final packs = localSpeechPacks(LocalAsrModel.xasr);
+    // A 1.1.8 tester: the speech pack and voice detection, no speaker models.
+    final speechOnly = base.copyWith(readyPacks: {_vad.id, _xasr.id});
+    expect(localPickMissing(speechOnly, packs), 'Download speaker detection first');
+    // One speaker model deleted (also inside Delete's Undo window).
+    final all = base.copyWith(readyPacks: {_vad.id, _xasr.id, _seg.id, _campplus.id});
+    expect(localPickMissing(all, packs), isNull);
+    expect(localPickMissing(all.copyWith(pendingDelete: {_campplus.id}), packs), 'Download speaker detection first');
+    expect(localPickMissing(speechOnly.copyWith(errors: {_seg.id: 'Download interrupted.'}), packs),
+        'Download speaker detection first');
+    // On their way: the download's own line.
+    expect(
+        localPickMissing(
+            speechOnly.copyWith(jobs: {_seg.id: LocalModelStatus(phase: LocalModelPhase.waitingForWifi, totalBytes: 1)}),
+            packs),
+        'Waiting for Wi-Fi');
+    // The speech model itself missing: as before.
+    expect(localPickMissing(base.copyWith(readyPacks: {_vad.id, _seg.id, _campplus.id}), packs), 'Not downloaded');
+    expect(localPickMissing(base, packs), 'Not downloaded');
   });
 
   testWidgets('several downloading at once: each row its own %, none waits for another', (tester) async {
@@ -395,15 +428,15 @@ void main() {
     expect(f.models.state.isReady(_sense), isTrue);
   });
 
-  testWidgets('In the cloud: Phone AI is off, Use phone and cloud turns it on', (tester) async {
+  testWidgets('In the cloud: Phone AI is off, Use Both turns it on', (tester) async {
     final f = await pump(tester, place: AiPlace.cloud);
     expect(find.text('Phone AI is off'), findsOneWidget);
-    await tester.tap(find.text('Use phone and cloud'));
+    await tester.tap(find.text('Use Both'));
     await tester.pump();
     expect(f.c.read(aiPlaceProvider), AiPlace.both);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Phone AI is off'), findsNothing);
-    expect(toast('Saved').sub, 'Where AI runs · Phone and cloud');
+    expect(toast('Saved').sub, 'Where AI runs · Both');
   });
 
   testWidgets('GPU not checked yet: Detect GPU runs the check', (tester) async {

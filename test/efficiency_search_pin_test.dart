@@ -212,10 +212,10 @@ void main() {
     ]);
     await search(tester, 'o');
     expect(_snapshot(tester), [
+      // Only recordings Cara speaks in (user decision 2026-11-23): r3's
+      // title and r2's summary match, but she isn't in them.
       'r4 title=true lines=[0:welcome, 2:questions?] bullets=[] tags=[]',
-      'r3 title=true lines=[] bullets=[] tags=[budget]',
       'r1 title=false lines=[3:ok] bullets=[Overview: the roadmap and the budget.] tags=[planning, budget]',
-      'r2 title=false lines=[] bullets=[We agreed on a zebra plan.] tags=[finance]',
       'tagsFor=[r1:[planning, budget], r2:[finance], r3:[budget], r4:[], r5:[daily]]',
       'order=[r1:{s2: 0, s1: 1, s3: 2}, r4:{s3: 0, s4: 1}]',
     ]);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -37,47 +39,94 @@ Future<List<VoicePerson>> pickedPeople(Ref ref, String recordingId, ApiProvider 
 
 /// The usage rows of one finished transcription: the audio sent (the
 /// lead-in counts too), the Gemini voice-name requests and the speaker
-/// matching, each only when it ran. A failed log is only printed.
+/// matching, each only when it ran. [reusedSeconds]: parts answered before
+/// the job went offline ([KeptChunkAnswers]), logged by the run that sent
+/// them, so left out here. A failed log is only printed.
 Future<void> logTranscriptionUsage(AppDatabase db,
     {required String model,
     required Recording recording,
     required SpeechPipeline speech,
     required TranscriptionResult result,
-    required String linkModel}) async {
-  final names = speech.names;
+    required String linkModel,
+    int reusedSeconds = 0}) async {
   // The transcript is saved at this point; a failed cost log must not
   // turn the row into "Couldn't transcribe".
   try {
     // The lead-in is billed as audio too: count what was sent.
-    final durationSec = recording.durationMs ~/ 1000 + speech.extraSentSeconds.round();
+    final durationSec = recording.durationMs ~/ 1000 - reusedSeconds + speech.extraSentSeconds.round();
     await UsageLogger.speech(db, model: model, audioSeconds: durationSec, recordingId: recording.id);
   } catch (e) {
     if (kDebugMode) debugPrint('[Transcription] usage log failed: $e');
   }
-  // Gemini voice names: the general-model requests (audio of every
-  // piece + the clips), logged under speaker matching.
-  if (names != null && (names.namesInputTokens > 0 || names.namesOutputTokens > 0)) {
+  await _logVoiceNames(db, speech, recording.id);
+  await _logLink(db, linkModel, (input: result.linkInputTokens, output: result.linkOutputTokens), recording.id);
+}
+
+/// One log for the speaker matching, only when the linker really ran.
+Future<void> _logLink(AppDatabase db, String? linkModel, ({int input, int output}) tokens, String recordingId) async {
+  if (linkModel == null || (tokens.input <= 0 && tokens.output <= 0)) return;
+  try {
+    await UsageLogger.text(db, UsageOp.speakerLink,
+        billedModel: linkModel, inputTokens: tokens.input, outputTokens: tokens.output, recordingId: recordingId);
+  } catch (e) {
+    if (kDebugMode) debugPrint('[Transcription] speaker_link usage log failed: $e');
+  }
+}
+
+/// What a job's kept part answers ([KeptChunkAnswers]) are made from: the
+/// speech [model], the [people] sent with it (each clip too) and the audio
+/// at [audioPath] (its size and last change) of [durationMs]. Any change
+/// gives another key, so the answers are dropped and every part is sent.
+Future<String> keptAnswersKey(
+    {required String model, required List<VoicePerson> people, required String audioPath, required int durationMs}) async {
+  final stat = await File(audioPath).stat();
+  final voices = [
+    for (final person in people)
+      '${person.id}=${[for (final c in person.clips) '${c.id}:${c.fileName}:${c.durationMs}'].join('+')}',
+  ];
+  return [model, voices.join(','), durationMs, stat.size, stat.modified.microsecondsSinceEpoch].join('|');
+}
+
+/// The usage rows of a cloud transcription that ended part-way without a
+/// transcript (Stop transcribing, data use withdrawn, the recording deleted,
+/// a failure, or offline before it starts again): only what was
+/// already paid for, the same way a finished one logs it. The audio in the
+/// requests that came back ([answeredSeconds], plus their lead-in) and the
+/// Gemini voice-name requests that ran, and the speaker linker's answered
+/// requests on [linkModel] ([linkTokens], its warm-up too); nothing when no
+/// request came back. A failed log is only printed.
+Future<void> logStoppedTranscriptionUsage(AppDatabase db,
+    {required String model,
+    required String recordingId,
+    required SpeechPipeline? speech,
+    required double answeredSeconds,
+    String? linkModel,
+    ({int input, int output}) linkTokens = (input: 0, output: 0)}) async {
+  final seconds = (answeredSeconds + (speech?.extraSentSeconds ?? 0)).round();
+  if (seconds > 0) {
     try {
-      await UsageLogger.text(db, UsageOp.speakerLink,
-          billedModel: names.namesModel,
-          inputTokens: names.namesInputTokens,
-          outputTokens: names.namesOutputTokens,
-          recordingId: recording.id);
+      await UsageLogger.speech(db, model: model, audioSeconds: seconds, recordingId: recordingId);
     } catch (e) {
-      if (kDebugMode) debugPrint('[Transcription] voice names usage log failed: $e');
+      if (kDebugMode) debugPrint('[Transcription] stopped run usage log failed: $e');
     }
   }
-  // One log for the speaker matching, only when the linker really ran.
-  if (result.linkInputTokens > 0 || result.linkOutputTokens > 0) {
-    try {
-      await UsageLogger.text(db, UsageOp.speakerLink,
-          billedModel: linkModel,
-          inputTokens: result.linkInputTokens,
-          outputTokens: result.linkOutputTokens,
-          recordingId: recording.id);
-    } catch (e) {
-      if (kDebugMode) debugPrint('[Transcription] speaker_link usage log failed: $e');
-    }
+  if (speech != null) await _logVoiceNames(db, speech, recordingId);
+  await _logLink(db, linkModel, linkTokens, recordingId);
+}
+
+/// Gemini voice names: the general-model requests (audio of every piece +
+/// the clips), logged under speaker matching, only when they ran.
+Future<void> _logVoiceNames(AppDatabase db, SpeechPipeline speech, String recordingId) async {
+  final names = speech.names;
+  if (names == null || (names.namesInputTokens <= 0 && names.namesOutputTokens <= 0)) return;
+  try {
+    await UsageLogger.text(db, UsageOp.speakerLink,
+        billedModel: names.namesModel,
+        inputTokens: names.namesInputTokens,
+        outputTokens: names.namesOutputTokens,
+        recordingId: recordingId);
+  } catch (e) {
+    if (kDebugMode) debugPrint('[Transcription] voice names usage log failed: $e');
   }
 }
 

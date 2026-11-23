@@ -21,7 +21,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/services/document_picker.dart';
 import '../../../core/services/storage_access.dart';
@@ -31,6 +33,7 @@ import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../backup/services/backup_service.dart';
+import '../../backup/services/save_folder.dart';
 import '../../settings/widgets/settings_kit.dart';
 import '../../transcription/widgets/recording_trays.dart' show SpeakerAvatar;
 import '../models/voice_models.dart';
@@ -100,6 +103,14 @@ class _ExportFlow extends ChangeNotifier {
   String? path;
   int? bytes;
 
+  /// The folder Save to phone used last (shared with backups), or null.
+  String? saveFolder;
+
+  void setSaveFolder(String? dir) {
+    saveFolder = dir;
+    notifyListeners();
+  }
+
   List<VoicePerson> get chosen => [for (final p in people) if (picked.contains(p.id)) p];
 
   void toggle(String? id) {
@@ -159,26 +170,68 @@ Future<void> _export(BuildContext context, _ExportFlow flow) async {
   } finally {
     flow.setBusy(false);
   }
+  flow.saveFolder = SaveFolderMemory(await SharedPreferences.getInstance()).folder;
   tray.go(TrayStep(
     title: 'File ready',
     builder: (_) => _ExportReadyBody(flow: flow),
-    footer: (context) => VoiceTrayFooter(
-      children: [
-        HoloButton(
-          label: 'Share',
-          icon: HoloIcons.share,
-          kind: HoloButtonKind.tonal,
-          onTap: () => _share(context, flow),
-        ),
-        HoloButton(
-          label: 'Save to phone',
-          icon: HoloIcons.download,
-          autofocus: true,
-          onTap: () => _save(context, flow),
-        ),
-      ],
+    footer: (context) => ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) => _ExportReadyFooter(flow: flow),
     ),
   ));
+}
+
+/// Share / Save to phone; after a first save, "Save to Download again" on
+/// its own line above Share / Pick another folder.
+class _ExportReadyFooter extends StatelessWidget {
+  const _ExportReadyFooter({required this.flow});
+  final _ExportFlow flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = HoloButton(
+      label: 'Share',
+      icon: HoloIcons.share,
+      kind: HoloButtonKind.tonal,
+      onTap: () => _share(context, flow),
+    );
+    final folder = flow.saveFolder;
+    if (folder == null) {
+      return VoiceTrayFooter(
+        children: [
+          share,
+          HoloButton(label: 'Save to phone', icon: HoloIcons.download, autofocus: true, onTap: () => _save(context, flow)),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TrayActions(
+          top: 0,
+          children: [
+            HoloButton(
+              label: AppText.saveToFolderAgain(SaveFolderMemory.displayName(folder)),
+              icon: HoloIcons.download,
+              autofocus: true,
+              onTap: () => _save(context, flow),
+            ),
+          ],
+        ),
+        const SizedBox(height: HoloSpace.s2),
+        VoiceTrayFooter(
+          children: [
+            share,
+            HoloButton(
+              label: AppText.pickAnotherFolder,
+              kind: HoloButtonKind.tonal,
+              onTap: () => _save(context, flow, pickAnother: true),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// The share sheet. Dismissed → stay on File ready; shared → close.
@@ -191,9 +244,11 @@ Future<void> _share(BuildContext context, _ExportFlow flow) async {
   tray.close();
 }
 
-/// A folder picker, then a copy (BackupService.saveBackupTo, the full
-/// backup's Save to phone). Android 10 and older ask for Storage first.
-Future<void> _save(BuildContext context, _ExportFlow flow) async {
+/// The last folder used, else (or with [pickAnother]) a folder picker; then
+/// a copy (BackupService.saveBackupTo, the full backup's Save to phone,
+/// sharing its remembered folder: [SaveFolderMemory]). Android 10 and older
+/// ask for Storage first.
+Future<void> _save(BuildContext context, _ExportFlow flow, {bool pickAnother = false}) async {
   final path = flow.path;
   if (path == null) return;
   final tray = MorphingTray.of(context);
@@ -208,14 +263,22 @@ Future<void> _save(BuildContext context, _ExportFlow flow) async {
     );
     return;
   }
-  final dir = await FilePicker.platform.getDirectoryPath();
-  if (dir == null) return;
+  final memory = SaveFolderMemory(await SharedPreferences.getInstance());
   try {
-    final saved = await BackupService().saveBackupTo(path, dir);
+    final saved = await memory.save(
+      save: (dir) => BackupService().saveBackupTo(path, dir),
+      pickFolder: FilePicker.platform.getDirectoryPath,
+      pickAnother: pickAnother,
+      onRememberedFailed: (folder, reason) =>
+          flow.toasts.show(AppText.saveFolderFailed(folder), kind: ToastKind.error, sub: reason),
+    );
+    if (saved == null) return;
     tray.close();
-    flow.toasts.show('Saved ${p.basename(saved)}', kind: ToastKind.success, sub: dir);
+    flow.toasts.show('Saved ${p.basename(saved.path)}', kind: ToastKind.success, sub: saved.folder);
   } on BackupSaveException catch (e) {
     flow.toasts.show('Couldn’t save the file', kind: ToastKind.error, sub: e.message);
+  } finally {
+    flow.setSaveFolder(memory.folder);
   }
 }
 
@@ -588,7 +651,7 @@ class _ImportSameBody extends StatelessWidget {
           opt(
             VoiceNameClash.replace,
             'Replace',
-            '${old.name}’s ${plural(old.clips.length, 'clip')} are swapped for these ${p.clips.length}',
+            'Replaces ${old.name}’s ${plural(old.clips.length, 'clip')} with the ${p.clips.length} in the file',
           ),
           opt(VoiceNameClash.skip, 'Skip', 'Keeps ${old.name} as they are'),
         ],

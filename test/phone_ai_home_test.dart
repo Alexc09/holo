@@ -8,7 +8,8 @@
 // - rows: " · On this phone" on a phone transcript (not when AI runs only on
 //   the phone), "Waiting for the phone models", no key needed on the phone;
 // - Chat, Ask and Home search's Ask holo row say "Ask needs a cloud key"
-//   while summaries, chat and Ask are locked; in the cloud all is as 1.1.7.
+//   without a key in Both, or "AI runs on this phone only" (Switch to Both)
+//   when AI runs on this phone only, key or not; in the cloud all is as 1.1.7.
 // Names: common American first names only (user rule).
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable;
 import 'package:holo/features/home/providers/recordings_provider.dart' show databaseProvider;
 import 'package:holo/features/home/widgets/home_banners.dart';
 import 'package:holo/features/home/widgets/recording_list_tile.dart';
-import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider;
+import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider, speechPickOnPhoneProvider;
 import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/transcription/providers/phone_ai_view.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
@@ -354,11 +355,19 @@ void main() {
   });
 
   group('chat and Ask lock', () {
-    Future<ScreenHarness> open(WidgetTester tester, {required bool? keySaved, required String route}) async {
+    Future<ScreenHarness> open(WidgetTester tester,
+        {required bool? keySaved, required String route, AiPlace place = AiPlace.phone}) async {
       final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
         if (keySaved != null) ...[
-          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.phone)),
+          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(place)),
           cloudKeyReadyProvider.overrideWithValue(keySaved),
+          phoneAiSupportProvider.overrideWith((ref) async => true),
+          // Both locks chat and Ask only while speech runs on the phone
+          // (the phone's speech pick, models not read yet: counted as there).
+          if (place == AiPlace.both) ...[
+            speechPickOnPhoneProvider.overrideWithValue(true),
+            localModelsProvider.overrideWith((ref) => _FakeModels(LocalModelsState(catalog: phoneModelFacts.packs))),
+          ],
         ],
       ]);
       h.router.push(route);
@@ -371,13 +380,16 @@ void main() {
         .evaluate()
         .isNotEmpty;
 
-    testWidgets('Ask, AI on this phone only with a key saved: the card, the switched-off composer, Change where AI runs',
+    testWidgets('Ask, AI on this phone only with a key saved: the card, the switched-off composer, Switch to Both',
         (tester) async {
       try {
         await open(tester, keySaved: true, route: HoloRoutes.askAcross());
-        expect(find.text(CloudLockCard.askTitle), findsNWidgets(2), reason: 'the card and the composer’s hint');
+        // A key is saved, so never "needs a cloud key" (1.1.8 phone test).
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text(CloudLockCard.phoneOnlyTitle), findsNWidgets(2), reason: 'the card and the composer’s hint');
         expect(find.text(CloudLockCard.phoneOnlyBody), findsOneWidget);
-        expect(find.text(CloudLockCard.changePlaceLabel), findsNWidgets(2));
+        expect(find.text(CloudLockCard.switchToBothLabel), findsNWidgets(2));
+        expect(find.text(CloudLockCard.changePlaceLabel), findsOneWidget);
         expect(find.text('Ask across your recordings'), findsNothing);
         expect(sendOffered(tester), isFalse);
         final field = tester.widget<TextField>(find.byType(TextField).last);
@@ -387,11 +399,53 @@ void main() {
       }
     });
 
-    testWidgets('Ask with no cloud key: Add key on the card and in the composer', (tester) async {
+    testWidgets('Ask, AI on this phone only and no key: still "AI runs on this phone only" with Switch to Both',
+        (tester) async {
+      // A key alone wouldn't help: the mode is the cause (LESSONS rule 2).
       try {
         await open(tester, keySaved: false, route: HoloRoutes.askAcross());
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text(CloudLockCard.phoneOnlyTitle), findsNWidgets(2), reason: 'the card and the composer’s hint');
+        expect(find.text(CloudLockCard.phoneOnlyBody), findsOneWidget);
+        expect(find.text(CloudLockCard.switchToBothLabel), findsNWidgets(2));
+        expect(find.text(CloudLockCard.addKeyLabel), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('recording Chat, AI on this phone only and no key: the phone-only card, composer Switch to Both',
+        (tester) async {
+      try {
+        await open(tester, keySaved: false, route: HoloRoutes.transcript('r-emptychat', tab: RecordingTab.chat));
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text(CloudLockCard.phoneOnlyTitle), findsWidgets);
+        expect(find.text(CloudLockCard.switchToBothLabel), findsWidgets);
+        expect(find.text(CloudLockCard.addKeyLabel), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('Settings, AI on this phone only and no key: Models & defaults says "AI runs on this phone only"',
+        (tester) async {
+      try {
+        await open(tester, keySaved: false, route: HoloRoutes.settings);
+        expect(find.textContaining('Ask needs a cloud key'), findsNothing);
+        expect(find.textContaining('${CloudLockCard.phoneOnlyTitle} · auto-transcribe'), findsOneWidget);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('Ask in Both with no cloud key: "Ask needs a cloud key", Add key on the card and in the composer',
+        (tester) async {
+      try {
+        await open(tester, keySaved: false, route: HoloRoutes.askAcross(), place: AiPlace.both);
+        expect(find.text(CloudLockCard.askTitle), findsWidgets);
         expect(find.text(CloudLockCard.body), findsOneWidget);
         expect(find.text(CloudLockCard.addKeyLabel), findsNWidgets(2));
+        expect(find.text(CloudLockCard.phoneOnlyTitle), findsNothing);
       } finally {
         await ScreenHarness.finish(tester);
       }
@@ -400,8 +454,9 @@ void main() {
     testWidgets('recording Chat, AI on this phone only: the lock card instead of the suggestions', (tester) async {
       try {
         await open(tester, keySaved: true, route: HoloRoutes.transcript('r-emptychat', tab: RecordingTab.chat));
-        expect(find.text(CloudLockCard.askTitle), findsWidgets);
-        expect(find.text(CloudLockCard.changePlaceLabel), findsWidgets);
+        expect(find.text(CloudLockCard.askTitle), findsNothing, reason: 'a key is saved');
+        expect(find.text(CloudLockCard.phoneOnlyTitle), findsWidgets);
+        expect(find.text(CloudLockCard.switchToBothLabel), findsWidgets);
       } finally {
         await ScreenHarness.finish(tester);
       }
@@ -420,7 +475,8 @@ void main() {
       }
     });
 
-    testWidgets('Home search: the Ask holo row says "Ask needs a cloud key" while locked, and only then', (tester) async {
+    testWidgets('Home search: the Ask holo row says "AI runs on this phone only" while locked, and only then',
+        (tester) async {
       for (final locked in [true, false]) {
         try {
           final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
@@ -432,10 +488,12 @@ void main() {
           await h.tapLabel('Search recordings');
           await tester.enterText(find.byType(TextField).first, 'budget');
           await h.settle(900);
-          expect(find.text(CloudLockCard.askTitle), locked ? findsOneWidget : findsNothing);
+          expect(find.text(CloudLockCard.askTitle), findsNothing, reason: 'a key is saved');
+          expect(find.text(CloudLockCard.phoneOnlyTitle), locked ? findsOneWidget : findsNothing);
           expect(
               find.byWidgetPredicate((w) =>
-                  w is Semantics && (w.properties.label ?? '').startsWith('Ask holo: budget. ${CloudLockCard.askTitle}')),
+                  w is Semantics &&
+                  (w.properties.label ?? '').startsWith('Ask holo: budget. ${CloudLockCard.phoneOnlyTitle}')),
               locked ? findsOneWidget : findsNothing);
         } finally {
           await ScreenHarness.finish(tester);

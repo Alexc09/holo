@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/hairline_progress.dart';
@@ -9,6 +10,7 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../../core/widgets/rolling_ticker.dart';
 import '../services/transcription_service.dart';
+import 'transcript_states.dart' show HoloPrimaryButton;
 
 /// The job card on the recording page while transcribing:
 /// phase, rolling %, a bar at the same %, elapsed time and
@@ -21,7 +23,15 @@ class TranscriptionProgressIndicator extends StatefulWidget {
     this.stopwatch,
     this.percent,
     this.waitTitle,
+    this.onStop,
+    this.stopping = false,
   });
+
+  /// Stop transcribing, where the Transcribe button was; null: none.
+  final VoidCallback? onStop;
+
+  /// Stop was tapped and the job hasn't ended yet: "Stopping…", greyed.
+  final bool stopping;
 
   /// Set while the job waits its turn ("Waiting · next in line"): a clock
   /// instead of the thinking mark, and no percent, bar or elapsed time.
@@ -164,8 +174,30 @@ class _TranscriptionProgressIndicatorState
               ],
             ),
           ],
+          if (widget.onStop != null) ...[
+            const SizedBox(height: HoloSpace.s4),
+            Center(child: StopTranscribingButton(onStop: widget.onStop!, stopping: widget.stopping)),
+          ],
         ],
       ),
     );
   }
+}
+
+/// The Transcribe button's place while this recording is being
+/// transcribed: the same button, with a stop icon. [stopping]: tapped, and
+/// the job hasn't ended yet.
+class StopTranscribingButton extends StatelessWidget {
+  const StopTranscribingButton({super.key, required this.onStop, this.stopping = false});
+  final VoidCallback onStop;
+  final bool stopping;
+
+  @override
+  Widget build(BuildContext context) => HoloPrimaryButton(
+        key: const ValueKey('stop-transcribing'),
+        label: stopping ? AppText.stoppingTranscription : AppText.stopTranscribing,
+        icon: HoloIcons.stop,
+        enabled: !stopping,
+        onTap: onStop,
+      );
 }

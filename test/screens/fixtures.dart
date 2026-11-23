@@ -30,8 +30,8 @@ final demoAudioDir = '${Directory.systemTemp.path}/holo-screens/demo-audio';
 // The app's ids for the display names (P1's Gemini/OpenRouter ids
 // are the app's current generation, e.g. "DeepSeek V4" → deepseek-v3.2).
 final modelIds = <String, String>{
-  'GPT-6 Astra': 'gpt-6-astra',
-  'GPT-6.1 Sol': 'gpt-6.1-sol',
+  'GPT-6.2 Astra': 'gpt-6.2-astra',
+  'GPT-6.2 Sol': 'gpt-6.2-sol',
   'GPT-6.1 Terra': 'gpt-6.1-terra',
   'GPT-6 Luna': 'gpt-6-luna',
   'Gemini 3.1 Pro': AppConstants.geminiPro,
@@ -50,8 +50,8 @@ final modelIds = <String, String>{
 };
 
 const _providerOf = <String, String>{
-  'GPT-6 Astra': 'openai',
-  'GPT-6.1 Sol': 'openai',
+  'GPT-6.2 Astra': 'openai',
+  'GPT-6.2 Sol': 'openai',
   'GPT-6.1 Terra': 'openai',
   'GPT-6 Luna': 'openai',
   'Gemini 3.1 Pro': 'gemini',
@@ -395,7 +395,7 @@ List<DemoRec> _baseRecordings() {
       ],
     ),
     chats: const [
-      DemoChat('How should I study for the exam?', 'Use the testing effect: close your notes and quiz yourself, because retrieving information strengthens it more than re-reading does. Prof. Miller also asked everyone to read chapter eight before next week.', [4, 5], 'GPT-6.1 Sol', 0.021),
+      DemoChat('How should I study for the exam?', 'Use the testing effect: close your notes and quiz yourself, because retrieving information strengthens it more than re-reading does. Prof. Miller also asked everyone to read chapter eight before next week.', [4, 5], 'GPT-6.2 Sol', 0.021),
     ],
   );
 
@@ -516,7 +516,7 @@ List<DemoUsage> _baseUsage() => [
       DemoUsage('transcription', 'GPT-4o Transcribe', 'r2', at(2, 16, 12), 0.196),
       DemoUsage('tagging', 'GPT-6 Luna', 'r2', at(2, 16, 13), 0.003),
       DemoUsage('transcription', 'Gemini 3 Flash Audio', 'r4', at(3, 11, 40), 0.048),
-      DemoUsage('chat', 'GPT-6.1 Sol', 'r5', at(4, 21, 10), 0.021),
+      DemoUsage('chat', 'GPT-6.2 Sol', 'r5', at(4, 21, 10), 0.021),
       DemoUsage('summary', 'Mistral Large 3', 'r5', at(4, 11, 2), 0.062),
       DemoUsage('transcription', 'Muse Voice Transcribe', 'r5', at(4, 10, 30), 0.436),
       DemoUsage('summary', 'DeepSeek V4', 'r7', at(18, 8, 30), 0.003),
@@ -860,7 +860,7 @@ DemoSet _manyLibrary() {
     int? progress;
     DemoSummary? summary;
     final sumObj = DemoSummary(
-      model: R.pick(['Claude Sonnet 5.5', 'Claude Haiku 5.5', 'GPT-6.1 Sol', 'GPT-6 Luna', 'Gemini 3 Flash', 'DeepSeek V4']),
+      model: R.pick(['Claude Sonnet 5.5', 'Claude Haiku 5.5', 'GPT-6.2 Sol', 'GPT-6 Luna', 'Gemini 3 Flash', 'DeepSeek V4']),
       at: plusMin(createdAt, (duration0 / 60).round() + 9),
       overview: segments.length > 1 ? segments.sublist(1, segments.length < 3 ? segments.length : 3).map((s) => s.x).join(' ') : segments[0].x,
       points: segments.sublist(0, 3).map((s) => s.x).toList(),

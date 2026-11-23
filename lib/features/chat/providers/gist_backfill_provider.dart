@@ -49,8 +49,8 @@ final gistBackfillInfoProvider = FutureProvider.autoDispose<GistBackfillInfo>((r
     tokens += LibraryAsk.transcriptTokens(t.fullText, lines[t.id] ?? 0);
     if (LibraryAsk.needsGist(t)) missing.add(t.fullText);
   }
-  // The model the run will use: in Both, the phone's (free) or the cloud
-  // one while the phone's isn't downloaded.
+  // The model the run will use: a phone pick stays the phone's (free; the
+  // run says when it isn't downloaded).
   final model = await resolveTagModel(settings.defaultTagModel);
   return GistBackfillInfo(
     count: missing.length,
@@ -95,8 +95,8 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
   Future<void> start() async {
     if (state.isRunning) return;
     final settings = await _ref.read(settingsProvider.future);
-    // The phone's tag model whenever AI runs on this phone only; in Both,
-    // the cloud one while the phone's isn't downloaded.
+    // The phone's tag model whenever AI runs on this phone only; a phone
+    // pick not downloaded says so below (never the cloud).
     final model = await resolveTagModel(settings.defaultTagModel);
     final onPhone = isLocalTagModel(model);
     // On the phone nothing is sent, so no data-use consent is needed.

@@ -78,17 +78,30 @@ class PhoneTranscriptionQueue<J> {
   final _waiting = <J>[];
   bool _isRunning = false;
 
+  /// The job handed to the lane that hasn't started yet: it waits behind
+  /// another phone job there (tags, a summary), so it can still be taken
+  /// out ([removeWhere]).
+  J? _inLane;
+
   /// Jobs not yet started.
-  List<J> get waiting => List.unmodifiable(_waiting);
+  List<J> get waiting => List.unmodifiable([?_inLane, ..._waiting]);
 
   void add(J job) {
     _waiting.add(job);
     pump();
   }
 
-  /// Takes the first waiting job [test] matches out of the line; null when
-  /// none (a running job can't be taken out).
+  /// Takes the first job [test] matches that hasn't started out of the
+  /// line, also one waiting in the lane; null when none (a running job
+  /// can't be taken out).
   J? removeWhere(bool Function(J job) test) {
+    final inLane = _inLane;
+    if (inLane != null && test(inLane)) {
+      // Its turn in the lane then passes without running it.
+      _inLane = null;
+      pump();
+      return inLane;
+    }
     final index = _waiting.indexWhere(test);
     if (index < 0) return null;
     final job = _waiting.removeAt(index);
@@ -99,15 +112,20 @@ class PhoneTranscriptionQueue<J> {
   /// Starts the next job when none runs, and numbers the rest.
   void pump() {
     if (!_isRunning && _waiting.isNotEmpty) {
-      final job = _waiting.removeAt(0);
+      final job = _inLane = _waiting.removeAt(0);
       _isRunning = true;
-      unawaited(LocalAiLane.instance.run(() {
+      var ran = false;
+      unawaited(LocalAiLane.instance.run(() async {
+        // Taken out while it waited in the lane.
+        if (!identical(_inLane, job)) return;
+        _inLane = null;
+        ran = true;
         onStart(job);
-        return run(job);
+        await run(job);
       }).whenComplete(() {
         _isRunning = false;
         pump();
-        onFinished(job);
+        if (ran) onFinished(job);
       }));
     }
     for (var i = 0; i < _waiting.length; i++) {
@@ -121,7 +139,8 @@ class PhoneTranscriptionQueue<J> {
 /// language note offering the cloud, and the phone model that made it is
 /// remembered; a cloud transcript clears both. True when the phone missed
 /// the speech: such a transcript isn't auto-tagged (its tags and gist would
-/// be invented).
+/// be invented). A phone transcript whose speaker detection failed gets the
+/// one-speaker note.
 Future<bool> notePhoneTranscript(
   Ref ref, {
   required String recordingId,
@@ -135,6 +154,9 @@ Future<bool> notePhoneTranscript(
   final missed = phone != null && localSpeechMissed(result.segments.map((s) => s.text), ms);
   try {
     await ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.littleSpeech, missed);
+    await ref
+        .read(localNotesProvider.notifier)
+        .set(recordingId, LocalNote.speakersMissed, phone != null && result.speakersMissed);
     await ref.read(localSpeechModelsProvider.notifier).set(recordingId, phone?.settings.asrModel);
   } catch (e) {
     // Hints only; the transcript is saved either way.

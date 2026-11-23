@@ -98,6 +98,11 @@ class PrefKeys {
   /// transcript exports to (persisted permission). Per install, not exported.
   static const exportFolderUri = 'export_folder_uri';
 
+  /// String: path of the folder "Save to phone" last saved a backup, a
+  /// settings file or a voice profile file to, offered again next time.
+  /// Per install, not exported (Import settings never changes it).
+  static const saveToPhoneFolder = 'save_to_phone_folder';
+
   // Key health: String, JSON-encoded last auth failure of a provider's key,
   // removed when the key works again or is edited. Per install, not exported.
   static const keyStatusOpenai = 'key_status_openai';
@@ -168,10 +173,13 @@ class PrefKeys {
   static const aiPlace = 'ai_place';
 
   /// Strings: the cloud speech-to-text and tag models picked last, put back
-  /// when AI moves to the cloud (and used in Both while a phone model isn't
-  /// downloaded).
+  /// when AI moves to the cloud.
   static const cloudTranscriptionModel = 'cloud_transcription_model';
   static const cloudTagModel = 'cloud_tag_model';
+
+  /// String: the cloud summary model picked last, put back when AI moves to
+  /// the cloud over a phone Summaries pick.
+  static const cloudSummaryModel = 'cloud_summary_model';
 
   /// String: JSON of the last GPU check (`GpuInfo` and when).
   static const localGpuCheck = 'local_gpu_check';
@@ -188,4 +196,9 @@ class PrefKeys {
   /// started with a model of its own ("Transcribe with Gemini"), so Retry
   /// uses it again.
   static const transcriptionRetryModels = 'transcription_retry_models';
+
+  /// String list: recordings whose transcription Stop was tapped for and
+  /// hadn't ended yet. An app kill before it ended leaves the recording
+  /// stopped at the next start, not "Stopped when the app closed".
+  static const transcriptionStopsAsked = 'transcription_stops_asked';
 }

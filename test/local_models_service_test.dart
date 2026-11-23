@@ -82,6 +82,9 @@ void main() {
     // Its id is LFM2.5's, to resume a download an older build saved as a
     // bundle id ('lfm').
     'lfm25_12b.bin': Uint8List.fromList(List.generate(100 * 1024, (i) => i % 5)),
+    // The speaker packs' ids, for a speech model's coupled download.
+    'diar.bin': Uint8List.fromList(List.generate(150 * 1024, (i) => i % 19)),
+    'campplus.bin': Uint8List.fromList(List.generate(250 * 1024, (i) => i % 23)),
   };
 
   PhoneModelPack pack(String name, {String? sha}) => testPack(
@@ -779,12 +782,20 @@ void main() {
     });
   });
 
-  test('readiness: speech = Silero VAD + the picked model; speakers = both speaker models; tags = the tags pack', () {
+  test('readiness: speech = Silero VAD + the picked model + both speaker models; speakers = both; tags = the tags pack',
+      () {
     final packs = phoneModelFacts.packs;
     LocalModelsState st(Set<String> ready) => LocalModelsState(catalog: packs, readyPacks: ready);
     final xasr = phoneAsrPack(LocalAsrModel.xasr).id;
     final st1 = st({vadPackId, xasr, segmentationPackId});
-    expect(st1.speechReady(LocalAsrModel.xasr), isTrue);
+    // A speaker model missing: phone transcription isn't available (user,
+    // 2026-11-22), and a 1.1.8 tester with only the speech pack neither.
+    expect(st1.speechReady(LocalAsrModel.xasr), isFalse);
+    expect(st({vadPackId, xasr}).speechReady(LocalAsrModel.xasr), isFalse);
+    final st4 = st({vadPackId, xasr, segmentationPackId, speakerEmbeddingPackId});
+    expect(st4.speechReady(LocalAsrModel.xasr), isTrue);
+    expect(st4.speechReady(LocalAsrModel.senseVoice), isFalse);
+    expect(st4.copyWith(pendingDelete: {segmentationPackId}).speechReady(LocalAsrModel.xasr), isFalse);
     expect(st1.speechReady(LocalAsrModel.senseVoice), isFalse);
     expect(st1.speakersReady, isFalse);
     expect(st1.tagsReady, isFalse);
@@ -793,6 +804,77 @@ void main() {
     expect(all.speakersReady && all.tagsReady, isTrue);
     expect(all.usedBytes, packs.fold<int>(0, (sum, p) => sum + p.installedBytes));
     expect(all.copyWith(pendingDelete: {speakerEmbeddingPackId}).speakersReady, isFalse);
+  });
+
+  group('a speech model brings the speaker models (user, 2026-11-22)', () {
+    late PhoneModelPack diar, campplus;
+    late PhoneModelFacts facts;
+    setUp(() {
+      diar = pack('diar.bin');
+      campplus = pack('campplus.bin');
+      facts = PhoneModelFacts(
+        packs: [a, diar, campplus, lfm],
+        speechModels: [(id: LocalAsrModel.xasr.name, packId: a.id, name: 'A', description: '')],
+      );
+    });
+    LocalModelsNotifier coupled({int? freeBytes}) => LocalModelsNotifier(
+          networkSettle: Duration.zero,
+          quietRetries: 0,
+          retryFirstDelay: Duration.zero,
+          store: () async =>
+              LocalModelStore(root, freeBytes: freeBytes == null ? null : () async => freeBytes),
+          wifi: wifi,
+          packs: facts.packs,
+          facts: facts,
+        );
+
+    test('one Download tap fetches the speech model and both speaker models; its size counts them', () async {
+      final n = coupled();
+      await until(() => n.state.loaded);
+      expect(n.state.speakerPacksAddedTo(a, facts: facts), [diar, campplus]);
+      expect(n.state.speakerPacksAddedTo(lfm, facts: facts), isEmpty, reason: 'only a speech model brings them');
+      await n.download([a]);
+      expect(requests.toSet(), {'a.bin', 'diar.bin', 'campplus.bin'});
+      expect([a, diar, campplus].every(n.state.isReady), isTrue);
+      expect(n.state.speakerPacksAddedTo(a, facts: facts), isEmpty);
+      n.dispose();
+    });
+
+    test('a speaker model already on the phone is kept; the tags model alone brings none', () async {
+      File('${LocalModelStore(root).dirOf(campplus).path}/.ok').createSync(recursive: true);
+      final n = coupled();
+      await until(() => n.state.loaded);
+      await n.download([lfm]);
+      expect(requests, ['lfm25_12b.bin']);
+      requests.clear();
+      await n.download([a]);
+      expect(requests.toSet(), {'a.bin', 'diar.bin'});
+      n.dispose();
+    });
+
+    test('the same rules: off Wi-Fi all three wait for Wi-Fi; too little space and none starts', () async {
+      wifi.on = false;
+      final n = coupled();
+      await until(() => n.state.loaded);
+      unawaited(n.download([a]));
+      await until(() => n.state.jobs.length == 3);
+      for (final p in [a, diar, campplus]) {
+        expect(phase(n, p), LocalModelPhase.waitingForWifi, reason: p.id);
+      }
+      expect(requests, isEmpty);
+      n.pauseAll([a, diar, campplus]);
+      n.dispose();
+
+      wifi.on = true;
+      final full = coupled(freeBytes: 0);
+      await until(() => full.state.loaded);
+      await full.download([a]);
+      expect(requests, isEmpty);
+      for (final p in [a, diar, campplus]) {
+        expect(phase(full, p), LocalModelPhase.failed, reason: p.id);
+      }
+      full.dispose();
+    });
   });
 
   test('the catalog: six models in three lists, real sizes (setup ticks 942 MB, everything 1.18 GB)', () {

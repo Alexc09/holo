@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/pref_keys.dart';
 import '../../../core/services/background_work_keeper.dart';
-import '../../local_ai/services/local_ai.dart' show transcribesOnPhone;
+import '../../local_ai/services/local_ai.dart' show phoneSpeechMissing, transcribesOnPhone;
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../voices/providers/voice_providers.dart';
@@ -48,7 +48,9 @@ Future<({String? id, bool transcribing, bool askPeople})> stopRecordingAndTransc
     auto = prefs.getBool(PrefKeys.autoTranscribe) ?? false;
     askPref = prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true;
     // A job on this phone sends nothing, so it needs no data-use consent.
-    consent = auto && (await transcribesOnPhone() || await hasDataUseConsent());
+    // Its models not all on the phone: it can't start (nor goes to the
+    // cloud), so nothing is asked; the recording shows it waits for them.
+    consent = auto && !await phoneSpeechMissing() && (await transcribesOnPhone() || await hasDataUseConsent());
   } catch (e) {
     // Unreadable settings: the recording is still saved, just not transcribed by itself.
     if (kDebugMode) debugPrint('[StopRecording] settings not read: $e');

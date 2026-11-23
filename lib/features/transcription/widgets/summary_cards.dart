@@ -128,6 +128,8 @@ class _FailedCard extends StatelessWidget {
     final holo = context.holo;
     final t = holo.textStyles;
     // Design: the reason in bold, then the date; the model is not repeated.
+    final base = failureReasonBase(summaryFailureText(reason));
+    final line = failureReasonLine(base, at == null ? null : formatDay(at!, withTime: false));
     return _AiCard(
       danger: true,
       icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
@@ -135,11 +137,9 @@ class _FailedCard extends StatelessWidget {
       bodySpan: TextSpan(
         style: t.secondary,
         children: [
-          TextSpan(
-              text: summaryFailureText(reason),
-              style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
-          if (at case final a?) TextSpan(text: ' · ${formatDay(a, withTime: false)}'),
-          const TextSpan(text: '. Your transcript is safe. Try again, or pick another model.'),
+          TextSpan(text: base, style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
+          // " · date." or "." (none after a reason ending in ? or !).
+          TextSpan(text: '${line.substring(base.length)} Your transcript is safe. Try again, or pick another model.'),
         ],
       ),
       action: HoloPrimaryButton(label: 'Retry', icon: HoloIcons.refresh, onTap: onRetry),

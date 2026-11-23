@@ -11,7 +11,7 @@ class LocalAiLane {
   LocalAiLane();
 
   /// The one line the app uses. A swappable default for tests
-  /// (CODING_BEST_PRACTICES §6): `LocalAiLane.instance = LocalAiLane()`.
+  /// (CODING_STANDARDS §6): `LocalAiLane.instance = LocalAiLane()`.
   static LocalAiLane instance = LocalAiLane();
 
   final _zoneKey = Object();

@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import '../api/transcription_client.dart';
 import '../audio/audio_tools.dart';
 import '../config/api_provider.dart';
+import '../config/app_text.dart';
 import '../config/app_tuning.dart';
 import '../config/phone_ai_tuning.dart';
 import '../config/phone_model_facts.dart';
@@ -138,7 +139,6 @@ class LocalTranscriptionClient implements TranscriptionClient {
         voices: request,
       );
 
-  static const notDownloadedMessage = 'Download the speech models first, in Settings › Local inference.';
   static const failedMessage =
       'Transcribing on this phone failed. Try again, or pick a cloud model in Settings › Models & defaults.';
   static const unreadableMessage = 'Couldn’t read this audio file.';
@@ -146,11 +146,21 @@ class LocalTranscriptionClient implements TranscriptionClient {
   /// The speech-to-text pack [settings] picks.
   PhoneModelPack get asrPack => phoneAsrPack(settings.asrModel);
 
-  /// Ready to run: voice detection and the picked speech model downloaded.
-  bool get isReady => store.isReady(phonePack(vadPackId)) && store.isReady(asrPack);
+  /// The packs this job needs that aren't on the phone ([phoneSpeechPackIds]:
+  /// voice detection, the picked speech model and both speaker packs).
+  List<PhoneModelPack> get missingPacks => [
+        for (final id in phoneSpeechPackIds(settings.asrModel) ?? [vadPackId, asrPack.id])
+          if (!store.isReady(phonePack(id))) phonePack(id),
+      ];
 
-  /// Speaker detection runs: on in [settings] and both its models
-  /// downloaded.
+  /// Ready to run: every pack of [phoneSpeechPackIds] downloaded (user,
+  /// 2026-11-22: never a silent one-speaker transcript for want of the
+  /// speaker packs).
+  bool get isReady => missingPacks.isEmpty;
+
+  /// Speaker detection runs: on in [settings] (Detect speakers) and both its
+  /// models downloaded. Off, the job finds no speakers (one speaker), as the
+  /// switch says; the packs are still needed ([isReady]).
   bool get speakersReady =>
       settings.speakersOn &&
       store.isReady(phonePack(segmentationPackId)) &&
@@ -177,7 +187,11 @@ class LocalTranscriptionClient implements TranscriptionClient {
     void Function(double fraction)? onProgress,
     TranscriptionStop? stop,
   }) async {
-    if (!isReady) throw const LocalTranscriptionException(notDownloadedMessage);
+    final missing = missingPacks;
+    if (missing.isNotEmpty) {
+      throw LocalTranscriptionException(AppText.phoneModelsMissing(missing.map((p) => p.name).toList()),
+          detail: 'not downloaded: ${missing.map((p) => p.id).join(', ')}');
+    }
     await stop?.throwIfStopped();
     final speakers = speakersReady;
     final weights = stageWeights(speakers: speakers);
@@ -233,6 +247,11 @@ class LocalTranscriptionClient implements TranscriptionClient {
       final found = mergedSpeakers(out.diar ?? const [], centroids: out.centroids);
       final result = transcriptOf(out.asr, found.turns, limits: turnLimits, labels: _voiceLabels(found, out));
       onProgress?.call(1);
+      // Speaker detection was expected but failed: the transcript says so
+      // instead of passing as a one-speaker recording (keep the promise).
+      if (speakers && out.speakerError != null) {
+        return TranscriptionResult(fullText: result.fullText, segments: result.segments, speakersMissed: true);
+      }
       return result;
     } finally {
       poll?.cancel();

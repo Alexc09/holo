@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
-import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -17,8 +16,6 @@ import 'transcript_states.dart';
 
 export 'recording_cost_tray.dart'
     show CostBreakdown, PhoneCostRows, noPhoneCostRows, phoneCostRowsOf, showCostTray, showRecordingDetailsTray;
-
-part 'transcribe_where_tray.dart';
 
 /// Rename the recording (⋮ › Rename, or the title in edit mode).
 Future<String?> showRenameTray(BuildContext context, {required String current, BuildContext? origin}) {
@@ -395,7 +392,6 @@ class _VoiceListen extends StatelessWidget {
 
 class _TrayRow extends StatelessWidget {
   const _TrayRow({
-    super.key,
     required this.leading,
     required this.label,
     required this.onTap,

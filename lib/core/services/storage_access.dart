@@ -10,7 +10,7 @@ enum StorageAccessResult { granted, denied, permanentlyDenied }
 /// in Download & co. (the recordings folder, backup "Save to phone") with
 /// READ/WRITE_EXTERNAL_STORAGE, granted at runtime (Android 10 also needs
 /// requestLegacyExternalStorage, set in the manifest). Android 11+ never
-/// asks: those permissions do nothing there (manifest maxSdkVersion 32).
+/// asks: the manifest declares them only up to Android 10 (maxSdkVersion 29).
 class StorageAccess {
   StorageAccess._();
 

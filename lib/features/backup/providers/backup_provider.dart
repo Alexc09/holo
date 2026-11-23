@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../recording/services/headless_recording_controller.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../services/backup_service.dart';
+import '../services/save_folder.dart';
 
 /// `saving`: the finished backup is being copied to a folder the user picked.
 enum BackupOperation { idle, exporting, importing, saving }
@@ -252,3 +254,9 @@ final backupProvider = StateNotifierProvider<BackupNotifier, BackupState>((ref) 
     return BackupService.restoreBlocker(db, recording: ref.read(headlessRecordingProvider).isActive);
   });
 });
+
+/// The folder Save to phone last saved to (Backup ready, Settings file
+/// ready), or null. Invalidate after a save.
+final saveFolderProvider = FutureProvider.autoDispose<String?>(
+  (ref) async => SaveFolderMemory(await SharedPreferences.getInstance()).folder,
+);

@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 22 November 2026';
+const privacyPolicyUpdated = 'Last updated: 23 November 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -92,8 +92,8 @@ final privacyPolicySections = <PolicySection>[
   PolicySection('AI on your phone', [
     PolicyLine('Local inference is off until you turn it on.'),
     PolicyLine.bullet(
-      ': when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and the rough notes '
-      'are made on the phone and never leave it.',
+      ': when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and a summary written '
+      'on the phone are made there and never leave it.',
       lead: 'Made on the phone',
     ),
     PolicyLine.bullet(
@@ -207,7 +207,7 @@ final privacyPolicySections = <PolicySection>[
         'apps.', lead: 'Background work'),
     PolicyLine.bullet(': to reach the providers you set up, and to wait for a connection when you’re offline.',
         lead: 'Internet and network status'),
-    PolicyLine.bullet(': to import audio you pick and to save into a folder you choose (storage only on Android 12 '
+    PolicyLine.bullet(': to import audio you pick and to save into a folder you choose (storage only on Android 10 '
         'and older).', lead: 'Audio files and storage'),
     PolicyLine('One library holo uses also declares permission to start when your phone restarts. holo doesn’t '
         'use it.'),

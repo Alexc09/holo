@@ -1133,7 +1133,7 @@
         "maxVoicePeopleFor": null
       },
       "meta": {
-        "maxChunkSeconds": 540,
+        "maxChunkSeconds": 300,
         "voiceStrategy": "leadIn",
         "maxVoicePeople": null,
         "easeSecondsPerAudioSecond": 0.6,
@@ -1179,8 +1179,8 @@
         "maxUploadBytes": 104857600
       },
       "meta": {
-        "maxChunkSeconds": 540,
-        "maxConcurrentRequests": 6,
+        "maxChunkSeconds": 300,
+        "maxConcurrentRequests": 15,
         "maxUploadBytes": 33554432
       },
       "deepgram": {
@@ -1489,10 +1489,10 @@
         "1800.0": null
       },
       "meta": {
-        "0.0": 540,
-        "12.5": 497,
-        "40.0": 470,
-        "200.0": 310,
+        "0.0": 300,
+        "12.5": 257,
+        "40.0": 230,
+        "200.0": 70,
         "500.0": null,
         "1800.0": null
       },

@@ -60,6 +60,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
     required Future<LocalModelStore> Function() store,
     WifiSource? wifi,
     List<PhoneModelPack>? packs,
+    this.facts,
     this.settings,
     DateTime Function()? clock,
     this.networkSettle = const Duration(seconds: 3),
@@ -95,6 +96,10 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
   final LocalAiSettingsNotifier Function()? settings;
 
   List<PhoneModelPack> get packs => state.catalog;
+
+  /// Which packs are speech models, for [withSpeakerPacks] (null: the
+  /// file's; tests give their own).
+  final PhoneModelFacts? facts;
   @override
   final _jobs = <String, _Job>{};
   final _pendingDeletes = <String, _PendingDelete>{};
@@ -132,7 +137,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
   }
 
   /// Network changes are only watched while a download is asked for (no
-  /// connectivity stream when nothing downloads; CODING_BEST_PRACTICES §7).
+  /// connectivity stream when nothing downloads; CODING_STANDARDS §7).
   void _watchWifi() {
     if (_wifiSub != null || !mounted) return;
     _wifiSub = _wifi.changes.listen(_onWifiChange, onError: (Object e) {
@@ -342,13 +347,15 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
 
   /// The one entry point: downloads [models] (the ones not on the phone yet;
   /// a paused one resumes, a failed one starts again, one inside a delete's
-  /// Undo window is just kept), all at once. Call it only from a tap.
+  /// Undo window is just kept), all at once. Call it only from a tap. A
+  /// speech model brings both speaker packs along when they're missing
+  /// ([withSpeakerPacks]; user, 2026-11-22): phone transcription needs them.
   /// Completes when every one of them ended (done, paused or failed: watch
   /// the state for which). The free space is checked first for these
   /// together with the downloads already running: when it doesn't fit, none
   /// of these starts and each fails with how much is needed.
   Future<void> download(Iterable<PhoneModelPack> models) async {
-    final want = {for (final p in models) p.id};
+    final want = {for (final p in withSpeakerPacks(models, packs, facts: facts)) p.id};
     final fresh = packs
         .where((p) =>
             want.contains(p.id) &&

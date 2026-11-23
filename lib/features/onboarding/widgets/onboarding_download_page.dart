@@ -43,10 +43,6 @@ const _groupWhat = {
   PhoneModelGroup.tags: ('tags model', 'Tags model'),
 };
 
-/// The quiet line under Speaker detection while one of its models is
-/// unticked.
-const phoneSpeakerLine = 'Without both speaker models, every recording has one speaker.';
-
 bool _fetching(LocalModelStatus s) => s.phase == LocalModelPhase.downloading || s.phase == LocalModelPhase.checking;
 
 /// % of several models together, over their download bytes.
@@ -284,7 +280,6 @@ class PhoneModelsView extends StatelessWidget {
     final getAll = notReady(packs);
     final chosenLeft = installedBytesOf(getChosen);
     final allLeft = installedBytesOf(getAll);
-    final speakersAllTicked = phoneModelFacts.packsIn(PhoneModelGroup.speakers).every(ticked);
 
     final lists = <Widget>[
       for (final (group, label) in phoneModelGroups) ...[
@@ -311,20 +306,6 @@ class PhoneModelsView extends StatelessWidget {
                     ),
           ],
         ),
-        if (group == PhoneModelGroup.speakers && !started)
-          Semantics(
-            liveRegion: true,
-            child: speakersAllTicked
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(HoloSpace.s1, 0, HoloSpace.s1, HoloSpace.s3),
-                    child: Text(
-                      phoneSpeakerLine,
-                      key: const ValueKey('ob-speaker-line'),
-                      style: h.textStyles.secondary.copyWith(color: h.textMuted, height: 1.35),
-                    ),
-                  ),
-          ),
       ],
     ];
 

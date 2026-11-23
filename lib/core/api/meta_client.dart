@@ -127,11 +127,15 @@ class MetaClient implements TranscriptionClient {
     });
   }
 
-  // 10 minutes is the documented per-request cap; 9 leaves a safety margin.
+  // 10 minutes is the documented per-request cap, but Meta's gateway answers
+  // 504 after about 2 minutes of work: a 9-minute part failed, a 5-minute
+  // part answers in about 75 s (tested 2026-11-23). So parts are 5 minutes.
   @override
   int get maxChunkSeconds => _speech.maxChunkSeconds;
 
-  // 8 concurrent requests are allowed tenant-wide, so leave headroom.
+  // Meta allows 256 concurrent transcription streams per team
+  // (dev.meta.ai/docs/pricing-rate-limits, checked 2026-11-23); holo uses
+  // the same 15 as OpenAI.
   @override
   int get maxConcurrentRequests => _speech.maxConcurrentRequests;
 

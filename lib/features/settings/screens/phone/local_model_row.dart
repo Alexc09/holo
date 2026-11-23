@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/app_text.dart';
 import '../../../../core/config/phone_model_facts.dart';
 import '../../../../core/local_ai/local_model_store.dart' show formatModelSize;
 import '../../../../core/motion/reduced_motion.dart';
@@ -42,12 +43,16 @@ class LocalModelRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loaded = ref.watch(localModelsProvider.select((s) => s.loaded));
     final s = ref.watch(localModelsProvider.select((st) => st.status(pack)));
+    // A speech model's Download brings the missing speaker packs along.
+    final addedBytes = ref.watch(localModelsProvider
+        .select((st) => st.speakerPacksAddedTo(pack).fold<int>(0, (sum, p) => sum + p.installedBytes)));
     final n = ref.read(localModelsProvider.notifier);
     return LocalModelRowView(
       key: ValueKey('local-model-${pack.id}'),
       pack: pack,
       status: s,
       loaded: loaded,
+      addedBytes: addedBytes,
       onDownload: () => unawaited(n.download([pack])),
       onPause: () => n.pause(pack),
       onResume: () => n.resume(pack),
@@ -65,6 +70,7 @@ class LocalModelRowView extends StatelessWidget {
     required this.pack,
     required this.status,
     this.loaded = true,
+    this.addedBytes = 0,
     this.onDownload,
     this.onPause,
     this.onResume,
@@ -77,6 +83,14 @@ class LocalModelRowView extends StatelessWidget {
 
   /// False until the models were read: no action button yet.
   final bool loaded;
+
+  /// Bytes the other models a Download also fetches take (a speech model's
+  /// speaker packs, [LocalModelsState.speakerPacksAddedTo]); 0: none.
+  final int addedBytes;
+
+  /// Download fetches more than this model.
+  bool get _addsModels =>
+      addedBytes > 0 && (status.phase == LocalModelPhase.notDownloaded || status.phase == LocalModelPhase.failed);
   final VoidCallback? onDownload;
   final VoidCallback? onPause;
   final VoidCallback? onResume;
@@ -109,7 +123,8 @@ class LocalModelRowView extends StatelessWidget {
           s.doneBytes > 0 ? 'Resume' : 'Download',
           HoloButtonKind.tonal,
           onDownload,
-          '${s.doneBytes > 0 ? 'Resume' : 'Download'} $name, ${formatModelSize(pack.installedBytes)}',
+          '${s.doneBytes > 0 ? 'Resume' : 'Download'} $name, '
+          '${formatModelSize(pack.installedBytes + (_addsModels ? addedBytes : 0))}',
         ),
     };
   }
@@ -181,6 +196,12 @@ class LocalModelRowView extends StatelessWidget {
                             Text(localModelLine(pack, s), style: HoloType.tabular(help.copyWith(color: lineColor))),
                             AlignmentDirectional.centerStart,
                           ),
+                          if (_addsModels)
+                            Text(
+                              AppText.phoneDownloadAddsSpeakers(formatModelSize(pack.installedBytes + addedBytes)),
+                              key: ValueKey('local-model-adds-${pack.id}'),
+                              style: HoloType.tabular(help.copyWith(color: h.textMuted)),
+                            ),
                         ],
                       ),
                     ),

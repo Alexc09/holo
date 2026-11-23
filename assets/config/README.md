@@ -432,7 +432,8 @@ check the diff.
     when absent).
   - `group`: `speech`, `speakers` or `tags` (the list it is shown in).
   - `needed` (optional): phone speech can't run without it, so setup ticks
-    and locks it. `optional` (optional): setup leaves it unticked.
+    and locks it (Silero VAD, X-ASR and, since 2026-11-22, both speaker
+    models: phone transcription needs them). `optional` (optional): setup leaves it unticked.
   - `creature` (speech and tags models: a model menu creature) or `glyph`
     (support models: an icon from assets/icons/ui), exactly one.
   - `credit`, `licence` (`name` and `url`) and `modelPage`: shown on the

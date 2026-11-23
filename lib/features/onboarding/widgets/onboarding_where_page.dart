@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -17,8 +18,10 @@ import '../providers/onboarding_provider.dart';
 import 'onboarding_choice.dart';
 import 'onboarding_kit.dart';
 
-/// The Where choices, in order: (place, title, what it does, glyph).
-const whereChoices = [
+/// The Where choices, in order: (place, title, what it does, glyph). Both
+/// starts with the phone for transcripts and tags; each job's model can then
+/// be picked (its line is Settings' own, AppText.whereBothSub).
+List<(AiPlace, String, String, HoloIcons)> get whereChoices => [
   (AiPlace.phone, 'On this phone', 'Transcripts, speakers, tags, gist. Nothing leaves your phone. No key.', HoloIcons.lock),
   (
     AiPlace.cloud,
@@ -26,7 +29,7 @@ const whereChoices = [
     'Everything, including summaries and Ask. Best for other languages.',
     HoloIcons.globe,
   ),
-  (AiPlace.both, 'Phone and cloud', 'Phone for transcripts and tags, cloud for summaries and Ask.', HoloIcons.merge),
+  (AiPlace.both, AiPlace.both.label, AppText.whereBothSub, HoloIcons.merge),
 ];
 
 /// The line under Continue: what comes next.

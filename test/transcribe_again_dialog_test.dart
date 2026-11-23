@@ -17,7 +17,7 @@ import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
-import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider;
+import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider, summaryOnPhoneProvider;
 import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/transcription/providers/phone_ai_view.dart';
 import 'package:holo/features/transcription/widgets/summary_tab.dart';
@@ -114,9 +114,8 @@ void main() {
     testWidgets('AI on this phone only, over a summary: one button (no cloud summary can run)', (tester) async {
       await _run(tester, () async {
         final h = await _open(tester, tab: RecordingTab.transcript, overrides: _place(AiPlace.phone));
+        // Straight to the confirm: no "where it runs" question (2026-11-22).
         await _transcribeAgain(h);
-        // Where it runs first: only the phone, with AI on this phone only.
-        await h.tapText('On this phone · free', settleMs: 1200);
         expect(find.text('Transcribe again?'), findsOneWidget);
         expect(find.text('Transcribe only'), findsNothing);
         expect(find.text('Transcribe and summarize'), findsNothing);
@@ -124,12 +123,23 @@ void main() {
       });
     });
 
-    testWidgets('Phone and cloud, on the phone, over a summary: the two buttons (summaries run in the cloud)',
+    testWidgets('On this phone with the phone summary model picked, over a summary: the two buttons, as in the cloud',
         (tester) async {
+      await _run(tester, () async {
+        final h = await _open(tester,
+            tab: RecordingTab.transcript,
+            overrides: [..._place(AiPlace.phone), summaryOnPhoneProvider.overrideWithValue(true)]);
+        await _transcribeAgain(h);
+        // The phone writes summaries now: one job, one flow (LESSONS rule 5).
+        expect(find.text('Transcribe only'), findsOneWidget);
+        expect(find.text('Transcribe and summarize'), findsOneWidget);
+      });
+    });
+
+    testWidgets('Both, over a summary: the two buttons (summaries run in the cloud)', (tester) async {
       await _run(tester, () async {
         final h = await _open(tester, tab: RecordingTab.transcript, overrides: _place(AiPlace.both));
         await _transcribeAgain(h);
-        await h.tapText('On this phone · free', settleMs: 1200);
         expect(find.text('Transcribe only'), findsOneWidget);
         expect(find.text('Transcribe and summarize'), findsOneWidget);
       });

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import '../config/app_text.dart';
 import 'android_sdk.dart';
 import 'recording_host.dart';
 
@@ -63,6 +64,11 @@ class BackgroundWorkKeeper {
   static bool _recordingActive = false;
   static String? _shownText;
   static String? _shownRoute;
+  static String? _shownStop;
+  static bool _listening = false;
+
+  /// A notification button's id for job [jobId]'s Stop ([stopButtonId]).
+  static const stopButtonPrefix = 'work_stop:';
   static DateTime _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
   static bool _startRefused = false;
   static Timer? _pendingPush;
@@ -80,11 +86,42 @@ class BackgroundWorkKeeper {
   /// [recordingId] lets a tap on the notification open that recording;
   /// [queued] marks a job that is only waiting its turn; [onDevice] a job
   /// that runs on the phone itself (phone AI, 1.1.8; see [hasOnDeviceJobs]).
+  /// [onStop]: the job can be stopped: while the notification shows its
+  /// text, it carries a "Stop transcribing" button that calls it (until
+  /// [clearStop]).
   static Future<void> begin(String jobId, String text,
-      {String? recordingId, bool queued = false, bool onDevice = false}) {
-    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice);
+      {String? recordingId, bool queued = false, bool onDevice = false, VoidCallback? onStop}) {
+    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice, onStop: onStop);
+    if (onStop != null) _listenForButtons();
     _tellActivity();
     return _request();
+  }
+
+  /// The job can't be stopped any more (its transcript is saved; tags and
+  /// the summary may still run under it): its button goes.
+  static Future<void> clearStop(String jobId) {
+    final job = _jobs[jobId];
+    if (job == null || job.onStop == null) return Future.value();
+    _jobs[jobId] = _Job(job.text, job.recordingId, job.queued, onDevice: job.isOnDevice);
+    return _request();
+  }
+
+  /// The notification button id that stops job [jobId].
+  static String stopButtonId(String jobId) => '$stopButtonPrefix$jobId';
+
+  /// A button press sent over from the service's task handler: a Stop runs
+  /// its job's [begin] `onStop`. Other data (the recording notification's
+  /// buttons) is left to its own listener.
+  @visibleForTesting
+  static void handleTaskData(Object data) {
+    if (data is! String || !data.startsWith(stopButtonPrefix)) return;
+    _jobs[data.substring(stopButtonPrefix.length)]?.onStop?.call();
+  }
+
+  static void _listenForButtons() {
+    if (_listening) return;
+    _listening = true;
+    FlutterForegroundTask.addTaskDataCallback(handleTaskData);
   }
 
   /// A job runs on the phone, so a service started now is typed
@@ -96,7 +133,7 @@ class BackgroundWorkKeeper {
   static Future<void> update(String jobId, String text, {bool? queued}) {
     final job = _jobs[jobId];
     if (job == null) return Future.value();
-    final next = _Job(text, job.recordingId, queued ?? job.queued, onDevice: job.isOnDevice);
+    final next = _Job(text, job.recordingId, queued ?? job.queued, onDevice: job.isOnDevice, onStop: job.onStop);
     if (next == job) return Future.value();
     _jobs[jobId] = next;
     return _request();
@@ -151,6 +188,24 @@ class BackgroundWorkKeeper {
     return '${running.first.text} · ${jobs.length - 1} more';
   }
 
+  /// The job whose text [composeText] shows; null for "N recordings in
+  /// queue".
+  static String? _shownJobId() {
+    if (_jobs.length == 1) return _jobs.keys.single;
+    for (final e in _jobs.entries) {
+      if (!e.value.queued) return e.key;
+    }
+    return null;
+  }
+
+  /// The notification's buttons: "Stop transcribing" when the job it names
+  /// can be stopped ([begin] `onStop`), else none. It stops only that job.
+  static List<NotificationButton> composeButtons() {
+    final id = _shownJobId();
+    if (id == null || _jobs[id]?.onStop == null) return const [];
+    return [NotificationButton(id: stopButtonId(id), text: AppText.stopTranscribing)];
+  }
+
   /// Where a tap goes: the recording when every job is about the same one,
   /// Home otherwise.
   @visibleForTesting
@@ -168,6 +223,7 @@ class BackgroundWorkKeeper {
     _recordingActive = false;
     _shownText = null;
     _shownRoute = null;
+    _shownStop = null;
     _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
     _startRefused = false;
     _pendingPush?.cancel();
@@ -222,7 +278,8 @@ class BackgroundWorkKeeper {
     if (_recordingActive || _jobs.isEmpty) return;
     final text = composeText();
     final route = composeRoute();
-    if (text == _shownText && route == _shownRoute) return;
+    final stop = composeButtons().firstOrNull?.id;
+    if (text == _shownText && route == _shownRoute && stop == _shownStop) return;
     _lastPush = clock();
     if (await backend.isRunning) {
       await backend.update(title: title, text: text, route: route);
@@ -237,6 +294,7 @@ class BackgroundWorkKeeper {
     _startRefused = false;
     _shownText = text;
     _shownRoute = route;
+    _shownStop = stop;
   }
 
   static Future<void> _stopIfIdle() async {
@@ -249,6 +307,7 @@ class BackgroundWorkKeeper {
     _startRefused = false;
     _shownText = null;
     _shownRoute = null;
+    _shownStop = null;
   }
 }
 
@@ -258,7 +317,10 @@ class _Job {
   final String? recordingId;
   final bool queued;
   final bool isOnDevice;
-  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false}) : isOnDevice = onDevice;
+
+  /// The notification's Stop for this job ([BackgroundWorkKeeper.begin]).
+  final VoidCallback? onStop;
+  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false, this.onStop}) : isOnDevice = onDevice;
 
   @override
   bool operator ==(Object other) =>
@@ -266,10 +328,11 @@ class _Job {
       other.text == text &&
       other.recordingId == recordingId &&
       other.queued == queued &&
-      other.isOnDevice == isOnDevice;
+      other.isOnDevice == isOnDevice &&
+      other.onStop == onStop;
 
   @override
-  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice);
+  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop);
 }
 
 /// The foreground-service calls [BackgroundWorkKeeper] makes.
@@ -308,6 +371,7 @@ class PluginForegroundServiceBackend implements ForegroundServiceBackend {
       notificationTitle: title,
       notificationText: text,
       notificationIcon: BackgroundWorkKeeper.notificationIcon,
+      notificationButtons: BackgroundWorkKeeper.composeButtons(),
       // MainActivity.onNewIntent opens `/transcript/<id>` routes.
       notificationInitialRoute: route,
       callback: backgroundWorkTaskCallback,
@@ -325,7 +389,8 @@ class PluginForegroundServiceBackend implements ForegroundServiceBackend {
       notificationTitle: title,
       notificationText: text,
       notificationIcon: BackgroundWorkKeeper.notificationIcon,
-      notificationButtons: const [],
+      // Also clears the recording's Pause/Stop/Delete on hand-over.
+      notificationButtons: BackgroundWorkKeeper.composeButtons(),
       notificationInitialRoute: route,
       callback: backgroundWorkTaskCallback,
     );
@@ -374,4 +439,9 @@ class _BackgroundWorkTaskHandler extends TaskHandler {
   // carries the route (see notificationInitialRoute); nothing to do here.
   @override
   void onNotificationPressed() {}
+
+  // Stop transcribing: the job runs in the app's main isolate, which
+  // listens ([BackgroundWorkKeeper.handleTaskData]).
+  @override
+  void onNotificationButtonPressed(String id) => FlutterForegroundTask.sendDataToMain(id);
 }

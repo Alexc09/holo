@@ -44,11 +44,10 @@ bool shouldAskWhoWasSpeaking({
 /// The speech model "Any known speakers?" is about, where the job will run
 /// (the manager's rule, [transcribesOnPhone]): [model] when the caller runs
 /// that cloud model (Re-transcribe in the cloud); this phone's while speech
-/// runs here ([speechPlace] not cloud; On this phone with its model missing
-/// too, where the job says what to download); else the cloud pick, which in
-/// Phone and cloud is the remembered [cloudPick] ([cloudTranscriptionModel])
-/// while the phone model is the pick. Only the phone's is free and has no
-/// limit on people.
+/// runs here ([speechPlace] not cloud; a phone pick with its models missing
+/// too, which waits for them); else the cloud pick, which is the remembered
+/// [cloudPick] ([cloudTranscriptionModel]) while a phone pick is left over
+/// in the cloud. Only the phone's is free and has no limit on people.
 ({String model, ApiProvider provider}) whoIsInSpeechModel(
   SettingsState settings, {
   required JobPlace speechPlace,

@@ -120,6 +120,7 @@ class RichSelect<T> extends StatefulWidget {
     required this.items,
     required this.value,
     required this.onChanged,
+    this.onChangedAsync,
     this.title,
     this.semanticLabel,
     this.placeholder = 'Choose…',
@@ -132,6 +133,12 @@ class RichSelect<T> extends StatefulWidget {
   final List<RichSelectItem<T>> items;
   final T? value;
   final ValueChanged<T>? onChanged;
+
+  /// In place of [onChanged] when a pick can still be refused (a
+  /// confirmation the user cancels): completes with whether the value
+  /// changed. False puts the field back on [value] (QA 1.1.8 B2: it kept
+  /// showing the cancelled pick).
+  final Future<bool> Function(T value)? onChangedAsync;
 
   /// "Add key" on a [RichSelectItem.needsKey] row: called with its value
   /// after the menu has closed (open that provider's key tray). Null: such
@@ -200,7 +207,7 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
     return widget.items.indexWhere((i) => i.value == v);
   }
 
-  bool get _enabled => widget.onChanged != null && widget.items.isNotEmpty;
+  bool get _enabled => (widget.onChanged != null || widget.onChangedAsync != null) && widget.items.isNotEmpty;
 
   @override
   void didUpdateWidget(RichSelect<T> old) {
@@ -248,7 +255,15 @@ class _RichSelectState<T> extends State<RichSelect<T>> {
       widget.onAddKey?.call(picked.value);
       return;
     }
-    if (picked != null && picked.value != widget.value) widget.onChanged?.call(picked.value);
+    if (picked == null || picked.value == widget.value) return;
+    final ask = widget.onChangedAsync;
+    if (ask == null) {
+      widget.onChanged?.call(picked.value);
+      return;
+    }
+    if (await ask(picked.value) || !mounted) return;
+    // Refused: back to the value it shows when nothing is pending.
+    if (_hasPending && _pending == picked.value) setState(() => _hasPending = false);
   }
 
   @override

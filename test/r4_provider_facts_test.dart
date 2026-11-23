@@ -65,7 +65,7 @@ void main() {
     final today = <ApiProvider, (int, VoiceStrategy, int?)>{
       ApiProvider.openai: (300, VoiceStrategy.nativeReferences, 4),
       ApiProvider.gemini: (1200, VoiceStrategy.namesFromGeneralModel, null),
-      ApiProvider.meta: (540, VoiceStrategy.leadIn, null),
+      ApiProvider.meta: (300, VoiceStrategy.leadIn, null),
       ApiProvider.deepgram: (1800, VoiceStrategy.leadIn, null),
     };
 

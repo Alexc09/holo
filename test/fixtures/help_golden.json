@@ -48,31 +48,31 @@
       {
         "icon": "merge",
         "title": "Phone, cloud or both",
-        "text": "On phones that can run AI, setup asks where it runs: On this phone, In the cloud (the default) or Phone and cloud. Change it in Settings › Models & defaults.",
+        "text": "On phones that can run AI, setup asks where it runs: On this phone, In the cloud (the default) or Both. Change it in Settings › Models & defaults.",
+        "trick": null
+      },
+      {
+        "icon": "sliders",
+        "title": "Mix phone and cloud",
+        "text": "In Both, speech to text, tags and gist, and summaries each pick their own model, phone or cloud; one pick never changes another. Pick a model your setting doesn’t allow and holo asks Switch to Both? first.",
         "trick": null
       },
       {
         "icon": "download",
         "title": "Download the models",
-        "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 940 MB, once. It uses Wi-Fi only, unless you turn on Use mobile data. Pause and resume each model; a dropped download retries on its own.",
+        "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 940 MB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
         "trick": null
       },
       {
         "icon": "waveform",
         "title": "What the phone does",
-        "text": "Transcripts with speakers, tags and the one-line gist, free and offline. When a cloud summary can’t run, the phone can write Rough notes instead. Chat and Ask always run in the cloud, with your own key.",
+        "text": "Transcripts with speakers, tags, gists and summaries, free and offline. A summary written here has one small line: Written on this phone · LFM2.5 1.2B. Chat and Ask always run in the cloud, with your own key.",
         "trick": null
       },
       {
         "icon": "users",
         "title": "Saved people on the phone",
         "text": "When you tick saved people before a phone transcript, holo compares their clips with each voice itself. Any known speakers? says Matched on this phone · free: nothing is sent.",
-        "trick": null
-      },
-      {
-        "icon": "cpu",
-        "title": "GPU or CPU",
-        "text": "In Settings › Local inference, Tags run on picks the GPU or the CPU. Setup checks the GPU once; tap Detect again to recheck. CPU cores sets how many cores it uses: more isn’t always faster.",
         "trick": null
       }
     ]
@@ -90,7 +90,7 @@
       {
         "icon": "sort",
         "title": "Sort and filter",
-        "text": "Change the order next to ALL RECORDINGS, or tap Tags to see only recordings that have every tag you pick.",
+        "text": "Change the order next to ALL RECORDINGS, or tap Tags to see only recordings that have every tag you pick. In search, Speaker shows only recordings that person speaks in.",
         "trick": null
       },
       {
@@ -220,6 +220,18 @@
         "trick": null
       },
       {
+        "icon": "waveform",
+        "title": "Pick the speech model",
+        "text": "Hold Transcribe or Transcribe again for Transcribe with…: every speech model, in the cloud and on this phone. It transcribes with your pick, which also becomes the default in Settings › Models & defaults.",
+        "trick": "holdTranscribe"
+      },
+      {
+        "icon": "stop",
+        "title": "Stop a transcription",
+        "text": "While it runs, Transcribe turns into Stop transcribing; holo’s notification has Stop transcribing too. Transcribe again stopped keeps your old transcript; a first transcription stopped leaves the recording untranscribed.",
+        "trick": null
+      },
+      {
         "icon": "share",
         "title": "Share or export",
         "text": "Tap the share icon to copy the transcript or summary, or export text, SubRip or WebVTT captions, a PDF or the audio. Before transcribing, it shares the audio.",
@@ -229,12 +241,6 @@
         "icon": "check",
         "title": "Made on the phone",
         "text": "Over a transcript made on the phone, a line like X-ASR · on this phone · Free says so.",
-        "trick": null
-      },
-      {
-        "icon": "refresh",
-        "title": "Transcribe again on the phone",
-        "text": "When AI uses the phone, ⋮ › Transcribe again asks where it runs: On this phone · free, or, with Phone and cloud, In the cloud, charged to your own key.",
         "trick": null
       },
       {
@@ -318,7 +324,7 @@
       {
         "icon": "download",
         "title": "Move them to another phone",
-        "text": "In Settings › Voice profiles, Export puts the people you pick in one file; Import adds them on another phone. Restoring a full backup replaces them all; if its voice file can’t be read, holo keeps yours and says so.",
+        "text": "Export in Settings › Voice profiles saves the people you pick. Import adds them on another phone, or brings back someone you deleted, still picked on their recordings. A backup restore replaces them all, unless its voice file is unreadable.",
         "trick": null
       }
     ]
@@ -385,7 +391,7 @@
       {
         "icon": "waveform",
         "title": "Transcribe again",
-        "text": "Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript. If it doesn’t finish, your old transcript is kept.",
+        "text": "Your chat stays. A line marks the answers that used the old transcript; new questions don’t see them and use only the new transcript. If you stop it or it doesn’t finish, your old transcript is kept.",
         "trick": null
       },
       {
@@ -503,6 +509,12 @@
         "trick": null
       },
       {
+        "icon": "cpu",
+        "title": "GPU or CPU",
+        "text": "In Settings › Local inference, “Tags run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
+        "trick": null
+      },
+      {
         "icon": "globe",
         "title": "Languages",
         "text": "No language to set: transcription finds it. In the cloud, Gemini (the default) knows 85+ languages, Meta 25, Deepgram about 55 and OpenAI about 57. Deepgram also follows a switch of language mid-recording. On the phone: Mandarin and English, and SenseVoice adds Japanese, Korean and Cantonese. Chat answers in the language you ask in.",
@@ -558,8 +570,8 @@
       },
       {
         "icon": "prompt",
-        "title": "Rough notes prompt",
-        "text": "On a phone that can run AI, Rough notes has its own prompt: what the phone’s model is asked for each part of a recording.",
+        "title": "Phone summary prompt",
+        "text": "On a phone that can run AI, summaries written on the phone have their own prompt: what the phone’s model is asked for each part of a recording.",
         "trick": null
       },
       {
@@ -612,6 +624,12 @@
       },
       {
         "icon": "download",
+        "title": "Save to phone",
+        "text": "After your first save, holo offers the same folder again for backups, settings files and voice files. Tap Pick another folder to choose a new one.",
+        "trick": null
+      },
+      {
+        "icon": "download",
         "title": "Restore",
         "text": "Restore can’t start while holo is recording, importing or transcribing; it says why. On older Android, long-press the backup file, then tap Open.",
         "trick": null
@@ -619,7 +637,7 @@
       {
         "icon": "folder",
         "title": "Recordings folder",
-        "text": "In Settings › Storage & backup, pick a folder for new recordings, like one in Download. If holo can’t save there, it says why and keeps them in its own storage.",
+        "text": "In Settings › Storage & backup, pick a folder for new recordings, like one in Download. If holo can’t save there, it says why and keeps them in its own storage. Import settings never changes it.",
         "trick": null
       },
       {

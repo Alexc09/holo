@@ -22,8 +22,9 @@ a debug run.
 - `language/`: the lines that name the transcript's or question's language.
 - `speakers/`: unnamed speakers, matching speakers across the parts of a
   long recording, and naming known voices (Gemini).
-- `phone/`: "Rough notes", written by the phone's own model: the Settings ›
-  Prompts default for each part (`rough_notes_part.md`, `{{max_points}}`),
+- `phone/`: a summary written on this phone by the phone's own model (it
+  was called "Rough notes"; the files keep that name): the Settings ›
+  Prompts "Phone summary prompt" default for each part (`rough_notes_part.md`, `{{max_points}}`),
   the frame around it with the part's lines (`rough_notes_part_frame.md`),
   the overview and gist call (`rough_notes_overview.md`; holo reads the
   reply's `Overview:` and `Gist:` lines, so keep those labels) and the
@@ -58,7 +59,7 @@ settings, and recognises a saved prompt as
 "not the user's own" only when it equals the default exactly. So after
 changing one of them, users who never edited their prompt keep the old
 text. To move them to the new one, the old text has to become a "v1" file
-like the ones below (a code change; ask a developer). The Rough notes
+like the ones below (a code change; ask a developer). The Phone summary
 default is saved only once the user edits it or taps Reset, so a change to
 `phone/rough_notes_part.md` reaches everyone who never did.
 

@@ -1,8 +1,8 @@
 // Job routing for phone AI (1.1.8, V2_PORT_PLAN P4): where a transcription,
 // its tags and its summary run for each Where AI runs. Phone jobs run one
 // at a time in the phone's lane, offline, with no data-use consent and no
-// key, and log Free usage rows; Both falls back to the cloud while the
-// phone's speech models are missing; On this phone never sends anything
+// key, and log Free usage rows; in Both a phone pick waits while its
+// speech models are missing (never the cloud); On this phone never sends anything
 // (a cloud job or a remembered cloud Retry is refused). A killed run's
 // decoded audio is swept at app start. The phone's engines are stand-ins
 // (support/phone_ai_fakes.dart); the cloud is FakeHttp.
@@ -22,6 +22,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/local_ai/providers/local_notes.dart';
 import 'package:holo/features/local_ai/services/local_ai_lane.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
@@ -282,7 +283,8 @@ void main() {
       expect(http.requests, isEmpty);
     });
 
-    test('the speech models missing: the cloud model picked last runs, with consent', () async {
+    test('the speech models missing: nothing starts or is sent; a cloud model picked with Transcribe with… runs',
+        () async {
       ai.support.listSync().whereType<Directory>().where((d) => d.path.endsWith('local_models')).forEach((d) => d.deleteSync(recursive: true));
       mockStorage(prefs: {
         PrefKeys.aiPlace: 'both',
@@ -301,6 +303,13 @@ void main() {
       await db.insertRecording(RecordingsCompanion.insert(
           id: 'a', title: 'Rec a', audioFilePath: audio.path, durationMs: const Value(3000), fileSize: const Value(2048)));
       final m = c.read(backgroundTranscriptionProvider.notifier);
+      await m.startTranscription('a');
+      expect(m.getTask('a'), isNull, reason: 'it waits for the phone models (it used to run on the cloud model)');
+      expect(http.requests, isEmpty);
+      expect((await db.getRecording('a'))!.jobStatus, JobStatus.idle);
+
+      // Transcribe with… a cloud model: that pick becomes the default, then it runs.
+      await c.read(settingsProvider.notifier).setTranscriptionModel(_diarize);
       await m.startTranscription('a');
       await m.getTask('a')!.future;
       expect(m.getTask('a')!.error, isNull);

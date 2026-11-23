@@ -70,7 +70,7 @@ void main() {
   ]) {
     testWidgets('Voice profiles · ${place.label}: who hears the voices', (tester) async {
       await _pump(tester, const VoiceProfilesPage(), place: place);
-      expect(find.text('Before transcribing, tick the saved people who speak in it. holo uses their voices to name them.'),
+      expect(find.text('Before transcribing, tick the saved people who speak in it. holo uses their voices to match audio.'),
           findsOneWidget);
       expect(_textWith('restoring one replaces them all. $sent A voice can identify someone'), findsOneWidget);
     });

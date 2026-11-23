@@ -56,6 +56,7 @@ import '../widgets/summarize_tray.dart';
 import '../widgets/summary_tab.dart';
 import '../widgets/tag_chips.dart';
 import '../widgets/transcribe_again_dialog.dart';
+import '../widgets/transcribe_with_menu.dart';
 import '../widgets/transcript_states.dart';
 import '../widgets/transcript_tab.dart';
 import '../widgets/waveform_scrubber.dart';
@@ -422,10 +423,18 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(widget.recordingId, voiceProfileIds: ids);
   }
 
+  /// A long-press on Transcribe or Transcribe again: "Transcribe with…",
+  /// then the same steps as a tap with the picked model.
+  Future<void> _transcribeWith(BuildContext origin, Recording? r, bool hasTranscript) async {
+    if (!await pickModelToTranscribe(context, ref, origin: origin) || !mounted) return;
+    if (r == null || !hasTranscript) return _startTranscription();
+    await _transcribeAgain(r, true, origin: origin.mounted ? origin : null);
+  }
+
   Future<void> _transcribeAgain(Recording r, bool hasTranscript, {BuildContext? origin}) async {
     if (!hasTranscript) return _startTranscription();
-    // AI uses the phone: pick where it runs first (HANDOFF 6.13).
-    if (!await _phone.goOnWithTranscribeAgain(r, origin: origin) || !mounted) return;
+    // A phone pick that isn't ready on the phone: says why, with Download.
+    if (!_phone.phoneSpeechReady() || !mounted) return;
     // Over a summary: Transcribe only or Transcribe and summarize.
     final summary = await askTranscribeAgain(
       context,
@@ -456,10 +465,9 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         showSummaryTab: () => _tabs.animateTo(RecordingTab.summary.index, duration: HoloMotion.tabFade))) {
       return;
     }
-    if (!await ensureDataUseConsent(context) || !mounted) return;
-    // The ⋮ row it grew from may be gone after the consent dialog.
-    if (origin != null && !origin.mounted) origin = null;
-    // ignore: use_build_context_synchronously
+    // The data-use question comes only once a cloud model is about to run,
+    // after the tray's choice (_CostStep.start): the phone's summary model
+    // sends nothing, and a Decline here used to block it too (QA 1.1.8 N2).
     await showSummarizeTray(context, ref, recordingId: widget.recordingId, data: data, isRetry: retry, origin: origin);
   }
 
@@ -814,6 +822,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
         renameSpeakers: (o) => data != null ? _pickSpeakerToRename(data, origin: o) : null,
         summarize: (o) => _summarize(data, origin: o),
         transcribe: (o) => _transcribeAgain(r, data != null, origin: o),
+        transcribeWith: (o) => _transcribeWith(o, r, data != null),
         suggestTags: (_) => _tagsKey.currentState?.runAutoTag(),
         detailsAndCost: (o) =>
             showCostTray(context, byOperation: cost, unknown: costUnknown, phone: _phone.costRows, origin: o),
@@ -1021,6 +1030,9 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             voiceMatches: VoiceMatches.decode(data?.transcript.voiceMatches),
                             recordingId: widget.recordingId,
                             onTranscribeInCloud: recording == null ? null : (b) => _phone.transcribeInCloud(recording, origin: b),
+                            onStopTranscribing: () =>
+                                ref.read(backgroundTranscriptionProvider.notifier).stopTranscription(widget.recordingId),
+                            onPickModel: (o) => _transcribeWith(o, recording, hasTranscript),
                           ),
                         ChatTab(
                           recordingId: widget.recordingId,

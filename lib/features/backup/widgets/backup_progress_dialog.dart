@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/services/app_restart.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/hairline_progress.dart';
@@ -25,6 +26,8 @@ class BackupProgressDialog extends StatelessWidget {
     this.onDismiss,
     this.onShare,
     this.onSave,
+    this.saveFolder,
+    this.onPickAnother,
   });
 
   final BackupState state;
@@ -35,6 +38,12 @@ class BackupProgressDialog extends StatelessWidget {
   final VoidCallback? onDismiss;
   final VoidCallback? onShare;
   final VoidCallback? onSave;
+
+  /// The name of the folder Save to phone used last ("Download"). With
+  /// [onPickAnother], Save to phone becomes "Save to Download again" next
+  /// to "Pick another folder".
+  final String? saveFolder;
+  final VoidCallback? onPickAnother;
 
   /// The error in plain words: a file-system failure (PathAccessException
   /// "Cannot open file, path = '/storage/…' (OS Error: Permission denied,
@@ -188,7 +197,16 @@ class BackupProgressDialog extends StatelessWidget {
             ),
       actions: [
         HoloButton(label: 'Share', icon: HoloIcons.share, kind: HoloButtonKind.tonal, onTap: onShare),
-        HoloButton(label: 'Save to phone', icon: HoloIcons.download, autofocus: true, onTap: onSave),
+        if (saveFolder != null && onPickAnother != null) ...[
+          HoloButton(label: AppText.pickAnotherFolder, kind: HoloButtonKind.text, onTap: onPickAnother),
+          HoloButton(
+            label: AppText.saveToFolderAgain(saveFolder!),
+            icon: HoloIcons.download,
+            autofocus: true,
+            onTap: onSave,
+          ),
+        ] else
+          HoloButton(label: 'Save to phone', icon: HoloIcons.download, autofocus: true, onTap: onSave),
       ],
     );
   }

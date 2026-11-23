@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/pricing.dart';
@@ -62,6 +63,7 @@ class RecordingMenuActions {
     required this.detailsAndCost,
     required this.clearChat,
     required this.delete,
+    this.transcribeWith,
   });
 
   final void Function(BuildContext origin) rename;
@@ -74,18 +76,28 @@ class RecordingMenuActions {
   final void Function(BuildContext origin) detailsAndCost;
   final void Function(BuildContext origin) clearChat;
   final void Function(BuildContext origin) delete;
+
+  /// A long-press on Transcribe / Transcribe again: "Transcribe with…".
+  final void Function(BuildContext origin)? transcribeWith;
 }
 
 enum _Group { edit, ai, delete }
 
 class _Item {
-  const _Item(this.group, this.icon, this.label, this.run, {this.trail, this.danger = false, this.handOver = true});
+  const _Item(this.group, this.icon, this.label, this.run,
+      {this.trail, this.danger = false, this.handOver = true, this.hold});
   final _Group group;
   final HoloIcons icon;
   final String label;
   final void Function(BuildContext origin) run;
   final String? trail;
   final bool danger;
+
+  /// A long-press on the row, run like a pick (after the menu has gone).
+  final void Function(BuildContext origin)? hold;
+
+  /// The row as its long-press: runs [hold], from the ⋮ button too.
+  _Item get held => _Item(group, icon, label, hold!, trail: trail, danger: danger);
 
   /// Waits for the menu to go before running (it opens a tray or a confirm).
   /// False = runs at once (design: Transcribe, Suggest tags).
@@ -165,6 +177,7 @@ abstract final class RecordingMoreMenu {
             a.transcribe,
             // "Transcribe again" asks first; a first "Transcribe" starts at once.
             handOver: s.hasTranscript,
+            hold: a.transcribeWith,
           ),
         if (s.hasTranscript && !s.isTagging)
           _Item(_Group.ai, HoloIcons.tag, 'Suggest tags', a.suggestTags, handOver: false),
@@ -341,7 +354,12 @@ class _MenuList extends StatelessWidget {
       group = it.group;
       // `.hm-qm { gap: 2px }`
       if (i > 0) rows.add(const SizedBox(height: 2));
-      rows.add(_MenuRow(item: it, autofocus: i == 0, onTap: () => onPick(it)));
+      rows.add(_MenuRow(
+        item: it,
+        autofocus: i == 0,
+        onTap: () => onPick(it),
+        onLongPress: it.hold == null ? null : () => onPick(it.held),
+      ));
     }
     return IntrinsicWidth(
       child: SingleChildScrollView(
@@ -367,10 +385,11 @@ class _MenuDivider extends StatelessWidget {
 /// label 16/500 (text) · the trail 14/400 textSubtle, tabular, 12 dp in.
 /// Danger: icon and label in `danger`. Pressed: text 10 %.
 class _MenuRow extends StatefulWidget {
-  const _MenuRow({required this.item, required this.autofocus, required this.onTap});
+  const _MenuRow({required this.item, required this.autofocus, required this.onTap, this.onLongPress});
   final _Item item;
   final bool autofocus;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   State<_MenuRow> createState() => _MenuRowState();
@@ -391,6 +410,8 @@ class _MenuRowState extends State<_MenuRow> {
     final ink = it.danger ? holo.danger : holo.text;
     return HoloPressable(
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      semanticHint: widget.onLongPress == null ? null : AppText.transcribeWithHint,
       scale: 1,
       autofocus: widget.autofocus,
       focusRadius: 16,

@@ -66,7 +66,7 @@ class TagChipsState extends ConsumerState<TagChips> {
     if (_tagging) return;
     final saved = await ref.read(settingsProvider.future);
     // Phone AI (1.1.8): the phone's tags model whenever AI runs on the
-    // phone and it's there (in Phone and cloud the cloud one while it isn't);
+    // phone (without its model it says so below, never the cloud);
     // the picked model in the cloud. The phone sends nothing, so no data-use
     // question; but its model must be on the phone.
     final model = await resolveTagModel(saved.defaultTagModel);

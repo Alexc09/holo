@@ -3,7 +3,11 @@
 // row for its price; a pick whose provider has no key says so under it),
 // AUTOMATION switches and SPEED (Parallel chunks 1–15). On a phone that
 // can run phone AI (1.1.8): Where AI runs first and the phone's models in
-// the Transcription and Tagging menus (phone/models_phone_parts.dart).
+// the Transcription, Summaries and Tagging menus
+// (phone/models_phone_parts.dart); On this phone only, the Chat menu gives
+// way to "AI runs on this phone only" with Switch to Both. Every pick goes through pickJobModel
+// (services/model_pick.dart), which saves it and widens Where AI runs to
+// Both when needed.
 
 import 'dart:async';
 
@@ -12,7 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../core/config/pref_keys.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
@@ -28,8 +32,10 @@ import '../../local_ai/providers/ai_place.dart';
 import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel;
+import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/model_pick.dart';
 import '../widgets/data_use_disclosure.dart';
 import '../widgets/key_tray.dart';
 import '../widgets/model_select.dart';
@@ -88,7 +94,9 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     }
   }
 
-  void _modelSaved(AIModel m) => showModelSavedToast(context, m);
+  /// Saves [m] for [job] (with its toast; see model_pick.dart); false when
+  /// "Switch to Both?" was cancelled, so the menu shows the saved pick again.
+  Future<bool> _pick(ModelJob job, AIModel m) => pickJobModel(context, ref, job: job, modelId: m.id);
 
   Future<void> _toggleAutoTranscribe(bool on, SettingsState s) async {
     final n = ref.read(settingsProvider.notifier);
@@ -123,13 +131,17 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
     final phone = phoneAi ? _phoneMenus(s) : null;
     // On this phone only, no cloud job runs: say so on the cloud-only
-    // settings below (QA 1.1.8 Bug 6), as Auto-transcribe's help follows its model.
-    final cloudOnlyNote = ref.watch(aiPlaceProvider) == AiPlace.phone ? 'Only when AI runs in the cloud. ' : '';
+    // settings below (QA 1.1.8 Bug 6), as Auto-transcribe's help follows its
+    // model. Phone transcription is one job, so Parallel chunks never applies
+    // there; Auto-summarize still writes a summary with a phone summary
+    // model (maybeAutoSummarize), so its note shows only with a cloud one.
+    final phoneOnly = ref.watch(aiPlaceProvider) == AiPlace.phone;
+    final cloudOnlyNote = phoneOnly ? '${AppText.cloudModelsOnly} ' : '';
+    final summaryCloudOnlyNote = phoneOnly && !isRoughNotesModel(s.defaultSummaryModel) ? cloudOnlyNote : '';
 
-    Widget picker(String label, String id, ValueChanged<AIModel> onPick,
+    Widget picker(String label, String id, Future<bool> Function(AIModel model) onPick,
         {List<AIModel>? models,
         List<String> groups = kModelGroups,
-        bool toast = true,
         bool Function(AIModel model)? enabled}) {
       final picked = matchModel(models ?? ref.watch(allModelsProvider), byId(id));
       return Column(
@@ -144,16 +156,16 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             enabled: enabled,
             title: '$label model',
             semanticLabel: '$label model',
-            onChanged: (m) {
-              if (m.id == id) return;
-              onPick(m);
-              if (toast) _modelSaved(m);
-            },
+            onChanged: null,
+            onChangedAsync: (m) async => m.id == id || await onPick(m),
           ),
           if (picked != null) ModelKeyNote(provider: picked.apiProvider, model: picked),
           if (phoneAi && picked != null && isLocalTranscriptionModel(AppConstants.menuBaseId(picked.id)))
             const LocalModelsNote(),
-          if (phoneAi && picked != null && isLocalTagModel(picked.id)) const LocalModelsNote(tags: true),
+          if (phoneAi &&
+              picked != null &&
+              (isLocalTagModel(picked.id) || picked.id == AppConstants.roughNotesModelLocal))
+            const LocalModelsNote(tags: true),
         ],
       );
     }
@@ -184,17 +196,16 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
               ? picker(
                   'Transcription',
                   s.defaultTranscriptionModel,
-                  (m) => n.setTranscriptionModel(m.id),
+                  (m) => _pick(ModelJob.speech, m),
                   models: AppConstants.transcriptionModels,
                   groups: kSpeechModelGroups,
                 )
               : picker(
                   'Transcription',
                   phone.speechPickId,
-                  (m) => unawaited(pickModelWithPlace(context, ref, m, speech: true)),
+                  (m) => _pick(ModelJob.speech, m),
                   models: [...phone.speech, ...AppConstants.transcriptionModels],
                   groups: kSpeechModelGroups,
-                  toast: false,
                   enabled: phone.canPick,
                 ),
         ),
@@ -204,13 +215,17 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (phone?.needsCloudKey ?? false)
-                NeedsCloudKeyField(
-                  summaryModel: resolveModel(
-                      ref.watch(allModelsProvider), s.defaultSummaryModel, AppConstants.defaultSummaryModel),
-                )
+              if (phone == null)
+                picker('Summaries', s.defaultSummaryModel, (m) => _pick(ModelJob.summary, m))
               else
-                picker('Summaries', s.defaultSummaryModel, (m) => n.saveModel(PrefKeys.defaultSummaryModel, m.id)),
+                picker(
+                  'Summaries',
+                  s.defaultSummaryModel,
+                  (m) => _pick(ModelJob.summary, m),
+                  models: [?phone.summary, ...ref.watch(allModelsProvider)],
+                  groups: kTagModelGroups,
+                  enabled: phone.canPick,
+                ),
               const SizedBox(height: HoloSpace.s5),
               const FieldLabel('Summary language'),
               RichSelect<String>(
@@ -226,20 +241,24 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                 },
               ),
               const SizedBox(height: HoloSpace.s5),
-              if (!(phone?.needsCloudKey ?? false)) ...[
-                picker('Chat', s.defaultChatModel, (m) => n.saveModel(PrefKeys.defaultChatModel, m.id)),
-                const SizedBox(height: HoloSpace.s5),
-              ],
+              // On this phone only, chat and Ask can't run whatever the
+              // pick (QA 1.1.8 N1): the lock with Switch to Both. Elsewhere
+              // the menu, and a keyless chat pick says so under it with
+              // Add key for its own provider (B1).
+              if (phone?.chatPhoneOnly ?? false)
+                const ChatPhoneOnlyField()
+              else
+                picker('Chat', s.defaultChatModel, (m) => _pick(ModelJob.chat, m)),
+              const SizedBox(height: HoloSpace.s5),
               if (phone == null)
-                picker('Tagging', s.defaultTagModel, (m) => n.saveTagModel(m.id))
+                picker('Tagging', s.defaultTagModel, (m) => _pick(ModelJob.tags, m))
               else
                 picker(
                   'Tagging',
                   s.defaultTagModel,
-                  (m) => unawaited(pickModelWithPlace(context, ref, m, speech: false)),
+                  (m) => _pick(ModelJob.tags, m),
                   models: [...phone.tags, ...ref.watch(allModelsProvider)],
                   groups: kTagModelGroups,
-                  toast: false,
                   enabled: phone.canPick,
                 ),
             ],
@@ -269,7 +288,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             ),
             SwitchRow(
               label: 'Auto-summarize after transcription',
-              help: '${cloudOnlyNote}Writes a summary with your default summary model.',
+              help: '${summaryCloudOnlyNote}Writes a summary with your default summary model.',
               value: s.autoSummary,
               onChanged: (v) => n.setAutoSummary(v),
             ),
@@ -293,7 +312,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                 const SizedBox(height: 2),
                 Text(
                   '${cloudOnlyNote}Long recordings are split and sent at the same time. More is faster, but some '
-                  'providers limit requests. Muse Voice Transcribe caps at 6.',
+                  'providers limit requests. Gemini caps at 4.',
                   style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
                 ),
                 const SizedBox(height: HoloSpace.s4),
@@ -315,14 +334,15 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
 
 /// The phone's side of the menus: its models (greyed until on the phone),
 /// the Transcription field's id ("On this phone" shows as the speech model
-/// it runs), and whether the Summaries and Chat menus give way to Needs a
-/// cloud key.
+/// it runs), and whether the Chat menu gives way to "AI runs on this phone
+/// only".
 typedef _PhoneMenus = ({
   List<AIModel> speech,
   List<AIModel> tags,
+  AIModel? summary,
   String speechPickId,
   bool Function(AIModel model) canPick,
-  bool needsCloudKey,
+  bool chatPhoneOnly,
 });
 
 extension on _ModelsPageState {
@@ -331,17 +351,20 @@ extension on _ModelsPageState {
     final asr = ref.watch(localAiSettingsProvider.select((x) => x?.asrModel ?? LocalAsrModel.xasr));
     bool canPick(AIModel m) {
       final id = AppConstants.menuBaseId(m.id);
-      if (!isLocalTranscriptionModel(id) && !isLocalTagModel(id)) return true;
+      if (!isLocalTranscriptionModel(id) && !isLocalTagModel(id) && id != AppConstants.roughNotesModelLocal) {
+        return true;
+      }
       return phoneModelMissing(models, id, asr: phoneSpeechOfMenuId(m.id)) == null;
     }
 
     return (
       speech: phoneMenuModels(models, speech: true),
       tags: phoneMenuModels(models, speech: false),
+      summary: phoneSummaryMenuModel(models),
       speechPickId:
           isLocalTranscriptionModel(s.defaultTranscriptionModel) ? phoneSpeechMenuId(asr) : s.defaultTranscriptionModel,
       canPick: canPick,
-      needsCloudKey: ref.watch(cloudAiLockProvider) == CloudAiLock.needsKey,
+      chatPhoneOnly: ref.watch(aiPlaceProvider) == AiPlace.phone,
     );
   }
 }

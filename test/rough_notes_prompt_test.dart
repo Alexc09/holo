@@ -198,7 +198,7 @@ void main() {
         await h.tap(find.bySemanticsLabel(RegExp(r'^Reset to default')).last, settleMs: 1000);
         await h.tap(find.text('Reset').last, settleMs: 1000);
         expect(prefs.getString(PrefKeys.roughNotesPrompt), SettingsState.defaultRoughNotesPrompt);
-        expect(find.text('Rough notes prompt reset to default'), findsOneWidget);
+        expect(find.text('Phone summary prompt reset to default'), findsOneWidget);
         await h.tap(find.text('Undo'), settleMs: 1000);
         expect(prefs.getString(PrefKeys.roughNotesPrompt), _mine);
       } finally {

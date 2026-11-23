@@ -78,7 +78,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // a phone that can run them (PhoneAiSupport); elsewhere they move to the
     // replacement or default like any unknown id.
     final phoneIds = await PhoneAiSupport.instance.isAvailable()
-        ? {AppConstants.tagModelLocal, AppConstants.transcriptionModelLocal}
+        ? {AppConstants.tagModelLocal, AppConstants.transcriptionModelLocal, AppConstants.roughNotesModelLocal}
         : const <String>{};
     final validModelIds = {
       ...AppConstants.availableModels.map((m) => m.id),
@@ -167,7 +167,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           ApiProvider.fromId(ApiPricing.getProvider(chatModel)) ??
           ApiProvider.gemini,
       defaultChatModel: chatModel,
-      defaultSummaryModel: await validModel(_keyDefaultSummaryModel, AppConstants.defaultSummaryModel),
+      defaultSummaryModel: await validModel(_keyDefaultSummaryModel, AppConstants.defaultSummaryModel,
+          phoneId: AppConstants.roughNotesModelLocal),
       defaultTranscriptionModel: transcriptionModel,
       autoTranscribe: prefs.getBool(_keyAutoTranscribe) ?? false,
       storageFolder: prefs.getString(_keyStorageFolder) ?? '',

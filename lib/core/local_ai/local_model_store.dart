@@ -34,6 +34,18 @@ const segmentationPackId = 'diar';
 /// Voiceprints (CAM++): grouping speaker turns, and naming saved people.
 const speakerEmbeddingPackId = 'campplus';
 
+/// Speaker detection's packs: pyannote segmentation and CAM++.
+const phoneSpeakerPackIds = [segmentationPackId, speakerEmbeddingPackId];
+
+/// The pack ids phone transcription with [model] needs (user, 2026-11-22):
+/// Silero VAD, that speech model and both speaker packs, so a transcript
+/// made on the phone always has its speakers found, never silently one
+/// speaker. Null when [facts] (phone_models.json) names no pack for [model].
+List<String>? phoneSpeechPackIds(LocalAsrModel model, {PhoneModelFacts? facts}) {
+  final speech = (facts ?? phoneModelFacts).speechModels.where((m) => m.id == model.name).firstOrNull?.packId;
+  return speech == null ? null : [vadPackId, speech, ...phoneSpeakerPackIds];
+}
+
 /// The pack [id] in phone_models.json; throws when the file doesn't list it
 /// (a broken edit: nothing can run without it).
 PhoneModelPack phonePack(String id) =>

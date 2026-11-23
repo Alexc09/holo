@@ -86,7 +86,9 @@ void main() {
         ..probe = 150.4
         ..fails = (c) => c.contains('-ss 60 ') && c.contains('-c copy');
       await TranscriptionService().transcribe(src, _Parts());
-      final dir = p.join(cache.path, 'transcription_chunks');
+      // Each run splits into a folder of its own under transcription_chunks.
+      final dir = p.dirname(RegExp(r'"([^"]+chunk_0\.m4a)"').firstMatch(fake.commands.first)!.group(1)!);
+      expect(p.dirname(dir), p.join(cache.path, 'transcription_chunks'));
       expect(fake.commands, [
         '-y -ss 0 -i "$src" -t 60 -c copy "$dir/chunk_0.m4a"',
         '-y -ss 60 -i "$src" -t 60 -c copy "$dir/chunk_1.m4a"',
@@ -241,9 +243,9 @@ void main() {
       final lengths = <String, int?>{};
       final client = _Parts((f) async => lengths[p.basename(f)] = await host.durationMs(f));
       await TranscriptionService().transcribe(src, client, durationMs: 150000);
-      expect(client.sent.toSet(), {
-        for (var i = 0; i < 3; i++) p.join(cache.path, 'transcription_chunks', 'chunk_$i.m4a'),
-      });
+      final dir = p.dirname(client.sent.first);
+      expect(p.dirname(dir), p.join(cache.path, 'transcription_chunks'), reason: 'a folder of its own per run');
+      expect(client.sent.toSet(), {for (var i = 0; i < 3; i++) p.join(dir, 'chunk_$i.m4a')});
       expect(lengths['chunk_0.m4a'], closeTo(60000, 200));
       expect(lengths['chunk_1.m4a'], closeTo(60000, 200));
       expect(lengths['chunk_2.m4a'], closeTo(30000, 200));

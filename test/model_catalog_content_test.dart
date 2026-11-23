@@ -170,11 +170,11 @@ void main() {
   group('a bad entry is named', () {
     final cases = {
       'an unknown top-level key': ('"costEstimates"', '"extra": 1, "costEstimates"'),
-      'an unknown model key': ('"name": "GPT-6 Astra",', '"name": "GPT-6 Astra", "label": "x",'),
+      'an unknown model key': ('"name": "GPT-6.2 Astra",', '"name": "GPT-6.2 Astra", "label": "x",'),
       'an input limit that is not a whole number above 0': ('"maxInputTokens": 922000,', '"maxInputTokens": 0,'),
-      'an unknown provider': ('"provider": "openai",\n      "description": "Deepest', '"provider": "open-ai",\n      "description": "Deepest'),
+      'an unknown provider': ('"provider": "openai",\n      "description": "Newest · deepest', '"provider": "open-ai",\n      "description": "Newest · deepest'),
       'an unknown creature': ('"creature": "dragon"', '"creature": "dragn"'),
-      'a duplicate id': ('"id": "gpt-6.1-sol"', '"id": "gpt-6-astra"'),
+      'a duplicate id': ('"id": "gpt-6.2-sol"', '"id": "gpt-6.2-astra"'),
       'a listed model with no price': ('      "price": {"input": 1.50, "output": 7.50},\n', ''),
       'a speech model with no perMinute': ('"perMinute": 0.0052,', ''),
       'a negative price': ('{"input": 0.30, "output": 2.50}', '{"input": -0.30, "output": 2.50}'),
@@ -188,7 +188,7 @@ void main() {
       ),
       'a replacement to an unknown id': ('"claude-fable-5-1": "claude-fable-5-2"', '"claude-fable-5-1": "claude-fable-9"'),
       'a replacement to a retired id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-5.6-terra": "claude-fable-5-1"'),
-      'a replacement of an offered id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-6-astra": "gpt-6.1-terra"'),
+      'a replacement of an offered id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-6.2-astra": "gpt-6.1-terra"'),
       'a prefix replacement to an unknown id': ('"to": "gpt-6-luna"', '"to": "gpt-9"'),
       'a bad creature pattern': ('"pattern": "deepseek|', '"pattern": "(deepseek|'),
       'a creature rule with an unknown creature': ('"creature": "owl"}', '"creature": "eagle"}'),

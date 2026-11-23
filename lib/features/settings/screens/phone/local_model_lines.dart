@@ -9,8 +9,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/app_text.dart';
 import '../../../../core/config/phone_model_facts.dart';
-import '../../../../core/local_ai/local_model_store.dart' show formatModelSize, vadPackId;
+import '../../../../core/local_ai/local_model_store.dart' show formatModelSize;
 import '../../../../core/router/holo_routes.dart';
 import '../../../local_ai/providers/ai_place.dart';
 import '../../../local_ai/providers/local_ai_settings_provider.dart';
@@ -54,25 +55,28 @@ String localInferenceStatus(LocalModelsState? state, AiPlace place) {
 
 /// A phone model's line in a model menu or field while [packs] aren't all
 /// on the phone: "Not downloaded" (also inside a Delete's Undo window),
-/// "Downloading 42%", "Waiting for Wi-Fi" or "Paused". Null when they are
-/// (or while the states load), so the item can be picked.
+/// "Downloading 42%", "Waiting for Wi-Fi", "Paused", or "Download speaker
+/// detection first" when only speaker models are missing and none is on its
+/// way. Null when they are (or while the states load), so the item can be
+/// picked.
 String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs) {
   if (!state.loaded || packs.every(state.isReady)) return null;
   final p = state.progress(packs);
+  final onlySpeakers = packs.where((x) => !state.isReady(x)).every((x) => phoneSpeakerPackIds.contains(x.id));
   return switch (p.phase) {
     LocalProgressPhase.downloading => 'Downloading ${(p.fraction * 100).floor()}%',
     LocalProgressPhase.waitingForWifi => 'Waiting for Wi-Fi',
     LocalProgressPhase.paused => 'Paused',
+    _ when onlySpeakers => AppText.phoneSpeakersFirst,
     _ => 'Not downloaded',
   };
 }
 
-/// The packs speech to text on the phone needs with [model]: Silero VAD and
-/// that speech model.
-List<PhoneModelPack> localSpeechPacks(LocalAsrModel model, {PhoneModelFacts? facts}) {
-  final f = facts ?? phoneModelFacts;
-  return [?f.pack(vadPackId), ?f.pack(speechPackIdOf(model, facts: f) ?? '')];
-}
+/// The packs speech to text on the phone needs with [model]
+/// ([phoneSpeechPacks]: Silero VAD, that speech model and both speaker
+/// packs), so the menus' lines and Download taps cover all of them.
+List<PhoneModelPack> localSpeechPacks(LocalAsrModel model, {PhoneModelFacts? facts}) =>
+    phoneSpeechPacks(model, facts: facts);
 
 /// Opens Settings › Local inference.
 void openLocalInference(BuildContext context) => unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.phone)));
@@ -85,8 +89,8 @@ void downloadLocalModels(BuildContext context, WidgetRef ref, Iterable<PhoneMode
   openLocalInference(context);
 }
 
-/// [downloadLocalModels] for speech to text: Silero VAD and the picked
-/// speech model (X-ASR unless SenseVoice is picked).
+/// [downloadLocalModels] for speech to text: Silero VAD, the picked speech
+/// model (X-ASR unless SenseVoice is picked) and both speaker packs.
 void downloadSpeechModels(BuildContext context, WidgetRef ref) {
   final asr = ref.read(localAiSettingsProvider)?.asrModel ?? LocalAsrModel.xasr;
   downloadLocalModels(context, ref, localSpeechPacks(asr));

@@ -1,4 +1,4 @@
-// One editable file under assets/config/ or assets/text/ (CODING_BEST_PRACTICES
+// One editable file under assets/config/ or assets/text/ (CODING_STANDARDS
 // §1): where it is, and the function that reads its text into the app. The
 // list of every such file is in lib/config_files.dart.
 

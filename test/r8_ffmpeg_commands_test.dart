@@ -152,7 +152,9 @@ void main() {
   test('chunk split: -ss before -i, -c copy, one m4a per part; a failed copy re-encodes to AAC 128k', () async {
     ffmpeg.fails = (a) => a.contains('copy') && a[2] == '60';
     await TranscriptionService().transcribe(src, _Parts(), durationMs: 150000);
-    final dir = p.join(cache.path, 'transcription_chunks');
+    // Each run splits into a folder of its own under transcription_chunks.
+    final dir = p.dirname(ffmpeg.runs.first.last);
+    expect(p.dirname(dir), p.join(cache.path, 'transcription_chunks'));
     List<String> copy(int ss, int i) =>
         ['-y', '-ss', '$ss', '-i', src, '-t', '60', '-c', 'copy', p.join(dir, 'chunk_$i.m4a')];
     expect(ffmpeg.runs, [
@@ -247,7 +249,7 @@ void main() {
   // through AudioTools.decodePcmFile (the same arguments as decodePcm).
   test('phone transcription: raw s16le mono 16 kHz into the work folder, deleted after', () async {
     final store = LocalModelStore(Directory(p.join(root.path, 'models')));
-    for (final id in [vadPackId, 'xasr']) {
+    for (final id in [vadPackId, 'xasr', segmentationPackId, speakerEmbeddingPackId]) {
       File(p.join(store.dirOf(phonePack(id)).path, '.ok')).createSync(recursive: true);
     }
     final work = Directory(p.join(root.path, 'local asr'));

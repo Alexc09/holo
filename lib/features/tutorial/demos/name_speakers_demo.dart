@@ -1,11 +1,15 @@
 // Help demo: name the speakers from voice profiles while transcribing (D1).
-// One 9.5 s loop on the recording page, the phone's lower 470 dp, a little
+// One 11.5 s loop on the recording page, the phone's lower 470 dp, a little
 // smaller (DemoPhone view). The page starts scrolled to its end: an
 // untranscribed recording scrolls only ~43 dp on the 683 dp phone, and
 // that's what brings the card's Transcribe above the fold.
 // - "Design review" isn't transcribed yet: the Transcript tab shows "Not
 //   transcribed yet" (Gemini 3.5 Transcribe, about its cost) and Transcribe.
-//   The finger taps Transcribe.
+//   The finger holds Transcribe (1.1.8): "Transcribe with…" grows out of it
+//   (the speech models, today's Gemini 3.5 Transcribe ticked, the note
+//   "Also becomes the default in Settings › Models & defaults."), and it
+//   taps Gemini 3.5 Transcribe; the menu closes back into the button and the
+//   recording transcribes as a tap would.
 // - "Any known speakers?" rises from below (trayOpen spring, over the
 //   strong scrim; Transcribe on the card has no origin to grow from), with
 //   the saved people Sarah, Mike and Emily as chips and Gemini's cost line
@@ -13,8 +17,9 @@
 //   more" once someone is ticked, and Why?). The finger ticks Sarah, then
 //   Mike, then taps Transcribe.
 // - The tray sinks (trayClose) and the card turns into the progress card
-//   ("Transcribing", the percent running up; the page, now shorter than the
-//   phone, springs back to its top), then the transcript: the
+//   ("Transcribing", the percent running up, and Stop transcribing where
+//   Transcribe was; the page, now shorter than the phone, springs back to
+//   its top), then the transcript: the
 //   chips Mike and Sarah with the voice mark, "Matched from voice profiles ·
 //   wrong? Rename or merge" under them, and their lines. The meta line gains
 //   "2 speakers" and the tags row "Suggest tags". A pause, then the page
@@ -24,7 +29,10 @@
 //
 // Real widgets: RecordingTopBar + RecordingBarIcon, PlayerCardView, TagChips
 // (its tags provider overridden with no tags), RecordingTabsBar,
-// TranscribeCta, TranscriptionProgressIndicator, the tray's own chrome
+// TranscribeCta, TranscriptionProgressIndicator (with its
+// StopTranscribingButton), the menu's rows (RichMenuRow from
+// modelSelectItems, kSpeechModelGroups) in DemoModelMenu (rich_menu_route's
+// card, demo_model_menu.dart), the tray's own chrome
 // (DemoTray), WhoIsInBody (who_is_in.dart: the step's real body, given fixed
 // people and picks), HoloPrimaryButton / HoloTonalButton / HoloLogoLeading,
 // TranscriptToolsRow, SpeakerChipRow, SpeakerChip (matchedFrom: the voice
@@ -38,6 +46,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -48,6 +57,7 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
 import '../../../core/widgets/scroll_blur_header.dart' show ScrollBlurHeader;
 import '../../home/widgets/home_formatting.dart' as home_fmt;
+import '../../settings/widgets/model_select.dart' show kSpeechModelGroups, modelSelectItems;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/screens/transcript_viewer_screen.dart' show RecordingBarIcon, RecordingTabsBar, RecordingTopBar;
 import '../../transcription/widgets/audio_player_bar.dart' show PlayerCardView;
@@ -61,17 +71,21 @@ import '../../voices/models/voice_models.dart';
 import '../../voices/widgets/who_is_in.dart' show WhoIsInBody;
 import 'chat_demo.dart' show DemoFind;
 import 'demo_kit.dart';
+import 'demo_model_menu.dart';
 import 'recording_page_demo.dart' show demoLine;
+import 'recording_top_demo.dart' show DemoGrow;
 
 class NameSpeakersDemo extends StatelessWidget {
   const NameSpeakersDemo({super.key, this.active = true});
   final bool active;
 
   static const semantics =
-      'Animation: on a recording that isn’t transcribed yet, a finger taps Transcribe. Any known speakers? asks '
+      'Animation: on a recording that isn’t transcribed yet, a finger holds Transcribe. Transcribe with… lists the '
+      'speech models; it taps Gemini 3.5 Transcribe. Any known speakers? asks '
       'to tick anyone you’ve saved who speaks in this recording, and shows the saved people Sarah, Mike and '
       'Emily. It ticks Sarah and Mike, the cost line says how much more Gemini Flash adds, and it taps '
-      'Transcribe. The transcript comes back with Sarah and Mike named, and a '
+      'Transcribe. While it transcribes, Stop transcribing takes Transcribe’s place. The transcript comes back with '
+      'Sarah and Mike named, and a '
       'line says Matched from voice profiles.';
 
   @override
@@ -152,20 +166,32 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   final _position = ValueNotifier(Duration.zero);
   final _card = GlobalKey();
   final _tray = GlobalKey();
+  final _stack = GlobalKey();
+  final _pickRow = GlobalKey();
+
+  /// "Transcribe with…"'s rows, made once rather than every frame.
+  late final _menuItems = modelSelectItems(AppConstants.transcriptionModels, groups: kSpeechModelGroups);
+
+  /// Where the card's Transcribe sits on the phone (its top), read after
+  /// layout: the menu ends 8 dp above it.
+  double? _buttonTop;
 
   // Timeline (ms).
-  static const _period = 9500;
-  // Taps as the design's helpNsLoop (D3: 0.8, 2.0, 2.7 and 3.5 s).
-  static const _cardTap = 800.0;
-  static const _trayUp = 1050.0;
-  static const _sarahTap = 2000.0, _mikeTap = 2700.0; // ticked on release
-  static const _goTap = 3500.0;
+  static const _period = 11500;
+  // The hold on Transcribe: "Transcribe with…" opens once it counts as a
+  // long-press (500 ms), the finger taps today's model and it closes.
+  static const _holdDown = 800.0, _menuUp = _holdDown + 500;
+  static const _pickTap = 2300.0, _menuClose = _pickTap + 120;
+  // Then the taps as the design's helpNsLoop (D3: 1.2, 0.7 and 0.8 s apart).
+  static const _trayUp = _menuClose + 250;
+  static const _sarahTap = 3500.0, _mikeTap = 4200.0; // ticked on release
+  static const _goTap = 5000.0;
   static const _closed = _goTap + 150; // the tray sinks
-  static const _working = _closed + 100, _done = 5300.0; // the progress card
-  static const _resetA = 9000.0, _resetB = 9250.0;
+  static const _working = _closed + 100, _done = 7300.0; // the progress card
+  static const _resetA = 11000.0, _resetB = 11250.0;
 
   /// Reduced motion: both ticked, the cost line, before Transcribe.
-  static const _still = 3300.0;
+  static const _still = 4800.0;
 
   /// The stage shows the phone's lower 470 dp, a little smaller than the
   /// usual 435 dp window: the title down to the card's Transcribe.
@@ -175,6 +201,17 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   static final _trayOut = SpringCurve(HoloMotion.trayClose, const Duration(milliseconds: 400));
 
   static bool _isButton(Widget w) => w is HoloPrimaryButton;
+
+  RenderBox? _button() => DemoFind(_card, _isButton).box();
+
+  void _measure() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final b = _button(), stack = _stack.currentContext?.findRenderObject();
+      if (!mounted || b == null || stack is! RenderBox || !stack.attached) return;
+      final top = b.localToGlobal(Offset.zero, ancestor: stack).dy;
+      if (_buttonTop == null || (top - _buttonTop!).abs() > .5) setState(() => _buttonTop = top);
+    });
+  }
   static bool _isText(Widget w, String s) => w is Text && w.data == s;
 
   @override
@@ -188,6 +225,11 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final t = widget.clock;
     final h = context.holo;
+    final menuOpen = t.ms < _menuClose;
+    final menuT = menuOpen ? t.span(_menuUp, _menuUp + 220, Curves.linear) : 1 - t.span(_menuClose, _menuClose + 160, Curves.linear);
+    final menuGrow = menuOpen ? HoloMotion.out.transform(menuT) : const FlippedCurve(HoloMotion.out).transform(menuT);
+    final menuOpacity = menuOpen ? 1.0 : (menuT / .45).clamp(0.0, 1.0);
+    if (t.ms < _menuClose + 200) _measure();
     final page = t.ms < _resetA ? 1.0 : (t.ms < _resetB ? 1 - t.span(_resetA, _resetB) : t.span(_resetB, _resetB + 250));
 
     final picked = {
@@ -211,6 +253,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
           top: DemoPhone.screen.height - _view,
           view: _view,
           child: Stack(
+            key: _stack,
             children: [
               Opacity(
                 opacity: page,
@@ -224,6 +267,36 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   percent: (100 * t.span(_working + 150, _done - 100, Curves.easeInOut)).round(),
                 ),
               ),
+              // "Transcribe with…": full width less 12 a side, ending 8 dp
+              // above the held button, over the menu's own scrim.
+              if (menuGrow > 0 && t.within(_menuUp, _menuClose + 160) && _buttonTop != null) ...[
+                Positioned.fill(
+                  child: ColoredBox(color: Colors.black.withValues(alpha: (h.isDark ? .48 : .28) * menuGrow)),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: DemoPhone.screen.height - _buttonTop! + 8,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: _buttonTop! - (DemoPhone.screen.height - _view) - 16),
+                    child: Opacity(
+                      opacity: menuOpacity,
+                      child: DemoGrow(
+                        origin: _button,
+                        t: menuGrow,
+                        radius: 26,
+                        child: DemoModelMenu(
+                          items: _menuItems,
+                          title: AppText.transcribeWith,
+                          note: AppText.transcribeWithNote,
+                          selectedId: _Fixture.model,
+                          selectedKey: _pickRow,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               _Scrim(color: h.scrimStrong, t: scrim),
               // Stays mounted (invisible at rest) so the finger's anchors
               // read their keys while it fades out.
@@ -286,14 +359,26 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 // The still frame marks the tray's Transcribe.
                 FingerMove(from: DemoFind(_tray, _isButton), inA: 0, moveA: 0, moveB: 0, downA: 0, outA: _period.toDouble())
               else ...[
+                // Hold Transcribe until the menu opens.
                 FingerMove(
                   from: DemoFind(_card, _isButton, nudge: const Offset(30, 60)),
                   to: DemoFind(_card, _isButton),
                   inA: 300,
                   moveA: 350,
                   moveB: 700,
-                  downA: _cardTap,
-                  outA: _cardTap + 200,
+                  downA: _holdDown,
+                  holdB: _menuUp,
+                  outA: _menuUp + 100,
+                ),
+                // Today's model in the menu.
+                FingerMove(
+                  from: DemoAnchor.key(_pickRow, nudge: const Offset(40, 80)),
+                  to: DemoAnchor.key(_pickRow, nudge: const Offset(40, 0)),
+                  inA: _pickTap - 700,
+                  moveA: _pickTap - 650,
+                  moveB: _pickTap - 150,
+                  downA: _pickTap,
+                  outA: _pickTap + 200,
                 ),
                 FingerMove(
                   from: DemoFind(_tray, (w) => _isText(w, 'Sarah'), nudge: const Offset(20, 60)),
@@ -431,11 +516,13 @@ class _Page extends StatelessWidget {
           'for this recording',
         ),
         onTranscribe: () {},
+        onPickModel: (_) {},
       ),
     );
     final progress = TranscriptionProgressIndicator(
       percent: percent,
       elapsed: Duration(milliseconds: percent * 400),
+      onStop: () {},
     );
 
     final colors = orderedSpeakerColors(context, _Fixture.lines);

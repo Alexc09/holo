@@ -114,7 +114,7 @@ holo uses API keys you get from each provider and paste in yourself. You need at
 
 | Provider | Used for | Models in the app |
 |---|---|---|
-| OpenAI | Transcripts, summaries, chat, tags | GPT-4o Transcribe; GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Luna |
+| OpenAI | Transcripts, summaries, chat, tags | GPT-4o Transcribe; GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
 | Google Gemini | Transcripts, summaries, chat, tags | Gemini 3.5 Transcribe; Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
 | Meta | Transcripts, summaries, chat, tags | Muse Voice Transcribe 1.0; Meta Muse Ember |
 | Anthropic | Summaries, chat, tags | Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 |

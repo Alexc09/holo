@@ -1,5 +1,5 @@
 // Settings › Prompts: C3 PromptEditor for the summary and tagging prompts,
-// and on a phone that can run phone AI the Rough notes prompt (saved as you
+// and on a phone that can run phone AI the Phone summary prompt (saved as you
 // type, "Saved ✓"). Reset asks in a tray with the diff, then "… reset to
 // default · Undo".
 
@@ -18,12 +18,12 @@ import '../widgets/prompt_reset_tray.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
-/// The Rough notes editor's label and note (holo v2's wording; the numbers
+/// The Phone summary editor's label and note (holo v2's wording; the numbers
 /// are app.json `phoneAi.roughNotes`).
-const roughNotesPromptLabel = 'Rough notes prompt · Local model';
+const roughNotesPromptLabel = 'Phone summary prompt · Local model';
 String get roughNotesPromptNote {
   final points = appTuning.phoneAi.roughNotes;
-  return 'What the local model is asked for each part of a recording when it writes Rough notes. '
+  return 'What the local model is asked for each part of a recording when it writes a summary on this phone. '
       'holo adds the part’s lines and its language around it. {max_points} is filled in for each part: about one '
       'point per ${points.secondsPerPoint} seconds of that part, from ${points.minPoints} to ${points.maxPoints}, '
       'so a short clip gets ${points.minPoints} or ${points.minPoints + 1} and each 10-minute part of a long '
@@ -92,7 +92,7 @@ class PromptsPage extends ConsumerWidget {
             ],
           ),
         ),
-        // What each part of Rough notes is asked on the phone.
+        // What each part of a phone summary is asked on the phone.
         if (showsRoughNotes)
           SettingsPanel(
             child: Column(
@@ -101,13 +101,13 @@ class PromptsPage extends ConsumerWidget {
               children: [
                 const FieldLabel(roughNotesPromptLabel),
                 PromptEditor(
-                  title: 'Rough notes prompt',
+                  title: 'Phone summary prompt',
                   value: s.roughNotesPrompt,
                   placeholders: PromptPlaceholders.roughNotes,
                   defaultValue: SettingsState.defaultRoughNotesPrompt,
                   onSaved: n.setRoughNotesPrompt,
                   confirmReset: promptResetConfirm(PromptPlaceholders.roughNotes),
-                  onReset: (before) => resetToast('Rough notes', () => n.setRoughNotesPrompt(before)),
+                  onReset: (before) => resetToast('Phone summary', () => n.setRoughNotesPrompt(before)),
                 ),
                 FieldNote(roughNotesPromptNote),
               ],

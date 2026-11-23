@@ -61,7 +61,7 @@ class SettingsTransfer {
     // Chat model menu › Save on follow-up questions (E10).
     'save_on_follow_ups',
     // Settings › Prompts › Rough notes prompt (1.1.8); '' = the default.
-    // Deliberately NOT exported (per phone, like keys; CODING_BEST_PRACTICES
+    // Deliberately NOT exported (per phone, like keys; CODING_STANDARDS
     // §6): ai_place and the phone AI settings, GPU check, model downloads,
     // mobile-data switch and per-recording phone notes. Applying a file
     // puts its speech and tag picks in line with this phone's Where AI runs
@@ -101,6 +101,12 @@ class SettingsTransfer {
       };
 
   static const _settingsFileVersion = 1;
+
+  /// Exported, but kept as it is on this phone by Import settings (user,
+  /// 2026-11-23): a file saved before a Recordings folder was picked would
+  /// send new recordings back to holo's own storage. A full restore still
+  /// applies it ("Everything on this phone … will be replaced").
+  static const _keptByImportSettings = {'storage_folder'};
 
   /// The settings map written by "Export settings" and into `settings.json`
   /// inside a full backup.
@@ -181,7 +187,7 @@ class SettingsTransfer {
     if (data is! Map<String, dynamic> || !_settingsKeys.any(data.containsKey)) {
       throw const SettingsImportException(SettingsImportException.notSettings);
     }
-    await applySettingsMap(data);
+    await applySettingsMap(data, keep: _keptByImportSettings);
   }
 
   /// The plain sentence shown under "Couldn’t import settings" for [e].
@@ -192,7 +198,8 @@ class SettingsTransfer {
 
   /// Writes the known keys of an exported settings map into SharedPreferences.
   /// Unknown keys are ignored; model ids retired since the export are remapped.
-  Future<void> applySettingsMap(Map<String, dynamic> data) async {
+  /// Keys in [keep] keep this phone's value.
+  Future<void> applySettingsMap(Map<String, dynamic> data, {Set<String> keep = const {}}) async {
     final version = data['version'] as int? ?? 0;
     if (version > _settingsFileVersion) {
       throw SettingsImportException(
@@ -212,7 +219,7 @@ class SettingsTransfer {
     const modelKeys = {'default_chat_model', 'default_summary_model', 'default_tag_model'};
 
     for (final key in _settingsKeys) {
-      if (!data.containsKey(key)) continue;
+      if (!data.containsKey(key) || keep.contains(key)) continue;
       var value = data[key];
 
       // Files exported before a model-list upgrade carry retired ids. The

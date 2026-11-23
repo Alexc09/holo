@@ -5,13 +5,15 @@
 //   the speech models aren't here (Download), and in Phone and cloud while
 //   they aren't, where the cloud model runs (its name and estimate);
 // - [PhoneTranscriptNote]: over the transcript, where it was made
-//   ("X-ASR · on this phone · Free"), or the language-miss card.
+//   ("X-ASR · on this phone · Free", plus a line when speaker detection
+//   failed there), or the language-miss card.
 // In the cloud with nothing made on the phone (every 1.1.7 recording) both
 // show what the tab showed before.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/config/phone_model_facts.dart';
 import '../../../core/services/key_health.dart' show hasKeyProvider;
 import '../../../core/theme/holo_theme_ext.dart';
@@ -24,7 +26,7 @@ import '../../local_ai/providers/local_notes.dart';
 import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/screens/phone/local_model_lines.dart'
-    show downloadSpeechModels, localSpeechPacks, openLocalInference;
+    show downloadSpeechModels, localPickMissing, localSpeechPacks, openLocalInference;
 import '../providers/phone_ai_view.dart';
 import '../providers/recording_page_providers.dart';
 import 'cloud_lock.dart';
@@ -56,6 +58,7 @@ class PhoneTranscribeCard extends ConsumerWidget {
           modelLabel: cloud.modelLabel,
           estimate: null,
           onTranscribe: cloud.onTranscribe,
+          onPickModel: cloud.onPickModel,
           phoneModel: ref.watch(localSpeechModelNameProvider),
           phoneSpeakers: ref.watch(localAiSettingsProvider.select((s) => s?.speakersOn)) ?? true,
         );
@@ -64,8 +67,8 @@ class PhoneTranscribeCard extends ConsumerWidget {
       case JobPlace.cloud:
         final pick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTranscriptionModel));
         if (!isLocalTranscriptionModel(pick)) return cloud;
-        // Phone and cloud while the speech models aren't on the phone: the
-        // cloud model runs, so the card names it and its cost.
+        // A phone pick while AI runs in the cloud (a restored backup): the
+        // remembered cloud model runs, so the card names it and its cost.
         final model = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.transcriptionModelGemini;
         final durationMs = ref.watch(recordingProvider(recordingId).select((r) => r.valueOrNull?.durationMs));
         final info = AppConstants.transcriptionModels.where((m) => m.id == model).firstOrNull;
@@ -77,6 +80,7 @@ class PhoneTranscribeCard extends ConsumerWidget {
               : aboutCostSentence(
                   ApiPricing.calculateTranscriptionCost(durationMs ~/ 1000, model: model), 'for this recording'),
           onTranscribe: cloud.onTranscribe,
+          onPickModel: cloud.onPickModel,
         );
     }
   }
@@ -98,7 +102,10 @@ class _PhoneSpeechMissing extends ConsumerWidget {
         ?speechPack,
         ...packs.where((p) => p != speechPack),
       ].where((p) => !m.isReady(p)).firstOrNull;
-      if (waiting == null) return (_missingLine, false);
+      // Speech is here but speaker detection isn't: phone transcription
+      // needs both, so the line says so ("Download speaker detection first").
+      final missing = localPickMissing(m, packs) == AppText.phoneSpeakersFirst ? _speakersLine : _missingLine;
+      if (waiting == null) return (missing, false);
       final status = m.status(waiting);
       return switch (status.phase) {
         LocalModelPhase.downloading || LocalModelPhase.checking => (
@@ -107,7 +114,7 @@ class _PhoneSpeechMissing extends ConsumerWidget {
           ),
         LocalModelPhase.waitingForWifi => ('${waiting.name} is waiting for Wi-Fi. $_onceHere', true),
         LocalModelPhase.paused => ('${waiting.name} is paused. $_onceHere', true),
-        _ => (_missingLine, false),
+        _ => (missing, false),
       };
     }));
     return PhoneSpeechMissingCard(
@@ -120,6 +127,7 @@ class _PhoneSpeechMissing extends ConsumerWidget {
   static const _missingLine =
       'Speech to text on this phone isn’t downloaded yet. Download it once, then every transcript is free.';
   static const _onceHere = 'Transcribe once it’s on this phone: it’s free.';
+  static String get _speakersLine => '${AppText.phoneSpeakersFirst}. $_onceHere';
 }
 
 /// Over the transcript: where it was made, or (a phone transcript the
@@ -142,9 +150,29 @@ class PhoneTranscriptNote extends ConsumerWidget {
     final missed =
         ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.littleSpeech))) ?? false;
     if (missed && work.transcribedOnPhone) return _LanguageMiss(recordingId: recordingId, onCloud: onCloud);
-    final Widget line;
+    Widget line;
     if (work.transcribedOnPhone) {
       line = PhoneSourceLine(text: '${ref.watch(recordingSpeechModelNameProvider(recordingId))} · on this phone', free: true);
+      // Speaker detection failed on the phone: say why it's one speaker.
+      final noSpeakers =
+          ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.speakersMissed))) ?? false;
+      if (noSpeakers) {
+        final h = context.holo;
+        line = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            line,
+            Padding(
+              padding: const EdgeInsets.only(top: HoloSpace.s1),
+              child: Text(
+                AppText.phoneSpeakersMissed,
+                key: const ValueKey('phone-speakers-missed'),
+                style: h.textStyles.caption.copyWith(color: h.textMuted),
+              ),
+            ),
+          ],
+        );
+      }
     } else if (work.cloudAfterPhone case final after?) {
       line = PhoneSourceLine(
         text: '${transcriptionModelName(after.model)} · ${ApiPricing.formatCost(after.cost)}',

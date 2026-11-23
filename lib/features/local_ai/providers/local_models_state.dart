@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart' show immutable;
 import '../../../core/config/phone_model_facts.dart';
 import '../../../core/local_ai/local_ai_settings.dart' show LocalAsrModel;
 import '../../../core/local_ai/local_model_store.dart'
-    show formatModelSize, segmentationPackId, speakerEmbeddingPackId, vadPackId;
+    show formatModelSize, phoneSpeakerPackIds, phoneSpeechPackIds;
+
+export '../../../core/local_ai/local_model_store.dart' show phoneSpeakerPackIds, phoneSpeechPackIds;
 
 /// What one model's row shows.
 enum LocalModelPhase {
@@ -141,6 +143,31 @@ String? speechPackIdOf(LocalAsrModel model, {PhoneModelFacts? facts}) {
   return null;
 }
 
+/// The packs phone transcription with [model] needs ([phoneSpeechPackIds]:
+/// Silero VAD, that speech model and both speaker packs); a pack the file
+/// lacks is left out.
+List<PhoneModelPack> phoneSpeechPacks(LocalAsrModel model, {PhoneModelFacts? facts}) {
+  final f = facts ?? phoneModelFacts;
+  return [for (final id in phoneSpeechPackIds(model, facts: f) ?? const <String>[]) ?f.pack(id)];
+}
+
+/// [requested], plus both speaker packs of [catalog] when one of [requested]
+/// is a phone speech model (phone_models.json `speechModels`): one Download
+/// tap fetches what transcription on the phone needs (user, 2026-11-22).
+/// Packs already on the phone stay in; the download skips them.
+List<PhoneModelPack> withSpeakerPacks(Iterable<PhoneModelPack> requested, List<PhoneModelPack> catalog,
+    {PhoneModelFacts? facts}) {
+  final speechPackIds = {for (final m in (facts ?? phoneModelFacts).speechModels) m.packId};
+  final asked = requested.toList();
+  if (!asked.any((p) => speechPackIds.contains(p.id))) return asked;
+  final ids = {for (final p in asked) p.id};
+  return [
+    ...asked,
+    for (final p in catalog)
+      if (phoneSpeakerPackIds.contains(p.id) && !ids.contains(p.id)) p,
+  ];
+}
+
 @immutable
 class LocalModelsState {
   const LocalModelsState({
@@ -220,12 +247,21 @@ class LocalModelsState {
   bool isReadyId(String? packId) =>
       packId != null && readyPacks.contains(packId) && !pendingDelete.contains(packId);
 
-  /// Speech to text can run on the phone with [model]: Silero VAD and that
-  /// model are ready.
-  bool speechReady(LocalAsrModel model) => isReadyId(vadPackId) && isReadyId(speechPackIdOf(model));
+  /// Speech to text can run on the phone with [model]: every pack of
+  /// [phoneSpeechPackIds] is ready (Silero VAD, that model and both speaker
+  /// packs; user, 2026-11-22).
+  bool speechReady(LocalAsrModel model) => phoneSpeechPackIds(model)?.every(isReadyId) ?? false;
+
+  /// The speaker packs a Download of [p] also fetches ([withSpeakerPacks]):
+  /// none unless [p] is a phone speech model; only those not on the phone
+  /// and not already downloading. For the size on [p]'s Download.
+  List<PhoneModelPack> speakerPacksAddedTo(PhoneModelPack p, {PhoneModelFacts? facts}) => [
+        for (final s in withSpeakerPacks([p], catalog, facts: facts))
+          if (s.id != p.id && !isReady(s) && !status(s).active) s,
+      ];
 
   /// Speaker detection can run: pyannote segmentation and CAM++ are ready.
-  bool get speakersReady => isReadyId(segmentationPackId) && isReadyId(speakerEmbeddingPackId);
+  bool get speakersReady => phoneSpeakerPackIds.every(isReadyId);
 
   /// Tags and gist can run: the tags model (LFM2.5 1.2B) is ready.
   bool get tagsReady => isReadyId(phoneModelFacts.tagsPack?.id);

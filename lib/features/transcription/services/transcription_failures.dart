@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/api/transcription_client.dart';
 import '../../../core/config/app_text.dart';
+import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/local_transcription_client.dart' show LocalTranscriptionException;
 import '../../../core/services/job_notifications.dart';
@@ -19,19 +21,31 @@ import 'transcription_service.dart';
 /// start. Both background managers await this before marking a job running,
 /// so it can never clobber a job started in this session. A Transcribe
 /// again the app died in gets its old transcript back instead
-/// ([keepOldTranscript]).
+/// ([keepOldTranscript]). A job the user had pressed Stop for ends as a
+/// stopped one ([rememberStopAsked]): a first transcription goes back to
+/// "Not transcribed", Transcribe again keeps the old transcript.
 final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
   // A phone job the app was killed in left its decoded audio behind. Jobs
   // wait for this provider, so none is running yet.
   await sweepInterruptedPhoneRuns();
+  final stopped = await _takeStopsAsked();
   try {
     // Before the failures below, so these rows end transcribed, not failed.
     final db = ref.read(databaseProvider);
     for (final id in await db.restoreEarlierHeldTranscripts()) {
-      await _toastKept(ref, id);
+      await _toastKept(ref, id, stopped: stopped.contains(id));
     }
   } catch (e) {
     if (kDebugMode) debugPrint('[Transcription] held transcripts not restored: $e');
+  }
+  try {
+    final db = ref.read(databaseProvider);
+    for (final id in stopped) {
+      if ((await db.getRecording(id))?.jobStatus == JobStatus.transcribing) await db.markJobIdle(id);
+    }
+  } catch (e) {
+    // Those rows show "Stopped when the app closed" with Retry instead.
+    if (kDebugMode) debugPrint('[Transcription] stopped jobs not reset: $e');
   }
   try {
     return await ref.read(databaseProvider).markInterruptedJobs(
@@ -43,13 +57,50 @@ final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
   }
 });
 
+/// Remembers that Stop was tapped for recording [recordingId]'s
+/// transcription ([asked]) until its job ends (false), so an app kill in
+/// between ends it as stopped at the next start
+/// ([interruptedJobsRecoveryProvider]).
+Future<void> rememberStopAsked(String recordingId, {required bool asked}) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = {...?prefs.getStringList(PrefKeys.transcriptionStopsAsked)};
+    if (!(asked ? ids.add(recordingId) : ids.remove(recordingId))) return;
+    ids.isEmpty
+        ? await prefs.remove(PrefKeys.transcriptionStopsAsked)
+        : await prefs.setStringList(PrefKeys.transcriptionStopsAsked, ids.toList());
+  } catch (e) {
+    // Only an app kill before the job ends would show it as failed.
+    if (kDebugMode) debugPrint('[Transcription] stop not remembered: $e');
+  }
+}
+
+/// The recordings [rememberStopAsked] left (a kill before their job
+/// ended), forgotten as they're read.
+Future<Set<String>> _takeStopsAsked() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = {...?prefs.getStringList(PrefKeys.transcriptionStopsAsked)};
+    if (ids.isNotEmpty) await prefs.remove(PrefKeys.transcriptionStopsAsked);
+    return ids;
+  } catch (e) {
+    // Unreadable: those jobs show as interrupted, as before.
+    if (kDebugMode) debugPrint('[Transcription] stops not read: $e');
+    return {};
+  }
+}
+
 /// Transcribe again ended without a new transcript (failed, stopped): the
 /// old transcript, summary, auto tags and chat come back as they were
 /// (HeldTranscriptQueries), with a toast saying so; [reason] is the
-/// failure's own message, shown before "Your old transcript is kept.". True
-/// when the old one came back; false when none was held, so the caller marks
-/// the job as before.
-Future<bool> keepOldTranscript(Ref ref, String recordingId, {String? reason}) async {
+/// failure's own message, shown before "Your old transcript is kept.";
+/// [stopped]: Stop transcribing was tapped, so the toast says "Transcription
+/// stopped" instead of "Couldn’t transcribe … again"; [note] goes after
+/// "Your old transcript is kept." (a part still charged). True when the old
+/// one came back; false when none was held, so the caller marks the job as
+/// before.
+Future<bool> keepOldTranscript(Ref ref, String recordingId,
+    {String? reason, bool stopped = false, String? note}) async {
   final bool kept;
   try {
     kept = await ref.read(databaseProvider).restoreHeldTranscript(recordingId);
@@ -58,18 +109,18 @@ Future<bool> keepOldTranscript(Ref ref, String recordingId, {String? reason}) as
     if (kDebugMode) debugPrint('[Transcription] old transcript not restored: $e');
     return false;
   }
-  if (kept) await _toastKept(ref, recordingId, reason: reason);
+  if (kept) await _toastKept(ref, recordingId, reason: reason, stopped: stopped, note: note);
   return kept;
 }
 
-Future<void> _toastKept(Ref ref, String recordingId, {String? reason}) async {
+Future<void> _toastKept(Ref ref, String recordingId, {String? reason, bool stopped = false, String? note}) async {
   ref.invalidate(transcriptProvider(recordingId));
   try {
     final title = (await ref.read(databaseProvider).getRecording(recordingId))?.title ?? '';
     ref.read(glassToastsProvider).show(
-          AppText.transcribeAgainKeptTitle(JobNotifications.quote(title)),
-          kind: ToastKind.error,
-          sub: [?reason, AppText.transcribeAgainKept].join(' '),
+          stopped ? AppText.transcriptionStopped : AppText.transcribeAgainKeptTitle(JobNotifications.quote(title)),
+          kind: stopped ? ToastKind.info : ToastKind.error,
+          sub: [?reason, AppText.transcribeAgainKept, ?note].join(' '),
         );
   } catch (e) {
     // The old transcript is back either way; only the note is missing.

@@ -10,7 +10,7 @@ import '../../../core/widgets/creature.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../providers/custom_models_provider.dart';
-import '../providers/settings_provider.dart';
+import '../services/model_pick.dart';
 import 'add_key.dart';
 
 /// Group headings in menu order (short provider names, shown upper-case):
@@ -59,7 +59,7 @@ Set<ApiProvider> keylessProviders(WidgetRef ref) => {
 /// OpenAI-compatible custom model, no key is saved for its address (e.g.
 /// after a restore, which never brings keys back).
 bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) {
-  // The phone's models need no key (CODING_BEST_PRACTICES §2: ask needsKey).
+  // The phone's models need no key (CODING_STANDARDS §2: ask needsKey).
   if (!m.apiProvider.needsKey) return false;
   return m.apiProvider.perModelKey ? CustomModelKeys.keyForModel(m.id) == null : keyless.contains(m.apiProvider);
 }
@@ -178,6 +178,7 @@ class ModelSelect extends ConsumerWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.onChangedAsync,
     this.models,
     this.title,
     this.semanticLabel,
@@ -189,6 +190,11 @@ class ModelSelect extends ConsumerWidget {
 
   final AIModel? value;
   final ValueChanged<AIModel>? onChanged;
+
+  /// In place of [onChanged] when a pick can be refused ([pickJobModel]'s
+  /// "Switch to Both?"): completes with whether it was saved; false shows
+  /// [value] again ([RichSelect.onChangedAsync]).
+  final Future<bool> Function(AIModel model)? onChangedAsync;
   final List<AIModel>? models;
   final String? title;
   final String? semanticLabel;
@@ -213,6 +219,7 @@ class ModelSelect extends ConsumerWidget {
           estimate: priceEstimate, needsKey: (m) => modelNeedsKey(m, keyless), enabled: enabled, groups: groups),
       value: matchModel(list, value),
       onChanged: onChanged,
+      onChangedAsync: onChangedAsync,
       title: title,
       semanticLabel: semanticLabel ?? title,
       placeholder: placeholder,
@@ -229,9 +236,9 @@ void showModelSavedToast(BuildContext context, AIModel m) =>
 /// The Transcription model menu of Settings › Models & defaults (the same
 /// items, groups, greyed keyless rows and Add key), opened from any control
 /// at [anchor] (its GLOBAL rect): "Any known speakers?"'s Change model (D3
-/// notes 17–19). A pick writes the same app-wide setting as the Settings row
-/// and shows the same "Model saved" toast; completes with the new model, or
-/// null when dismissed, unchanged or sent to Add key. Only cloud models are
+/// notes 17–19). A pick goes through [pickJobModel] like the Settings row
+/// (on this phone only, a cloud pick first asks "Switch to Both?"); completes with the new model, or
+/// null when dismissed, unchanged, cancelled or sent to Add key. Only cloud models are
 /// listed: a model on the phone would change where AI runs (D3 note 19).
 Future<AIModel?> showTranscriptionModelMenu(
   BuildContext context,
@@ -259,7 +266,6 @@ Future<AIModel?> showTranscriptionModelMenu(
     onAddKey: (m) => openAddKey(context, m, origin: context),
   );
   if (picked == null || picked.id == current || !context.mounted) return null;
-  await ref.read(settingsProvider.notifier).setTranscriptionModel(picked.id);
-  if (context.mounted) showModelSavedToast(context, picked);
+  if (!await pickJobModel(context, ref, job: ModelJob.speech, modelId: picked.id)) return null;
   return picked;
 }

@@ -439,46 +439,50 @@ class _ToastCardState extends State<ToastCard> with TickerProviderStateMixin {
     );
     if (behind) capsule = ExcludeSemantics(child: capsule);
 
-    return IgnorePointer(
-      ignoring: widget.leaving && !_flinging,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([
-          _y.animation,
-          _s.animation,
-          _x.animation,
-          _dy.animation,
-          _e.animation,
-          _o.animation,
-          _fade,
-          _dragOpacity,
-          _drop,
-        ]),
-        child: capsule,
-        builder: (context, child) {
-          final e = _mode == _EnterMode.plain ? _e.value : 1.0;
-          final o = _mode == _EnterMode.origin ? _o.value : 1.0;
-          // From its origin the sliver fades in over the first quarter, so it
-          // never starts as a hard dark band.
-          final seedFade = _mode == _EnterMode.origin ? ToastMotion.seedFade(o) : 1.0;
-          final opacity =
-              (_mode == _EnterMode.pending ? 0.0 : _fade.value * _dragOpacity.value * seedFade).clamp(0.0, 1.0);
-          final dx = _x.value + _originDelta.dx * (1 - o);
-          final dy = _y.value + _dy.value + ToastMotion.drop * _drop.value + ToastMotion.rise * (1 - e) + _originDelta.dy * (1 - o);
+    // The translate is the outermost render object on purpose: a spread card
+    // is moved above its resting box, and only a Transform hit-tests by where
+    // its child is drawn. Anything around it (this IgnorePointer was) checks
+    // its own, resting box first, so the upper cards' Undo, swipe and tap
+    // fell through to the page (QA 1.1.8).
+    capsule = IgnorePointer(ignoring: widget.leaving && !_flinging, child: capsule);
 
-          var w = child!;
-          if (_mode == _EnterMode.origin && o < 0.999) {
-            w = ClipPath(clipper: ToastOriginClipper(_originSize, o), child: w);
-          }
-          if (opacity < 1) w = Opacity(opacity: opacity, child: w);
-          if (_mode == _EnterMode.plain && (e - 1).abs() > 0.0005) {
-            w = Transform.scale(scale: ToastMotion.plainScale + (1 - ToastMotion.plainScale) * e, alignment: Alignment.bottomCenter, child: w);
-          }
-          if ((_s.value - 1).abs() > 0.0005) {
-            w = Transform.scale(scale: _s.value, alignment: Alignment.topCenter, child: w);
-          }
-          return Transform.translate(offset: Offset(dx, dy), child: w);
-        },
-      ),
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        _y.animation,
+        _s.animation,
+        _x.animation,
+        _dy.animation,
+        _e.animation,
+        _o.animation,
+        _fade,
+        _dragOpacity,
+        _drop,
+      ]),
+      child: capsule,
+      builder: (context, child) {
+        final e = _mode == _EnterMode.plain ? _e.value : 1.0;
+        final o = _mode == _EnterMode.origin ? _o.value : 1.0;
+        // From its origin the sliver fades in over the first quarter, so it
+        // never starts as a hard dark band.
+        final seedFade = _mode == _EnterMode.origin ? ToastMotion.seedFade(o) : 1.0;
+        final opacity =
+            (_mode == _EnterMode.pending ? 0.0 : _fade.value * _dragOpacity.value * seedFade).clamp(0.0, 1.0);
+        final dx = _x.value + _originDelta.dx * (1 - o);
+        final dy = _y.value + _dy.value + ToastMotion.drop * _drop.value + ToastMotion.rise * (1 - e) + _originDelta.dy * (1 - o);
+
+        var w = child!;
+        if (_mode == _EnterMode.origin && o < 0.999) {
+          w = ClipPath(clipper: ToastOriginClipper(_originSize, o), child: w);
+        }
+        if (opacity < 1) w = Opacity(opacity: opacity, child: w);
+        if (_mode == _EnterMode.plain && (e - 1).abs() > 0.0005) {
+          w = Transform.scale(scale: ToastMotion.plainScale + (1 - ToastMotion.plainScale) * e, alignment: Alignment.bottomCenter, child: w);
+        }
+        if ((_s.value - 1).abs() > 0.0005) {
+          w = Transform.scale(scale: _s.value, alignment: Alignment.topCenter, child: w);
+        }
+        return Transform.translate(offset: Offset(dx, dy), child: w);
+      },
     );
   }
 }

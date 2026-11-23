@@ -183,7 +183,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 hintText: lock != null
-                    ? CloudLockCard.askTitle
+                    ? CloudLockCard.titleFor(lock, ask: true)
                     : widget.enabled
                         ? widget.hint
                         : widget.disabledHint,

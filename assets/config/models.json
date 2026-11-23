@@ -12,17 +12,6 @@
       "note": "Added 2026-11-21; prices and cache rates checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-astra. Rejects reasoning effort none; holo never sends a reasoning effort. Prompts over 272K input tokens bill 2x input and cache / 1.5x output (not modelled). Max input 922,000 tokens (window 1,050,000, max output 128,000), checked 2026-11-22 on developers.openai.com/api/docs/models/gpt-6.2-astra."
     },
     {
-      "id": "gpt-6-astra",
-      "name": "GPT-6 Astra",
-      "provider": "openai",
-      "description": "Deepest reasoning · tricky questions",
-      "creature": "dragon",
-      "maxInputTokens": 922000,
-      "price": {"input": 10.00, "output": 50.00},
-      "cache": {"write": 12.50, "read": 1.00, "automatic": true},
-      "note": "Prices checked 2026-11-06, cache rates 2026-11-21 on developers.openai.com/api/docs/pricing (30-minute cache write 1.25x input). Prompts over 272K input tokens bill 2x input / 1.5x output for the whole request (not modelled). Max input 922,000 tokens (window 1,050,000, max output 128,000), checked 2026-11-22 on developers.openai.com/api/docs/models/gpt-6-astra."
-    },
-    {
       "id": "gpt-6.2-sol",
       "name": "GPT-6.2 Sol",
       "provider": "openai",
@@ -32,17 +21,6 @@
       "price": {"input": 2.00, "output": 10.00},
       "cache": {"write": 2.50, "read": 0.10, "automatic": true},
       "note": "Added 2026-11-21; checked that day on developers.openai.com/api/docs/pricing and /models/gpt-6.2-sol. Also rejects reasoning effort none; holo never sends one. Max input 922,000 tokens (window 1,050,000, max output 128,000), checked 2026-11-22 on developers.openai.com/api/docs/models/gpt-6.2-sol."
-    },
-    {
-      "id": "gpt-6.1-sol",
-      "name": "GPT-6.1 Sol",
-      "provider": "openai",
-      "description": "Best for long meetings",
-      "creature": "wolf",
-      "maxInputTokens": 922000,
-      "price": {"input": 2.00, "output": 10.00},
-      "cache": {"write": 2.50, "read": 0.10, "automatic": true},
-      "note": "Max input 922,000 tokens (window 1,050,000, max output 128,000), checked 2026-11-22 on developers.openai.com/api/docs/models/gpt-6.1-sol."
     },
     {
       "id": "gpt-6.1-terra",
@@ -348,6 +326,22 @@
   ],
   "retiredModels": [
     {
+      "id": "gpt-6-astra",
+      "name": "GPT-6 Astra",
+      "provider": "openai",
+      "price": {"input": 10.00, "output": 50.00},
+      "cache": {"write": 12.50, "read": 1.00, "automatic": true},
+      "note": "Removed from the menus 2026-11-23 (user decision); GPT-6.2 Astra replaces it."
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "provider": "openai",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10, "automatic": true},
+      "note": "Removed from the menus 2026-11-23 (user decision); GPT-6.2 Sol replaces it."
+    },
+    {
       "id": "claude-fable-5-1",
       "name": "Claude Fable 5.1",
       "provider": "anthropic",
@@ -404,10 +398,10 @@
       "id": "this-phone-notes",
       "name": "On this phone",
       "provider": "local",
-      "description": "Free · offline · rough notes with LFM2.5 1.2B",
+      "description": "Free · offline · a summary written on this phone by LFM2.5 1.2B",
       "creature": "parrot",
       "price": {"input": 0, "output": 0},
-      "note": "Rough notes written on the phone. holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
+      "note": "A summary written on the phone (once called Rough notes). holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
     }
   ],
   "unlistedModels": [
@@ -421,6 +415,8 @@
   "unknownSpeechModelPerMinute": 0.006,
   "replacements": {
     "gpt-5.6-terra": "gpt-6.1-terra",
+    "gpt-6-astra": "gpt-6.2-astra",
+    "gpt-6.1-sol": "gpt-6.2-sol",
     "gpt-transcribe": "gpt-4o-transcribe-diarize",
     "claude-fable-5-1": "claude-fable-5-2",
     "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",

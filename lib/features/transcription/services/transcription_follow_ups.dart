@@ -19,6 +19,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../local_ai/providers/ai_place.dart' show cloudAiOff, resolveTagModel;
 import '../../local_ai/providers/local_notes.dart' show LocalNote, localNotesProvider;
 import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
+import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import 'background_summary_manager.dart';
@@ -111,7 +112,7 @@ class AutoFollowUps {
     // background).
     final autoSummary = maybeAutoSummarize(recording.id, summaryPlan: summaryPlan);
     final picked = _ref.read(settingsProvider).valueOrNull?.defaultTagModel;
-    // Both falls back to the cloud tag model without the phone's.
+    // A phone pick stays on the phone (without its model it says so).
     final tagsOnPhone = picked != null && isLocalTagModel(await resolveTagModel(picked));
     Future<void> tag() async {
       // Tags and a gist of a transcript the phone missed would be invented.
@@ -221,11 +222,11 @@ class AutoFollowUps {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!summaryWanted(summaryPlan, prefs)) return;
-      // On this phone only: summaries are off.
-      if (await cloudAiOff()) return;
-
       final settings = await _ref.read(settingsProvider.future);
       final model = settings.defaultSummaryModel;
+      // On this phone only: cloud summaries are off; the phone's own model
+      // (Settings › Summaries) still writes one, as Summarize does.
+      if (!isRoughNotesModel(model) && await cloudAiOff()) return;
       final keys = await loadProviderKeys();
       if (!ChatService.hasKeyFor(model, keys)) return;
 
@@ -239,7 +240,7 @@ class AutoFollowUps {
     try {
       final settings = _ref.read(settingsProvider).valueOrNull;
       if (settings == null || !settings.autoTag) return;
-      // In Both, the cloud tag model while the phone's isn't downloaded.
+      // A phone pick stays the phone's: without its model, the note below.
       final model = await resolveTagModel(settings.defaultTagModel);
       final onPhone = isLocalTagModel(model);
       // On the phone nothing is sent, so no data-use consent is needed.

@@ -62,7 +62,7 @@ const DataUseBullet dataUsePhoneBullet = (
   HoloIcons.cpu,
   [
     ('Made on this phone', true),
-    (': with AI on this phone, the audio, transcript, tags, gist and rough notes never leave it. Its models '
+    (': with AI on this phone, the audio, transcript, tags, gist and a summary written on this phone never leave it. Its models '
         'download from github.com or huggingface.co only when you tap Download.', false),
   ]
 );

@@ -1,9 +1,9 @@
 // From holo v2's v2_tag_fallback_test (the Re-tag all half; Suggest tags on
 // the recording page is P8a's): with the phone's tag model (LFM2.5) picked
-// but not downloaded, Re-tag all follows auto-tag. In Both it uses the
-// cloud tag model; On this phone never does ("Download the tags model
-// first"). Downloaded, it re-tags on the phone with no consent and logs
-// Free rows. Fake network.
+// but not downloaded, Re-tag all follows auto-tag: in Both as On this
+// phone it says "Download the tags model first" and sends nothing (it used
+// to run on the cloud tag model in Both, quietly). Downloaded, it re-tags
+// on the phone with no consent and logs Free rows. Fake network.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -56,12 +56,10 @@ void main() {
     return (c.read(retagProvider), db);
   }
 
-  test('Re-tag all in Both without LFM2.5: the cloud tag model tags them', () async {
+  test('Re-tag all in Both without LFM2.5: says to download it, nothing goes to the cloud tag model', () async {
     final (s, _) = await retag('both');
-    expect(s.error, isNull);
-    expect(s.isDone, isTrue);
-    expect(s.completed, 1);
-    expect(http.requests.where((r) => r.uri.path == '/v1/chat/completions'), isNotEmpty);
+    expect(s.error, LocalLlmException.notDownloadedMessage);
+    expect(http.requests, isEmpty, reason: 'never a quiet cloud run instead (LESSONS rules 3 and 6)');
   });
 
   test('Re-tag all on this phone only without LFM2.5: refused, nothing sent', () async {

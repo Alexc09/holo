@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/unfinished_audio.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -58,6 +59,8 @@ class HoloPrimaryButton extends StatelessWidget {
     this.expand = false,
     this.enabled = true,
     this.focusNode,
+    this.onLongPress,
+    this.semanticHint,
   });
 
   final String label;
@@ -66,6 +69,10 @@ class HoloPrimaryButton extends StatelessWidget {
   final Widget? leading;
   final bool expand;
   final bool enabled;
+
+  /// A hold (Transcribe's model menu) and what a screen reader says for it.
+  final VoidCallback? onLongPress;
+  final String? semanticHint;
 
   /// To move focus here (Transcribe after Change model, D3 note 18).
   final FocusNode? focusNode;
@@ -101,6 +108,8 @@ class HoloPrimaryButton extends StatelessWidget {
       opacity: enabled && onTap != null ? 1 : .45,
       child: HoloPressable(
         onTap: enabled ? onTap : null,
+        onLongPress: enabled ? onLongPress : null,
+        semanticHint: onLongPress == null ? null : semanticHint,
         semanticLabel: label,
         focusNode: focusNode,
         focusRadius: HoloRadius.pill,
@@ -214,12 +223,16 @@ class TranscribeCta extends StatelessWidget {
     required this.onTranscribe,
     this.phoneModel,
     this.phoneSpeakers = true,
+    this.onPickModel,
   });
 
   final String providerLabel;
   final String modelLabel;
   final String? estimate;
   final VoidCallback onTranscribe;
+
+  /// A long-press on Transcribe: "Transcribe with…", from the button.
+  final ValueChanged<BuildContext>? onPickModel;
 
   /// Speech runs on the phone with this model ("X-ASR"): free, no key,
   /// nothing uploaded (HANDOFF 6.13). Null in the cloud.
@@ -242,7 +255,7 @@ class TranscribeCta extends StatelessWidget {
             'Free: runs on this phone, and nothing is uploaded.',
         action: Column(
           children: [
-            HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
+            TranscribeButton(label: 'Transcribe', onTap: onTranscribe, onPickModel: onPickModel),
             const SizedBox(height: HoloSpace.s3),
             const PhoneSourceLine(text: 'On this phone · free', center: true),
           ],
@@ -257,8 +270,30 @@ class TranscribeCta extends StatelessWidget {
       title: 'Not transcribed yet',
       body: 'Turn the audio into text with $model'
           '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
-      action: HoloPrimaryButton(label: 'Transcribe', icon: HoloIcons.waveform, onTap: onTranscribe),
+      action: TranscribeButton(label: 'Transcribe', onTap: onTranscribe, onPickModel: onPickModel),
       titleStyle: t.barTitle,
+    );
+  }
+}
+
+/// Transcribe or Transcribe again on the recording page. A long-press
+/// ([onPickModel], given the button's own context to grow from) opens
+/// "Transcribe with…".
+class TranscribeButton extends StatelessWidget {
+  const TranscribeButton({super.key, required this.label, required this.onTap, this.onPickModel});
+  final String label;
+  final VoidCallback? onTap;
+  final ValueChanged<BuildContext>? onPickModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final pick = onPickModel;
+    return HoloPrimaryButton(
+      label: label,
+      icon: HoloIcons.waveform,
+      onTap: onTap,
+      onLongPress: pick == null ? null : () => pick(context),
+      semanticHint: AppText.transcribeWithHint,
     );
   }
 }
@@ -332,6 +367,22 @@ class PhoneSourceLine extends StatelessWidget {
   }
 }
 
+/// A failure [reason] without its own closing period, so a date can follow
+/// it ("Add a key in Models & defaults · Today, 3:14 PM.").
+String failureReasonBase(String reason) {
+  final r = reason.trimRight();
+  return r.endsWith('.') ? r.substring(0, r.length - 1).trimRight() : r;
+}
+
+/// A failure card's reason line: the reason, then " · [when]" if given,
+/// ending in exactly one period. With no date, a reason that ends in "?" or
+/// "!" gets no period added.
+String failureReasonLine(String reason, String? when) {
+  final base = failureReasonBase(reason);
+  if (when != null) return '$base · $when.';
+  return base.endsWith('?') || base.endsWith('!') ? base : '$base.';
+}
+
 /// "Transcription didn't finish" with Retry and Dismiss (D2 status).
 class TranscriptionFailedCard extends StatelessWidget {
   const TranscriptionFailedCard({
@@ -355,7 +406,7 @@ class TranscriptionFailedCard extends StatelessWidget {
       icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
       title: 'Transcription didn’t finish',
       // Not for audio holo never finished: that recording isn't safe.
-      body: '$reason${at != null ? ' · ${formatDay(at!)}' : ''}.'
+      body: '${failureReasonLine(reason, at != null ? formatDay(at!) : null)}'
           '${reason == unfinishedAudioMessage ? '' : ' Your recording is safe.'}',
       action: Wrap(
         spacing: HoloSpace.s2,
@@ -375,10 +426,13 @@ class TranscriptionFailedCard extends StatelessWidget {
 /// "Transcribe again" (the Transcript tab); the Summary tab passes a
 /// [body] instead and no action, since there is nothing to summarize.
 class NoSpeechCard extends StatelessWidget {
-  const NoSpeechCard({super.key, this.body, this.onTranscribeAgain});
+  const NoSpeechCard({super.key, this.body, this.onTranscribeAgain, this.onPickModel});
 
   final String? body;
   final VoidCallback? onTranscribeAgain;
+
+  /// A long-press on Transcribe again: "Transcribe with…".
+  final ValueChanged<BuildContext>? onPickModel;
 
   @override
   Widget build(BuildContext context) {
@@ -389,7 +443,7 @@ class NoSpeechCard extends StatelessWidget {
       body: body ?? 'It may be silent, or too quiet to make out. You can transcribe it again.',
       action: onTranscribeAgain == null
           ? null
-          : HoloPrimaryButton(label: 'Transcribe again', icon: HoloIcons.waveform, onTap: onTranscribeAgain),
+          : TranscribeButton(label: 'Transcribe again', onTap: onTranscribeAgain, onPickModel: onPickModel),
       titleStyle: holo.textStyles.barTitle,
     );
   }
@@ -398,7 +452,10 @@ class NoSpeechCard extends StatelessWidget {
 /// Summary / Chat while there is no transcript yet.
 /// Offline: the job waits for a connection.
 class TranscriptionOfflineCard extends StatelessWidget {
-  const TranscriptionOfflineCard({super.key});
+  const TranscriptionOfflineCard({super.key, this.stopButton});
+
+  /// Stop transcribing (StopTranscribingButton); null: none.
+  final Widget? stopButton;
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +463,7 @@ class TranscriptionOfflineCard extends StatelessWidget {
       icon: HoloIcon(HoloIcons.upload, size: 24, color: context.holo.text),
       title: 'Waiting to upload',
       body: 'You’re offline. This recording is safe on your phone and starts transcribing on its own when you’re back online.',
+      action: stopButton,
     );
   }
 }

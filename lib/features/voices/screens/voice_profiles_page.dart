@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -67,9 +68,7 @@ class VoiceProfilesPage extends ConsumerWidget {
             ],
           )
         else if (people != null) ...[
-          const SheetSub(
-            'Before transcribing, tick the saved people who speak in it. holo uses their voices to name them.',
-          ),
+          SheetSub(AppText.voiceProfilesPickHint),
           SettingsGroup(
             bottom: HoloSpace.s3,
             children: [

@@ -115,7 +115,7 @@ void main() {
     final people = await repo2.getPeople();
     expect(people.map((x) => (x.name, x.profile.colorIndex)), [('Sarah', 2), ('Ann/B', 6)]);
     final s2 = people.first;
-    expect(s2.id, isNot(sarah.id), reason: 'imported people get new ids');
+    expect(s2.id, sarah.id, reason: 'an id nobody on this phone has is kept (voice_import_keeps_id_test)');
     expect(
       s2.clips.map((c) => (c.durationMs, c.source, c.sourceTitle, c.sourceStartMs, c.recordingId)),
       [

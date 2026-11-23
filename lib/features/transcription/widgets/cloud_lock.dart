@@ -1,8 +1,9 @@
 // The lock on summaries, chat and Ask while they can't use a cloud AI
 // (1.1.8, HANDOFF 6.13 "Summary, Chat and Ask locked"; from holo v2): no
-// cloud key while speech runs on the phone, or Where AI runs = On this
-// phone. The card ([CloudLockCard]) and its actions: Add key for the summary
-// model's provider, or Change where AI runs. Never shown in the cloud
+// cloud key while speech runs on the phone ("… needs a cloud key", Add key
+// for the summary model's provider, or the chat model's for chat and Ask), or Where AI runs = On this phone,
+// key or not ("AI runs on this phone only", Switch to Both: never "needs a
+// cloud key" then, QA 1.1.8 2026-11-22). Never shown in the cloud
 // (cloudLockProvider is null there).
 import 'dart:async';
 
@@ -10,17 +11,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../settings/services/model_pick.dart' show switchToBoth;
 import '../../settings/widgets/key_tray.dart' show openKeyTray;
 import '../providers/phone_ai_view.dart';
 import 'transcript_states.dart';
 
-/// The key tray for the summary model's provider (an OpenAI-compatible
-/// model: Settings › Custom models).
-void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin}) {
-  final model = ref.read(cloudKeyModelProvider);
+/// The key tray for the summary model's provider, or with [chat] the chat
+/// model's (chat and Ask); an OpenAI-compatible model: Settings › Custom
+/// models.
+void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin, bool chat = false}) {
+  final model = ref.read(chat ? chatKeyModelProvider : cloudKeyModelProvider);
   if (model.apiProvider.perModelKey) {
     unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.custom)));
   } else {
@@ -34,48 +38,59 @@ void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin}) {
 void changeWhereAiRuns(BuildContext context) =>
     unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.models)));
 
-/// [CloudLockCard] for [lock], wired to the actions above. [ask]: "Ask needs
-/// a cloud key" (Chat, the Ask page), else "Summaries need a cloud key".
+/// [CloudLockCard] for [lock], wired to the actions above. [ask]: Chat, the
+/// Ask page ("Ask needs a cloud key"), else the Summary tab.
 Widget cloudLockCard(BuildContext context, WidgetRef ref, CloudAiLock lock, {required bool ask}) => CloudLockCard(
       ask: ask,
-      keySaved: lock == CloudAiLock.phoneOnly,
-      onAddKey: (button) => addCloudKey(context, ref, origin: button),
+      phoneOnly: lock == CloudAiLock.phoneOnly,
+      onAddKey: (button) => addCloudKey(context, ref, origin: button, chat: ask),
       onChangePlace: () => changeWhereAiRuns(context),
+      onSwitchToBoth: () => unawaited(switchToBoth(context)),
     );
 
-/// Where Send was on the switched-off composer: Add key, or Change where AI
-/// runs when the key is saved but AI runs on this phone only.
+/// Where Send was on the switched-off composer: Add key, or Switch to Both
+/// when AI runs on this phone only.
 Widget cloudLockComposerAction(BuildContext context, WidgetRef ref, CloudAiLock lock) => lock == CloudAiLock.needsKey
     ? Builder(
         builder: (button) =>
-            HoloTextButton(label: CloudLockCard.addKeyLabel, onTap: () => addCloudKey(context, ref, origin: button)))
-    : HoloTextButton(label: CloudLockCard.changePlaceLabel, onTap: () => changeWhereAiRuns(context));
+            HoloTextButton(label: CloudLockCard.addKeyLabel, onTap: () => addCloudKey(context, ref, origin: button, chat: true)))
+    : HoloTextButton(label: CloudLockCard.switchToBothLabel, onTap: () => unawaited(switchToBoth(context)));
 
 /// Summaries, chat and Ask use a cloud AI and there is no key for them, or
-/// AI is set to run on this phone only ([keySaved]). [onAddKey] opens the
-/// key tray from the button; [onChangePlace] goes to Where AI runs.
+/// AI is set to run on this phone only ([phoneOnly]: the card says where AI
+/// runs, not that a key is needed, key or not). [onAddKey] opens the
+/// key tray from the button; [onChangePlace] goes to Where AI runs;
+/// [onSwitchToBoth] (when given) is the phone-only card's main button.
 class CloudLockCard extends StatelessWidget {
   const CloudLockCard({
     super.key,
     required this.ask,
-    required this.keySaved,
+    required this.phoneOnly,
     required this.onAddKey,
     required this.onChangePlace,
+    this.onSwitchToBoth,
   });
 
   final bool ask;
-  final bool keySaved;
+  final bool phoneOnly;
   final ValueChanged<BuildContext> onAddKey;
   final VoidCallback onChangePlace;
+  final VoidCallback? onSwitchToBoth;
 
   static const summaryTitle = 'Summaries need a cloud key';
   static const askTitle = 'Ask needs a cloud key';
   static const body = 'Transcripts and tags run on this phone. Summaries and Ask use a cloud AI: '
       'bring your own key and pay the provider only for what you use.';
-  static const phoneOnlyBody =
-      'AI is set to run on this phone only. Summaries and Ask use a cloud AI: pick Phone and cloud to use your key.';
+  static String get phoneOnlyTitle => AppText.phoneOnlyLockTitle;
+  static String get phoneOnlyBody => AppText.phoneOnlyLockBody;
   static const addKeyLabel = 'Add key';
   static const changePlaceLabel = 'Change where AI runs';
+  static String get switchToBothLabel => AppText.switchToBoth;
+
+  /// The card's title (and the locked chat box's hint) for [lock]: "… needs
+  /// a cloud key" only for [CloudAiLock.needsKey].
+  static String titleFor(CloudAiLock lock, {required bool ask}) =>
+      lock == CloudAiLock.phoneOnly ? phoneOnlyTitle : (ask ? askTitle : summaryTitle);
 
   @override
   Widget build(BuildContext context) {
@@ -84,11 +99,22 @@ class CloudLockCard extends StatelessWidget {
       key: const ValueKey('cloud-lock'),
       icon: HoloIcon(HoloIcons.key, size: 22, color: holo.textMuted),
       iconFill: holo.text.withValues(alpha: .07),
-      title: ask ? askTitle : summaryTitle,
-      body: keySaved ? phoneOnlyBody : body,
+      title: titleFor(phoneOnly ? CloudAiLock.phoneOnly : CloudAiLock.needsKey, ask: ask),
+      body: phoneOnly ? phoneOnlyBody : body,
       titleStyle: holo.textStyles.barTitle,
-      action: keySaved
-          ? HoloPrimaryButton(label: changePlaceLabel, onTap: onChangePlace)
+      action: phoneOnly
+          ? onSwitchToBoth == null
+              ? HoloPrimaryButton(label: changePlaceLabel, onTap: onChangePlace)
+              : Wrap(
+                  spacing: HoloSpace.s2,
+                  runSpacing: HoloSpace.s2,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    HoloPrimaryButton(label: switchToBothLabel, onTap: onSwitchToBoth!),
+                    HoloTextButton(label: changePlaceLabel, onTap: onChangePlace),
+                  ],
+                )
           : Wrap(
               spacing: HoloSpace.s2,
               runSpacing: HoloSpace.s2,

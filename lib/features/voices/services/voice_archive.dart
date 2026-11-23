@@ -427,7 +427,7 @@ class VoiceArchive {
         }
 
         if (clash == VoiceNameClash.keepBoth) name = await repo.freeName(name);
-        final id = _uuid.v4();
+        final id = await _freeId(person.archiveId);
         await repo.insertPersonWithClips(
           id: id,
           name: name,
@@ -467,6 +467,15 @@ class VoiceArchive {
         }
       },
     );
+  }
+
+  /// The id from the file when nobody on this phone has it, so a person
+  /// deleted and imported back is ticked again where they were picked and
+  /// their speaker links work (both are stored by id on the recordings).
+  /// A taken or unsafe id gets a new one.
+  Future<String> _freeId(String archiveId) async {
+    if (_isSafeId(archiveId) && await repo.getPerson(archiveId) == null) return archiveId;
+    return _uuid.v4();
   }
 
   /// The saved person called [name] (case and outer spaces ignored), or null.

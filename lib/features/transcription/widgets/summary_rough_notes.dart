@@ -1,13 +1,14 @@
 part of 'summary_tab.dart';
 
-// Rough notes on the phone (1.1.8, from holo v2; the job is
+// Summaries written on the phone (1.1.8, from holo v2; the job is
 // services/rough_notes_manager.dart, the method local_ai/services/
-// rough_notes.dart): while no cloud summary can run (the cloud lock), the
-// Summary tab offers short notes written by the phone's own model, shows
-// their progress ("Part 3 of 9") with Cancel, a failure with its reason,
-// and the saved notes as "Rough notes · written on this phone".
+// rough_notes.dart). A saved one shows as a normal Summary with one grey
+// line, "Written on this phone · LFM2.5 1.2B" (user decision, 2026-11-22;
+// it was "Rough notes"). While no cloud summary can run (the cloud lock),
+// the tab offers one from the phone, shows its progress ("Part 3 of 9")
+// with Cancel, and a failure with its reason.
 
-/// What the Summary tab needs for rough notes on the phone.
+/// What the Summary tab needs for a summary on the phone.
 class RoughNotesView {
   RoughNotesView({
     required this.offer,
@@ -27,12 +28,11 @@ class RoughNotesView {
     this.onShowDownload,
   });
 
-  /// Rough notes may be written: no cloud summary can run ([lock]) and the
-  /// phone understood the speech.
+  /// The phone may write the summary in place of the cloud: no cloud
+  /// summary can run ([lock]) and the phone understood the speech.
   final bool offer;
 
-  /// Why cloud summaries can't run; null when they can (then a cloud
-  /// summary can replace the notes).
+  /// Why cloud summaries can't run; null when they can.
   final CloudAiLock? lock;
 
   /// The transcript's lines (for [parts]).
@@ -45,8 +45,8 @@ class RoughNotesView {
   /// The run in progress, or the last one that failed.
   final RoughNotesTask? task;
 
-  /// The offer shows over a summary (⋮ › Summarize / Regenerate); the notes
-  /// would replace it. [onKeep] takes the offer away.
+  /// The offer shows over a cloud summary (⋮ › Summarize / Regenerate); the
+  /// phone's would replace it. [onKeep] takes the offer away.
   final bool replacing;
   final VoidCallback? onKeep;
   final VoidCallback onWrite;
@@ -55,10 +55,11 @@ class RoughNotesView {
   /// Clears a failed run's message.
   final VoidCallback onDismiss;
   final ValueChanged<BuildContext> onAddKey;
+  /// AI on this phone only: Switch to Both.
   final VoidCallback onChangePlace;
 
-  /// The tags model rough notes run on isn't on the phone: "Not downloaded",
-  /// "Downloading 42%"… ([onDownloadModel] starts it).
+  /// The tags model the phone's summaries run on isn't on the phone: "Not
+  /// downloaded", "Downloading 42%"… ([onDownloadModel] starts it).
   final String? modelMissing;
 
   /// The tags model is downloading, waiting for Wi-Fi or paused: Show
@@ -67,32 +68,33 @@ class RoughNotesView {
   final VoidCallback? onDownloadModel;
   final VoidCallback? onShowDownload;
 
-  static const title = 'Rough notes on this phone';
-  static const label = 'Rough notes · written on this phone';
-  static const writeLabel = 'Write rough notes';
+  /// The phone can write the summary again now (no lock card in the way,
+  /// its model on the phone).
+  bool get canWrite => offer && modelMissing == null;
 
-  /// "May have mistakes. Add a cloud key for a full summary."
-  String get caveat => switch (lock) {
-        CloudAiLock.needsKey => 'May have mistakes. Add a cloud key for a full summary.',
-        CloudAiLock.phoneOnly => 'May have mistakes. Pick Phone and cloud for a full summary.',
-        _ => 'May have mistakes.',
-      };
+  /// "Written on this phone · LFM2.5 1.2B": the grey line under a phone
+  /// summary's heading.
+  static String get line => AppText.phoneSummaryLine(localTagModelName);
 
   /// A run's failure in words for this tab: the phone's own reason, except
-  /// a missing model, which names the one rough notes need.
-  String? get error => switch (task?.error) {
+  /// a missing model, which names the one the phone's summaries need.
+  String? get error => switch (task) {
+        final t? when t.isRunning => null,
+        final t? => switch (t.error) {
+            null => null,
+            LocalLlmException.notDownloadedMessage => modelNeededLine,
+            final e => e,
+          },
         null => null,
-        LocalLlmException.notDownloadedMessage => modelNeededLine,
-        final e => e,
       };
 
-  /// Rough notes need the tags model ("LFM2.5 1.2B"), not a summary model.
-  static String get modelNeededLine =>
-      'Rough notes need $localTagModelName on this phone. Download it once in Settings › Local inference.';
+  /// The phone's summaries need the tags model ("LFM2.5 1.2B"), not a
+  /// summary model.
+  static String get modelNeededLine => AppText.phoneSummaryModelNeeded(localTagModelName);
 }
 
 /// [RoughNotesView] for recording [recordingId], from the lock, the run and
-/// the phone's models; null until there is a transcript.
+/// the phone's models.
 RoughNotesView roughNotesViewOf(
   BuildContext context,
   WidgetRef ref, {
@@ -101,7 +103,8 @@ RoughNotesView roughNotesViewOf(
   required List<TranscriptSegment> segments,
   required bool hasSummary,
 }) {
-  final lock = ref.watch(cloudLockProvider);
+  final l = ref.watch(summaryAiLockProvider);
+  final lock = l == CloudAiLock.open ? null : l;
   final missed =
       ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.littleSpeech))) ?? false;
   // A run's progress is written into its task, so watch the map, not the task.
@@ -136,7 +139,7 @@ RoughNotesView roughNotesViewOf(
     onCancel: () => notes.cancel(recordingId),
     onDismiss: () => notes.dismiss(recordingId),
     onAddKey: (button) => addCloudKey(context, ref, origin: button),
-    onChangePlace: () => changeWhereAiRuns(context),
+    onChangePlace: () => unawaited(switchToBoth(context)),
     modelMissing: modelMissing,
     modelOnItsWay: modelOnItsWay,
     onDownloadModel: tagsPack == null ? null : () => downloadLocalModels(context, ref, [tagsPack]),
@@ -144,9 +147,9 @@ RoughNotesView roughNotesViewOf(
   );
 }
 
-/// "Rough notes on this phone": no cloud key, so the phone can write an
-/// overview and key points [Write rough notes] [Add key]. Without the tags
-/// model on the phone it says so, with Download.
+/// "Summarize on this phone": no cloud key (or AI on this phone only), so
+/// the phone can write an overview and key points [Generate summary] [Add
+/// key]. Without the tags model on the phone it says so, with Download.
 class _RoughOfferCard extends StatelessWidget {
   const _RoughOfferCard({super.key, required this.view});
   final RoughNotesView view;
@@ -156,11 +159,12 @@ class _RoughOfferCard extends StatelessWidget {
     final holo = context.holo;
     final t = holo.textStyles;
     final minutes = roughNotesMinutes(view.parts);
+    final about = '$minutes minute${minutes == 1 ? '' : 's'}';
     final error = view.error;
     final missing = view.modelMissing;
     final Widget write = missing == null
         ? HoloPrimaryButton(
-            label: error == null ? RoughNotesView.writeLabel : 'Try again',
+            label: error == null ? 'Generate summary' : 'Try again',
             leading: PhoneGlyph(size: 20, color: holo.onGradient),
             onTap: view.onWrite,
           )
@@ -172,24 +176,26 @@ class _RoughOfferCard extends StatelessWidget {
           );
     return _AiCard(
       icon: PhoneGlyph(size: 24, color: holo.textMuted),
-      title: RoughNotesView.title,
+      title: AppText.phoneSummaryOfferTitle,
       bodySpan: TextSpan(
         style: t.secondary,
         children: [
           if (error != null) ...[
-            TextSpan(text: error, style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
+            TextSpan(
+                text: '${SummaryTab._sentence(error)}.',
+                style: t.secondary.copyWith(color: holo.text, fontWeight: FontWeight.w600)),
             const TextSpan(text: ' '),
           ],
           TextSpan(
-            text: '${view.lock == CloudAiLock.phoneOnly ? 'AI runs on this phone only' : 'No cloud key'}, so the phone '
-                'can write short notes: an overview and key points, no decisions or action items. '
-                'About $minutes minute${minutes == 1 ? '' : 's'}; they may have mistakes.'
-                '${view.replacing ? ' They replace this summary.' : ''}',
+            text: view.lock == CloudAiLock.phoneOnly
+                ? AppText.phoneSummaryOfferPhoneOnly(about)
+                : AppText.phoneSummaryOfferNoKey(about),
           ),
+          if (view.replacing) TextSpan(text: ' ${AppText.phoneSummaryReplaces}'),
           if (missing != null && error == null)
             TextSpan(
                 text: view.modelOnItsWay
-                    ? ' $localTagModelName, the model they use, is on its way ($missing).'
+                    ? ' ${AppText.phoneSummaryModelOnItsWay(localTagModelName, missing)}'
                     : ' ${RoughNotesView.modelNeededLine}'),
         ],
       ),
@@ -204,7 +210,7 @@ class _RoughOfferCard extends StatelessWidget {
             child: view.replacing
                 ? HoloTextButton(label: 'Keep the summary', onTap: view.onKeep)
                 : view.lock == CloudAiLock.phoneOnly
-                    ? HoloTextButton(label: CloudLockCard.changePlaceLabel, onTap: view.onChangePlace)
+                    ? HoloTextButton(label: CloudLockCard.switchToBothLabel, onTap: view.onChangePlace)
                     : Builder(
                         builder: (b) => HoloTextButton(label: CloudLockCard.addKeyLabel, onTap: () => view.onAddKey(b))),
           ),
@@ -214,10 +220,14 @@ class _RoughOfferCard extends StatelessWidget {
   }
 }
 
-/// "Writing rough notes · Part 3 of 9 · 1:42" with a bar and Cancel.
+/// "Writing your summary · Part 3 of 9 · 1:42. On this phone…" with a bar
+/// and Cancel.
 class _RoughWorkingCard extends StatefulWidget {
-  const _RoughWorkingCard({super.key, required this.task, required this.onCancel});
+  const _RoughWorkingCard({super.key, required this.task, required this.rewriting, required this.onCancel});
   final RoughNotesTask task;
+
+  /// A summary is already there (the title says Rewriting).
+  final bool rewriting;
   final VoidCallback onCancel;
 
   @override
@@ -246,19 +256,14 @@ class _RoughWorkingCardState extends State<_RoughWorkingCard> {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final task = widget.task;
-    final step = task.parts == 0
-        ? 'Waiting for the phone'
-        : task.part > task.parts
-            ? 'Overview'
-            : 'Part ${task.part} of ${task.parts}';
     return Semantics(
       liveRegion: true,
       child: _AiCard(
         icon: PhoneGlyph(size: 24, color: holo.textMuted),
-        title: 'Writing rough notes',
+        title: widget.rewriting ? 'Rewriting your summary' : 'Writing your summary',
         body: task.cancelled
             ? 'Stopping…'
-            : '$step · ${DurationFormat.timer(task.stopwatch.elapsed)}. On this phone; it keeps going if you leave this page.',
+            : AppText.phoneSummaryWriting(phoneSummaryStep(task), DurationFormat.timer(task.stopwatch.elapsed)),
         action: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -283,100 +288,6 @@ class _RoughWorkingCardState extends State<_RoughWorkingCard> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Saved rough notes: the label, the caveat, the overview, then the points
-/// (no Decisions / Action items). [Copy] [Write again] [Add key], or [Get a
-/// cloud summary] once a cloud summary can run.
-class _RoughNotesBody extends StatelessWidget {
-  const _RoughNotesBody({
-    super.key,
-    required this.summary,
-    required this.transcript,
-    required this.view,
-    required this.onCloudSummary,
-  });
-  final StructuredSummary summary;
-  final Transcript transcript;
-  final RoughNotesView? view;
-  final VoidCallback onCloudSummary;
-
-  @override
-  Widget build(BuildContext context) {
-    final holo = context.holo;
-    final t = holo.textStyles;
-    final v = view;
-    final cloudOpen = v == null || v.lock == null;
-    final error = v?.error;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            PhoneGlyph(size: 20, color: holo.textMuted),
-            const SizedBox(width: HoloSpace.s2),
-            Expanded(child: Semantics(header: true, child: Text(RoughNotesView.label, style: t.barTitle))),
-            if (transcript.summaryAt != null) Text(formatDay(transcript.summaryAt!, withTime: false), style: t.caption),
-          ],
-        ),
-        const SizedBox(height: HoloSpace.s1),
-        Text(v?.caveat ?? 'May have mistakes.', style: t.caption.copyWith(color: holo.textMuted)),
-        const SizedBox(height: HoloSpace.s3),
-        const SummaryWaveRule(),
-        const SizedBox(height: HoloSpace.s3),
-        // Kept by Transcribe only: Write again / Get a cloud summary below
-        // remake them.
-        if (transcript.isSummaryFromEarlier) ...[
-          const EarlierTranscriptLine(),
-          const SizedBox(height: HoloSpace.s3),
-        ],
-        if (error != null && v != null) ...[
-          Row(
-            children: [
-              Expanded(child: Text('Writing them again didn’t finish · $error Showing the earlier notes.', style: t.caption)),
-              HoloTextButton(label: 'Dismiss', onTap: v.onDismiss, color: holo.textMuted),
-            ],
-          ),
-          const SizedBox(height: HoloSpace.s3),
-        ],
-        if (summary.overview.trim().isNotEmpty)
-          ClearableSelectionArea(
-              child: AnswerMarkdown(lines: summary.overview.trim().split('\n'), style: t.body.copyWith(height: 1.65))),
-        if (summary.points.isNotEmpty) ...[
-          const SizedBox(height: HoloSpace.s4),
-          for (final p in summary.points) _Bullet(p),
-        ],
-        const SizedBox(height: HoloSpace.s5),
-        Wrap(
-          spacing: HoloSpace.s2,
-          runSpacing: HoloSpace.s2,
-          children: [
-            HoloTonalButton(
-              label: 'Copy',
-              icon: HoloIcons.copy,
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: '${RoughNotesView.label}\n\n${summary.toPlainText()}'));
-                showHoloToast(context, 'Rough notes copied', kind: ToastKind.success);
-              },
-            ),
-            if (cloudOpen)
-              HoloTonalButton(label: 'Get a cloud summary', icon: HoloIcons.refresh, onTap: onCloudSummary)
-            else ...[
-              if (v.offer && v.modelMissing == null)
-                HoloTonalButton(label: 'Write again', icon: HoloIcons.refresh, onTap: v.onWrite),
-              IntrinsicWidth(
-                child: v.lock == CloudAiLock.phoneOnly
-                    ? HoloTextButton(label: CloudLockCard.changePlaceLabel, onTap: v.onChangePlace)
-                    : Builder(
-                        builder: (b) => HoloTextButton(
-                            label: CloudLockCard.addKeyLabel, icon: HoloIcons.key, onTap: () => v.onAddKey(b))),
-              ),
-            ],
-          ],
-        ),
-      ],
     );
   }
 }

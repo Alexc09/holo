@@ -142,9 +142,16 @@ final cloudLockProvider = Provider<CloudAiLock?>((ref) {
   return lock == CloudAiLock.open ? null : lock;
 });
 
-/// The model whose key "Add key" asks for: the summary model (Gemini unless
-/// changed).
+/// The model whose key the Summary tab's "Add key" asks for: the summary
+/// model (Gemini unless changed).
 final cloudKeyModelProvider = Provider<AIModel>((ref) {
   final s = ref.watch(settingsProvider).valueOrNull;
   return resolveModel(ref.watch(allModelsProvider), s?.defaultSummaryModel, AppConstants.defaultSummaryModel);
+});
+
+/// The model whose key chat's and Ask's "Add key" asks for: the chat model
+/// (QA 1.1.8 B1: it opened the summary model's provider).
+final chatKeyModelProvider = Provider<AIModel>((ref) {
+  final s = ref.watch(settingsProvider).valueOrNull;
+  return resolveModel(ref.watch(allModelsProvider), s?.defaultChatModel, AppConstants.defaultChatModel);
 });

@@ -176,8 +176,8 @@
         "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200}
       },
       "speech": {
-        "maxChunkSeconds": 540,
-        "maxConcurrentRequests": 6,
+        "maxChunkSeconds": 300,
+        "maxConcurrentRequests": 15,
         "maxUploadMiB": 32,
         "voiceStrategy": "leadIn",
         "progressSecondsPerAudioSecond": 0.6,

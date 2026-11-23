@@ -60,7 +60,8 @@ is rebuilt and reinstalled (`flutter run` or a new APK). In a debug run, press
   record, pullToSearch, newFolderChip, slideToPick, swipeRename, swipeDelete,
   recordingTabs, tapLine, speedSlider, moreMenu, speakerPreview, renameMerge,
   matchSpeakers, saveVoice, whoIsIn, chatCitations, newChat, askAcross,
-  holdModelPrice, holdPlaceholder, jumpButton, costLink, backgroundWork
+  holdModelPrice, holdPlaceholder, jumpButton, costLink, backgroundWork,
+  holdTranscribe
 
 ## The `picture` field
 
@@ -131,6 +132,16 @@ Save voice, the list of a speaker’s passages, the ▶ next to each passage:
 - `passagePlay`: what a screen reader says for it.
 - `passageStop`: the same while that passage plays (■).
 
+Voice profiles, above the list of saved people:
+
+- `voiceProfilesPickHint`: what ticking them before a transcription does.
+
+Models & defaults, while Where AI runs is On this phone:
+
+- `cloudModelsOnly`: the first words of a setting’s help when it applies
+  only to cloud models (Parallel chunks; Auto-summarize while the default
+  summary model is a cloud one). The rest of the help follows it.
+
 When AWS Bedrock refuses a model (Claude Fable 5.2) because the AWS account
 isn’t opted in to AWS review (data retention mode `aws_review`) in the
 selected region:
@@ -138,6 +149,89 @@ selected region:
 - `awsReviewNeeded`: the reason on the Summary tab’s failed card.
 - `awsReviewNeededTitle` and `awsReviewNeededDetail`: the chat error card’s
   title and the text under it (the card has a Retry button).
+
+Phone transcription needs voice detection, the speech model and both speaker
+models (pyannote segmentation, 3D-Speaker CAM++) on the phone:
+
+- `phoneSpeakersFirst`: the line under the phone speech model in a model
+  menu while only a speaker model is missing.
+- `phoneModelsMissing`: why a phone transcription failed at once. `{models}`
+  is the missing models’ names (“A and B”).
+- `phoneSpeakersMissed`: over a phone transcript whose speaker detection
+  failed, so every line has one speaker.
+- `phoneDownloadAddsSpeakers`: under X-ASR or SenseVoice on Settings › Local
+  inference when its Download also fetches the speaker models. `{size}` is
+  the whole download.
+- `phoneSpeakersNeededHelp`: the help under the greyed Detect speakers
+  switch while a speaker model is missing.
+
+Where AI runs (In the cloud / On this phone / Both):
+
+- `aiPlaceBoth`: the name of the third choice.
+- `aiModeNowBoth`: the toast (with Undo) after a Switch to Both button.
+- `switchToBothTitle`, `switchToBothPhoneModel`, `switchToBothCloudAudio`
+  and `switchToBothCloudTranscript`: the question before a model pick the
+  current choice doesn’t allow (a phone model In the cloud, `{model}`; a
+  cloud model On this phone, `{model}` and `{provider}`: speech to text
+  sends the recording’s audio, tags and summaries the transcript). Its
+  buttons are `switchToBoth` and Cancel; only Switch to Both changes
+  anything.
+- `wherePhoneSub` and `whereBothSub`: the lines under On this phone and
+  Both in Settings › Models & defaults (`whereBothSub` also under Both in
+  onboarding’s Where AI runs step).
+- `phoneOnlyLockTitle`, `phoneOnlyLockBody` and `switchToBoth`: the card on
+  the Summary tab, a recording’s chat and Ask while AI runs on this phone
+  only and a key is saved, and its button.
+
+Stopping a transcription, and the model menu on a recording’s Transcribe:
+
+- `stopTranscribing`: the button on the progress card while a recording is
+  being transcribed, and on the background-work notification while it
+  names a transcription.
+- `stoppingTranscription`: that button after a tap, until the job has
+  stopped (a part already sent is waited for and thrown away).
+- `transcriptionStopped`: the toast after it. Under it, `recordingKept`
+  after a first transcription, or `transcribeAgainKept` after Transcribe
+  again.
+- `partStillCharged`: added after that line when a part of a cloud
+  transcription was already sent at the Stop (it still answers and is
+  billed). `{provider}` is the provider’s name (“OpenAI”).
+- `transcribeWith`: the title of the menu a long-press on Transcribe or
+  Transcribe again opens.
+- `transcribeWithNote`: the line at the top of that menu (the pick becomes
+  the default).
+- `transcribeWithHint`: what a screen reader says after those buttons.
+
+A summary written on the phone (Summary tab; it was called Rough notes):
+
+- `phoneSummaryLine`: the one grey line under its “Summary” heading.
+  `{model}` is the phone model’s name (“LFM2.5 1.2B”).
+- `phoneSummaryOfferTitle`, `phoneSummaryOfferNoKey` and
+  `phoneSummaryOfferPhoneOnly`: the card offering one while no cloud summary
+  can run (no cloud key, or AI on this phone only). `{minutes}` is how long
+  (“3 minutes”). `phoneSummaryReplaces` is added over a cloud summary.
+- `phoneSummaryModelNeeded` and `phoneSummaryModelOnItsWay`: its model isn’t
+  on the phone, or is downloading (`{status}`, “Downloading 42%”).
+- `phoneSummaryWriting`: the card while it’s written. `{step}` is
+  `phoneSummaryWaiting`, `phoneSummaryPart` (“Part 3 of 9”) or
+  `phoneSummaryOverviewStep`; `{time}` is the time so far.
+- `phoneSummaryFailed`: why it failed when the phone gave no reason.
+- `phoneSummaryNotice` and `phoneSummaryNoticeStep`: the notification.
+
+Save to phone, after the first save of a backup, a settings file or a voice
+profile file (holo remembers one folder for all three):
+
+- `saveToFolderAgain`: the button that saves into that folder again.
+  `{folder}` is the folder’s name (“Download”).
+- `pickAnotherFolder`: the button that opens Android’s folder picker.
+- `saveFolderFailed`: the toast when that folder refused the save. The
+  reason goes under it (“That folder isn’t there any more. Pick another
+  folder.”), and the picker opens.
+
+Settings › Storage & backup › Import settings:
+
+- `importSettingsMessage`: the text of the confirmation before you pick the
+  file.
 
 Change the text after the key; leave the `@` entries (notes for whoever
 edits next) as they are, or update their `description`. Use curly quotes

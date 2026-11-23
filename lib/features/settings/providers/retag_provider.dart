@@ -79,8 +79,8 @@ class RetagNotifier extends StateNotifier<RetagState> {
     if (state.isRunning) return;
     final settings = _ref.read(settingsProvider).valueOrNull;
     if (settings == null) return;
-    // The phone's tag model whenever AI runs on this phone only; in Both,
-    // the cloud one while the phone's isn't downloaded, like auto-tag.
+    // The phone's tag model whenever AI runs on this phone only; a phone
+    // pick not downloaded says so below, like auto-tag (never the cloud).
     final model = await resolveTagModel(settings.defaultTagModel);
     final onPhone = isLocalTagModel(model);
     // No data-use consent, nothing sent (Re-tag all asks first). On the

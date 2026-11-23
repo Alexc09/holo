@@ -33,8 +33,9 @@ const frenchAsWords = 'Bonjourse, enjour duis nouse lens parle du proge de lauve
     'lens du moi e pres leument pour le Merci de monvoyevou question parcorielle von von rodu je vous souret '
     'tune trebo';
 
-/// The speech packs (voice detection + X-ASR), tags (LFM2.5).
-const speechPackIds = [vadPackId, 'xasr'];
+/// The packs phone transcription needs (voice detection, X-ASR and both
+/// speaker packs; 2026-11-22), tags (LFM2.5).
+const speechPackIds = [vadPackId, 'xasr', segmentationPackId, speakerEmbeddingPackId];
 List<String> get tagsPackIds => [phoneModelFacts.tagsPack!.id];
 
 /// A speech engine that returns [asr] (one speaker) and counts its runs;

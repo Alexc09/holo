@@ -1,6 +1,9 @@
-// The Rough notes job (1.1.8): writes "Rough notes · written on this phone"
-// for a recording with the phone's own model and saves them as its summary
-// (model AppConstants.roughNotesModelLocal). The method is
+// The phone summary job (1.1.8): writes a recording's summary with the
+// phone's own model and saves it as its summary (model
+// AppConstants.roughNotesModelLocal), shown as a normal Summary with the
+// line "Written on this phone · LFM2.5 1.2B" (it was "Rough notes" until
+// 2026-11-22). A Summarize with that model goes here through
+// BackgroundSummaryManager.startSummary. The method is
 // features/local_ai/services/rough_notes.dart; this file reads the
 // transcript, runs it, saves the result and tracks each run for the Summary
 // tab and Home. It lives in transcription (next to BackgroundSummaryManager)
@@ -14,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/provider_registry.dart';
 import '../../../core/api/providers/phone_text.dart';
 import '../../../core/api/text_model_client.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
@@ -91,9 +95,17 @@ class RoughNotesTask {
 }
 
 /// What a failed run says on the Summary tab.
-const roughNotesFailedMessage = 'The rough notes didn’t finish. Try again.';
+String get roughNotesFailedMessage => AppText.phoneSummaryFailed;
 
-/// Rough-notes runs by recording id, one at a time per recording. A run
+/// Where [task] is, in words: "Waiting for the phone", "Part 3 of 9" or
+/// "Overview" (the Summary tab and the notification).
+String phoneSummaryStep(RoughNotesTask task) => task.parts == 0
+    ? AppText.phoneSummaryWaiting
+    : task.part > task.parts
+        ? AppText.phoneSummaryOverviewStep
+        : AppText.phoneSummaryPart(task.part, task.parts);
+
+/// Phone summary runs by recording id, one at a time per recording. A run
 /// that finishes leaves the map (the saved summary shows); a failed one stays
 /// with its [RoughNotesTask.error] until [dismiss]; a cancelled one leaves
 /// it and saves nothing.
@@ -107,7 +119,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
   final RoughRun Function() _newRun;
   final _runs = <String, RoughRun>{};
 
-  /// Writes rough notes for [recordingId] and saves them as its summary.
+  /// Writes [recordingId]'s summary on the phone and saves it.
   /// Returns when the run ends (finished, failed or cancelled); does
   /// nothing while one is already running for it.
   Future<void> start(String recordingId) async {
@@ -115,7 +127,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     final task = RoughNotesTask(recordingId);
     state = {...state, recordingId: task};
     final jobId = 'rough-notes:$recordingId';
-    unawaited(BackgroundWorkKeeper.begin(jobId, 'Writing rough notes…', recordingId: recordingId, onDevice: true));
+    unawaited(BackgroundWorkKeeper.begin(jobId, AppText.phoneSummaryNotice, recordingId: recordingId, onDevice: true));
     final db = _ref.read(databaseProvider);
     var title = '';
     try {
@@ -135,8 +147,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
             ..part = part
             ..parts = parts;
           if (mounted) state = {...state};
-          final step = part > parts ? 'the overview' : 'part $part of $parts';
-          unawaited(BackgroundWorkKeeper.update(jobId, 'Writing rough notes: $step…'));
+          unawaited(BackgroundWorkKeeper.update(jobId, AppText.phoneSummaryNoticeStep(phoneSummaryStep(task))));
         },
       );
       final summary = roughNotesSummary(notes);

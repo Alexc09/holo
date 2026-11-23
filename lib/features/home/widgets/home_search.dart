@@ -156,7 +156,8 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
   /// recordingId → speaker id → position by first appearance (colour index).
   Map<String, Map<String, int>> _speakerOrder = const {};
 
-  /// With no query: the "Said by" speaker and the recordings they speak in.
+  /// The "Said by" speaker and the recordings they speak in. With a speaker
+  /// picked, search shows only those recordings, typed or not.
   (String, Set<String>)? _speakerIn;
 
   @override
@@ -202,6 +203,10 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       if (speaker != null) _loadSpeakerIn(speaker);
       return;
     }
+    // Title and tag hits show at once, so who speaks where must be known
+    // first; _run refreshes it with the lines.
+    final speaker = _filters.speaker;
+    if (speaker != null && _speakerIn?.$1 != speaker) _loadSpeakerIn(speaker);
     setState(() => _loading = true);
     // Titles filter in memory at once; the transcript LIKE scan waits 250 ms.
     _debounce = Timer(const Duration(milliseconds: 250), () => _run(q));
@@ -209,13 +214,16 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
 
   Future<void> _run(String q) async {
     final db = ref.read(databaseProvider);
+    final speaker = _filters.speaker;
     final results = await Future.wait([
-      db.searchSegments(q.toLowerCase(), speakerLabel: _filters.speaker),
+      db.searchSegments(q.toLowerCase(), speakerLabel: speaker),
       db.searchSummaryTexts(q.toLowerCase()),
+      if (speaker != null) db.getRecordingIdsWithSpeaker(speaker),
     ]);
     if (!mounted || widget.query.trim() != q) return;
     final segments = results[0] as List<TranscriptSegment>;
     final summaries = results[1] as Map<String, ({String? summaryJson, String? summary})>;
+    final speakerIn = speaker == null ? null : (speaker, results[2] as Set<String>);
     // The matching summary lines (overview, points, decisions, actions).
     final ql = q.toLowerCase();
     final summaryLines = <String, List<String>>{};
@@ -250,15 +258,17 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
       _lines = lines;
       _summaryLines = summaryLines;
       _speakerOrder = speakerOrder;
+      if (speakerIn != null && _filters.speaker == speakerIn.$1) _speakerIn = speakerIn;
       _loadedFor = q;
       _loading = false;
     });
   }
 
-  /// "Said by" with nothing typed: which recordings [speaker] speaks in.
+  /// "Said by": which recordings [speaker] speaks in (the same speaker label
+  /// the transcript lines are filtered by).
   Future<void> _loadSpeakerIn(String speaker) async {
     final ids = await ref.read(databaseProvider).getRecordingIdsWithSpeaker(speaker);
-    if (!mounted || widget.query.trim().isNotEmpty || _filters.speaker != speaker) return;
+    if (!mounted || _filters.speaker != speaker) return;
     setState(() => _speakerIn = (speaker, ids));
   }
 
@@ -370,23 +380,24 @@ class _HomeSearchBodyState extends ConsumerState<HomeSearchBody> {
             for (final r in filtered) r.id: tagsBy?[r.id] ?? const <String>[],
           };
     final speakerIn = _speakerIn?.$1 == _filters.speaker ? _speakerIn?.$2 : null;
+    // "Said by" lets through only the recordings that speaker speaks in, for
+    // title, tag and summary matches too (none while that is loading).
+    final saidBy = _filters.speaker == null
+        ? filtered
+        : [for (final r in filtered) if (speakerIn?.contains(r.id) ?? false) r];
     final hits = browsing
         ? const <SearchHit>[]
         : q.isEmpty
             // Filters alone: every recording they let through, in list order.
-            ? [
-                for (final r in filtered)
-                  if (_filters.speaker == null || (speakerIn?.contains(r.id) ?? false))
-                    SearchHit(recording: r, inTitle: false, lines: const [], bullets: const []),
-              ]
+            ? [for (final r in saidBy) SearchHit(recording: r, inTitle: false, lines: const [], bullets: const [])]
             : rankSearchHits(
-                recordings: filtered,
+                recordings: saidBy,
                 query: q,
                 linesByRecording: _loadedFor == q ? _lines : const {},
                 summaryLinesByRecording: _loadedFor == q ? _summaryLines : const {},
                 tagsByRecording: tagsFor,
               );
-    final waiting = q.isNotEmpty ? (_loading || _loadedFor != q) : (_filters.speaker != null && speakerIn == null);
+    final waiting = (q.isNotEmpty && (_loading || _loadedFor != q)) || (_filters.speaker != null && speakerIn == null);
     // Whether anything is transcribed at all (the Ask row and its chips).
     final readable = ref.watch(_readableRecordingsProvider).valueOrNull;
     final askTarget = askHoloTarget(hits, widget.recordings, readable: readable);
@@ -840,7 +851,8 @@ class _AskRow extends ConsumerWidget {
     // 1.1.8: no cloud key for Ask (or AI runs on this phone only): the row
     // says so; the Ask page it opens explains, with Add key. Never in the
     // cloud (1.1.7).
-    final locked = ref.watch(cloudLockProvider) != null;
+    final lock = ref.watch(cloudLockProvider);
+    final locked = lock != null;
     final h = context.holo;
     final type = h.textStyles;
     final t = target;
@@ -852,7 +864,7 @@ class _AskRow extends ConsumerWidget {
         semanticLabel: t == null
             ? '$ask. Transcribe a recording first to ask about it'
             : locked
-                ? '$ask. ${CloudLockCard.askTitle}'
+                ? '$ask. ${CloudLockCard.titleFor(lock, ask: true)}'
                 : '$ask. ${scope.across}, with sources',
         onTap: onTap,
         scale: .98,
@@ -913,7 +925,7 @@ class _AskRow extends ConsumerWidget {
                     () {
                       final style = type.caption.copyWith(fontWeight: FontWeight.w400, color: h.textMuted);
                       if (t == null) return Text('Transcribe a recording first to ask about it', style: style);
-                      if (locked) return Text(CloudLockCard.askTitle, style: style);
+                      if (lock != null) return Text(CloudLockCard.titleFor(lock, ask: true), style: style);
                       // One text run that wraps, so large text can't cut it
                       // into "Across all… , with sources".
                       return Text('${scope.across}, with sources', maxLines: 2, overflow: TextOverflow.ellipsis, style: style);

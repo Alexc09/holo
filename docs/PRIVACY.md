@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 22 November 2026_
+_Last updated: 23 November 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -38,7 +38,7 @@ holo works with API keys you get from each provider and paste in yourself.
 
 Local inference is off until you turn it on.
 
-- **Made on the phone**: when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and the rough notes are made on the phone and never leave it.
+- **Made on the phone**: when you use AI on the phone, the audio, the transcript, the tags, the one-line gist and a summary written on the phone are made there and never leave it.
 - **Model downloads**: a model is downloaded from github.com or huggingface.co only when you tap Download. Those sites see your IP address and the file requested, nothing else.
 - **Voice profiles matched on the phone**: when you pick people from your voice profiles, holo works out a voiceprint on the phone for each transcription. Voiceprints are never stored and never sent anywhere.
 
@@ -98,7 +98,7 @@ Notifications are made on your phone. Nothing is pushed from a server. Notificat
 - **Notifications**: for the recording notification, and to tell you when a transcript or summary is ready.
 - **Background work**: so a recording, transcript or summary keeps going when the screen is off or you switch apps.
 - **Internet and network status**: to reach the providers you set up, and to wait for a connection when you’re offline.
-- **Audio files and storage**: to import audio you pick and to save into a folder you choose (storage only on Android 12 and older).
+- **Audio files and storage**: to import audio you pick and to save into a folder you choose (storage only on Android 10 and older).
 
 One library holo uses also declares permission to start when your phone restarts. holo doesn’t use it.
 

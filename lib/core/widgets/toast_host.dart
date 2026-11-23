@@ -1,8 +1,12 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show PointerSignalEvent;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../theme/holo_motion.dart';
 import '../theme/holo_theme_ext.dart';
 import 'content_column.dart';
 import 'glass_toasts.dart';
@@ -47,6 +51,14 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
   bool _appActive = true;
   bool _held = false;
 
+  /// A spread stack folds itself after this long with no touch on it: a
+  /// toast's normal life. Folding goes on with each toast's own countdown.
+  static const _spreadIdle = HoloMotion.toastVisibleAi;
+  Timer? _spreadTimer;
+
+  /// Fingers down on the toasts: the spread stack never folds under one.
+  int _pointersOnToasts = 0;
+
   /// Frame time of the last new toast content: a tap within 250 ms of it
   /// doesn't dismiss it (the tap that caused the toast).
   Duration _lastShown = Duration.zero;
@@ -85,6 +97,7 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
   @override
   void dispose() {
     _controller?.removeListener(_sync);
+    _spreadTimer?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -97,7 +110,16 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
       _lastShown = SchedulerBinding.instance.currentSystemFrameTimeStamp;
       _announce(t);
     });
-    if (live.isEmpty) _held = false;
+    if (live.isEmpty) {
+      _held = false;
+      _pointersOnToasts = 0;
+    }
+    if (!_c.expanded) {
+      _spreadTimer?.cancel();
+      _spreadTimer = null;
+    } else if (_spreadTimer == null) {
+      _restartSpreadTimer();
+    }
     schedulePlacement();
     if (mounted) setState(() {});
   }
@@ -141,6 +163,29 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
     }
   }
 
+  void _restartSpreadTimer() {
+    _spreadTimer?.cancel();
+    _spreadTimer = Timer(_spreadIdle, _onSpreadIdle);
+  }
+
+  void _onSpreadIdle() {
+    _spreadTimer = null;
+    if (!mounted || !_c.expanded) return;
+    // A finger on the stack, the app in the background, or a screen reader
+    // (which keeps a spread stack up, as before): wait another round.
+    final accessible = MediaQuery.maybeAccessibleNavigationOf(context) ?? false;
+    if (_pointersOnToasts > 0 || _held || !_appActive || accessible) {
+      _restartSpreadTimer();
+      return;
+    }
+    _c.setExpanded(false);
+  }
+
+  /// Any touch on the spread stack (tap, scroll, drag) starts its idle time again.
+  void _onToastsTouched() {
+    if (_c.expanded) _restartSpreadTimer();
+  }
+
   void _onHeld(bool held) {
     if (mounted && held != _held) setState(() => _held = held);
   }
@@ -151,6 +196,11 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
     } else if (t.onTap != null) {
       _c.runTap(t.id);
     }
+  }
+
+  void _pointerOffToasts() {
+    if (_pointersOnToasts > 0) _pointersOnToasts--;
+    _onToastsTouched();
   }
 
   void _onSize(int id, Size s) {
@@ -230,10 +280,20 @@ class _ToastHostState extends ConsumerState<ToastHost> with ToastPlacementHost<T
         // backdrop key read it once, so the front card would not blur the
         // cards behind it. Each card does its own read (cards paint back to
         // front, so the front one sees the rest).
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          clipBehavior: Clip.none,
-          children: cards,
+        child: Listener(
+          onPointerDown: (_) {
+            _pointersOnToasts++;
+            _onToastsTouched();
+          },
+          onPointerMove: (_) => _onToastsTouched(),
+          onPointerUp: (_) => _pointerOffToasts(),
+          onPointerCancel: (_) => _pointerOffToasts(),
+          onPointerSignal: (PointerSignalEvent _) => _onToastsTouched(),
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            clipBehavior: Clip.none,
+            children: cards,
+          ),
         ),
       ),
     );

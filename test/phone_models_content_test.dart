@@ -56,7 +56,7 @@ void main() {
       expect(facts.speechModels.map((m) => m.packId), ['xasr', 'sensevoice_2024']);
       expect(facts.pack('sensevoice_2024')!.optional, isTrue);
       expect(facts.tagsPack!.id, 'lfm25_12b');
-      expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr']);
+      expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr', 'diar', 'campplus']);
     });
 
     test('the default set downloads about 903 MB', () {

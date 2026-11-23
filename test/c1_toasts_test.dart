@@ -251,7 +251,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('timers pause while the stack is spread', (tester) async {
+    testWidgets('timers pause while the stack is spread (under its 5 s idle fold)', (tester) async {
       final c = GlassToasts();
       await tester.pumpWidget(_app(c));
       c.show('Moved to Study', undo: () {});
@@ -260,8 +260,11 @@ void main() {
       await tester.pump();
       c.setExpanded(true);
       await tester.pump();
-      await tester.pump(const Duration(seconds: 8));
+      for (var i = 0; i < 9; i++) {
+        await tester.pump(const Duration(milliseconds: 500)); // 4.5 s
+      }
       expect(c.toasts, hasLength(2));
+      expect(c.expanded, isTrue);
       c.hideAll();
       await tester.pumpAndSettle();
     });
@@ -278,7 +281,7 @@ void main() {
       await tester.tap(find.text('Moved to Work'));
       await tester.pump();
       expect(c.expanded, isTrue);
-      await tester.pump(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 4));
       expect(c.toasts, hasLength(2), reason: 'spread: nothing times out');
       await tester.tapAt(const Offset(10, 10));
       await tester.pump();

@@ -24,7 +24,7 @@ abstract final class PromptPlaceholders {
   /// tinted as `{tags}` in stored prompts, but no chip: see [legacy]).
   static const tagging = ['transcript', 'allowed_tags', 'tags'];
 
-  /// The Rough notes prompt (rough_notes.dart fills it for each part).
+  /// The Phone summary prompt (rough_notes.dart fills it for each part).
   static const roughNotes = ['max_points'];
 
   /// Names still converted and tinted, but not offered as insert chips.

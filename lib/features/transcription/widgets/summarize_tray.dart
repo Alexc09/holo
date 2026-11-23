@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/custom_models.dart';
+import '../../../core/config/phone_model_facts.dart';
 import '../../../core/config/provider_keys.dart';
+import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -20,9 +22,15 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../../core/widgets/prompt_editor.dart';
 import '../../../core/widgets/rich_select.dart';
+import '../../local_ai/providers/local_models_provider.dart';
+import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels;
+import '../../settings/screens/phone/models_phone_parts.dart' show phoneModelMissing, phoneSummaryMenuModel;
+import '../../settings/services/model_pick.dart' show ModelJob, allowRunWith;
 import '../../settings/widgets/add_key.dart';
+import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../settings/widgets/model_select.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
@@ -31,7 +39,11 @@ import 'transcript_states.dart';
 
 /// The Summarize tray: model (creatures, hold for price) →
 /// style preset + prompt → cost estimate → Write summary. The tray hands back
-/// and the Summary tab's button becomes the progress.
+/// and the Summary tab's button becomes the progress. On a phone that can
+/// run phone AI the list ends with the phone's model (LFM2.5 1.2B): picked,
+/// step 1's button writes the summary on the phone at once (free, its own
+/// Settings › Prompts › Phone summary prompt, so no style or cost step), or
+/// downloads the model first.
 Future<void> showSummarizeTray(
   BuildContext context,
   WidgetRef ref, {
@@ -41,8 +53,11 @@ Future<void> showSummarizeTray(
   BuildContext? origin,
 }) async {
   final settings = await ref.read(settingsProvider.future);
+  // Awaited: nothing may be watching it yet (§4).
+  final phoneAi = await ref.read(phoneAiSupportProvider.future);
   if (!context.mounted) return;
-  final models = ref.read(allModelsProvider);
+  final phone = phoneAi ? phoneSummaryMenuModel(ref.read(localModelsProvider)) : null;
+  final models = [...ref.read(allModelsProvider), ?phone];
   final flow = _SummarizeFlow(
     recordingId: recordingId,
     transcriptChars: data.transcript.fullText.length,
@@ -77,19 +92,56 @@ Future<void> showSummarizeTray(
             listenable: flow,
             builder: (context, _) => _TrayFooter(
               left: HoloTonalButton(label: 'Cancel', expand: true, onTap: () => MorphingTray.of(context).close()),
-              right: HoloPrimaryButton(
-                label: 'Next',
-                expand: true,
-                enabled: keyed(flow.model, keys),
-                onTap: () {
-                  if (keyed(flow.model, keys)) MorphingTray.of(context).go(_styleStep(flow));
-                },
-              ),
+              right: isRoughNotesModel(flow.model?.id)
+                  ? _phoneButton(context, ref, flow)
+                  : HoloPrimaryButton(
+                      label: 'Next',
+                      expand: true,
+                      enabled: keyed(flow.model, keys),
+                      onTap: () {
+                        if (keyed(flow.model, keys)) MorphingTray.of(context).go(_styleStep(flow));
+                      },
+                    ),
             ),
           );
         },
       ),
     ),
+  );
+}
+
+/// Step 1's button with the phone's model picked: "Summarize · Free" starts
+/// it on the phone (through [BackgroundSummaryManager.startSummary], like
+/// every summary); while the model isn't on the phone, Download.
+Widget _phoneButton(BuildContext context, WidgetRef ref, _SummarizeFlow flow) {
+  // Only whether it's missing: the whole state changes on every download tick.
+  final missing = ref.watch(localModelsProvider.select((m) => phoneModelMissing(m, flow.model!.id)));
+  final pack = phoneModelFacts.tagsPack;
+  if (missing != null) {
+    return HoloPrimaryButton(
+      key: const ValueKey('summarize-phone-download'),
+      label: 'Download',
+      icon: HoloIcons.download,
+      expand: true,
+      enabled: pack != null,
+      onTap: () {
+        MorphingTray.of(context).close();
+        if (pack != null) downloadLocalModels(context, ref, [pack]);
+      },
+    );
+  }
+  return HoloPrimaryButton(
+    key: const ValueKey('summarize-phone'),
+    label: 'Summarize · ${ApiPricing.freeLabel}',
+    expand: true,
+    leading: HoloLogoLeading(color: context.holo.onGradient),
+    onTap: () async {
+      final model = flow.model!;
+      // In the cloud the phone's model first asks "Switch to Both?".
+      if (!await allowRunWith(context, job: ModelJob.summary, modelId: model.id) || !context.mounted) return;
+      ref.read(backgroundSummaryProvider.notifier).startSummary(flow.recordingId, modelId: model.id);
+      MorphingTray.of(context).close();
+    },
   );
 }
 
@@ -214,7 +266,11 @@ class _ModelStepState extends State<_ModelStep> {
     // ("≈ $0.04", the same ApiPricing.estimateSummaryCost as step 3, so it
     // follows the transcript length and the style's length). Unknown rates
     // show no estimate. Full rates live in the hold bubble.
-    String? trail(AIModel m) => ApiPricing.chatRates(m.id) == null ? null : flow.estimate(m)?.label;
+    String? trail(AIModel m) => ApiPricing.isFree(m.id)
+        ? ApiPricing.freeLabel
+        : ApiPricing.chatRates(m.id) == null
+            ? null
+            : flow.estimate(m)?.label;
     // With large text, rows whose name and estimate don't fit side by side
     // put the estimate under the tagline; decided for the whole list (the
     // widest name + estimate) so they line up, as the model menu does.
@@ -257,6 +313,8 @@ class _ModelStepState extends State<_ModelStep> {
             price: modelPrice(
               it.value,
               estimate: () {
+                // The phone's model: "Free: runs on this phone", not "$0.00".
+                if (ApiPricing.isFree(it.value.id)) return 'Free: runs on this phone';
                 final e = flow.estimate(it.value);
                 return e == null ? null : aboutCostSentence(e.costUsd, 'for this recording');
               }(),
@@ -694,6 +752,13 @@ class _CostStep extends ConsumerWidget {
       );
       return;
     }
+    // On this phone only a cloud model first asks "Switch to Both?": the
+    // manager would quietly not start it.
+    if (!await allowRunWith(context, job: ModelJob.summary, modelId: model.id) || !context.mounted) return;
+    // A cloud model sends the transcript: the data-use agreement first, asked
+    // only here, once a cloud model is about to run (the phone's model never
+    // needs it; QA 1.1.8 N2). The manager's check only stops it.
+    if (!await ensureDataUseConsent(context) || !context.mounted) return;
     ref.read(backgroundSummaryProvider.notifier).startSummary(
           flow.recordingId,
           modelId: model.id,

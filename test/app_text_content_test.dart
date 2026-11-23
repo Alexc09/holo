@@ -53,9 +53,23 @@ void main() {
     expect(AppText.noSpeechFound, 'No speech found');
     expect(AppText.passagePlay, 'Play this passage');
     expect(AppText.passageStop, 'Stop');
+    expect(AppText.voiceProfilesPickHint,
+        'Before transcribing, tick the saved people who speak in it. holo uses their voices to match audio.');
+    expect(AppText.cloudModelsOnly, 'Only for cloud AI models.');
     expect(AppText.awsReviewNeeded, 'Needs AWS review data retention turned on in this AWS region');
     expect(AppText.awsReviewNeededTitle, 'Bedrock needs AWS review turned on');
     expect(AppText.awsReviewNeededDetail, startsWith('This model runs only when your AWS account has AWS review'));
+    expect(AppText.switchToBothTitle, 'Switch to Both?');
+    expect(AppText.switchToBothPhoneModel('X-ASR'),
+        'X-ASR runs on this phone. To use it, Where AI runs changes from In the cloud to Both, so local or cloud '
+        'models can be used.');
+    expect(AppText.switchToBothCloudAudio('GPT-4o Transcribe', 'OpenAI'),
+        'GPT-4o Transcribe runs in the cloud: this job will send the recording’s audio to OpenAI. To use it, Where '
+        'AI runs changes from On this phone to Both, so local or cloud models can be used.');
+    expect(AppText.switchToBothCloudTranscript('GPT-6 Luna', 'OpenAI'),
+        'GPT-6 Luna runs in the cloud: this job will send the transcript to OpenAI. To use it, Where '
+        'AI runs changes from On this phone to Both, so local or cloud models can be used.');
+    expect(AppText.partStillCharged('OpenAI'), 'The part already sent is still charged by OpenAI.');
   });
 
   test('a bad edit is named and keeps the fallback', () {

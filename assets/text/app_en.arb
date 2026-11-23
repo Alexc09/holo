@@ -76,6 +76,14 @@
   "@passageStop": {
     "description": "The same button while its passage plays (it shows ■ and stops it)."
   },
+  "voiceProfilesPickHint": "Before transcribing, tick the saved people who speak in it. holo uses their voices to match audio.",
+  "@voiceProfilesPickHint": {
+    "description": "Voice profiles: the line above the list of saved people, saying what ticking them before a transcription does."
+  },
+  "cloudModelsOnly": "Only for cloud AI models.",
+  "@cloudModelsOnly": {
+    "description": "Models & defaults, when Where AI runs is On this phone: the first words of a setting’s help when the setting applies only to cloud models (Parallel chunks, and Auto-summarize while the default summary model is a cloud one). The rest of the help follows after a space."
+  },
   "awsReviewNeeded": "Needs AWS review data retention turned on in this AWS region",
   "@awsReviewNeeded": {
     "description": "Why a request to an AWS Bedrock model failed when the model (Claude Fable 5.2) runs only on an AWS account opted in to AWS review (data retention mode aws_review), and the account isn’t in the selected region. Shown as the reason on the Summary tab’s failed card, and kept with the summary."
@@ -87,5 +95,254 @@
   "awsReviewNeededDetail": "This model runs only when your AWS account has AWS review data retention turned on in the selected region. Turn it on with AWS’s Data Retention API, then tap Retry, or pick another model.",
   "@awsReviewNeededDetail": {
     "description": "Chat: the text under that title. The card has a Retry button."
+  },
+  "phoneSpeakersFirst": "Download speaker detection first",
+  "@phoneSpeakersFirst": {
+    "description": "A model menu (Models & defaults, the recording page’s long-press on Transcribe): the line under the phone speech model while its speech models are on the phone but a speaker model (pyannote segmentation, 3D-Speaker CAM++) isn’t. Phone transcription needs both."
+  },
+  "phoneModelsMissing": "Download {models} first, in Settings › Local inference.",
+  "@phoneModelsMissing": {
+    "description": "Why a phone transcription failed at once: some of its models aren’t on the phone.",
+    "placeholders": {
+      "models": {"description": "The missing models’ names, joined with commas and “and”, e.g. “pyannote segmentation 3.0 and 3D-Speaker CAM++”."}
+    }
+  },
+  "phoneSpeakersMissed": "Couldn’t tell the speakers apart, so everyone is Speaker A. Transcribe again to retry.",
+  "@phoneSpeakersMissed": {
+    "description": "A recording’s Transcript tab, over a transcript made on the phone: speaker detection was on and its models were on the phone, but it failed, so every line has one speaker."
+  },
+  "phoneDownloadAddsSpeakers": "Also downloads speaker detection · {size} in all",
+  "@phoneDownloadAddsSpeakers": {
+    "description": "Settings › Local inference: under a speech model (X-ASR, SenseVoice) not on the phone yet, when its Download also fetches the speaker models.",
+    "placeholders": {
+      "size": {"description": "The whole download on the phone, e.g. “205 MB”."}
+    }
+  },
+  "phoneSpeakersNeededHelp": "Download both speaker models above first. Phone transcription needs them.",
+  "@phoneSpeakersNeededHelp": {
+    "description": "Settings › Local inference: the help under the greyed Detect speakers switch while a speaker model is missing."
+  },
+  "aiPlaceBoth": "Both",
+  "@aiPlaceBoth": {
+    "description": "Where AI runs: the third choice next to “On this phone” and “In the cloud” (Settings › Models & defaults, setup, toasts). Each job picks its own model, phone or cloud."
+  },
+  "aiModeNowBoth": "AI mode is now Both, so local or cloud models can be used",
+  "@aiModeNowBoth": {
+    "description": "Toast after a Switch to Both button (the card on the Summary tab, a recording’s chat and Ask while AI runs on this phone only). It has an Undo that puts back the mode."
+  },
+  "wherePhoneSub": "Transcripts, speakers, tags and summaries. Nothing leaves this phone, so no chat or Ask.",
+  "@wherePhoneSub": {
+    "description": "Settings › Models & defaults › Where AI runs: the line under “On this phone”."
+  },
+  "whereBothSub": "Pick the phone or the cloud for each job. Chat and Ask use the cloud.",
+  "@whereBothSub": {
+    "description": "Settings › Models & defaults › Where AI runs, and onboarding’s Where AI runs step: the line under “Both”."
+  },
+  "phoneOnlyLockTitle": "AI runs on this phone only",
+  "@phoneOnlyLockTitle": {
+    "description": "Summary tab, a recording’s chat, Ask across recordings: the title of the card (and the chat box’s hint) while Where AI runs is On this phone and a cloud key is saved."
+  },
+  "phoneOnlyLockBody": "Nothing leaves this phone, so cloud summaries, chat and Ask are off. Switch to Both to use cloud models.",
+  "@phoneOnlyLockBody": {
+    "description": "The text under that title."
+  },
+  "switchToBoth": "Switch to Both",
+  "@switchToBoth": {
+    "description": "The button on that card (and in the chat box): sets Where AI runs to Both, keeping every model pick. Also the confirm button of “Switch to Both?”."
+  },
+  "switchToBothTitle": "Switch to Both?",
+  "@switchToBothTitle": {
+    "description": "Title of the question shown before a model pick the current Where AI runs doesn’t allow (speech to text, tags & gist, summaries; Settings › Models & defaults or a recording’s long-press Transcribe with…). Switch to Both changes the mode and saves the pick; Cancel changes nothing."
+  },
+  "switchToBothPhoneModel": "{model} runs on this phone. To use it, Where AI runs changes from In the cloud to Both, so local or cloud models can be used.",
+  "@switchToBothPhoneModel": {
+    "description": "The question’s text when a phone model is picked while AI runs In the cloud.",
+    "placeholders": {
+      "model": {"description": "The picked model’s name, e.g. “X-ASR”."}
+    }
+  },
+  "switchToBothCloudAudio": "{model} runs in the cloud: this job will send the recording’s audio to {provider}. To use it, Where AI runs changes from On this phone to Both, so local or cloud models can be used.",
+  "@switchToBothCloudAudio": {
+    "description": "The question’s text when a cloud speech-to-text model is picked while AI runs On this phone.",
+    "placeholders": {
+      "model": {"description": "The picked model’s name, e.g. “GPT-4o Transcribe”."},
+      "provider": {"description": "Its provider, e.g. “OpenAI”."}
+    }
+  },
+  "switchToBothCloudTranscript": "{model} runs in the cloud: this job will send the transcript to {provider}. To use it, Where AI runs changes from On this phone to Both, so local or cloud models can be used.",
+  "@switchToBothCloudTranscript": {
+    "description": "The question’s text when a cloud model for tags or summaries is picked while AI runs On this phone.",
+    "placeholders": {
+      "model": {"description": "The picked model’s name, e.g. “GPT-6 Luna”."},
+      "provider": {"description": "Its provider, e.g. “OpenAI”."}
+    }
+  },
+  "stopTranscribing": "Stop transcribing",
+  "@stopTranscribing": {
+    "description": "The recording page: the Transcribe button while this recording is being transcribed (on the progress card). Also the button on the background-work notification while it names a transcription. Stops it; nothing half-done is saved."
+  },
+  "stoppingTranscription": "Stopping…",
+  "@stoppingTranscription": {
+    "description": "That button after a tap, while a part already sent to the AI provider comes back (its answer is thrown away)."
+  },
+  "transcriptionStopped": "Transcription stopped",
+  "@transcriptionStopped": {
+    "description": "Toast after Stop transcribing. Under it: “The recording is kept.”, or for Transcribe again “Your old transcript is kept.”."
+  },
+  "recordingKept": "The recording is kept.",
+  "@recordingKept": {
+    "description": "The line under that toast after a first transcription was stopped: the recording stays, not transcribed, ready to transcribe again."
+  },
+  "partStillCharged": "The part already sent is still charged by {provider}.",
+  "@partStillCharged": {
+    "description": "Added after that line (or after “Your old transcript is kept.”) when a part of a cloud transcription was already sent at the Stop: holo doesn’t cancel it, so it still answers in the background and the provider bills it. Not shown when nothing was on its way, or for a phone transcription.",
+    "placeholders": {
+      "provider": {
+        "description": "The AI provider’s name from providers.json, e.g. “OpenAI”, “Gemini”, “Deepgram”."
+      }
+    }
+  },
+  "transcribeWith": "Transcribe with…",
+  "@transcribeWith": {
+    "description": "The recording page: title of the menu a long-press on Transcribe or Transcribe again opens. It lists every speech model; the pick becomes the default in Settings › Models & defaults, then this recording is transcribed with it."
+  },
+  "transcribeWithNote": "Also becomes the default in Settings › Models & defaults.",
+  "@transcribeWithNote": {
+    "description": "The line at the top of that menu: the model picked there is saved as the speech-to-text default."
+  },
+  "transcribeWithHint": "Long-press to pick the model",
+  "@transcribeWithHint": {
+    "description": "What a screen reader says after Transcribe and Transcribe again, for that menu."
+  },
+  "phoneSummaryLine": "Written on this phone · {model}",
+  "@phoneSummaryLine": {
+    "description": "Summary tab: the one small grey line under the “Summary” heading of a summary written on the phone.",
+    "placeholders": {
+      "model": {
+        "description": "The phone model’s name from phone_models.json, e.g. “LFM2.5 1.2B”."
+      }
+    }
+  },
+  "phoneSummaryOfferTitle": "Summarize on this phone",
+  "@phoneSummaryOfferTitle": {
+    "description": "Summary tab: the title of the card offering a summary from the phone while no cloud summary can run."
+  },
+  "phoneSummaryOfferNoKey": "No cloud key, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.",
+  "@phoneSummaryOfferNoKey": {
+    "description": "The text on that card when no cloud key is saved.",
+    "placeholders": {
+      "minutes": {
+        "description": "How long it takes, e.g. “3 minutes”."
+      }
+    }
+  },
+  "phoneSummaryOfferPhoneOnly": "AI runs on this phone only, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.",
+  "@phoneSummaryOfferPhoneOnly": {
+    "description": "The same while Where AI runs is On this phone.",
+    "placeholders": {
+      "minutes": {
+        "description": "How long it takes, e.g. “3 minutes”."
+      }
+    }
+  },
+  "phoneSummaryReplaces": "It replaces this summary.",
+  "@phoneSummaryReplaces": {
+    "description": "Added to that text when the card shows over a cloud summary (⋮ › Summarize)."
+  },
+  "phoneSummaryModelNeeded": "Summaries on this phone need {model}. Download it once in Settings › Local inference.",
+  "@phoneSummaryModelNeeded": {
+    "description": "Why the phone can’t write a summary: its model isn’t downloaded.",
+    "placeholders": {
+      "model": {
+        "description": "The model’s name, e.g. “LFM2.5 1.2B”."
+      }
+    }
+  },
+  "phoneSummaryModelOnItsWay": "{model}, the model it uses, is on its way ({status}).",
+  "@phoneSummaryModelOnItsWay": {
+    "description": "The same while that model is downloading.",
+    "placeholders": {
+      "model": {
+        "description": "The model’s name."
+      },
+      "status": {
+        "description": "The download’s state, e.g. “Downloading 42%”."
+      }
+    }
+  },
+  "phoneSummaryWriting": "{step} · {time}. On this phone; it keeps going if you leave this page.",
+  "@phoneSummaryWriting": {
+    "description": "Summary tab: the text on the card while the phone writes the summary (it has a bar and Cancel).",
+    "placeholders": {
+      "step": {
+        "description": "Where it is: phoneSummaryWaiting, phoneSummaryPart or phoneSummaryOverviewStep."
+      },
+      "time": {
+        "description": "The time so far, e.g. “1:42”."
+      }
+    }
+  },
+  "phoneSummaryWaiting": "Waiting for the phone",
+  "@phoneSummaryWaiting": {
+    "description": "That step before the phone starts (another phone job runs first)."
+  },
+  "phoneSummaryPart": "Part {part} of {parts}",
+  "@phoneSummaryPart": {
+    "description": "That step while it reads the transcript in parts.",
+    "placeholders": {
+      "part": {
+        "description": "The part being read."
+      },
+      "parts": {
+        "description": "How many parts."
+      }
+    }
+  },
+  "phoneSummaryOverviewStep": "Overview",
+  "@phoneSummaryOverviewStep": {
+    "description": "That step while it writes the overview, the last one."
+  },
+  "phoneSummaryFailed": "Something went wrong on the phone",
+  "@phoneSummaryFailed": {
+    "description": "Why a summary on the phone failed, when the phone gave no reason of its own. No full stop: the Summary tab adds one."
+  },
+  "phoneSummaryNotice": "Summarizing on this phone…",
+  "@phoneSummaryNotice": {
+    "description": "The notification while the phone writes a summary."
+  },
+  "phoneSummaryNoticeStep": "Summarizing on this phone · {step}…",
+  "@phoneSummaryNoticeStep": {
+    "description": "The same with its step.",
+    "placeholders": {
+      "step": {
+        "description": "phoneSummaryPart or phoneSummaryOverviewStep."
+      }
+    }
+  },
+  "saveToFolderAgain": "Save to {folder} again",
+  "@saveToFolderAgain": {
+    "description": "Save to phone after a first save (Backup ready, Settings file ready, a voice profile file’s File ready): the button that saves into the folder used last time.",
+    "placeholders": {
+      "folder": {
+        "description": "That folder’s name, like Download."
+      }
+    }
+  },
+  "pickAnotherFolder": "Pick another folder",
+  "@pickAnotherFolder": {
+    "description": "The button next to it that opens Android’s folder picker instead."
+  },
+  "saveFolderFailed": "Couldn’t save to {folder}",
+  "@saveFolderFailed": {
+    "description": "Toast when that folder refused the save (deleted, no access, full). The reason goes under it, and the folder picker opens.",
+    "placeholders": {
+      "folder": {
+        "description": "The folder’s name."
+      }
+    }
+  },
+  "importSettingsMessage": "Your models, tags, prompts, theme and folders are replaced with the ones in the file. API keys and the Recordings folder are not changed.",
+  "@importSettingsMessage": {
+    "description": "Settings › Storage & backup › Import settings: the text of the confirmation before the file is picked. Import settings never changes the Recordings folder."
   }
 }

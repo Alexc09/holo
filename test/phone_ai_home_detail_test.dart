@@ -5,18 +5,25 @@
 //   after it);
 // - the line over a phone transcript, the Transcribe card for phone speech
 //   and for speech models not on the phone, the language-miss card;
-// - the cost sheet's Free rows, ⋮ › Transcribe again's "where it runs" tray;
-// - the cloud lock, and rough notes on the Summary tab (offer, Download
+// - the cost sheet's Free rows; ⋮ › Transcribe again uses the Speech to text
+//   pick (no "where it runs" tray), and a phone pick not on the phone toasts
+//   with Download;
+// - a phone transcript whose speaker detection failed says so;
+// - the cloud lock, and summaries on the phone on the Summary tab (offer, Download
 //   when the tags model isn't on the phone, Part N of M with Cancel, a
 //   failure with its reason, Dismiss);
 // - a cloud user's recording page is as in 1.1.7;
 // - the new cards at 2.0 text and 320 dp.
 // No model runs. Names: common American first names only (user rule).
+import 'dart:convert';
+import 'dart:ffi' show Abi;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -27,10 +34,14 @@ import 'package:holo/core/services/local_llm_channel.dart' show LocalLlmExceptio
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
-import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider;
+import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider, summaryAiLockProvider;
 import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/transcription/providers/phone_ai_view.dart';
+import 'package:holo/features/transcription/screens/phone_ai_actions.dart' show phoneSpeechMissingToast;
 import 'package:holo/features/transcription/services/rough_notes_manager.dart';
+import 'package:holo/features/transcription/widgets/summarize_tray.dart';
+import 'package:holo/features/transcription/providers/transcription_provider.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 import 'package:holo/features/transcription/services/transcription_service.dart';
 import 'package:holo/features/transcription/widgets/cloud_lock.dart';
@@ -156,13 +167,15 @@ List<Override> _summaryOverrides(_FakeRough Function(Ref) rough,
         {CloudAiLock lock = CloudAiLock.needsKey, LocalModelsState? models}) =>
     [
       cloudAiLockProvider.overrideWithValue(lock),
+      summaryAiLockProvider.overrideWithValue(lock),
       localModelsProvider.overrideWith((ref) => _FakeModels(models ?? _models())),
       roughNotesProvider.overrideWith(rough),
     ];
 
 /// r1 ("Weekly product sync") transcribed on the phone: its demo usage rows
 /// go, a phone transcription row (and a phone tagging row) comes.
-Future<void> Function(AppDatabase) _r1OnPhone({bool miss = false}) => (db) async {
+Future<void> Function(AppDatabase) _r1OnPhone({bool miss = false, bool noSpeakers = false, bool phonePick = false}) =>
+    (db) async {
       await (db.delete(db.usageLogs)..where((t) => t.recordingId.equals('r1'))).go();
       for (final (op, model) in [('transcription', _phone), ('tagging', AppConstants.tagModelLocal)]) {
         await db.insertUsageLog(UsageLogsCompanion.insert(
@@ -173,10 +186,13 @@ Future<void> Function(AppDatabase) _r1OnPhone({bool miss = false}) => (db) async
           recordingId: const Value('r1'),
         ));
       }
-      if (miss) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(PrefKeys.localRecordingNotes, '{"r1": ["littleSpeech"]}');
+      final prefs = await SharedPreferences.getInstance();
+      final notes = [if (miss) 'littleSpeech', if (noSpeakers) 'speakersMissed'];
+      if (notes.isNotEmpty) {
+        await prefs.setString(PrefKeys.localRecordingNotes, jsonEncode({'r1': notes}));
       }
+      // Speech to text picks the phone's model (Settings › Models & defaults).
+      if (phonePick) await prefs.setString(PrefKeys.defaultTranscriptionModel, _phone);
     };
 
 List<Override> _phoneOverrides(AiPlace place, {bool keyReady = true}) => [
@@ -303,76 +319,11 @@ void main() {
       expect(find.text('Charged by each provider to your own key.'), findsOneWidget);
     });
 
-    Future<void> openWhere(WidgetTester tester, ValueChanged<TranscribeWhere?> picked,
-        {bool needsKey = false, String? missing, String? cloudModel = 'Gemini 3.5 Transcribe'}) async {
-      await tester.pumpWidget(_app(Builder(
-        builder: (context) => TextButton(
-          onPressed: () async => picked(await showTranscribeWhereTray(
-            context,
-            phoneHelp: 'X-ASR · nothing is uploaded',
-            phoneMissing: missing,
-            cloudModel: cloudModel,
-            cloudNeedsKey: needsKey,
-            cloudEstimate: '≈ \$0.14',
-            phoneIcon: const SizedBox(),
-          )),
-          child: const Text('open'),
-        ),
-      )));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Transcribe again: on this phone or in the cloud, with the price or Add key', (tester) async {
-      TranscribeWhere? picked;
-      await openWhere(tester, (w) => picked = w);
-      expect(find.text('Pick where it runs. The new transcript replaces this one.'), findsOneWidget);
-      expect(find.text('Charged to your own key'), findsOneWidget);
-      expect(find.text('≈ \$0.14'), findsOneWidget);
-      await tester.tap(find.text('In the cloud · Gemini 3.5 Transcribe'));
-      await tester.pumpAndSettle();
-      expect(picked, TranscribeWhere.cloud);
-
-      await openWhere(tester, (w) => picked = w, needsKey: true);
-      expect(find.text('Needs a key'), findsOneWidget);
-      expect(find.text('Add key'), findsOneWidget);
-      await tester.tap(find.text('On this phone · free'));
-      await tester.pumpAndSettle();
-      expect(picked, TranscribeWhere.phone);
-
-      // AI on this phone only: the phone row alone.
-      await openWhere(tester, (w) => picked = w, cloudModel: null);
-      expect(find.text('It runs on this phone. The new transcript replaces this one.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('where-cloud')), findsNothing);
-    });
-
-    testWidgets('Transcribe again, speech model deleted: On this phone greyed out, Download under it', (tester) async {
-      TranscribeWhere? picked;
-      var closed = false;
-      await openWhere(tester, (w) {
-        picked = w;
-        closed = true;
-      }, missing: 'Not downloaded');
-      expect(find.text('Not downloaded'), findsOneWidget);
-      expect(find.text('Free'), findsNothing);
-      final phone = find.byKey(const ValueKey('where-phone'));
-      expect(
-        tester.widgetList<Opacity>(find.descendant(of: phone, matching: find.byType(Opacity))).map((o) => o.opacity),
-        contains(0.45),
-      );
-      await tester.tap(find.text('On this phone · free'));
-      await tester.pumpAndSettle();
-      expect(closed, isFalse, reason: 'the greyed row does nothing');
-      await tester.tap(find.byKey(const ValueKey('where-phone-download')));
-      await tester.pumpAndSettle();
-      expect(picked, TranscribeWhere.download);
-    });
-
     testWidgets('cloud lock: Add key or Change where AI runs; key saved but phone only: just the change', (tester) async {
       final taps = <String>[];
-      Widget card(bool keySaved) => _app(CloudLockCard(
+      Widget card(bool phoneOnly) => _app(CloudLockCard(
             ask: false,
-            keySaved: keySaved,
+            phoneOnly: phoneOnly,
             onAddKey: (_) => taps.add('key'),
             onChangePlace: () => taps.add('place'),
           ));
@@ -390,17 +341,18 @@ void main() {
     });
   });
 
-  group('rough notes on the Summary tab', () {
+  group('a summary written on the phone, on the Summary tab', () {
     setUp(() => VisibilityDetectorController.instance.updateInterval = Duration.zero);
 
-    testWidgets('no cloud key: the offer, Write starts the job; a cloud user sees Generate summary', (tester) async {
+    testWidgets('no cloud key: the offer, Generate summary starts the job; a cloud user sees Generate summary', (tester) async {
       late _FakeRough rough;
       await tester.pumpWidget(_app(_summary(), overrides: _summaryOverrides((ref) => rough = _FakeRough(ref))));
       await tester.pump();
-      expect(find.text(RoughNotesView.title), findsOneWidget);
-      expect(find.textContaining('No cloud key, so the phone can write short notes'), findsOneWidget);
+      expect(find.text('Summarize on this phone'), findsOneWidget);
+      expect(find.textContaining('No cloud key, so the phone can write the summary'), findsOneWidget);
       expect(find.text('Add key'), findsOneWidget);
-      await tester.tap(find.text(RoughNotesView.writeLabel));
+      expect(find.textContaining('ough notes'), findsNothing);
+      await tester.tap(find.text('Generate summary'));
       expect(rough.calls, ['start:r']);
 
       // In the cloud: the 1.1.7 card (a fresh scope: overrides don't swap).
@@ -409,7 +361,7 @@ void main() {
           overrides: _summaryOverrides((ref) => _FakeRough(ref), lock: CloudAiLock.open)));
       await tester.pump();
       expect(find.text('Generate summary'), findsOneWidget);
-      expect(find.text(RoughNotesView.title), findsNothing);
+      expect(find.text('Summarize on this phone'), findsNothing);
     });
 
     testWidgets('the tags model isn’t on the phone: the offer names it and Downloads it', (tester) async {
@@ -419,8 +371,8 @@ void main() {
         localModelsProvider.overrideWith((ref) => models),
       ]));
       await tester.pump();
-      expect(find.textContaining('Rough notes need ${_lfm.name} on this phone'), findsOneWidget);
-      expect(find.text(RoughNotesView.writeLabel), findsNothing);
+      expect(find.textContaining('Summaries on this phone need ${_lfm.name}'), findsOneWidget);
+      expect(find.text('Generate summary'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('rough-download')));
       await tester.pump();
       expect(models.calls, ['download:${_lfm.id}']);
@@ -436,7 +388,7 @@ void main() {
         ..parts = 9;
       rough.put({'r': task});
       await tester.pump();
-      expect(find.text('Writing rough notes'), findsOneWidget);
+      expect(find.text('Writing your summary'), findsOneWidget);
       expect(find.textContaining('Part 3 of 9 · '), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       expect(rough.calls, ['cancel:r']);
@@ -447,13 +399,13 @@ void main() {
       rough.put({'r': task});
       await tester.pump();
       expect(find.textContaining(LocalLlmException.notDownloadedMessage), findsNothing,
-          reason: 'the phone’s line says "tags model"; rough notes name the model they need');
-      expect(find.textContaining('Rough notes need ${_lfm.name} on this phone'), findsOneWidget);
+          reason: 'the phone’s line says "tags model"; the summary names the model it needs');
+      expect(find.textContaining('Summaries on this phone need ${_lfm.name}'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       task.stopwatch.stop();
     });
 
-    testWidgets('saved rough notes: the label, the caveat, Write again; a failed rewrite can be dismissed', (tester) async {
+    testWidgets('a saved phone summary (as 1.1.8 builds saved rough notes): Summary with the one line, Regenerate; a failed rewrite can be dismissed', (tester) async {
       late _FakeRough rough;
       final saved = _transcript.copyWith(
         summary: const Value('Emily ships on Friday.'),
@@ -463,22 +415,101 @@ void main() {
       );
       await tester.pumpWidget(_app(_summary(transcript: saved), overrides: _summaryOverrides((ref) => rough = _FakeRough(ref))));
       await tester.pump();
-      expect(find.text(RoughNotesView.label), findsOneWidget);
-      expect(find.text('May have mistakes. Add a cloud key for a full summary.'), findsOneWidget);
-      expect(find.text('Write again'), findsOneWidget);
-      expect(find.text('Get a cloud summary'), findsNothing);
+      expect(find.text('Summary'), findsOneWidget);
+      expect(find.text('Written on this phone · ${_lfm.name}'), findsOneWidget);
+      expect(find.text('Key points'), findsOneWidget);
+      expect(find.text('James writes the notes.'), findsOneWidget);
+      expect(find.textContaining('ough notes'), findsNothing);
+      expect(find.text('Copy'), findsOneWidget);
+      // No cloud key: Regenerate writes it on the phone again.
+      await tester.tap(find.text('Regenerate'));
+      expect(rough.calls, ['start:r']);
 
       rough.put({'r': RoughNotesTask('r')..done = true..error = roughNotesFailedMessage});
       await tester.pump();
-      expect(find.textContaining('Writing them again didn’t finish · $roughNotesFailedMessage'), findsOneWidget);
+      expect(find.text('Rewrite didn’t finish · Something went wrong on the phone. Showing the previous summary.'),
+          findsOneWidget);
       await tester.tap(find.text('Dismiss'));
-      expect(rough.calls, ['dismiss:r']);
+      expect(rough.calls, ['start:r', 'dismiss:r']);
+    });
+
+    testWidgets('in the cloud, a phone summary shows the same way and Regenerate opens the Summarize path', (tester) async {
+      var generated = 0;
+      final saved = _transcript.copyWith(
+        summary: const Value('Emily ships on Friday.'),
+        summaryJson: Value(const StructuredSummary(overview: 'Emily ships on Friday.', points: ['James writes the notes.'])
+            .toJsonString()),
+        summaryModel: const Value(AppConstants.roughNotesModelLocal),
+      );
+      await tester.pumpWidget(_app(
+          SummaryTab(
+            transcript: saved,
+            segments: _segments,
+            hasTranscript: true,
+            isTranscribing: false,
+            task: null,
+            models: const [],
+            onGenerate: () => generated++,
+            onAskFollowUp: () {},
+            recordingId: 'r',
+          ),
+          overrides: _summaryOverrides((ref) => _FakeRough(ref), lock: CloudAiLock.open)));
+      await tester.pump();
+      expect(find.text('Written on this phone · ${_lfm.name}'), findsOneWidget);
+      await tester.tap(find.text('Regenerate'));
+      expect(generated, 1);
+    });
+
+    testWidgets('a phone summary picked in the cloud that failed: the failed card, Retry runs it again', (tester) async {
+      late _FakeRough rough;
+      await tester.pumpWidget(_app(_summary(),
+          overrides: _summaryOverrides((ref) => rough = _FakeRough(ref), lock: CloudAiLock.open)));
+      rough.put({'r': RoughNotesTask('r')..done = true..error = roughNotesFailedMessage});
+      await tester.pump();
+      expect(find.text('The summary didn’t finish'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      expect(rough.calls, ['start:r']);
+    });
+
+    testWidgets('the Summarize tray lists the phone’s model; picked, Summarize · Free writes it on the phone', (tester) async {
+      late _FakeRough rough;
+      final data = TranscriptData(transcript: _transcript, segments: _segments);
+      await tester.pumpWidget(_app(
+          Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => showSummarizeTray(context, ref, recordingId: 'r', data: data),
+              child: const Text('open'),
+            ),
+          ),
+          overrides: [
+            ..._summaryOverrides((ref) => rough = _FakeRough(ref), lock: CloudAiLock.open),
+            phoneAiSupportProvider.overrideWith((ref) async => true),
+            // Both allows it as is; In the cloud it asks "Switch to Both?"
+            // first (summarize_phone_pick_test).
+            aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.both)),
+          ]));
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final row = find.text('${_lfm.name} · on this phone');
+      expect(row, findsOneWidget);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pump();
+      expect(find.text('Next'), findsNothing, reason: 'no style or cost step for the phone');
+      await tester.tap(find.byKey(const ValueKey('summarize-phone')));
+      await tester.pump();
+      expect(rough.calls, ['start:r']);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('the new cards fit at 2.0× text on a 320 dp phone', (tester) async {
       for (final w in <Widget>[
         _summary(),
-        CloudLockCard(ask: true, keySaved: false, onAddKey: (_) {}, onChangePlace: () {}),
+        CloudLockCard(ask: true, phoneOnly: false, onAddKey: (_) {}, onChangePlace: () {}),
         LanguageMissCard(cloudLine: 'Gemini 3.5 Transcribe · less than \$0.01', onCloud: (_) {}, onGetSenseVoice: () {}),
         const PhoneSpeechMissingCard(line: 'X-ASR is downloading · 42%. Transcribe once it’s on this phone: it’s free.', busy: true, onTap: _noop),
         TranscribeCta(providerLabel: 'Google', modelLabel: 'Gemini', estimate: null, onTranscribe: () {}, phoneModel: 'X-ASR'),
@@ -513,6 +544,57 @@ void main() {
       }
     });
 
+    testWidgets('speaker detection failed on the phone: the transcript says why it has one speaker', (tester) async {
+      try {
+        await open(tester, 'r1', RecordingTab.transcript,
+            seed: _r1OnPhone(noSpeakers: true), overrides: _phoneOverrides(AiPlace.both));
+        expect(find.bySemanticsLabel('X-ASR · on this phone, free'), findsOneWidget);
+        expect(find.text(AppText.phoneSpeakersMissed), findsOneWidget);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    group('⋮ › Transcribe again with the phone picked for Speech to text', () {
+      setUp(() => PhoneAiSupport.instance =
+          PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34));
+      tearDown(() => PhoneAiSupport.instance = const PhoneAiSupport());
+
+      Future<void> transcribeAgain(ScreenHarness h) async {
+        await h.tap(find.bySemanticsLabel('More'), settleMs: 400);
+        await h.tap(find.text('Transcribe again').last, settleMs: 1200);
+      }
+
+      testWidgets('models on the phone: straight to Transcribe again?, no "where it runs" question', (tester) async {
+        try {
+          final h = await open(tester, 'r1', RecordingTab.transcript,
+              seed: _r1OnPhone(phonePick: true), overrides: _phoneOverrides(AiPlace.both));
+          await transcribeAgain(h);
+          expect(find.text(AppText.transcribeAgainTitle), findsOneWidget);
+          expect(find.textContaining('Pick where it runs'), findsNothing);
+          expect(find.textContaining('In the cloud ·'), findsNothing);
+          expect(find.text(phoneSpeechMissingToast), findsNothing);
+        } finally {
+          await ScreenHarness.finish(tester);
+        }
+      });
+
+      testWidgets('the phone model isn’t on the phone: a toast says so, with Download; nothing asked', (tester) async {
+        try {
+          final h = await open(tester, 'r1', RecordingTab.transcript, seed: _r1OnPhone(phonePick: true), overrides: [
+            ..._phoneOverrides(AiPlace.both),
+            localModelsProvider.overrideWith((ref) => _FakeModels(_models(ready: {_lfm.id}))),
+          ]);
+          await transcribeAgain(h);
+          expect(find.text(phoneSpeechMissingToast), findsOneWidget);
+          expect(find.text('Download'), findsWidgets);
+          expect(find.text(AppText.transcribeAgainTitle), findsNothing);
+        } finally {
+          await ScreenHarness.finish(tester);
+        }
+      });
+    });
+
     testWidgets('a language the phone doesn’t know: the card over the lines it heard', (tester) async {
       try {
         await open(tester, 'r1', RecordingTab.transcript,
@@ -543,7 +625,7 @@ void main() {
       }
     });
 
-    testWidgets('AI on this phone only: the miss card offers no cloud; Summary offers rough notes', (tester) async {
+    testWidgets('AI on this phone only: the miss card offers no cloud; Summary offers the phone', (tester) async {
       try {
         final h = await open(tester, 'r1', RecordingTab.transcript,
             seed: _r1OnPhone(miss: true), overrides: _phoneOverrides(AiPlace.phone));
@@ -553,8 +635,8 @@ void main() {
 
         h.router.pushReplacement(HoloRoutes.transcript('r4', tab: RecordingTab.summary));
         await h.settle(1400);
-        expect(find.text(RoughNotesView.title), findsOneWidget);
-        expect(find.textContaining('AI runs on this phone only, so the phone can write short notes'), findsOneWidget);
+        expect(find.text('Summarize on this phone'), findsOneWidget);
+        expect(find.textContaining('AI runs on this phone only, so the phone can write the summary'), findsOneWidget);
       } finally {
         await ScreenHarness.finish(tester);
       }

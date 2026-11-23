@@ -12,7 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/device_storage.dart';
@@ -28,6 +30,7 @@ import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/segmented_control.dart';
 import '../../backup/providers/backup_provider.dart';
 import '../../backup/services/backup_service.dart';
+import '../../backup/services/save_folder.dart';
 import '../../backup/widgets/backup_progress_dialog.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/providers/sort_order_provider.dart';
@@ -207,6 +210,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
           onDismiss: () => Navigator.of(ctx).pop(),
           onShare: () => _shareBackup(ctx),
           onSave: () => _saveBackup(ctx),
+          saveFolder: _saveFolderName(ref),
+          onPickAnother: () => _saveBackup(ctx, pickAnother: true),
         ),
       ),
     );
@@ -234,21 +239,41 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     if (dialog.mounted) Navigator.of(dialog).pop();
   }
 
-  /// Folder picker, then a copy with progress in the dialog. The toast shows
-  /// only after the copy is flushed and closed, with the name actually used
-  /// ("… (1).zip" when the name was taken). On failure the dialog goes back
-  /// to "Backup ready" and says why, so the user can pick another folder or
-  /// share.
-  Future<void> _saveBackup(BuildContext dialog) async {
+  /// The name of the folder Save to phone used last, for "Save to … again".
+  static String? _saveFolderName(WidgetRef ref) {
+    final dir = ref.watch(saveFolderProvider).valueOrNull;
+    return dir == null ? null : SaveFolderMemory.displayName(dir);
+  }
+
+  /// The last folder used ([SaveFolderMemory]), else (or with [pickAnother])
+  /// the folder picker; then a copy with progress in the dialog. The toast
+  /// shows only after the copy is flushed and closed, with the name actually
+  /// used ("… (1).zip" when the name was taken). When the last folder
+  /// refuses, a toast says why and the picker opens. On a failure in a
+  /// picked folder the dialog goes back to "Backup ready" and says why, so
+  /// the user can pick another folder or share.
+  Future<void> _saveBackup(BuildContext dialog, {bool pickAnother = false}) async {
     if (!await _storageAllowed(backupStorageDeniedSub) || !mounted) return;
-    final dir = await FilePicker.platform.getDirectoryPath();
-    if (dir == null || !mounted) return;
+    final notifier = ref.read(backupProvider.notifier);
+    final memory = SaveFolderMemory(await SharedPreferences.getInstance());
     try {
-      final saved = await ref.read(backupProvider.notifier).saveBackup(dir);
+      final saved = await memory.save(
+        save: notifier.saveBackup,
+        pickFolder: FilePicker.platform.getDirectoryPath,
+        pickAnother: pickAnother,
+        onRememberedFailed: (folder, reason) {
+          if (mounted) showHoloToast(context, AppText.saveFolderFailed(folder), kind: ToastKind.error, sub: reason);
+        },
+      );
+      if (saved == null) return;
       if (dialog.mounted) Navigator.of(dialog).pop();
-      if (mounted) showHoloToast(context, 'Saved ${saved.split('/').last}', kind: ToastKind.success, sub: dir);
+      if (mounted) {
+        showHoloToast(context, 'Saved ${saved.path.split('/').last}', kind: ToastKind.success, sub: saved.folder);
+      }
     } catch (_) {
       // The reason is on the dialog (BackupState.saveError).
+    } finally {
+      if (mounted) ref.invalidate(saveFolderProvider);
     }
   }
 
@@ -344,6 +369,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
           restoring: false,
           onShare: () => _shareBackup(ctx),
           onSave: () => _saveBackup(ctx),
+          saveFolder: _saveFolderName(ref),
+          onPickAnother: () => _saveBackup(ctx, pickAnother: true),
         ),
       ),
     );
@@ -354,8 +381,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     final ok = await showConfirmDialog(
       context,
       title: 'Import settings?',
-      message: 'Your models, tags, prompts, theme and folders are replaced with the ones in the file. '
-          'API keys are not changed.',
+      message: AppText.importSettingsMessage,
       confirmLabel: 'Choose file',
       icon: HoloIcons.upload,
     );

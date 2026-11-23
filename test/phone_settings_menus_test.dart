@@ -206,7 +206,7 @@ void main() {
     expect(tester.getTopLeft(find.text('WHERE AI RUNS')).dy, lessThan(tester.getTopLeft(find.text('SPEECH TO TEXT')).dy));
     final where = tester.widget<RichSelect<AiPlace>>(find.byType(RichSelect<AiPlace>));
     expect(where.value, AiPlace.both);
-    expect([for (final i in where.items) i.label], ['On this phone', 'In the cloud', 'Phone and cloud']);
+    expect([for (final i in where.items) i.label], ['On this phone', 'In the cloud', 'Both']);
     expect(find.text('Phone models and their settings are in Settings › Local inference.'), findsOneWidget);
     await done(tester, f.c);
   });
@@ -217,7 +217,7 @@ void main() {
         phoneAi: true, prefs: {PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal});
     final m = f.models;
     final xasr = _pack('xasr'), lfm = _pack('lfm25_12b');
-    m.put(m.state.copyWith(loaded: true, readyPacks: {_pack('vad').id, xasr.id, lfm.id}));
+    m.put(m.state.copyWith(loaded: true, readyPacks: {_pack('vad').id, xasr.id, _pack('diar').id, _pack('campplus').id, lfm.id}));
     await tester.pump();
 
     RichSelectItem<AIModel> phone(String label, String id) => menu(tester, label).items.firstWhere((i) => i.value.id == id);
@@ -260,6 +260,16 @@ void main() {
     await tester.pump();
     expect(phone('Transcription model', speech).enabled, isTrue);
     expect(phone('Tagging model', tags).enabled, isTrue);
+
+    // A speaker model deleted: the phone speech model can't be picked, and
+    // says why (2026-11-22).
+    m.delete(_pack('campplus'));
+    await tester.pump();
+    expect(phone('Transcription model', speech).enabled, isFalse);
+    expect(phone('Transcription model', speech).sub, contains('Download speaker detection first'));
+    m.undoDelete(_pack('campplus'));
+    await tester.pump();
+    expect(phone('Transcription model', speech).enabled, isTrue);
     expect(find.text('Speech models not downloaded yet'), findsNothing);
     await done(tester, f.c);
   });
@@ -269,7 +279,13 @@ void main() {
     final f = await pump(tester, const ModelsPage(),
         phoneAi: true, prefs: {PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal});
     final m = f.models;
-    m.put(m.state.copyWith(loaded: true, readyPacks: {_pack('vad').id, _pack('xasr').id, _pack('sensevoice_2024').id}));
+    m.put(m.state.copyWith(loaded: true, readyPacks: {
+      _pack('vad').id,
+      _pack('xasr').id,
+      _pack('sensevoice_2024').id,
+      _pack('diar').id,
+      _pack('campplus').id,
+    }));
     await tester.pump();
 
     final phone = [for (final i in menu(tester, 'Transcription model').items) if (i.group == 'This phone') i];
@@ -279,7 +295,7 @@ void main() {
     expect(menu(tester, 'Transcription model').value?.id, 'this-phone#xasr');
 
     // Pick SenseVoice: the speech model changes, the saved model stays "On this phone".
-    menu(tester, 'Transcription model').onChanged!(phone[1].value);
+    menu(tester, 'Transcription model').onChangedAsync!(phone[1].value).ignore();
     await settle(tester);
     expect(f.c.read(localAiSettingsProvider)?.asrModel, LocalAsrModel.senseVoice);
     expect(f.c.read(settingsProvider).requireValue.defaultTranscriptionModel, AppConstants.transcriptionModelLocal);
@@ -300,13 +316,35 @@ void main() {
         'on this phone only', (tester) async {
       final f = await pump(tester, const ModelsPage(), phoneAi: true, place: place);
       final phoneOnly = place == AiPlace.phone;
-      const note = 'Only when AI runs in the cloud. ';
+      const note = 'Only for cloud AI models. ';
       const summary = 'Writes a summary with your default summary model.';
       const chunks = 'Long recordings are split and sent at the same time. More is faster, but some providers limit '
-          'requests. Muse Voice Transcribe caps at 6.';
+          'requests. Gemini caps at 4.';
       expect(find.text(phoneOnly ? '$note$summary' : summary), findsOneWidget);
       expect(find.text(phoneOnly ? '$note$chunks' : chunks), findsOneWidget);
       await done(tester, f.c);
     });
   }
+
+  // With the phone's summary model, Auto-summarize does write a summary on
+  // this phone only (maybeAutoSummarize), so its help has no cloud-only note;
+  // Parallel chunks keeps it (phone transcription is one job).
+  testWidgets('Models & defaults · On this phone with the phone summary model: no cloud-only note on Auto-summarize',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(),
+        phoneAi: true, place: AiPlace.phone, prefs: {PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal});
+    expect(f.c.read(settingsProvider).requireValue.defaultSummaryModel, AppConstants.roughNotesModelLocal);
+    expect(find.text('Writes a summary with your default summary model.'), findsOneWidget);
+    expect(find.textContaining('Only for cloud AI models. Long recordings are split'), findsOneWidget);
+    await done(tester, f.c);
+  });
+
+  testWidgets('Models & defaults: the Where AI runs field has no label of its own, but TalkBack names it',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, place: AiPlace.both);
+    expect(find.text('Where AI runs'), findsNothing, reason: 'only the heading, in capitals, names it');
+    expect(
+        tester.widget<RichSelect<AiPlace>>(find.byKey(const ValueKey('where-ai-runs'))).semanticLabel, 'Where AI runs');
+    await done(tester, f.c);
+  });
 }

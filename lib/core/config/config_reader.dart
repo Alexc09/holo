@@ -1,4 +1,4 @@
-// Typed reads from an editable JSON file (CODING_BEST_PRACTICES §1) that
+// Typed reads from an editable JSON file (CODING_STANDARDS §1) that
 // never throw: a missing, wrong-typed or out-of-range value is reported and
 // replaced by the caller's safe value, so a bad edit can't stop holo from
 // starting. The content tests fail on every report.

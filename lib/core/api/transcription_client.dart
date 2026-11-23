@@ -43,12 +43,18 @@ class TranscriptionResult {
   final int linkInputTokens;
   final int linkOutputTokens;
 
+  /// Speaker detection was meant to run on the phone (Detect speakers on,
+  /// both speaker models here) but failed, so every line has one speaker.
+  /// The transcript says so (LocalNote.speakersMissed).
+  final bool speakersMissed;
+
   TranscriptionResult({
     required this.fullText,
     required this.segments,
     this.speakerLinks,
     this.linkInputTokens = 0,
     this.linkOutputTokens = 0,
+    this.speakersMissed = false,
   });
 }
 
@@ -149,6 +155,21 @@ class TranscriptionStop {
   /// Throws [TranscriptionStoppedException] when [shouldStop].
   Future<void> throwIfStopped() async {
     if (await shouldStop()) throw const TranscriptionStoppedException();
+  }
+
+  /// The answer is being saved: a Stop now comes too late, and the job ends
+  /// with its transcript ([beginSave]).
+  bool get saving => _saving;
+  bool _saving = false;
+
+  /// Right before the transcript is saved: throws
+  /// [TranscriptionStoppedException] when stopped, else marks it [saving].
+  /// The last check and the mark happen together, so a Stop either comes in
+  /// time (nothing is saved) or sees [saving].
+  Future<void> beginSave() async {
+    await throwIfStopped();
+    if (isStopped) throw const TranscriptionStoppedException();
+    _saving = true;
   }
 
   /// Waits [duration], or less when stopped meanwhile.

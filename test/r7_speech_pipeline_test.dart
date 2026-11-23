@@ -173,6 +173,12 @@ void main() {
     tearDown(() async {
       container.dispose();
       await db.close();
+      // The job's own clean-up deletes its voice folder just after its future
+      // completes; deleting tmp at the same time races it (PathNotFound).
+      final voiceRun = Directory(p.join(tmp.path, 'voice_run_r1'));
+      for (var i = 0; i < 200 && voiceRun.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await tmp.delete(recursive: true);
     });
 

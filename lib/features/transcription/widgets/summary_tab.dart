@@ -25,14 +25,16 @@ import '../../../core/widgets/phone_glyph.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../chat/widgets/answer_markdown.dart';
 import '../../chat/widgets/report_ai_tray.dart';
+import '../../local_ai/providers/ai_place.dart' show summaryAiLockProvider;
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/providers/local_notes.dart';
 import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel, roughNotesMinutes, roughNotesPartCount;
+import '../../settings/services/model_pick.dart' show switchToBoth;
 import '../../settings/screens/phone/local_model_lines.dart'
     show downloadLocalModels, localPickMissing, openLocalInference;
 import '../providers/phone_ai_view.dart';
 import '../services/background_summary_manager.dart';
-import '../services/rough_notes_manager.dart' show RoughNotesTask, roughNotesProvider;
+import '../services/rough_notes_manager.dart' show RoughNotesTask, phoneSummaryStep, roughNotesProvider;
 import '../services/summary_service.dart';
 import 'recording_trays.dart' show SpeakerAvatar;
 import 'summary_wave_rule.dart';
@@ -72,8 +74,9 @@ class SummaryTab extends StatelessWidget {
   final VoidCallback onAskFollowUp;
 
   /// The recording, for phone AI (1.1.8): the lock card when no cloud
-  /// summary can run, and rough notes on the phone. Null (demos, older
-  /// tests): the tab as in 1.1.7. In the cloud it shows as 1.1.7 either way.
+  /// summary can run, and summaries written on the phone. Null (demos,
+  /// older tests): the tab as in 1.1.7. In the cloud it shows as 1.1.7
+  /// either way, plus a summary from the phone when one was picked.
   final String? recordingId;
 
   bool get _running => (task != null && !task!.isComplete) || transcript?.summaryStatus == SummaryStatus.running;
@@ -88,7 +91,9 @@ class SummaryTab extends StatelessWidget {
     final id = recordingId;
     if (id == null) return _content(context, tr, summary);
     return Consumer(builder: (context, ref, _) {
-      final lock = ref.watch(cloudLockProvider);
+      // Open while the Summaries pick is the phone's model (ai_place.dart).
+      final l = ref.watch(summaryAiLockProvider);
+      final lock = l == CloudAiLock.open ? null : l;
       return _content(
         context,
         tr,
@@ -101,11 +106,15 @@ class SummaryTab extends StatelessWidget {
   }
 
   /// [locked]: the lock card in place of Generate / a failed summary while
-  /// no cloud summary can run (a saved summary still shows). [rough]: rough
-  /// notes on the phone.
+  /// no cloud summary can run (a saved summary still shows). [rough]: the
+  /// summary on the phone (its run, offer and failure).
   Widget _content(BuildContext context, Transcript tr, StructuredSummary? summary,
       {Widget? locked, RoughNotesView? rough}) {
     final Widget child;
+    final hasSummary = summary != null && !summary.isEmpty;
+    // The phone's last run failed (not cancelled); kept until dismissed or
+    // run again.
+    final phoneError = rough?.error;
     if (segments.isEmpty && !_running && (summary == null || summary.isEmpty)) {
       // No lines, so nothing to summarize: no "Generate summary" (Q3 #9).
       child = const NoSpeechCard(
@@ -121,12 +130,22 @@ class SummaryTab extends StatelessWidget {
         stopwatch: task?.stopwatch,
       );
     } else if (rough?.task case final t? when t.isRunning) {
-      child = _RoughWorkingCard(key: const ValueKey('rough-working'), task: t, onCancel: rough!.onCancel);
+      child = _RoughWorkingCard(
+          key: const ValueKey('rough-working'), task: t, rewriting: hasSummary, onCancel: rough!.onCancel);
     } else if (rough != null && rough.replacing) {
       // ⋮ › Summarize / Regenerate on a cloud summary while no cloud AI can run.
       child = _RoughOfferCard(key: const ValueKey('rough-replace'), view: rough);
     } else if (locked != null && (summary == null || summary.isEmpty)) {
       child = rough != null && rough.offer ? _RoughOfferCard(key: const ValueKey('rough-offer'), view: rough) : locked;
+    } else if (phoneError != null && !hasSummary) {
+      // A summary picked on the phone (the Summarize tray) that didn't finish.
+      child = _FailedCard(
+        key: const ValueKey('rough-failed'),
+        reason: _sentence(phoneError),
+        model: localTagModelName,
+        at: null,
+        onRetry: rough!.onWrite,
+      );
     } else if (tr.summaryStatus == SummaryStatus.failed && (summary == null || summary.isEmpty)) {
       child = _FailedCard(
         key: const ValueKey('failed'),
@@ -137,26 +156,36 @@ class SummaryTab extends StatelessWidget {
       );
     } else if (summary == null || summary.isEmpty) {
       child = _GistCard(key: const ValueKey('gist'), onGenerate: onGenerate);
-    } else if (isRoughNotesModel(tr.summaryModel)) {
-      child = _RoughNotesBody(
-        key: ValueKey('rough-${tr.summaryAt?.millisecondsSinceEpoch ?? 0}'),
-        summary: summary,
-        transcript: tr,
-        view: rough,
-        onCloudSummary: onGenerate,
-      );
     } else {
+      // A summary written on the phone shows like a cloud one, with the
+      // line "Written on this phone · LFM2.5 1.2B" (user decision,
+      // 2026-11-22). While no cloud summary can run, Regenerate on it writes
+      // it on the phone again (hidden while the phone can't); over a cloud
+      // summary it brings up the phone's offer (PhoneAiActions).
+      final onPhone = isRoughNotesModel(tr.summaryModel);
+      final VoidCallback? again = locked == null
+          ? onGenerate
+          : onPhone
+              ? (rough != null && rough.canWrite ? rough.onWrite : null)
+              : null;
       child = _SummaryBody(
         key: ValueKey('summary-${tr.summaryAt?.millisecondsSinceEpoch ?? 0}'),
         summary: summary,
         transcript: tr,
         segments: segments,
         model: _modelFor(tr.summaryModel),
-        modelLabel: _modelName(tr.summaryModel),
-        failedReason: tr.summaryStatus == SummaryStatus.failed ? tr.summaryError : null,
-        onRegenerate: onGenerate,
-        // No cloud summary can run (the lock): the line only says so.
-        onSummarizeAgain: locked == null ? onGenerate : null,
+        modelLabel: onPhone ? localTagModelName : _modelName(tr.summaryModel),
+        phoneLine: onPhone ? RoughNotesView.line : null,
+        failedReason: phoneError != null
+            ? _sentence(phoneError)
+            : tr.summaryStatus == SummaryStatus.failed
+                ? tr.summaryError
+                : null,
+        onDismissFailure: phoneError != null ? rough!.onDismiss : null,
+        onRegenerate: onPhone && locked != null ? again : onGenerate,
+        // No cloud summary can run (the lock): the line only says so, or
+        // for a phone summary offers the phone again.
+        onSummarizeAgain: again,
         onAskFollowUp: onAskFollowUp,
       );
     }
@@ -189,6 +218,13 @@ class SummaryTab extends StatelessWidget {
   }
 
   String _modelName(String? id) => id == null ? 'AI' : modelDisplayName(models, id);
+
+  /// A phone reason ("Download … first, in Settings › Local inference.")
+  /// without its last full stop, as the failure lines add their own.
+  static String _sentence(String reason) {
+    final r = reason.trim();
+    return r.endsWith('.') ? r.substring(0, r.length - 1) : r;
+  }
 }
 
 class _SummaryBody extends StatelessWidget {
@@ -199,7 +235,9 @@ class _SummaryBody extends StatelessWidget {
     required this.segments,
     required this.model,
     required this.modelLabel,
+    this.phoneLine,
     required this.failedReason,
+    this.onDismissFailure,
     required this.onRegenerate,
     required this.onSummarizeAgain,
     required this.onAskFollowUp,
@@ -211,9 +249,19 @@ class _SummaryBody extends StatelessWidget {
   final AIModel? model;
   final String modelLabel;
 
+  /// Written on the phone: "Written on this phone · LFM2.5 1.2B", the one
+  /// grey line under the heading (no model in the by-line then).
+  final String? phoneLine;
+
   /// A regenerate attempt failed after this summary existed.
   final String? failedReason;
-  final VoidCallback onRegenerate;
+
+  /// The phone's failed run can be dismissed (a cloud failure stays until
+  /// the next run).
+  final VoidCallback? onDismissFailure;
+
+  /// Null: no Regenerate (the phone can't write it again just now).
+  final VoidCallback? onRegenerate;
 
   /// The earlier-transcript line's Summarize again; null hides it.
   final VoidCallback? onSummarizeAgain;
@@ -247,8 +295,9 @@ class _SummaryBody extends StatelessWidget {
     final t = holo.textStyles;
     final speakerColors = orderedSpeakerColors(context, segments);
     final preset = SummaryPreset.fromId(transcript.summaryPreset);
+    final phone = phoneLine;
     final byline = [
-      modelLabel,
+      if (phone == null) modelLabel,
       if (preset != SummaryPreset.standard) preset.label,
       if (transcript.summaryAt != null) formatDay(transcript.summaryAt!, withTime: false),
     ].join(' · ');
@@ -261,13 +310,13 @@ class _SummaryBody extends StatelessWidget {
           children: [
             const HoloLogo(gradient: true, size: 22),
             const SizedBox(width: HoloSpace.s2),
-            Text('Summary', style: t.barTitle),
+            Semantics(header: true, child: Text('Summary', style: t.barTitle)),
             const SizedBox(width: HoloSpace.s3),
             Expanded(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (model != null) ...[
+                  if (model != null && phone == null) ...[
                     Creature.model(model!, size: 16),
                     const SizedBox(width: 4),
                   ],
@@ -279,6 +328,10 @@ class _SummaryBody extends StatelessWidget {
             ),
           ],
         ),
+        if (phone != null) ...[
+          const SizedBox(height: HoloSpace.s1),
+          Text(phone, key: const ValueKey('phone-summary-line'), style: t.caption.copyWith(color: holo.textMuted)),
+        ],
         const SizedBox(height: HoloSpace.s3),
         // D15: a slow wave; flat and static under reduced motion.
         const SummaryWaveRule(),
@@ -299,6 +352,8 @@ class _SummaryBody extends StatelessWidget {
                 HoloIcon(HoloIcons.alert, size: 18, color: holo.danger),
                 const SizedBox(width: HoloSpace.s2),
                 Expanded(child: Text('Rewrite didn’t finish · ${summaryFailureText(failedReason!)}. Showing the previous summary.', style: t.caption)),
+                if (onDismissFailure case final dismiss?)
+                  HoloTextButton(label: 'Dismiss', onTap: dismiss, color: holo.textMuted),
               ],
             ),
           ),
@@ -329,7 +384,8 @@ class _SummaryBody extends StatelessWidget {
           runSpacing: HoloSpace.s2,
           children: [
             HoloTonalButton(label: 'Copy', icon: HoloIcons.copy, onTap: () => _copy(context)),
-            HoloTonalButton(label: 'Regenerate', icon: HoloIcons.refresh, onTap: onRegenerate),
+            if (onRegenerate case final regenerate?)
+              HoloTonalButton(label: 'Regenerate', icon: HoloIcons.refresh, onTap: regenerate),
             HoloTextButton(label: 'Ask a follow-up', icon: HoloIcons.chat, onTap: onAskFollowUp),
             Builder(
               builder: (origin) => HoloTextButton(
@@ -457,8 +513,8 @@ class _InlineMd extends StatelessWidget {
 
 /// Over a summary Transcribe again › Transcribe only kept (user decision,
 /// 2026-11-22): "Made from the earlier transcript." with [onSummarizeAgain]
-/// (the tab's Summarize path) under it; without it, the line alone (no cloud
-/// summary can run, or rough notes, whose own buttons write them again).
+/// (the tab's Summarize path, or the phone's) under it; without it, the
+/// line alone (no summary can be written just now).
 class EarlierTranscriptLine extends StatelessWidget {
   const EarlierTranscriptLine({super.key, this.onSummarizeAgain});
 

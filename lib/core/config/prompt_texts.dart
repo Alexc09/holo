@@ -1,5 +1,5 @@
 // The AI prompts, one Markdown file per prompt in assets/config/prompts/
-// (CODING_BEST_PRACTICES §1; how to edit: assets/config/prompts/README.md).
+// (CODING_STANDARDS §1; how to edit: assets/config/prompts/README.md).
 // Code holds only which prompts exist, the {{tokens}} each one takes, and a
 // short fallback used when its file is missing or broken.
 
@@ -228,7 +228,7 @@ abstract final class Prompts {
       fallback: 'Transcribe the recording in speaker turns. Label each turn with the matching person ({{labels}}), '
           'else "Unknown 1", "Unknown 2" and so on. start and end are seconds from the start of the recording.');
 
-  // Rough notes, written on the phone (features/local_ai/services/
+  // Phone summaries, written on the phone (features/local_ai/services/
   // rough_notes.dart). [phoneRoughNotesPart] is the Settings › Prompts
   // default the user may edit; the frame around it, the overview call and the
   // system line are fixed. The overview reply's "Overview:" and "Gist:"

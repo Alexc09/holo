@@ -642,7 +642,7 @@ void main() {
     });
 
     test('replay with unchanged picks leaves the saved models alone', () async {
-      final h = _Harness(settings: const SettingsState(defaultChatModel: 'gpt-6-astra'));
+      final h = _Harness(settings: const SettingsState(defaultChatModel: 'gpt-6.2-astra'));
       await h.n.init(replay: true);
       h.n.next();
       h.n.next(); // consent read-only

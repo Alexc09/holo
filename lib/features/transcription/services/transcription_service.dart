@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:holo/core/api/transcription_client.dart';
@@ -84,6 +85,48 @@ class InOrderChunkCollector {
   }
 }
 
+/// The answers to a chunked job's parts, kept for that same job: when it
+/// goes offline part-way and starts again by itself, the parts already
+/// answered (paid for, and logged then) are not sent again. [useFor] drops
+/// them unless the job's key is the one they were made under (the speech
+/// model, the people sent with it and the audio, see keptAnswersKey), so a
+/// transcript never joins answers from two models or two versions of the
+/// audio. A part is reused only when asked with the same voice references it
+/// was sent with, so its labels line up with the first part's.
+class KeptChunkAnswers {
+  String? _key;
+  final _answers = <String, TranscriptionResult>{};
+
+  /// Keeps the answers only when they were made under [key].
+  void useFor(String key) {
+    if (key == _key) return;
+    _key = key;
+    _answers.clear();
+  }
+
+  int get length => _answers.length;
+
+  TranscriptionResult? answerFor(int index, List<SpeakerReference>? refs) => _answers[_slot(index, refs)];
+
+  void keep(int index, List<SpeakerReference>? refs, TranscriptionResult answer) => _answers[_slot(index, refs)] = answer;
+
+  /// A part and the clips sent with it: each clip's speaker, file name (it
+  /// names the part it was cut from) and size, so a clip cut from other
+  /// lines is another slot.
+  static String _slot(int index, List<SpeakerReference>? refs) {
+    if (refs == null || refs.isEmpty) return '$index';
+    return '$index|${[for (final r in refs) '${r.name}:${p.basename(r.filePath)}:${_size(r.filePath)}'].join(',')}';
+  }
+
+  static int _size(String path) {
+    try {
+      return File(path).lengthSync();
+    } catch (_) {
+      return -1;
+    }
+  }
+}
+
 /// Transcribes one chunk (index into the split), with or without voice
 /// references. Throws on a permanent failure.
 typedef ChunkTranscribe = Future<TranscriptionResult> Function(
@@ -147,6 +190,11 @@ class SpeakerAwareChunkRunner {
   late final List<double> _starts = [for (var i = 0; i < totalChunks; i++) i * chunkSeconds.toDouble()];
   int _inTokens = 0;
   int _outTokens = 0;
+
+  /// The [linker]'s tokens in requests that came back so far (the warm-up's
+  /// pairs and the final pass), so paid for: a stopped job logs them
+  /// ([TranscriptionService.answeredLinkTokens]).
+  ({int input, int output}) get answeredLinkTokens => (input: _inTokens, output: _outTokens);
 
   Future<ChunkRunOutput> run() async {
     final local = List<TranscriptionResult?>.filled(totalChunks, null);
@@ -409,7 +457,9 @@ class SpeakerAwareChunkRunner {
     final chunks = [for (final c in local) c!];
     if (linker != null) {
       final r = await linker.link(chunks, chunkStartSec: _starts);
-      return ChunkRunOutput(r.chunks, r.links, _inTokens + r.inputTokens, _outTokens + r.outputTokens);
+      _inTokens += r.inputTokens;
+      _outTokens += r.outputTokens;
+      return ChunkRunOutput(r.chunks, r.links, _inTokens, _outTokens);
     }
     final speakers = <String>[];
     for (final c in chunks) {
@@ -562,6 +612,27 @@ class TranscriptionService {
   final Future<List<String>> Function(String path, int durationSec, int chunkSec)? splitAudioForTest;
 
   static const _uuid = Uuid();
+
+  /// Seconds of the recording in requests that came back, so were paid for
+  /// (a part on its way when the job is stopped is waited for, and billed).
+  /// A stopped job logs this ([logStoppedTranscriptionUsage]); a finished
+  /// one logs the whole recording.
+  double answeredSeconds = 0;
+
+  /// The speaker linker's tokens in requests that came back, so paid for
+  /// (warm-up pairs too); logged by a stopped job like [answeredSeconds]. A
+  /// finished one logs the result's link tokens.
+  ({int input, int output}) answeredLinkTokens = (input: 0, output: 0);
+
+  /// Seconds of the recording in parts taken from [KeptChunkAnswers]: not
+  /// sent by this run, already logged by the one that sent them.
+  int reusedSeconds = 0;
+
+  /// Requests sent and not answered yet. A Stop doesn't cancel them, so they
+  /// still answer and are billed (the Stop's toast says so).
+  int get partsInFlight => _partsInFlight;
+  int _partsInFlight = 0;
+
   /// Tries in all and the first backoff, doubling (app.json: 4 tries, 5/10/20 s).
   static int get _maxAttempts => appTuning.transcriptionRetryMaxAttempts;
   static Duration get _firstRetryDelay => appTuning.transcriptionRetryFirstDelay;
@@ -584,14 +655,19 @@ class TranscriptionService {
       await stop?.throwIfStopped();
       try {
         final c = client;
-        if (knownSpeakers != null && knownSpeakers.isNotEmpty && c is SpeakerReferenceTranscriptionClient) {
-          return SpeakerLinker.tidyLabels(await c.transcribe(filePath,
-              onUploadProgress: onUploadProgress, knownSpeakers: knownSpeakers));
+        _partsInFlight++;
+        try {
+          if (knownSpeakers != null && knownSpeakers.isNotEmpty && c is SpeakerReferenceTranscriptionClient) {
+            return SpeakerLinker.tidyLabels(await c.transcribe(filePath,
+                onUploadProgress: onUploadProgress, knownSpeakers: knownSpeakers));
+          }
+          return SpeakerLinker.tidyLabels(await client.transcribe(
+            filePath,
+            onUploadProgress: onUploadProgress,
+          ));
+        } finally {
+          _partsInFlight--;
         }
-        return SpeakerLinker.tidyLabels(await client.transcribe(
-          filePath,
-          onUploadProgress: onUploadProgress,
-        ));
       } on TranscriptionException catch (e) {
         if (!e.isRetryable || attempt >= _maxAttempts) rethrow;
         final delay = e.retryAfter ?? _firstRetryDelay * (1 << (attempt - 1));
@@ -613,6 +689,7 @@ class TranscriptionService {
     SpeakerLinker? speakerLinker,
     TranscriptionStop? stop,
     Map<String, String>? voiceNames,
+    KeptChunkAnswers? keep,
   }) async {
     if (client is LocalTranscriptionClient) {
       return _transcribeOnDevice(audioFilePath, client,
@@ -629,7 +706,12 @@ class TranscriptionService {
         (fileSize <= client.maxUploadBytes || durationSec == 0)) {
       _log('[Transcription] Using single-file path');
       return _transcribeSingle(audioFilePath, client,
-          database: database, recordingId: recordingId, onProgress: onProgress, stop: stop, voiceNames: voiceNames);
+          durationSec: durationSec,
+          database: database,
+          recordingId: recordingId,
+          onProgress: onProgress,
+          stop: stop,
+          voiceNames: voiceNames);
     }
 
     var chunkSec = client.maxChunkSeconds;
@@ -647,7 +729,8 @@ class TranscriptionService {
         onPartialSegments: onPartialSegments,
         speakerLinker: speakerLinker,
         stop: stop,
-        voiceNames: voiceNames);
+        voiceNames: voiceNames,
+        keep: keep);
   }
 
   /// With people picked ([voiceNames]: profile id → name), the voice labels
@@ -675,8 +758,8 @@ class TranscriptionService {
         ?.call(TranscriptionProgress(phase: TranscriptionPhase.processing, progress: fraction, onDevice: true));
     final result = await client.transcribeOnDevice(audioFilePath, onProgress: report, stop: stop);
     final (turns, matches) = _finalize(result, voiceNames);
-    // Deleted meanwhile: nothing is saved.
-    await stop?.throwIfStopped();
+    // Deleted or stopped meanwhile: nothing is saved.
+    await stop?.beginSave();
     if (database != null && recordingId != null) {
       await _saveToDatabase(database, recordingId, turns, voiceMatches: matches);
     }
@@ -687,6 +770,7 @@ class TranscriptionService {
   Future<TranscriptionResult> _transcribeSingle(
     String audioFilePath,
     TranscriptionClient client, {
+    required int durationSec,
     AppDatabase? database,
     String? recordingId,
     void Function(TranscriptionProgress)? onProgress,
@@ -729,6 +813,7 @@ class TranscriptionService {
           }
         },
       );
+      answeredSeconds += durationSec;
     } finally {
       await prepared.dispose();
     }
@@ -736,9 +821,9 @@ class TranscriptionService {
     _log('[Transcription] Server response received in ${stopwatch.elapsedMilliseconds}ms total');
     final (turns, matches) = _finalize(TranscriptTurns.apply(result), voiceNames);
 
-    // Stopped while the answer was on its way (recording deleted, data use
-    // withdrawn): nothing is saved.
-    await stop?.throwIfStopped();
+    // Stopped while the answer was on its way (a Stop tap, recording
+    // deleted, data use withdrawn): nothing is saved.
+    await stop?.beginSave();
     if (database != null && recordingId != null) {
       await _saveToDatabase(database, recordingId, turns, voiceMatches: matches);
     }
@@ -764,6 +849,7 @@ class TranscriptionService {
     SpeakerLinker? speakerLinker,
     TranscriptionStop? stop,
     Map<String, String>? voiceNames,
+    KeptChunkAnswers? keep,
   }) async {
     // Phase 1: Split audio
     onProgress?.call(const TranscriptionProgress(
@@ -795,6 +881,23 @@ class TranscriptionService {
     final refsDir = '${File(chunks.first).parent.path}/refs';
 
     Future<TranscriptionResult> transcribeChunk(int i, List<SpeakerReference>? refs) async {
+      // The last part may be shorter.
+      final partSeconds = (durationSec - i * chunkSec).clamp(0, chunkSec);
+      // Answered before this job went offline: paid for and logged then.
+      final kept = keep?.answerFor(i, refs);
+      if (kept != null) {
+        reusedSeconds += partSeconds;
+        completedChunks++;
+        onProgress?.call(TranscriptionProgress(
+          phase: TranscriptionPhase.processing,
+          progress: completedChunks / totalChunks,
+          currentChunk: completedChunks,
+          totalChunks: totalChunks,
+          completedChunks: completedChunks,
+          activeChunks: activeChunks,
+        ));
+        return kept;
+      }
       // Part work is reported as one phase ("Transcribing x/n"): parts upload
       // and wait in parallel, and with voice references the next part starts
       // only after the first, so an "Uploading" phase per part would flip the
@@ -847,6 +950,8 @@ class TranscriptionService {
           },
         );
         inFlight = false;
+        keep?.keep(i, refs, result);
+        answeredSeconds += partSeconds;
         activeChunks--;
         completedChunks++;
         onProgress?.call(TranscriptionProgress(
@@ -895,12 +1000,18 @@ class TranscriptionService {
     try {
       output = await runner.run();
     } finally {
+      answeredLinkTokens = runner.answeredLinkTokens;
       for (final chunk in chunks) {
         final file = File(chunk);
         if (await file.exists()) await file.delete();
       }
       final refs = Directory(refsDir);
       if (await refs.exists()) await refs.delete(recursive: true);
+      // The run's own folder ([_splitAudio]), once empty.
+      if (splitAudioForTest == null) {
+        final dir = Directory(File(chunks.first).parent.path);
+        if (await dir.exists() && await dir.list().isEmpty) await dir.delete();
+      }
     }
 
     // Phase 3: Merge results
@@ -922,7 +1033,7 @@ class TranscriptionService {
         ),
         voiceNames);
 
-    await stop?.throwIfStopped();
+    await stop?.beginSave();
     if (database != null && recordingId != null) {
       await _saveToDatabase(database, recordingId, merged, voiceMatches: matches);
     }
@@ -941,9 +1052,12 @@ class TranscriptionService {
 
   Future<List<String>> _splitAudio(String filePath, int durationSec, int chunkSec) async {
     final tempDir = await getTemporaryDirectory();
-    final chunksDir = Directory('${tempDir.path}/transcription_chunks');
-    if (await chunksDir.exists()) await chunksDir.delete(recursive: true);
-    await chunksDir.create();
+    // A folder of its own per run: a stopped run whose last part is still
+    // on its way deletes its parts when that part answers, which must not
+    // take the parts of a run started since (the same recording, or
+    // another one alongside).
+    final chunksDir = Directory('${tempDir.path}/transcription_chunks/${_uuid.v4()}');
+    await chunksDir.create(recursive: true);
 
     final numChunks = (durationSec / chunkSec).ceil();
     final chunks = <String>[];

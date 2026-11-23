@@ -124,6 +124,7 @@ void main() {
         HelpTrick.jumpButton: 'Jump to top/bottom on long transcripts and chats (D16/D21)',
         HelpTrick.costLink: r'The "$X spent ›" link in the player row (D9)',
         HelpTrick.backgroundWork: 'Background transcription + done notification',
+        HelpTrick.holdTranscribe: 'Hold Transcribe or Transcribe again: Transcribe with… lists every speech model; the pick becomes the default (1.1.8)',
       };
       expect(HelpTrick.values.toSet(), expected.keys.toSet(), reason: 'a trick without a checklist line, or the reverse');
       // D1: Voice profiles right after Speakers (pages 7 and 8 of 14 since
@@ -408,7 +409,7 @@ void main() {
   });
 
   group('name speakers demo', () {
-    testWidgets('Transcribe → Any known speakers? (the real body, Gemini’s cost line and Why?) → the named transcript, as its alt text says',
+    testWidgets('hold Transcribe → Transcribe with… → Any known speakers? (the real body, Gemini’s cost line and Why?) → Stop transcribing → the named transcript, as its alt text says',
         (tester) async {
       await _phone(tester, 411);
       final db = memoryDb();
@@ -417,10 +418,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500)); // the untranscribed recording
       expect(find.text('Not transcribed yet'), findsOneWidget);
       expect(find.textContaining('Gemini 3.5 Transcribe'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1300)); // 1800: the hold opened the menu
+      await tester.pump();
+      expect(find.text('Transcribe with…'), findsOneWidget);
+      expect(find.text('Also becomes the default in Settings › Models & defaults.'), findsOneWidget);
 
       WhoIsInBody body() => tester.widget<WhoIsInBody>(find.byType(WhoIsInBody));
       const sentence = 'Asks Gemini Flash who’s speaking in each piece';
-      await tester.pump(const Duration(milliseconds: 1200)); // 1700: the tray is up, nobody picked
+      await tester.pump(const Duration(milliseconds: 1400)); // 3200: the tray is up, nobody picked
+      expect(find.text('Transcribe with…'), findsNothing);
       expect(find.text('Any known speakers?'), findsOneWidget);
       expect(body().picked, isEmpty);
       expect(find.text('$sentence.'), findsOneWidget);
@@ -428,10 +434,13 @@ void main() {
       for (final t in ['Sarah', 'Mike', 'Emily', 'Nobody I’ve saved', 'Transcribe']) {
         expect(find.descendant(of: find.byType(DemoTray), matching: find.text(t)), findsOneWidget, reason: t);
       }
-      await tester.pump(const Duration(milliseconds: 1600)); // 3300: Sarah and Mike ticked
+      await tester.pump(const Duration(milliseconds: 1600)); // 4800: Sarah and Mike ticked
       expect(body().picked, {'sarah', 'mike'});
       expect(find.textContaining(RegExp('^$sentence · about \\\$[0-9.]+ more\$')), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 2900)); // 6200: transcribed
+      await tester.pump(const Duration(milliseconds: 1400)); // 6200: transcribing
+      expect(find.text('Stop transcribing'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1800)); // 8000: transcribed
+      expect(find.text('Stop transcribing'), findsNothing);
       expect(find.text('Matched from voice profiles · wrong? Rename or merge'), findsOneWidget);
       expect(tester.widgetList<SpeakerChip>(find.byType(SpeakerChip)).map((c) => c.matchedFrom).toList(), ['Mike', 'Sarah']);
       // Not the hidden tray's line ("…they stay Speaker A, B and so on").

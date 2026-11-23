@@ -11,10 +11,12 @@ import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
+import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../providers/transcription_provider.dart';
 import 'background_transcription_manager.dart' show interruptedJobsRecoveryProvider;
+import 'rough_notes_manager.dart' show roughNotesProvider;
 import 'summary_service.dart';
 
 class SummaryTask {
@@ -57,6 +59,12 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
   /// [preset] picks the style; [instructions] is the tray's edited prompt and
   /// applies to this run only (D-R2) — null means the preset's own text, or
   /// for Standard the saved Settings › Prompts summary prompt.
+  ///
+  /// The phone's model ([isRoughNotesModel], picked in the Summaries menu
+  /// or the Summarize tray) runs the phone summary job instead
+  /// ([roughNotesProvider]): nothing is sent, so no data-use check, and it
+  /// uses Settings › Prompts › Phone summary prompt, not [preset] or
+  /// [instructions]. Returns once it has started.
   Future<void> startSummary(
     String recordingId, {
     required String modelId,
@@ -64,6 +72,12 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
     String? instructions,
   }) async {
     if (state.containsKey(recordingId) && !state[recordingId]!.isComplete) return;
+    if (isRoughNotesModel(modelId)) {
+      unawaited(_ref.read(roughNotesProvider.notifier).start(recordingId));
+      return;
+    }
+    // A phone summary is being written for it: one summary at a time.
+    if (_ref.read(roughNotesProvider)[recordingId]?.isRunning ?? false) return;
 
     final task = SummaryTask(recordingId: recordingId, modelId: modelId, preset: preset);
     state = {...state, recordingId: task};

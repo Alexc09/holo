@@ -11,7 +11,11 @@
 //   draws it (no app-name line, no time: showWhen is off): title "holo",
 //   the text from transcriptionNotificationText ('Transcribing “Weekly
 //   sync” · 32% · 1/4 parts') and the ⌄ expand button; no progress bar,
-//   updated at most once a second.
+//   updated at most once a second. While the transcript isn't saved yet it
+//   carries a "Stop transcribing" button (BackgroundWorkKeeper
+//   composeButtons, 1.1.8), which Android shows only when the card is
+//   expanded: the finger taps ⌄ and the button shows under the text. It goes
+//   once the transcript is saved, just before "Transcript ready".
 // - When the job ends, "Transcript ready" (title) / "Weekly sync" (text) is
 //   posted on the holo_jobs channel (default importance: it sounds, no
 //   pop-up) and shows above the silent section, expanded as the shade's top
@@ -35,6 +39,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_logo.dart';
@@ -52,7 +57,8 @@ class BackgroundDemo extends StatelessWidget {
 
   static const semantics =
       'Animation: on the phone’s home screen, a finger pulls down the notifications. holo’s shows Weekly sync being transcribed, part by part. '
-      'Transcript ready arrives, the finger taps it, and the recording opens.';
+      'The finger expands it, and it has a Stop transcribing button. '
+      'Transcript ready arrives, the button goes, the finger taps Transcript ready, and the recording opens.';
 
   @override
   Widget build(BuildContext context) => DemoLoop(
@@ -67,6 +73,8 @@ class BackgroundDemo extends StatelessWidget {
 /// The timeline (ms).
 abstract final class _T {
   static const pullDown = 700.0, pullEnd = 1300.0; // the shade follows the finger
+  static const expandDown = 2100.0, expanded = expandDown + 120; // ⌄ on holo's card
+  static const saved = 4700.0; // the transcript is saved: Stop transcribing goes
   static const ready = 4800.0; // the job is done: "Transcript ready" posted
   static const tapDown = 6150.0, open = tapDown + 120;
   static const back = 10200.0; // fade back to the home screen (300 ms)
@@ -106,6 +114,7 @@ class _Stage extends StatefulWidget {
 
 class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   final _readyCard = GlobalKey();
+  final _expander = GlobalKey();
   final _position = ValueNotifier(Duration.zero);
   // A finished transcript with no summary yet opens on the Transcript tab.
   late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: 1);
@@ -172,7 +181,15 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                     ),
                   ),
               ],
-              silent: [_Card(title: BackgroundWorkKeeper.title, text: running)],
+              silent: [
+                _Card(
+                  title: BackgroundWorkKeeper.title,
+                  text: running,
+                  expanded: t.after(_T.expanded),
+                  expanderKey: _expander,
+                  action: t.ms < _T.saved ? AppText.stopTranscribing : null,
+                ),
+              ],
             ),
           ),
         if (open)
@@ -214,6 +231,16 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   dragA: _T.pullDown,
                   dragB: _T.pullEnd,
                   outA: _T.pullEnd + 100,
+                ),
+                // Expand holo's card: ⌄.
+                FingerMove(
+                  from: DemoAnchor.key(_expander, nudge: const Offset(-20, 90)),
+                  to: DemoAnchor.key(_expander),
+                  inA: 1500,
+                  moveA: 1550,
+                  moveB: 1950,
+                  downA: _T.expandDown,
+                  outA: _T.expanded + 100,
                 ),
                 // Tap "Transcript ready".
                 FingerMove(
@@ -406,13 +433,17 @@ class _Shade extends StatelessWidget {
 /// One notification as the Android 16 shade draws it (showWhen off, so no
 /// time). Collapsed: the small icon in its circle, the title and the text
 /// (one line each) and the ⌄ expand button. [expanded] (the shade's top
-/// notification): a "holo" header line with ⌃, then the title and the text.
+/// notification): a "holo" header line with ⌃, then the title and the text,
+/// and [action] (a notification button) under them as Android draws it: its
+/// label in the accent ink, lined up with the text.
 class _Card extends StatelessWidget {
-  const _Card({super.key, required this.title, required this.text, this.expanded = false});
+  const _Card({super.key, required this.title, required this.text, this.expanded = false, this.action, this.expanderKey});
 
   final String title;
   final String text;
   final bool expanded;
+  final String? action;
+  final Key? expanderKey;
 
   @override
   Widget build(BuildContext context) {
@@ -424,6 +455,7 @@ class _Card extends StatelessWidget {
       child: const HoloLogo(size: 14, color: Colors.white),
     );
     final expander = Container(
+      key: expanderKey,
       width: 24,
       height: 24,
       decoration: const BoxDecoration(color: _expander, shape: BoxShape.circle),
@@ -454,6 +486,14 @@ class _Card extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Padding(padding: const EdgeInsetsDirectional.only(start: 36, end: 4), child: lines),
+                if (action != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 36, top: 12),
+                    child: Text(
+                      action!,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _iconCircle, height: 20 / 14),
+                    ),
+                  ),
               ],
             )
           : Row(

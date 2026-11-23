@@ -66,6 +66,8 @@ class TranscriptTab extends StatefulWidget {
     this.voiceMatches = VoiceMatches.empty,
     this.recordingId,
     this.onTranscribeInCloud,
+    this.onStopTranscribing,
+    this.onPickModel,
   });
 
   final TranscriptData? data;
@@ -125,6 +127,13 @@ class TranscriptTab extends StatefulWidget {
 
   /// Re-transcribe in the cloud, from the language-miss card's button.
   final ValueChanged<BuildContext>? onTranscribeInCloud;
+
+  /// Stop transcribing, on the progress card while this recording's job
+  /// runs or waits.
+  final VoidCallback? onStopTranscribing;
+
+  /// A long-press on Transcribe or Transcribe again: "Transcribe with…".
+  final ValueChanged<BuildContext>? onPickModel;
 
   @override
   State<TranscriptTab> createState() => _TranscriptTabState();
@@ -394,7 +403,9 @@ class _TranscriptTabState extends State<TranscriptTab> {
         controller: widget.controller,
         padding: widget.padding.add(side),
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        children: [idle ? NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain) : _noTranscript()],
+        children: [
+          idle ? NoSpeechCard(onTranscribeAgain: widget.onTranscribeAgain, onPickModel: widget.onPickModel) : _noTranscript()
+        ],
       );
     }
 
@@ -465,13 +476,22 @@ class _TranscriptTabState extends State<TranscriptTab> {
     switch (s.state) {
       case TranscriptionState.transcribing:
       case TranscriptionState.importing:
-        if (s.isWaitingForNetwork) return const TranscriptionOfflineCard();
+        // Only this session's transcription jobs can be stopped (not an import).
+        final task = widget.task;
+        final onStop = task == null || task.isComplete ? null : widget.onStopTranscribing;
+        final stopping = task?.stopRequested ?? false;
+        if (s.isWaitingForNetwork) {
+          return TranscriptionOfflineCard(
+              stopButton: onStop == null ? null : StopTranscribingButton(onStop: onStop, stopping: stopping));
+        }
         final ahead = (s.queuePosition ?? 1) - 1;
         final card = TranscriptionProgressIndicator(
           progress: widget.task?.progress,
           stopwatch: widget.task?.stopwatch,
           percent: s.percent,
           waitTitle: !s.isQueued ? null : (ahead <= 0 ? 'Waiting · next in line' : 'Waiting · $ahead ahead'),
+          onStop: onStop,
+          stopping: stopping,
         );
         final partial = widget.partial;
         if (partial == null || partial.segments.isEmpty) return card;
@@ -493,6 +513,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
           modelLabel: widget.ctaModelLabel,
           estimate: widget.ctaEstimate,
           onTranscribe: widget.onTranscribe,
+          onPickModel: widget.onPickModel,
         );
         final id = widget.recordingId;
         return id == null ? cta : PhoneTranscribeCard(recordingId: id, cloud: cta);

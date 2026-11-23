@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/local_ai/local_model_store.dart' show vadPackId;
+import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/recording/services/stop_recording.dart';
@@ -113,10 +115,26 @@ void main() {
   group('On this phone only (1.1.8)', () {
     final ai = PhoneAi.use();
     test('notification Stop without data-use consent still transcribes: the phone sends nothing', () async {
+      ai.ready(speechPackIds);
       await setUpWith(auto: true, consent: false, aiPlace: 'phone', extra: ai.overrides);
       await notificationStop();
       expect(queued(), isTrue);
       expect(recorder.state.lastEnd?.transcribing, isTrue);
+    });
+  });
+
+  group('Both with the phone speech pick (1.1.8)', () {
+    final ai = PhoneAi.use();
+    test('without the speaker models: saved, nothing queued or sent; the row waits for them', () async {
+      ai.ready([vadPackId, 'xasr']);
+      await setUpWith(auto: true, aiPlace: 'both', extra: ai.overrides);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(PrefKeys.defaultTranscriptionModel, AppConstants.transcriptionModelLocal);
+      await prefs.setString(PrefKeys.cloudTranscriptionModel, AppConstants.transcriptionModelGemini);
+      await notificationStop();
+      expect(await db.getRecording('rec-1'), isNotNull);
+      expect(queued(), isFalse, reason: 'it used to run on the cloud model quietly');
+      expect(recorder.state.lastEnd?.transcribing, isFalse);
     });
   });
 

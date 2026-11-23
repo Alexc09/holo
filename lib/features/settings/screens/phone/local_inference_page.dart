@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/app_text.dart';
 import '../../../../core/config/phone_model_facts.dart';
 import '../../../../core/router/holo_routes.dart';
 import '../../../../core/theme/holo_theme_ext.dart';
@@ -127,10 +128,10 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
                       onChanged: (v) => unawaited(
                           ref.read(localAiSettingsProvider.notifier).update((x) => x.copyWith(speakersOn: v))),
                     )
-                  : const SwitchRow(
-                      key: ValueKey('local-detect-speakers'),
+                  : SwitchRow(
+                      key: const ValueKey('local-detect-speakers'),
                       label: 'Detect speakers',
-                      help: 'Download both speaker models above first',
+                      help: AppText.phoneSpeakersNeededHelp,
                       value: false,
                       onChanged: null,
                     ),
@@ -157,7 +158,7 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
     );
   }
 
-  /// The banner's "Use phone and cloud". The page only opens where phone AI
+  /// The banner's "Use Both". The page only opens where phone AI
   /// can run, so [AiPlaceNotifier.set] can't refuse here.
   void _turnOn() {
     unawaited(ref.read(aiPlaceProvider.notifier).set(AiPlace.both));
@@ -232,7 +233,7 @@ class _PhoneAiOffBanner extends StatelessWidget {
             'Turn it on to transcribe and tag on this phone, free and offline.',
         action: HoloButton(
           key: const ValueKey('phone-ai-turn-on'),
-          label: 'Use phone and cloud',
+          label: 'Use Both',
           kind: HoloButtonKind.tonal,
           minHeight: HoloSpace.touchTargetMin,
           onTap: onTurnOn,

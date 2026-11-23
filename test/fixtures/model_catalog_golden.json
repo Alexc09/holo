@@ -14,19 +14,6 @@
       "forModel": "dragon"
     },
     {
-      "id": "gpt-6-astra",
-      "displayName": "GPT-6 Astra",
-      "provider": "openai",
-      "strength": "Deepest reasoning · tricky questions",
-      "creature": "dragon",
-      "notice": null,
-      "tier": 4,
-      "strengthLabel": "Deepest reasoning · tricky questions",
-      "providerLabel": "OpenAI",
-      "apiProvider": "openai",
-      "forModel": "dragon"
-    },
-    {
       "id": "gpt-6.2-sol",
       "displayName": "GPT-6.2 Sol",
       "provider": "openai",
@@ -35,19 +22,6 @@
       "notice": null,
       "tier": 3,
       "strengthLabel": "Newest · best for long meetings",
-      "providerLabel": "OpenAI",
-      "apiProvider": "openai",
-      "forModel": "wolf"
-    },
-    {
-      "id": "gpt-6.1-sol",
-      "displayName": "GPT-6.1 Sol",
-      "provider": "openai",
-      "strength": "Best for long meetings",
-      "creature": "wolf",
-      "notice": null,
-      "tier": 3,
-      "strengthLabel": "Best for long meetings",
       "providerLabel": "OpenAI",
       "apiProvider": "openai",
       "forModel": "wolf"
@@ -382,6 +356,32 @@
   ],
   "retiredModels": [
     {
+      "id": "gpt-6-astra",
+      "displayName": "GPT-6 Astra",
+      "provider": "openai",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 4,
+      "strengthLabel": "Your OpenAI model",
+      "providerLabel": "OpenAI",
+      "apiProvider": "openai",
+      "forModel": "dragon"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "displayName": "GPT-6.1 Sol",
+      "provider": "openai",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Your OpenAI model",
+      "providerLabel": "OpenAI",
+      "apiProvider": "openai",
+      "forModel": "wolf"
+    },
+    {
       "id": "claude-fable-5-1",
       "displayName": "Claude Fable 5.1",
       "provider": "anthropic",
@@ -532,11 +532,11 @@
       "id": "this-phone-notes",
       "displayName": "On this phone",
       "provider": "local",
-      "strength": "Free · offline · rough notes with LFM2.5 1.2B",
+      "strength": "Free · offline · a summary written on this phone by LFM2.5 1.2B",
       "creature": "parrot",
       "notice": null,
       "tier": 0,
-      "strengthLabel": "Free · offline · rough notes with LFM2.5 1.2B",
+      "strengthLabel": "Free · offline · a summary written on this phone by LFM2.5 1.2B",
       "providerLabel": "This phone",
       "apiProvider": "local",
       "forModel": "parrot"
@@ -622,9 +622,7 @@
   },
   "replacementModelId": {
     "gpt-6.2-astra": "gpt-6-luna",
-    "gpt-6-astra": "gpt-6-luna",
     "gpt-6.2-sol": "gpt-6-luna",
-    "gpt-6.1-sol": "gpt-6-luna",
     "gpt-6.1-terra": "gpt-6-luna",
     "gpt-6-luna": "gpt-6-luna",
     "claude-fable-5-2": "FALLBACK",
@@ -654,6 +652,8 @@
     "claude-opus-5": "FALLBACK",
     "claude-opus-4-8": "FALLBACK",
     "claude-sonnet-5": "FALLBACK",
+    "gpt-6-astra": "gpt-6.2-astra",
+    "gpt-6.1-sol": "gpt-6.2-sol",
     "claude-fable-5-1": "claude-fable-5-2",
     "global.anthropic.claude-fable-5-1": "global.anthropic.claude-fable-5-2",
     "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
@@ -690,9 +690,7 @@
   },
   "creatureForName": {
     "gpt-6.2-astra": "dragon",
-    "gpt-6-astra": "dragon",
     "gpt-6.2-sol": "wolf",
-    "gpt-6.1-sol": "wolf",
     "gpt-6.1-terra": "fox",
     "gpt-6-luna": "hummingbird",
     "claude-fable-5-2": "dragon",
@@ -722,6 +720,8 @@
     "claude-opus-5": "wolf",
     "claude-opus-4-8": "wolf",
     "claude-sonnet-5": "fox",
+    "gpt-6-astra": "dragon",
+    "gpt-6.1-sol": "wolf",
     "claude-fable-5-1": "dragon",
     "global.anthropic.claude-fable-5-1": "dragon",
     "deepseek/deepseek-v4.1-flash": "owl",
@@ -1160,104 +1160,6 @@
         "label": "≈ $0.01"
       }
     },
-    "gpt-6-astra": {
-      "knownProvider": "openai",
-      "getProvider": "openai",
-      "supportsPromptCache": false,
-      "cacheReadShare": 0.1,
-      "cacheCost": 0.204321,
-      "cacheCostWriteOnly": 0.0375,
-      "transcriptionCostHour": 0.36,
-      "transcriptionCost37s": 0.0037,
-      "costPerHour": 0.16,
-      "formatCostPerHour": "$0.16/hr",
-      "costUnknown": false,
-      "isFree": false,
-      "menuBaseId": "gpt-6-astra",
-      "billingModelServed": "gpt-6-astra",
-      "billingModelRequested": "gpt-6-astra",
-      "chatRatesNow": [
-        10.0,
-        50.0
-      ],
-      "chatRatesAt": {
-        "2026-11-13T00:00:00.000Z": [
-          10.0,
-          50.0
-        ],
-        "2026-11-30T23:59:59.000Z": [
-          10.0,
-          50.0
-        ],
-        "2026-12-01T00:00:00.000Z": [
-          10.0,
-          50.0
-        ],
-        "2026-12-31T23:59:59.000Z": [
-          10.0,
-          50.0
-        ],
-        "2027-01-01T00:00:00.000Z": [
-          10.0,
-          50.0
-        ],
-        "2027-06-01T00:00:00.000Z": [
-          10.0,
-          50.0
-        ]
-      },
-      "chatCostAt": {
-        "2026-11-13T00:00:00.000Z": 1.6290600000000002,
-        "2026-11-30T23:59:59.000Z": 1.6290600000000002,
-        "2026-12-01T00:00:00.000Z": 1.6290600000000002,
-        "2026-12-31T23:59:59.000Z": 1.6290600000000002,
-        "2027-01-01T00:00:00.000Z": 1.6290600000000002,
-        "2027-06-01T00:00:00.000Z": 1.6290600000000002
-      },
-      "chatCostNow": 0.045,
-      "summary": {
-        "in": 12600,
-        "out": 700,
-        "usd": 0.161,
-        "unknown": false,
-        "label": "≈ $0.16"
-      },
-      "summaryDetailedPrompt": {
-        "in": 2933,
-        "out": 1050,
-        "usd": 0.08183,
-        "unknown": false,
-        "label": "≈ $0.08"
-      },
-      "summaryBrief": {
-        "in": 600,
-        "out": 490,
-        "usd": 0.0305,
-        "unknown": false,
-        "label": "≈ $0.03"
-      },
-      "tag": {
-        "in": 650,
-        "out": 25,
-        "usd": 0.00775,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "retag": {
-        "in": 11050,
-        "out": 425,
-        "usd": 0.13175,
-        "unknown": false,
-        "label": "≈ $0.13"
-      },
-      "retagPast": {
-        "in": 1950,
-        "out": 75,
-        "usd": 0.0126,
-        "unknown": false,
-        "label": "≈ $0.01"
-      }
-    },
     "gpt-6.2-sol": {
       "knownProvider": "openai",
       "getProvider": "openai",
@@ -1274,104 +1176,6 @@
       "menuBaseId": "gpt-6.2-sol",
       "billingModelServed": "gpt-6.2-sol",
       "billingModelRequested": "gpt-6.2-sol",
-      "chatRatesNow": [
-        2.0,
-        10.0
-      ],
-      "chatRatesAt": {
-        "2026-11-13T00:00:00.000Z": [
-          2.0,
-          10.0
-        ],
-        "2026-11-30T23:59:59.000Z": [
-          2.0,
-          10.0
-        ],
-        "2026-12-01T00:00:00.000Z": [
-          2.0,
-          10.0
-        ],
-        "2026-12-31T23:59:59.000Z": [
-          2.0,
-          10.0
-        ],
-        "2027-01-01T00:00:00.000Z": [
-          2.0,
-          10.0
-        ],
-        "2027-06-01T00:00:00.000Z": [
-          2.0,
-          10.0
-        ]
-      },
-      "chatCostAt": {
-        "2026-11-13T00:00:00.000Z": 0.325812,
-        "2026-11-30T23:59:59.000Z": 0.325812,
-        "2026-12-01T00:00:00.000Z": 0.325812,
-        "2026-12-31T23:59:59.000Z": 0.325812,
-        "2027-01-01T00:00:00.000Z": 0.325812,
-        "2027-06-01T00:00:00.000Z": 0.325812
-      },
-      "chatCostNow": 0.009000000000000001,
-      "summary": {
-        "in": 12600,
-        "out": 700,
-        "usd": 0.0322,
-        "unknown": false,
-        "label": "≈ $0.03"
-      },
-      "summaryDetailedPrompt": {
-        "in": 2933,
-        "out": 1050,
-        "usd": 0.016366,
-        "unknown": false,
-        "label": "≈ $0.02"
-      },
-      "summaryBrief": {
-        "in": 600,
-        "out": 490,
-        "usd": 0.0060999999999999995,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "tag": {
-        "in": 650,
-        "out": 25,
-        "usd": 0.00155,
-        "unknown": false,
-        "label": "<$0.01"
-      },
-      "retag": {
-        "in": 11050,
-        "out": 425,
-        "usd": 0.02635,
-        "unknown": false,
-        "label": "≈ $0.03"
-      },
-      "retagPast": {
-        "in": 1950,
-        "out": 75,
-        "usd": 0.0126,
-        "unknown": false,
-        "label": "≈ $0.01"
-      }
-    },
-    "gpt-6.1-sol": {
-      "knownProvider": "openai",
-      "getProvider": "openai",
-      "supportsPromptCache": false,
-      "cacheReadShare": 0.05,
-      "cacheCost": 0.0354321,
-      "cacheCostWriteOnly": 0.0075,
-      "transcriptionCostHour": 0.36,
-      "transcriptionCost37s": 0.0037,
-      "costPerHour": 0.032,
-      "formatCostPerHour": "$0.03/hr",
-      "costUnknown": false,
-      "isFree": false,
-      "menuBaseId": "gpt-6.1-sol",
-      "billingModelServed": "gpt-6.1-sol",
-      "billingModelRequested": "gpt-6.1-sol",
       "chatRatesNow": [
         2.0,
         10.0
@@ -4130,6 +3934,202 @@
       "menuBaseId": "claude-sonnet-5",
       "billingModelServed": "claude-sonnet-5",
       "billingModelRequested": "claude-sonnet-5",
+      "chatRatesNow": [
+        2.0,
+        10.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.325812,
+        "2026-11-30T23:59:59.000Z": 0.325812,
+        "2026-12-01T00:00:00.000Z": 0.325812,
+        "2026-12-31T23:59:59.000Z": 0.325812,
+        "2027-01-01T00:00:00.000Z": 0.325812,
+        "2027-06-01T00:00:00.000Z": 0.325812
+      },
+      "chatCostNow": 0.009000000000000001,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0322,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.016366,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0060999999999999995,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00155,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.02635,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gpt-6-astra": {
+      "knownProvider": "openai",
+      "getProvider": "openai",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.1,
+      "cacheCost": 0.204321,
+      "cacheCostWriteOnly": 0.0375,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.16,
+      "formatCostPerHour": "$0.16/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6-astra",
+      "billingModelServed": "gpt-6-astra",
+      "billingModelRequested": "gpt-6-astra",
+      "chatRatesNow": [
+        10.0,
+        50.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          10.0,
+          50.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          10.0,
+          50.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          10.0,
+          50.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          10.0,
+          50.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          10.0,
+          50.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          10.0,
+          50.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 1.6290600000000002,
+        "2026-11-30T23:59:59.000Z": 1.6290600000000002,
+        "2026-12-01T00:00:00.000Z": 1.6290600000000002,
+        "2026-12-31T23:59:59.000Z": 1.6290600000000002,
+        "2027-01-01T00:00:00.000Z": 1.6290600000000002,
+        "2027-06-01T00:00:00.000Z": 1.6290600000000002
+      },
+      "chatCostNow": 0.045,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.161,
+        "unknown": false,
+        "label": "≈ $0.16"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.08183,
+        "unknown": false,
+        "label": "≈ $0.08"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0305,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00775,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.13175,
+        "unknown": false,
+        "label": "≈ $0.13"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gpt-6.1-sol": {
+      "knownProvider": "openai",
+      "getProvider": "openai",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0354321,
+      "cacheCostWriteOnly": 0.0075,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.032,
+      "formatCostPerHour": "$0.03/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gpt-6.1-sol",
+      "billingModelServed": "gpt-6.1-sol",
+      "billingModelRequested": "gpt-6.1-sol",
       "chatRatesNow": [
         2.0,
         10.0

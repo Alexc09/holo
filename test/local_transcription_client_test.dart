@@ -94,7 +94,8 @@ void main() {
     await expectLater(
       c.transcribeOnDevice('/rec.m4a'),
       throwsA(isA<LocalTranscriptionException>()
-          .having((e) => e.message, 'message', LocalTranscriptionClient.notDownloadedMessage)),
+          .having((e) => e.message, 'message',
+              'Download Silero VAD, X-ASR, pyannote segmentation 3.0 and 3D-Speaker CAM++ first, in Settings › Local inference.')),
     );
   });
 
@@ -151,15 +152,36 @@ void main() {
     expect(engine.job!.segmentationModel, isNull);
     expect(engine.job!.embeddingModel, isNull);
     expect(r.segments.map((s) => s.speaker).toSet(), {'A'});
+    expect(r.speakersMissed, isFalse, reason: 'Detect speakers off: one speaker is what the switch says');
   });
 
-  test('speaker models missing: still transcribes, one speaker', () async {
+  test('a speaker model missing: not ready, and a job fails naming it, before the engine runs (2026-11-22)', () async {
     ready(packVad);
     ready(packXasr);
+    ready(packSegmentation);
     final engine = FakeEngine(const LocalSpeechOutput(asr: _asr));
-    final r = await client(engine).transcribeOnDevice('/rec.m4a');
-    expect(engine.job!.segmentationModel, isNull);
-    expect(r.fullText, isNotEmpty);
+    final c = client(engine);
+    expect(c.isReady, isFalse);
+    expect(c.missingPacks, [packCampplus]);
+    await expectLater(
+      c.transcribeOnDevice('/rec.m4a'),
+      throwsA(isA<LocalTranscriptionException>().having(
+          (e) => e.message, 'message', 'Download 3D-Speaker CAM++ first, in Settings › Local inference.')),
+    );
+    expect(engine.job, isNull, reason: 'never a one-speaker transcript for want of the speaker models');
+    expect(ffmpeg.argRuns, isEmpty);
+    // Detect speakers off doesn't lift the rule: the packs are still needed.
+    expect(client(engine, settings: const LocalAiSettings(speakersOn: false)).isReady, isFalse);
+  });
+
+  test('only the speech pack (a 1.1.8 tester): both speaker models named', () async {
+    ready(packVad);
+    ready(packXasr);
+    await expectLater(
+      client(FakeEngine(const LocalSpeechOutput(asr: _asr))).transcribeOnDevice('/rec.m4a'),
+      throwsA(isA<LocalTranscriptionException>().having((e) => e.message, 'message',
+          'Download pyannote segmentation 3.0 and 3D-Speaker CAM++ first, in Settings › Local inference.')),
+    );
   });
 
   test('speaker detection fails: the transcript is kept', () async {
@@ -171,11 +193,15 @@ void main() {
     final r = await client(engine).transcribeOnDevice('/rec.m4a');
     expect(r.segments.map((s) => s.speaker).toSet(), {'A'});
     expect(r.fullText, contains('我们开会。'));
+    // Keep the promise: the transcript says its one speaker is a failure.
+    expect(r.speakersMissed, isTrue);
   });
 
   test('engine failure: plain message pointing to a cloud model', () async {
     ready(packVad);
     ready(packXasr);
+    ready(packSegmentation);
+    ready(packCampplus);
     final engine = FakeEngine(const LocalSpeechOutput(asr: []), error: StateError('native'));
     await expectLater(
       client(engine).transcribeOnDevice('/rec.m4a'),
@@ -188,6 +214,8 @@ void main() {
   test('stopped (recording deleted): the engine sees the stop flag and nothing is returned', () async {
     ready(packVad);
     ready(packXasr);
+    ready(packSegmentation);
+    ready(packCampplus);
     final stop = TranscriptionStop();
     final engine = FakeEngine(const LocalSpeechOutput(asr: []), waitForStop: true);
     final job = client(engine).transcribeOnDevice('/rec.m4a', stop: stop);
@@ -200,6 +228,8 @@ void main() {
   test('audio FFmpeg can\'t read: a plain message, nothing left behind', () async {
     ready(packVad);
     ready(packXasr);
+    ready(packSegmentation);
+    ready(packCampplus);
     ffmpeg.fails = (_) => true;
     final engine = FakeEngine(const LocalSpeechOutput(asr: _asr));
     await expectLater(
@@ -214,6 +244,8 @@ void main() {
   test('a run killed mid-way left its decoded audio: the next run sweeps it, other files stay', () async {
     ready(packVad);
     ready(packXasr);
+    ready(packSegmentation);
+    ready(packCampplus);
     File('${work.path}/local_1.pcm').writeAsBytesSync([1, 2]);
     File('${work.path}/local_1.stop').createSync();
     File('${work.path}/keep.txt').createSync();
@@ -230,6 +262,8 @@ void main() {
   test('SenseVoice picked: the engine runs SenseVoice', () async {
     ready(packVad);
     ready(packSenseVoice);
+    ready(packSegmentation);
+    ready(packCampplus);
     final engine = FakeEngine(const LocalSpeechOutput(asr: _asr));
     await client(engine, settings: const LocalAiSettings(asrModel: LocalAsrModel.senseVoice))
         .transcribeOnDevice('/rec.m4a');

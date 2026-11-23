@@ -67,7 +67,7 @@ void main() {
       expect(ApiPricing.costPerHour('global.anthropic.claude-sonnet-5-5'), closeTo(0.032, 1e-9));
       expect(ApiPricing.formatCostPerHour('global.anthropic.claude-sonnet-5-5'), '\$0.03/hr');
       expect(ApiPricing.formatCostPerHour('gpt-6-luna'), '<1¢/hr');
-      expect(ApiPricing.formatCostPerHour('gpt-6-astra'), '\$0.16/hr');
+      expect(ApiPricing.formatCostPerHour('gpt-6.2-astra'), '\$0.13/hr');
     });
 
     test('transcription models: per-minute × 60', () {
@@ -92,8 +92,8 @@ void main() {
 
     test('tiers follow the creature ladder', () {
       AIModel byId(String id) => AppConstants.availableModels.firstWhere((m) => m.id == id);
-      expect(byId('gpt-6-astra').tier, 4);
-      expect(byId('gpt-6.1-sol').tier, 3);
+      expect(byId('gpt-6.2-astra').tier, 4);
+      expect(byId('gpt-6.2-sol').tier, 3);
       expect(byId('gpt-6.1-terra').tier, 2);
       expect(byId('gpt-6-luna').tier, 1);
       expect(byId('global.anthropic.claude-fable-5-2').creature, ModelCreature.dragon);

@@ -197,10 +197,13 @@ void main() {
     expect(s.phoneModels, _defaults);
     expect(s.phoneModels.map((p) => p.id), isNot(contains('sensevoice_2024')));
 
-    // Needed ones can't be unticked; the rest toggle; Download all ticks all.
+    // Needed ones (the speaker models too, 2026-11-22) can't be unticked;
+    // the rest toggle; Download all ticks all.
     n.togglePhoneModel(_pack('xasr'));
     n.togglePhoneModel(_pack('campplus'));
-    expect(c.read(onboardingProvider).phoneModels, [for (final p in _defaults) if (p.id != 'campplus') p]);
+    expect(c.read(onboardingProvider).phoneModels, _defaults);
+    n.togglePhoneModel(_pack('lfm25_12b'));
+    expect(c.read(onboardingProvider).phoneModels, [for (final p in _defaults) if (p.id != 'lfm25_12b') p]);
     n.pickAllPhoneModels();
     expect(c.read(onboardingProvider).phoneModels, _all);
 
@@ -482,7 +485,6 @@ void main() {
       expect(find.text('Download all · $all'), findsOneWidget);
       expect(find.text('Not now'), findsOneWidget);
       expect(find.text('Use mobile data'), findsOneWidget);
-      expect(find.text(phoneSpeakerLine), findsNothing);
 
       // The GPU check ran once, by itself; tags stay on the CPU by default.
       expect(setup.gpuChecks, 1);
@@ -492,14 +494,11 @@ void main() {
       await tapText(tester, _pack('xasr').name);
       expect(c.read(onboardingProvider).phoneModels, _defaults);
 
-      // Unticking a speaker model: the line, the total and the button move.
+      // The speaker models are needed too (phone transcription can't run
+      // without them, 2026-11-22): they can't be unticked either.
       await tapText(tester, _pack('campplus').name);
-      final less = _mb([for (final p in _defaults) if (p.id != 'campplus') p]);
-      expect(find.text(phoneSpeakerLine), findsOneWidget);
-      expect(find.textContaining('Total $less', findRichText: true), findsOneWidget);
-      expect(find.text('Download $less'), findsOneWidget);
-      await tapText(tester, _pack('campplus').name);
-      expect(find.text(phoneSpeakerLine), findsNothing);
+      expect(c.read(onboardingProvider).phoneModels, _defaults);
+      expect(find.text('Download $def'), findsOneWidget);
 
       // Mobile data: the total says so.
       await tapText(tester, 'Use mobile data');
@@ -674,7 +673,7 @@ void main() {
       ),
       (
         AiPlace.both,
-        'Phone and cloud',
+        'Both',
         [
           'Download the phone models',
           'Before you record',

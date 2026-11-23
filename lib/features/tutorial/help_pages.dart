@@ -60,6 +60,7 @@ enum HelpTrick {
   jumpButton,
   costLink,
   backgroundWork,
+  holdTranscribe,
 }
 
 /// One tip: icon (null = the AI mark), title, text, the trick it teaches,
