@@ -173,4 +173,26 @@ void main() {
     n.dispose();
     settings.dispose();
   });
+
+  test('iPhone "not tested yet" is no failure: Tags run on stays, no move toast, nothing kept', () async {
+    const iphone = GpuInfo(available: false, reason: GpuInfo.iphoneNotTested, renderer: 'Apple A16 GPU');
+    expect(iphone.failedBefore, isFalse);
+    expect(iphone.notOnIphoneYet, isTrue);
+    expect(iphone.noGpu, isFalse);
+    // Android's verdicts are unchanged.
+    expect(const GpuInfo(available: false, reason: kGpuFailedReason).failedBefore, isTrue);
+    expect(const GpuInfo(available: false, reason: kGpuCrashedReason).failedBefore, isTrue);
+    expect(const GpuInfo(available: false, reason: GpuInfo.noOpenCl).notOnIphoneYet, isFalse);
+
+    final settings = LocalAiSettingsNotifier();
+    await settings.update((s) => s.copyWith(tagsOnGpu: true));
+    final n = make(_Engine(iphone), settings: settings);
+    await n.checkForSetup();
+    final out = await n.detect();
+    expect(out.movedTagsToCpu, isFalse);
+    expect(n.state.tagsMovedToCpu, 0);
+    expect(settings.state!.tagsOnGpu, isTrue, reason: 'no path flips it on iPhone');
+    n.dispose();
+    settings.dispose();
+  });
 }

@@ -14,10 +14,12 @@
 // - The model reads at most `phoneAi.llm.contextTokens` (4,096), so callers
 //   cut long texts with [localExcerpt].
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../config/app_text.dart';
 import '../config/app_tuning.dart';
 import '../config/phone_model_facts.dart';
 import '../local_ai/local_ai_settings.dart';
@@ -36,51 +38,115 @@ bool _cjk(int r) =>
 /// Other characters per token in [localTokenEstimate].
 const _charsPerToken = 4;
 
+/// One token in the estimate's units: a Chinese, Japanese or Korean
+/// character is [_unitsPerToken], another character [_unitsPerToken] /
+/// [_charsPerToken] times its script's factor (1 for scripts not listed).
+const _unitsPerToken = 400;
+const _otherUnits = _unitsPerToken ~/ _charsPerToken;
+
+/// The scripts `phoneAi.llm.scriptTokenFactors` may name, by Unicode block:
+/// Qwen's tokenizer spends more tokens per character on them than on Latin
+/// text (R14, measured on the Qwen3.5 tokenizer).
+const _factorScripts = <String, List<(int, int)>>{
+  'greek': [(0x0370, 0x03FF), (0x1F00, 0x1FFF)],
+  'cyrillic': [(0x0400, 0x052F)],
+  'armenian': [(0x0530, 0x058F)],
+  'hebrew': [(0x0590, 0x05FF)],
+  'arabic': [(0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)],
+  'devanagari': [(0x0900, 0x097F)],
+  'bengali': [(0x0980, 0x09FF)],
+  'gurmukhi': [(0x0A00, 0x0A7F)],
+  'gujarati': [(0x0A80, 0x0AFF)],
+  'tamil': [(0x0B80, 0x0BFF)],
+  'telugu': [(0x0C00, 0x0C7F)],
+  'kannada': [(0x0C80, 0x0CFF)],
+  'malayalam': [(0x0D00, 0x0D7F)],
+  'sinhala': [(0x0D80, 0x0DFF)],
+  'thai': [(0x0E00, 0x0E7F)],
+  'lao': [(0x0E80, 0x0EFF)],
+  'myanmar': [(0x1000, 0x109F)],
+  'georgian': [(0x10A0, 0x10FF)],
+  'ethiopic': [(0x1200, 0x137F)],
+  'khmer': [(0x1780, 0x17FF)],
+};
+
+/// Estimate units of each character that is not Chinese, Japanese or
+/// Korean, for [factors] (script → factor; default
+/// `phoneAi.llm.scriptTokenFactors`).
+int Function(int rune) _otherUnitsOf(Map<String, double>? factors) {
+  final f = factors ?? appTuning.phoneAi.llm.scriptTokenFactors;
+  if (f.isEmpty) return (_) => _otherUnits;
+  final ranges = <(int, int, int)>[
+    for (final MapEntry(key: name, value: factor) in f.entries)
+      for (final (a, b) in _factorScripts[name] ?? const <(int, int)>[]) (a, b, (_otherUnits * factor).round()),
+  ];
+  return (r) {
+    if (r < 0x0370) return _otherUnits;
+    for (final (a, b, units) in ranges) {
+      if (r >= a && r <= b) return units;
+    }
+    return _otherUnits;
+  };
+}
+
 /// Rough token count, the bench's: one per Chinese, Japanese or Korean
-/// character, one per four other characters.
-int localTokenEstimate(String s) {
-  var cjk = 0, other = 0;
+/// character, one per four other characters, times the script's factor
+/// for the scripts [factors] lists (default
+/// `phoneAi.llm.scriptTokenFactors`; Latin, Chinese, Japanese and Korean
+/// text always counts the bench's way).
+int localTokenEstimate(String s, {Map<String, double>? factors}) {
+  final other = _otherUnitsOf(factors);
+  var cjk = 0, units = 0;
   for (final r in s.runes) {
     if (_cjk(r)) {
       cjk++;
     } else {
-      other++;
+      units += other(r);
     }
   }
-  return cjk + (other / _charsPerToken).ceil();
+  return cjk + _tokens(units);
 }
+
+/// Whole tokens for [units] of non-CJK text (rounded up).
+int _tokens(int units) => (units + _unitsPerToken - 1) ~/ _unitsPerToken;
 
 /// [text] when it fits in [maxTokens] (default `phoneAi.llm.inputTokens`,
 /// ~15 min of talk), else its first whole lines that do (a first line longer
-/// than that is cut at the budget).
-String localExcerpt(String text, {int? maxTokens}) {
+/// than that is cut at the budget). A text that fits comes back unchanged,
+/// so cutting twice gives the same text.
+String localExcerpt(String text, {int? maxTokens, Map<String, double>? factors}) {
   final budget = maxTokens ?? appTuning.phoneAi.llm.inputTokens;
-  if (localTokenEstimate(text) <= budget) return text;
+  if (localTokenEstimate(text, factors: factors) <= budget) return text;
+  final unitsOf = _otherUnitsOf(factors);
   // Running counts, so the estimate of the joined lines is exact.
   final out = <String>[];
-  var cjk = 0, other = 0;
+  var cjk = 0, units = 0;
   for (final line in text.split('\n')) {
-    var c = cjk, o = other + (out.isEmpty ? 0 : 1);
+    var c = cjk, u = units + (out.isEmpty ? 0 : _otherUnits);
     for (final r in line.runes) {
-      _cjk(r) ? c++ : o++;
+      if (_cjk(r)) {
+        c++;
+      } else {
+        u += unitsOf(r);
+      }
     }
-    if (c + (o / _charsPerToken).ceil() > budget) {
-      if (out.isEmpty) out.add(_cutAtBudget(line, budget));
+    if (c + _tokens(u) > budget) {
+      if (out.isEmpty) out.add(_cutAtBudget(line, budget, unitsOf));
       break;
     }
     out.add(line);
-    (cjk, other) = (c, o);
+    (cjk, units) = (c, u);
   }
   return out.join('\n');
 }
 
 /// The start of [line] that fits in [budget] tokens.
-String _cutAtBudget(String line, int budget) {
+String _cutAtBudget(String line, int budget, int Function(int rune) unitsOf) {
   final runes = <int>[];
-  var quarterTokens = 0;
+  var units = 0;
   for (final r in line.runes) {
-    quarterTokens += _cjk(r) ? _charsPerToken : 1;
-    if (quarterTokens > budget * _charsPerToken) break;
+    units += _cjk(r) ? _unitsPerToken : unitsOf(r);
+    if (units > budget * _unitsPerToken) break;
     runes.add(r);
   }
   return String.fromCharCodes(runes);
@@ -111,6 +177,10 @@ class GpuInfo {
   static const noOpenCl = 'noOpenCl';
   static const oldGpu = 'oldGpu';
 
+  /// iPhone (LocalLlm.swift): the GPU isn't offered until it is tested on a
+  /// real iPhone. Not a failure: nothing moves to the CPU or says so.
+  static const iphoneNotTested = 'iphoneNotTested';
+
   /// The GPU's name ("Adreno 740", "Mali-G715"), or null when unreadable.
   final String? renderer;
 
@@ -129,7 +199,11 @@ class GpuInfo {
   static const none = GpuInfo(available: false, reason: noOpenCl);
 
   /// An earlier GPU load failed here (so the CPU is used instead).
-  bool get failedBefore => reason != null && reason != noOpenCl && reason != oldGpu;
+  bool get failedBefore =>
+      reason != null && reason != noOpenCl && reason != oldGpu && reason != iphoneNotTested;
+
+  /// iPhone: the GPU isn't offered yet ([iphoneNotTested]).
+  bool get notOnIphoneYet => reason == iphoneNotTested;
 
   /// No GPU holo can use at all (no OpenCL): "No GPU found on this phone".
   bool get noGpu => reason == noOpenCl;
@@ -204,10 +278,11 @@ abstract class LocalLlmEngine {
   Future<void> clearCrash();
 }
 
-bool _isAndroid() => defaultTargetPlatform == TargetPlatform.android && !kIsWeb;
+// iPhone (2026-12-02): ios/Runner/LocalLlm.swift answers the same channel.
+bool _isAndroid() => (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) || (!kIsWeb && Platform.isIOS);
 
-/// [LocalLlmEngine] over the "holo/local_llm" channel. Off Android it
-/// answers "not available": generate and gpuStatus throw, the rest do
+/// [LocalLlmEngine] over the "holo/local_llm" channel. Off Android and
+/// iPhone it answers "not available": generate and gpuStatus throw, the rest do
 /// nothing.
 class ChannelLocalLlmEngine implements LocalLlmEngine {
   const ChannelLocalLlmEngine({this.isAndroid = _isAndroid});
@@ -251,6 +326,26 @@ class ChannelLocalLlmEngine implements LocalLlmEngine {
   }
 }
 
+/// iPhone: the name of the local model whose job the last run never finished
+/// (a crash, iOS ending holo for memory, or a swipe-away: iOS can't tell
+/// which), once; null when every job finished or the channel can't answer.
+/// [take] is LocalLlm.swift's takeStoppedJob (the model's file name); tests
+/// pass their own.
+Future<String?> takeStoppedLocalJob({Future<String?> Function()? take}) async {
+  final String? file;
+  try {
+    file = (await (take ?? _takeStoppedJob)())?.trim();
+  } on Exception catch (e) {
+    // Not attached or no answer: nothing to say.
+    debugPrint('[LocalLlm] takeStoppedJob failed: $e');
+    return null;
+  }
+  if (file == null || file.isEmpty) return null;
+  return phoneModelFacts.packWithFile(file)?.name ?? 'the local model';
+}
+
+Future<String?> _takeStoppedJob() => ChannelLocalLlmEngine.channel.invokeMethod<String>('takeStoppedJob');
+
 /// A language-model failure on the phone, worded for a toast or the Tags
 /// page.
 class LocalLlmException implements Exception {
@@ -280,7 +375,9 @@ typedef LocalLlmReply = ({String text, int inputTokens, int outputTokens, String
 /// A job asked for the GPU and the GPU failed (the native side then never
 /// offers it again). [jobFinished]: the job ran on the CPU instead (the app
 /// tells the user); false when it was cancelled after the GPU had failed.
-typedef LocalGpuFallback = ({bool jobFinished, String? error});
+/// [model]: the name of the local text model that ran ("Qwen3.5 0.8B
+/// (fine-tuned)").
+typedef LocalGpuFallback = ({bool jobFinished, String? error, String model});
 
 /// Runs one on-device job when its turn comes: speech to text and the
 /// language model each want most of the phone, so they never run together.
@@ -332,9 +429,11 @@ class LocalLlm {
   /// Each GPU failure a job saw (see [LocalGpuFallback]).
   Stream<LocalGpuFallback> get gpuFallbacks => _gpuFallbacks.stream;
 
-  /// Whether the tags model (phone_models.json `tagsPack`) is downloaded.
-  Future<bool> isReady() async {
-    final pack = phoneModelFacts.tagsPack;
+  /// Whether the local text model of the pick [model] (a tags or summary
+  /// id; null: the default one, phone_models.json `textModels`) is
+  /// downloaded.
+  Future<bool> isReady({String? model}) async {
+    final pack = phoneModelFacts.textPackForPickOrDefault(model);
     return pack != null && (await _store()).isReady(pack);
   }
 
@@ -375,7 +474,9 @@ class LocalLlm {
     required int callId,
   }) async {
     final store = await _store();
-    final pack = phoneModelFacts.tagsPack;
+    // The pick's own model file (Qwen or LFM); an id that isn't a local pick
+    // (a test's) runs the default one.
+    final pack = phoneModelFacts.textPackForPickOrDefault(model);
     if (pack == null || !store.isReady(pack)) {
       throw const LocalLlmException(LocalLlmException.notDownloadedMessage, notDownloaded: true);
     }
@@ -392,8 +493,20 @@ class LocalLlm {
         'system': system,
         'maxOutput': maxOutput,
         'callId': callId,
+        // iPhone: the memory iOS must still allow holo before a job starts.
+        if (Platform.isIOS) 'minFreeMemoryMB': appTuning.phoneAi.iosMinFreeMemoryMB,
       });
     } on PlatformException catch (e) {
+      // The runtime refused greedy decoding, the only way the model was
+      // trained and tested: a retry fails the same way, so say so.
+      if (e.code == 'greedy_refused') {
+        throw LocalLlmException(AppText.localModelGreedyRefused(pack.name), detail: e.message);
+      }
+      // iPhone: iOS left holo too little memory to start (past its limit iOS
+      // ends the app). Only LocalLlm.swift sends this code.
+      if (e.code == 'low_memory') {
+        throw LocalLlmException(AppText.localModelLowMemory(pack.name), detail: e.message);
+      }
       throw LocalLlmException(LocalLlmException.failedMessage, detail: e.message);
     } on MissingPluginException catch (e) {
       // Not a PlatformException: the channel isn't attached.
@@ -403,12 +516,12 @@ class LocalLlm {
     // Cancel: not a failure. A GPU that failed before the cancel is still
     // reported, as not finished (no toast).
     if (r['cancelled'] == true) {
-      if (fellBackToCpu) _gpuFallbacks.add((jobFinished: false, error: r['gpuError'] as String?));
+      if (fellBackToCpu) _gpuFallbacks.add((jobFinished: false, error: r['gpuError'] as String?, model: pack.name));
       throw const LocalLlmCancelled();
     }
     if (fellBackToCpu) {
       debugPrint('[LocalLlm] GPU failed, ran on the CPU: ${r['gpuError']}');
-      _gpuFallbacks.add((jobFinished: true, error: r['gpuError'] as String?));
+      _gpuFallbacks.add((jobFinished: true, error: r['gpuError'] as String?, model: pack.name));
     }
     final text = (r['text'] as String?) ?? '';
     return (

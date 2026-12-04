@@ -1,7 +1,7 @@
 name: holo
 description: "holo - Audio recording with AI transcription & chat"
 publish_to: 'none'
-version: 1.1.8+10
+version: 1.1.9+11
 
 environment:
   sdk: ^3.12.1
@@ -89,6 +89,7 @@ flutter:
     - assets/config/prompts/summary/
     - assets/config/prompts/tags/
     - assets/config/prompts/phone/
+    - assets/config/prompts/phone/tags/
     - assets/text/
     # Brand and icon assets.
     - assets/icons/ui/

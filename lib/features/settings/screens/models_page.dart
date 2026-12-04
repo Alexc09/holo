@@ -3,7 +3,7 @@
 // row for its price; a pick whose provider has no key says so under it),
 // AUTOMATION switches and SPEED (Parallel chunks 1–15). On a phone that
 // can run phone AI (1.1.8): Where AI runs first and the phone's models in
-// the Transcription, Summaries and Tagging menus
+// the Transcription, Summaries and Tags and gists menus
 // (phone/models_phone_parts.dart); On this phone only, the Chat menu gives
 // way to "AI runs on this phone only" with Switch to Both. Every pick goes through pickJobModel
 // (services/model_pick.dart), which saves it and widens Where AI runs to
@@ -17,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/config/app_text.dart';
+import '../../../core/config/phone_model_facts.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/key_health.dart';
@@ -31,7 +32,8 @@ import '../../../core/widgets/rich_select.dart';
 import '../../local_ai/providers/ai_place.dart';
 import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_models_provider.dart';
-import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel;
+import '../../local_ai/services/local_ai.dart'
+    show isLocalSummaryModel, isLocalTagModel, isLocalTextModel, isLocalTranscriptionModel, localTextPackOrDefault;
 import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
@@ -137,6 +139,17 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
     // model (maybeAutoSummarize), so its note shows only with a cloud one.
     final phoneOnly = ref.watch(aiPlaceProvider) == AiPlace.phone;
     final cloudOnlyNote = phoneOnly ? '${AppText.cloudModelsOnly} ' : '';
+    // A local model picked for summaries or tags: each writes only its own
+    // languages (phone_models.json outputLanguages), so the menu greys out
+    // those a picked local model can't write, and a saved one it can't
+    // write is kept but named below. Each job follows its own pick (Qwen
+    // and LFM2.5 write different languages).
+    final tagsWriter = isLocalTagModel(s.defaultTagModel) ? localTextPackOrDefault(s.defaultTagModel) : null;
+    final localWriters = {
+      if (isRoughNotesModel(s.defaultSummaryModel)) ?localTextPackOrDefault(s.defaultSummaryModel),
+      ?tagsWriter,
+    }.toList();
+    final savedLanguage = summaryLanguageForPrompt(s.summaryLanguage) == null ? '' : s.summaryLanguage;
     final summaryCloudOnlyNote = phoneOnly && !isRoughNotesModel(s.defaultSummaryModel) ? cloudOnlyNote : '';
 
     Widget picker(String label, String id, Future<bool> Function(AIModel model) onPick,
@@ -162,10 +175,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
           if (picked != null) ModelKeyNote(provider: picked.apiProvider, model: picked),
           if (phoneAi && picked != null && isLocalTranscriptionModel(AppConstants.menuBaseId(picked.id)))
             const LocalModelsNote(),
-          if (phoneAi &&
-              picked != null &&
-              (isLocalTagModel(picked.id) || picked.id == AppConstants.roughNotesModelLocal))
-            const LocalModelsNote(tags: true),
+          if (phoneAi && picked != null && isLocalTextModel(picked.id))
+            LocalModelsNote(tags: true, summary: isLocalSummaryModel(picked.id), model: picked.id),
         ],
       );
     }
@@ -222,24 +233,32 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                   'Summaries',
                   s.defaultSummaryModel,
                   (m) => _pick(ModelJob.summary, m),
-                  models: [?phone.summary, ...ref.watch(allModelsProvider)],
+                  models: [...phone.summary, ...ref.watch(allModelsProvider)],
                   groups: kTagModelGroups,
                   enabled: phone.canPick,
                 ),
               const SizedBox(height: HoloSpace.s5),
-              const FieldLabel('Summary language'),
+              FieldLabel(AppText.aiNotesLanguage),
               RichSelect<String>(
                 key: const ValueKey('summary-language'),
-                title: 'Summary language',
-                semanticLabel: 'Summary language',
-                value: summaryLanguageForPrompt(s.summaryLanguage) == null ? '' : s.summaryLanguage,
-                items: summaryLanguageItems(),
+                title: AppText.aiNotesLanguage,
+                semanticLabel: AppText.aiNotesLanguage,
+                value: savedLanguage,
+                items: summaryLanguageItems(localWriters: localWriters),
                 onChanged: (l) {
                   if (l == s.summaryLanguage) return;
                   n.setSummaryLanguage(l);
-                  showHoloToast(context, 'Summary language saved', kind: ToastKind.success, sub: summaryLanguageLabel(l));
+                  showHoloToast(context, AppText.aiNotesLanguageSaved, kind: ToastKind.success, sub: summaryLanguageLabel(l));
                 },
               ),
+              FieldNote(AppText.aiNotesLanguageHelp),
+              for (final w in localWriters)
+                if (savedLanguage.isNotEmpty && !w.outputLanguages.contains(savedLanguage))
+                  FieldNote(AppText.aiNotesLanguageLocalFallback(w.name, savedLanguage)),
+              // Only while the picked tags model's pack doesn't write new
+              // tags in the language (LFM2.5 1.2B; Qwen does).
+              if (tagsWriter != null && !tagsWriter.newTagLanguage)
+                FieldNote(AppText.aiNotesLanguageLocalTags(tagsWriter.name)),
               const SizedBox(height: HoloSpace.s5),
               // On this phone only, chat and Ask can't run whatever the
               // pick (QA 1.1.8 N1): the lock with Switch to Both. Elsewhere
@@ -251,10 +270,10 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
                 picker('Chat', s.defaultChatModel, (m) => _pick(ModelJob.chat, m)),
               const SizedBox(height: HoloSpace.s5),
               if (phone == null)
-                picker('Tagging', s.defaultTagModel, (m) => _pick(ModelJob.tags, m))
+                picker(AppText.tagsAndGists, s.defaultTagModel, (m) => _pick(ModelJob.tags, m))
               else
                 picker(
-                  'Tagging',
+                  AppText.tagsAndGists,
                   s.defaultTagModel,
                   (m) => _pick(ModelJob.tags, m),
                   models: [...phone.tags, ...ref.watch(allModelsProvider)],
@@ -276,14 +295,15 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
               onChanged: (v) => unawaited(_toggleAutoTranscribe(v, s)),
             ),
             // Voice profiles: only works with Auto-transcribe on; while it is
-            // off this shows off and greyed (not hidden).
+            // off this is greyed (not hidden) but keeps showing its saved
+            // value, so turning Auto-transcribe on never seems to flip it.
             SwitchRow(
               label: 'Ask for known speakers',
               help: s.autoTranscribe
                   ? 'Works with Auto-transcribe on. When you stop recording, holo asks which saved people spoke, '
                       'so it can name them. Only asks if you have voice profiles.'
                   : 'Only works with Auto-transcribe on. Turn it on above first.',
-              value: s.autoTranscribe && s.askWhoWasSpeaking,
+              value: s.askWhoWasSpeaking,
               onChanged: s.autoTranscribe ? (v) => n.setAskWhoWasSpeaking(v) : null,
             ),
             SwitchRow(
@@ -295,8 +315,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             SwitchRow(
               label: 'Auto-tag after transcription',
               help: isLocalTagModel(s.defaultTagModel)
-                  ? 'Adds up to 5 tags on this phone.'
-                  : 'Adds up to 5 tags using your tagging model.',
+                  ? AppText.autoTagHelpPhone
+                  : AppText.autoTagHelp,
               value: s.autoTag,
               onChanged: (_) => n.toggleAutoTag(),
             ),
@@ -339,7 +359,7 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
 typedef _PhoneMenus = ({
   List<AIModel> speech,
   List<AIModel> tags,
-  AIModel? summary,
+  List<AIModel> summary,
   String speechPickId,
   bool Function(AIModel model) canPick,
   bool chatPhoneOnly,
@@ -351,16 +371,16 @@ extension on _ModelsPageState {
     final asr = ref.watch(localAiSettingsProvider.select((x) => x?.asrModel ?? LocalAsrModel.xasr));
     bool canPick(AIModel m) {
       final id = AppConstants.menuBaseId(m.id);
-      if (!isLocalTranscriptionModel(id) && !isLocalTagModel(id) && id != AppConstants.roughNotesModelLocal) {
+      if (!isLocalTranscriptionModel(id) && !isLocalTextModel(id)) {
         return true;
       }
-      return phoneModelMissing(models, id, asr: phoneSpeechOfMenuId(m.id)) == null;
+      return phoneModelPickable(models, id, asr: phoneSpeechOfMenuId(m.id));
     }
 
     return (
       speech: phoneMenuModels(models, speech: true),
       tags: phoneMenuModels(models, speech: false),
-      summary: phoneSummaryMenuModel(models),
+      summary: phoneSummaryMenuModels(models),
       speechPickId:
           isLocalTranscriptionModel(s.defaultTranscriptionModel) ? phoneSpeechMenuId(asr) : s.defaultTranscriptionModel,
       canPick: canPick,
@@ -373,15 +393,27 @@ extension on _ModelsPageState {
 /// [Add key], which opens that provider's key tray. Nothing once a key is
 /// saved (or while settings load).
 /// The Summary language menu: "Same as the recording", then each language,
-/// with its flag in the 36 dp leading slot the model creatures use.
-List<RichSelectItem<String>> summaryLanguageItems() => [
+/// with its flag in the 36 dp leading slot the model creatures use. With
+/// local models picked ([localWriters]: each job's local text model), the
+/// languages one of them can't write are greyed out and name it.
+List<RichSelectItem<String>> summaryLanguageItems({List<PhoneModelPack> localWriters = const []}) => [
   RichSelectItem(
     value: '',
     label: kSameAsRecording,
-    sub: 'Summaries and gists follow each recording',
+    sub: AppText.aiNotesLanguageSame,
     leading: (_, _) => const _LanguageFlag(''),
   ),
-  for (final l in kSummaryLanguages) RichSelectItem(value: l, label: l, leading: (_, _) => _LanguageFlag(l)),
+  for (final l in kSummaryLanguages)
+    if (localWriters.where((w) => !w.outputLanguages.contains(l)).firstOrNull case final cant?)
+      RichSelectItem(
+        value: l,
+        label: l,
+        sub: AppText.aiNotesLanguageLocalCant(cant.name),
+        enabled: false,
+        leading: (_, _) => _LanguageFlag(l),
+      )
+    else
+      RichSelectItem(value: l, label: l, leading: (_, _) => _LanguageFlag(l)),
 ];
 
 /// A flag emoji, not scaled with the text size (like the creatures), and

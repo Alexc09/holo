@@ -1,7 +1,7 @@
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/usage_logger.dart';
-import '../../../core/utils/summary_language.dart';
+import '../../local_ai/services/local_ai.dart' show aiNotesLanguageFor, isLocalSummaryModel, isLocalTagModel;
 import '../../settings/providers/settings_provider.dart';
 import 'tag_service.dart';
 
@@ -29,15 +29,24 @@ class TaggingAction {
   /// has one. Swaps the recording's AI tags (its own tags always stay, see
   /// [TagService.applyAutoTags]) and logs the cost as "tagging". Returns
   /// what changed and the cost; null, with nothing sent, when the settings
-  /// allow no tags or the recording has no transcript text. A failed call
-  /// throws and changes nothing.
+  /// allow no tags or the recording has no transcript text, and null with
+  /// nothing saved when the recording is gone (deleted before or while it
+  /// ran). A failed call throws and changes nothing.
   ///
   /// - [transcript]: the one the caller already read, instead of reading it.
   /// - [withGist]: the same call also writes the one-line gist "Ask across
-  ///   recordings" indexes, in Settings › Summary language. A reply without
+  ///   recordings" indexes, in Settings › Language for AI notes. A reply without
   ///   one keeps the saved gist (unless [cleanup]).
   /// - [cleanup]: the transcript is new, so the AI tags and gist of the old
   ///   text go even when the reply has none.
+  /// - [onProgress] / [stop]: a local tag model's requests done of all (a
+  ///   long recording runs in parts) and its Stop. A stopped run throws
+  ///   `LocalLlmCancelled` and changes nothing.
+  ///
+  /// A local tag model reads the transcript as the phone joins it
+  /// ([localTagText], R13), with the recording's length for the part times,
+  /// and never a summary written by a local model (R17: it was trained on
+  /// the cloud summary's layout); a cloud summary is read as on the cloud.
   Future<({int added, int removed, double cost})?> run(
     String recordingId, {
     required SettingsState settings,
@@ -45,28 +54,54 @@ class TaggingAction {
     Transcript? transcript,
     bool withGist = false,
     bool cleanup = false,
+    void Function(int done, int total)? onProgress,
+    LocalJobStop? stop,
   }) async {
     final scope = tagRunScope(settings);
     if (scope == null) return null;
+    if (await _db.getRecording(recordingId) == null) return null;
     final t = transcript ?? await _db.getTranscriptForRecording(recordingId);
     if (t == null || t.fullText.isEmpty) return null;
 
     final model = settings.defaultTagModel;
+    final local = isLocalTagModel(model);
     // A summary kept from an earlier transcript (Transcribe only) may not
-    // match this text: tag from the transcript alone.
-    final summary = t.isSummaryFromEarlier ? null : t.summary;
+    // match this text: tag from the transcript alone. A local model also
+    // skips a local summary (R17).
+    final summary = t.isSummaryFromEarlier || (local && isLocalSummaryModel(t.summaryModel)) ? null : t.summary;
+    final language = aiNotesLanguageFor(settings.summaryLanguage, model: model);
+    final customPrompt = settings.tagPromptFor(model);
     final TagReply reply;
-    if (withGist) {
+    if (local) {
+      final segments = await _db.getSegments(t.id);
+      final recording = await _db.getRecording(recordingId);
+      reply = await _tags.generateTags(
+        segments.isEmpty ? t.fullText : localTagText(segments),
+        model: model,
+        keys: keys,
+        allowedTags: scope.allowedTags,
+        customPrompt: customPrompt,
+        allowAiSuggestedTags: scope.allowNew,
+        summary: summary,
+        withGist: withGist,
+        language: language,
+        recordingLength: Duration(milliseconds: recording?.durationMs ?? 0),
+        onProgress: onProgress,
+        stop: stop,
+        // Settings › Local inference › Long recordings.
+        localFirstPartOnly: settings.localTagsFirstPartOnly,
+      );
+    } else if (withGist) {
       reply = await _tags.generateTags(
         t.fullText,
         model: model,
         keys: keys,
         allowedTags: scope.allowedTags,
-        customPrompt: settings.effectiveTagPrompt,
+        customPrompt: customPrompt,
         allowAiSuggestedTags: scope.allowNew,
         summary: summary,
         withGist: true,
-        gistLanguage: summaryLanguageForPrompt(settings.summaryLanguage),
+        language: language,
       );
     } else {
       final s = await _tags.suggestTags(
@@ -74,9 +109,10 @@ class TaggingAction {
         model: model,
         keys: keys,
         allowedTags: scope.allowedTags,
-        customPrompt: settings.effectiveTagPrompt,
+        customPrompt: customPrompt,
         allowAiSuggestedTags: scope.allowNew,
         summary: summary,
+        language: language,
       );
       reply = (
         tags: s.tags,
@@ -88,10 +124,27 @@ class TaggingAction {
         cacheReadTokens: s.cacheReadTokens,
       );
     }
+    // A Stop while the last reply came in: nothing is saved.
+    stop?.check();
 
-    final change = await TagService.applyAutoTags(_db, recordingId, reply.tags, clearWhenNone: cleanup);
-    // Same call, so the gist costs nothing extra.
-    if (withGist && (cleanup || reply.gist != null)) await _db.saveGist(t.id, reply.gist);
+    // Deleted while it ran: no tag rows for an id that no longer exists
+    // (they have no foreign key). In one transaction, so no other statement
+    // comes between the check and the writes. deleteRecording removes the
+    // transcript before the tags and the recording last: with the
+    // transcript still there, its tag delete comes after these writes.
+    final change = await _db.transaction(() async {
+      // A Stop while the transaction waited to start (a newer tag job
+      // replaced this one): nothing is saved.
+      stop?.check();
+      if (await _db.getRecording(recordingId) == null || await _db.getTranscriptForRecording(recordingId) == null) {
+        return null;
+      }
+      final c = await TagService.applyAutoTags(_db, recordingId, reply.tags, clearWhenNone: cleanup);
+      // Same call, so the gist costs nothing extra.
+      if (withGist && (cleanup || reply.gist != null)) await _db.saveGist(t.id, reply.gist);
+      return c;
+    });
+    if (change == null) return null;
     final cost = await UsageLogger.text(_db, UsageOp.tagging,
         billedModel: reply.billedModel,
         inputTokens: reply.inputTokens,

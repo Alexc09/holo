@@ -22,7 +22,10 @@
 //
 // It scored about 3–4 out of 10 against OpenAI on long recordings, hence the
 // "Rough notes" label. The numbers are app.json `phoneAi.roughNotes`; the
-// prompts are assets/config/prompts/phone/. This file is pure logic (no
+// prompts are assets/config/prompts/phone/, including the gist style and the
+// transcript language hint (phone/tags/ copies, frozen as the fine-tuned
+// model was trained, so a cloud prompt edit can't change these requests).
+// This file is pure logic (no
 // model, no database): the job that runs it and saves the summary is
 // RoughNotesManager (transcription/services/rough_notes_manager.dart), so
 // local_ai imports no other feature.
@@ -36,15 +39,17 @@ import '../../../core/config/phone_ai_tuning.dart' show PhoneRoughNotes;
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
-import '../../../core/utils/gist_style.dart';
+import '../../../core/utils/gist_style.dart' show kGistMaxChars;
 import '../../../core/utils/script_hint.dart';
 import '../../../core/utils/transcript_context.dart';
+import 'local_ai.dart' show localTextPackOrDefault;
 
 PhoneRoughNotes get _tuning => appTuning.phoneAi.roughNotes;
 
-/// True for a summary written on the phone (saved under
-/// [AppConstants.roughNotesModelLocal] in `transcripts.summaryModel`).
-bool isRoughNotesModel(String? modelId) => modelId == AppConstants.roughNotesModelLocal;
+/// True for a summary written on the phone (saved under its local summary
+/// pick in `transcripts.summaryModel`: [AppConstants.roughNotesModelQwen] or
+/// [AppConstants.roughNotesModelLocal]).
+bool isRoughNotesModel(String? modelId) => AppConstants.localTextPicks.values.any((p) => p.summary == modelId);
 
 final _cjk = RegExp('[　-〿㐀-䶿一-鿿豈-﫿＀-￯]');
 final _latinWord = RegExp('[A-Za-z]+');
@@ -72,10 +77,14 @@ int estimateTokensLfm(String s) {
 
 /// Minutes rough notes take on a phone CPU for [parts] parts: `secondsPerPart`
 /// a part (load, read the part, write the points) and `extraSeconds` for the
-/// overview (summary lab, S23 Ultra rates), rounded up, at least 1. Not yet
-/// measured on the phone in holo (V2_PORT_PLAN §6).
-int roughNotesMinutes(int parts) =>
-    math.max(1, ((parts * _tuning.secondsPerPart + _tuning.extraSeconds) / Duration.secondsPerMinute).ceil());
+/// overview, rounded up, at least 1. The [model]'s pack can set its own
+/// `summarySecondsPerPart` / `summaryExtraSeconds` (phone_models.json).
+int roughNotesMinutes(int parts, {String? model}) {
+  final pack = localTextPackOrDefault(model);
+  final per = pack?.summarySecondsPerPart ?? _tuning.secondsPerPart;
+  final extra = pack?.summaryExtraSeconds ?? _tuning.extraSeconds;
+  return math.max(1, ((parts * per + extra) / Duration.secondsPerMinute).ceil());
+}
 
 /// How many parts [segments] are read in.
 int roughNotesPartCount(List<TranscriptSegment> segments) => roughNotesParts(roughNotesLines(segments)).length;
@@ -190,9 +199,11 @@ int roughPointsCap(RoughPart p) => roughPointsForSeconds(roughPartSeconds(p));
 
 /// A part's prompt: phone/rough_notes_part_frame.md around the part's lines
 /// and [instruction] (Settings › Prompts › Rough notes; blank or null = the
-/// default) with `{{max_points}}` filled in, then the language hint. Only the
+/// default) with `{{max_points}}` filled in, then the language line: [language]
+/// (Settings › Language for AI notes, when the phone can write it, see
+/// aiNotesLanguageFor) or else the transcript's language hint. Only the
 /// instruction is the user's, so an edit can't drop the lines or the header.
-String roughPartPrompt(RoughPart p, int part, int parts, {String? instruction}) {
+String roughPartPrompt(RoughPart p, int part, int parts, {String? instruction, String? language}) {
   final saved = instruction?.trim() ?? '';
   final chosen = saved.isEmpty ? Prompts.phoneRoughNotesPart.text : saved;
   final span = p.span;
@@ -204,8 +215,17 @@ String roughPartPrompt(RoughPart p, int part, int parts, {String? instruction}) 
     // The user's text may lack the token: then it is sent as written.
     'instruction': chosen.replaceAll('{{max_points}}', '${roughPointsCap(p)}'),
   });
-  final hint = transcriptLanguageHint(p.text, what: 'the points');
-  return hint == null ? prompt : '$prompt\n$hint';
+  final line = _languageLine(language, p.text, what: 'the points');
+  return line == null ? prompt : '$prompt\n$line';
+}
+
+/// The last line of a prompt: write [what] in [language], or with none the
+/// transcript's language hint for [text]. Kept last: a language rule placed
+/// earlier loses to the rest of the prompt.
+String? _languageLine(String? language, String text, {required String what}) {
+  if (language != null) return Prompts.phoneLanguage.fill({'what': what, 'language': language});
+  final main = mainLanguage(text);
+  return main == null ? null : Prompts.phoneTranscriptLanguageHint.fill({'language': main, 'what': what});
 }
 
 final _bullet = RegExp(r'^(?:[-*•·]|\d{1,2}[.)])\s+');
@@ -219,6 +239,28 @@ List<String> parseRoughBullets(String reply) {
       if (_bullet.firstMatch(l) case final m?) l.substring(m.end).trim(),
   ]..removeWhere((l) => l.isEmpty);
   return marked.isNotEmpty ? marked : lines;
+}
+
+/// A reply at least this share of the part's output cap long may have been
+/// stopped by the cap (see [dropUnfinishedLastPoint]).
+const _nearCapShare = 0.6;
+
+/// A finished point ends a sentence: . ! ? … or their CJK forms, maybe
+/// followed by closing quotes, brackets or bold marks.
+final _finishedPoint = RegExp('[.!?…。！？]["\'”’)\\]）」』*]*\$');
+
+/// [points] without its last one when the part's [reply] was cut off by its
+/// output cap [maxOutputTokens] in the middle of that point (R10: the
+/// fine-tuned model's training answers were cut to whole points within the
+/// cap; every one of their 23,610 points ends a sentence). The engine
+/// doesn't say why it stopped, so a reply counts as cut when it is near the
+/// cap ([_nearCapShare] of it by [estimateTokensLfm], which counts fewer
+/// tokens than the model's own tokenizer) and its last point doesn't end a
+/// sentence. A lone point is kept: a cut point beats none.
+List<String> dropUnfinishedLastPoint(List<String> points, String reply, int maxOutputTokens) {
+  if (points.length < 2 || _finishedPoint.hasMatch(points.last.trim())) return points;
+  if (estimateTokensLfm(reply) < maxOutputTokens * _nearCapShare) return points;
+  return points.sublist(0, points.length - 1);
 }
 
 /// One part's kept points, under its label ("Part 2 (10:13–20:08)").
@@ -246,25 +288,67 @@ String _joinPoints(List<RoughPartPoints> parts) =>
     parts.map((p) => '${p.label}:\n${p.points.map((x) => '- $x').join('\n')}').join('\n\n');
 
 /// How many points of each part the overview call gets when all of them
-/// are over `overviewInputTokens`.
+/// are over `overviewInputTokens` (as the fine-tuned model was trained).
 const _overviewPointsPerPartWhenLong = 2;
 
+/// [parts] with at most [n] points each.
+List<RoughPartPoints> _firstPoints(List<RoughPartPoints> parts, int n) =>
+    [for (final p in parts) (label: p.label, points: p.points.take(n).toList())];
+
+/// [k] of [parts], evenly spaced, the first and the last always among them.
+List<RoughPartPoints> _evenParts(List<RoughPartPoints> parts, int k) {
+  if (k >= parts.length) return parts;
+  if (k == 1) return [parts.first];
+  return [for (var j = 0; j < k; j++) parts[(j * (parts.length - 1) / (k - 1)).round()]];
+}
+
+/// True when [prompt] (with the system line) and the overview's answer fit
+/// the phone model's window by [estimateTokensLfm], keeping
+/// `overviewSpareTokens` for the chat template and the estimate's error.
+bool _overviewFits(String prompt) =>
+    estimateTokensLfm(Prompts.phoneRoughNotesSystem.text) +
+        estimateTokensLfm(prompt) +
+        _tuning.overviewOutputTokens +
+        _tuning.overviewSpareTokens <=
+    appTuning.phoneAi.llm.contextTokens;
+
 /// The last call (phone/rough_notes_overview.md): the overview and the gist,
-/// as two plain lines.
-String roughOverviewPrompt(List<RoughPartPoints> parts, List<String> speakers) {
-  var points = _joinPoints(parts);
-  if (estimateTokensLfm(points) > _tuning.overviewInputTokens) {
-    points = _joinPoints([
-      for (final p in parts) (label: p.label, points: p.points.take(_overviewPointsPerPartWhenLong).toList()),
-    ]);
+/// as two plain lines, then the language line (as [roughPartPrompt]).
+/// Points over `overviewInputTokens` are cut to each part's first 2, as in
+/// training. A request still too long for the model's window (about 30
+/// parts and more) gets each part's first point, then, if needed, as many
+/// evenly spaced parts as fit (the first and the last always kept; labels
+/// unchanged). Only this request is cut: the summary keeps every point.
+String roughOverviewPrompt(List<RoughPartPoints> parts, List<String> speakers, {String? language}) {
+  String build(List<RoughPartPoints> sent) {
+    final points = _joinPoints(sent);
+    final prompt = Prompts.phoneRoughNotesOverview.fill({
+      'speakers': speakers.isEmpty ? 'unknown' : speakers.join(', '),
+      'points': points,
+      'gist_style': Prompts.phoneGistStyle.fill({'max_chars': '$kGistMaxChars'}),
+    });
+    final line = _languageLine(language, points, what: 'both lines');
+    return line == null ? prompt : '$prompt\n$line';
   }
-  final prompt = Prompts.phoneRoughNotesOverview.fill({
-    'speakers': speakers.isEmpty ? 'unknown' : speakers.join(', '),
-    'points': points,
-    'gist_style': kGistStyle,
-  });
-  final hint = transcriptLanguageHint(points, what: 'both lines');
-  return hint == null ? prompt : '$prompt\n$hint';
+
+  if (estimateTokensLfm(_joinPoints(parts)) <= _tuning.overviewInputTokens) {
+    final all = build(parts);
+    if (_overviewFits(all)) return all;
+  }
+  final two = build(_firstPoints(parts, _overviewPointsPerPartWhenLong));
+  if (_overviewFits(two)) return two;
+  final ones = _firstPoints(parts, 1);
+  // The most evenly spaced parts that fit; one part is sent even if not.
+  var lo = 1, hi = ones.length;
+  while (lo < hi) {
+    final mid = (lo + hi + 1) ~/ 2;
+    if (_overviewFits(build(_evenParts(ones, mid)))) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return build(_evenParts(ones, lo));
 }
 
 /// A "Gist:" or "Overview:" label (any case, maybe bold) that a model put in
@@ -317,13 +401,15 @@ class RoughNotesCancelled implements Exception {
 
 /// Parts → points → overview → [RoughNotes]. [cancelled] is checked before
 /// every call and after it (a stopped run returns nothing). [instruction] is
-/// Settings › Prompts › Rough notes (null or blank = the default).
+/// Settings › Prompts › Rough notes (null or blank = the default); [language]
+/// the one to write in (null: the transcript's).
 Future<RoughNotes> writeRoughNotes(
   List<TranscriptSegment> segments, {
   required RoughCall call,
   bool Function()? cancelled,
   RoughProgress? progress,
   String? instruction,
+  String? language,
 }) async {
   void stopIfCancelled() {
     if (cancelled?.call() ?? false) throw const RoughNotesCancelled();
@@ -335,16 +421,19 @@ Future<RoughNotes> writeRoughNotes(
   for (var i = 0; i < parts.length; i++) {
     stopIfCancelled();
     progress?.call(i + 1, parts.length);
-    final reply = await call(
-        roughPartPrompt(parts[i], i + 1, parts.length, instruction: instruction), _tuning.partOutputTokens);
+    final cap = _tuning.partOutputTokens;
+    final reply = await call(roughPartPrompt(parts[i], i + 1, parts.length, instruction: instruction, language: language), cap);
     stopIfCancelled();
     final span = parts[i].span;
-    all.add((label: 'Part ${i + 1}${span == null ? '' : ' ($span)'}', points: parseRoughBullets(reply)));
+    all.add((
+      label: 'Part ${i + 1}${span == null ? '' : ' ($span)'}',
+      points: dropUnfinishedLastPoint(parseRoughBullets(reply), reply, cap),
+    ));
   }
   final kept = keepRoughPoints(all, caps: [for (final p in parts) roughPointsCap(p)]);
   if (kept.isEmpty) throw StateError('The model gave no points');
   progress?.call(parts.length + 1, parts.length);
-  final reply = await call(roughOverviewPrompt(kept, TranscriptContext.speakers(segments)), _tuning.overviewOutputTokens);
+  final reply = await call(roughOverviewPrompt(kept, TranscriptContext.speakers(segments), language: language), _tuning.overviewOutputTokens);
   stopIfCancelled();
   return roughNotesOf(kept, reply);
 }

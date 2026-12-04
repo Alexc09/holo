@@ -116,6 +116,14 @@ extension TranscriptQueries on AppDatabase {
   /// column only, so a job finishing late never undoes another edit.
   Future<void> saveGist(String transcriptId, String? gist) =>
       (update(transcripts)..where((t) => t.id.equals(transcriptId))).write(TranscriptsCompanion(gist: Value(gist)));
+
+  /// Saves [gist] only when the transcript has none yet (summaries, cloud
+  /// or phone): the gist belongs to Settings' "Tags and gists" model (user,
+  /// 2026-11-25), so a summary only fills an empty one. One statement, so a
+  /// tag run finishing at the same moment is never overwritten.
+  Future<void> saveGistIfEmpty(String transcriptId, String gist) =>
+      (update(transcripts)..where((t) => t.id.equals(transcriptId) & (t.gist.isNull() | t.gist.trim().equals(''))))
+          .write(TranscriptsCompanion(gist: Value(gist)));
 }
 
 /// What the Summary tab, chat and tagging ask about a transcript's summary.

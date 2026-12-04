@@ -263,8 +263,12 @@ class LocalModelsState {
   /// Speaker detection can run: pyannote segmentation and CAM++ are ready.
   bool get speakersReady => phoneSpeakerPackIds.every(isReadyId);
 
-  /// Tags and gist can run: the tags model (LFM2.5 1.2B) is ready.
-  bool get tagsReady => isReadyId(phoneModelFacts.tagsPack?.id);
+  /// A local text job with the pick [modelId] (a tags or summary id; null:
+  /// the default local text model) can run: its model is ready.
+  bool textReady(String? modelId) => isReadyId(phoneModelFacts.textPackForPickOrDefault(modelId)?.id);
+
+  /// Tags and gist can run on the default local text model.
+  bool get tagsReady => textReady(null);
 
   /// Bytes the ready models take on the phone ("Using 942 MB on this phone").
   int get usedBytes => catalog.where(isReady).fold(0, (sum, p) => sum + p.installedBytes);

@@ -1,4 +1,4 @@
-/// Settings › Models & defaults › Summary language (1.1.3): summaries and
+/// Settings › Models & defaults › Language for AI notes (1.1.3): summaries and
 /// gists in one language whatever the recording's. Chat and tags are not
 /// affected. Stored as the label below in `PrefKeys.summaryLanguage`; ''
 /// (or anything unknown) means "Same as the recording".

@@ -43,8 +43,8 @@ class RecordingHost {
   /// download, so MainActivity refuses it and AppRestart falls back to
   /// closing holo. A background job doesn't block it: the restart is what
   /// loads the restored data, and a job it cuts off is treated like one cut
-  /// off by the process dying (as before 1.1.8).
-  @visibleForTesting
+  /// off by the process dying (as before 1.1.8). On iPhone it refuses the
+  /// in-place reload the same way (AppRestart).
   static bool get blocksRestart => _isRecording || _holds.isNotEmpty;
 
   static Future<void> setActive(bool active) {

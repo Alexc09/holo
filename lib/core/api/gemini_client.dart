@@ -57,6 +57,11 @@ class GeminiFile {
 /// the Files API (inline requests are capped at 20 MB), polled until ACTIVE,
 /// transcribed by `uri`, then deleted from Google's side. The word
 /// annotations are grouped into speaker turns.
+/// One `generateContent` answer. [inputTokens] are the uncached prompt
+/// tokens; [cacheReadTokens] the implicit cache hit (see
+/// [GeminiClient.usageOf]).
+typedef GeminiTextReply = ({String text, int inputTokens, int outputTokens, int cacheReadTokens});
+
 class GeminiClient implements TranscriptionClient {
   final Dio _dio;
   final String _apiKey;
@@ -196,13 +201,17 @@ class GeminiClient implements TranscriptionClient {
     ].join();
   }
 
-  /// (prompt tokens, output tokens incl. thinking) from `usageMetadata`.
-  static (int, int) usageOf(Map<String, dynamic> json) {
+  /// (uncached prompt tokens, output tokens incl. thinking, cache-read
+  /// tokens) from `usageMetadata`. `promptTokenCount` includes the
+  /// `cachedContentTokenCount` an implicit cache hit reports, so the hit is
+  /// taken out of the input and priced at the cache-read rate instead.
+  static (int, int, int) usageOf(Map<String, dynamic> json) {
     final usage = json['usageMetadata'] as Map<String, dynamic>?;
     final prompt = (usage?['promptTokenCount'] as num?)?.toInt() ?? 0;
+    final cached = ((usage?['cachedContentTokenCount'] as num?)?.toInt() ?? 0).clamp(0, prompt);
     final output = ((usage?['candidatesTokenCount'] as num?)?.toInt() ?? 0) +
         ((usage?['thoughtsTokenCount'] as num?)?.toInt() ?? 0);
-    return (prompt, output);
+    return (prompt - cached, output, cached);
   }
 
   /// A blocked prompt or an empty candidate list is an error for callers.
@@ -395,21 +404,18 @@ class GeminiClient implements TranscriptionClient {
   // ---------------------------------------------------------------------------
   // Text
 
-  Future<({String text, int inputTokens, int outputTokens})> generateContent(
+  Future<GeminiTextReply> generateContent(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
-  }) async {
-    final r = await _generate(buildChatBody(messages, systemPrompt: systemPrompt), model);
-    return (text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens);
-  }
+  }) => _generate(buildChatBody(messages, systemPrompt: systemPrompt), model);
 
   /// A `generateContent` request with any user [parts] (`text`,
   /// `inline_data`, `file_data`), e.g. audio for a general model.
   /// [generationConfig] goes in as it is (a JSON response schema, say).
   /// [stop] is asked first. Same retries and errors as [generateContent];
   /// [receiveTimeout] overrides the chat one (long audio takes minutes).
-  Future<({String text, int inputTokens, int outputTokens})> generateFromParts(
+  Future<GeminiTextReply> generateFromParts(
     List<Map<String, dynamic>> parts, {
     required String model,
     Map<String, dynamic>? generationConfig,
@@ -424,7 +430,7 @@ class GeminiClient implements TranscriptionClient {
     }, model, receiveTimeout: receiveTimeout);
   }
 
-  Future<({String text, int inputTokens, int outputTokens})> _generate(Map<String, dynamic> body, String model,
+  Future<GeminiTextReply> _generate(Map<String, dynamic> body, String model,
       {Duration? receiveTimeout}) =>
       withRetry(() async {
         final response = await _dio.post<Map<String, dynamic>>(
@@ -435,16 +441,19 @@ class GeminiClient implements TranscriptionClient {
         final json = response.data ?? const <String, dynamic>{};
         final blocked = blockedReason(json);
         if (blocked != null) throw blocked;
-        final (input, output) = usageOf(json);
+        final (input, output, cached) = usageOf(json);
         unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
-        return (text: textOf(json), inputTokens: input, outputTokens: output);
+        return (text: textOf(json), inputTokens: input, outputTokens: output, cacheReadTokens: cached);
       }, onError: _handleDioError);
 
+  /// [onCacheRead] gets the cache-read tokens just before each [onUsage],
+  /// whose input tokens are the uncached ones.
   Stream<String> generateContentStream(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(int cacheReadTokens)? onCacheRead,
   }) async* {
     final body = buildChatBody(messages, systemPrompt: systemPrompt);
     Response<ResponseBody> response;
@@ -489,9 +498,10 @@ class GeminiClient implements TranscriptionClient {
         final blocked = blockedReason(json);
         if (blocked != null && textOf(json).isEmpty) throw blocked;
         // Every event carries usageMetadata; the last one has the totals.
-        final (input, output) = usageOf(json);
-        if (onUsage != null && (input > 0 || output > 0)) {
+        final (input, output, cached) = usageOf(json);
+        if (onUsage != null && (input > 0 || output > 0 || cached > 0)) {
           sawUsage = true;
+          onCacheRead?.call(cached);
           onUsage(input, output);
         }
         final text = textOf(json);

@@ -106,6 +106,15 @@ class AppConstants {
   /// Offered in the text model menus, in menu order (models.json `textModels`).
   static List<AIModel> get availableModels => modelCatalog.textModels;
 
+  /// Every id holo itself names: text, fallback, retired, speech and phone
+  /// models. An OpenAI-compatible custom model with one of these model IDs
+  /// is saved under its own id, so it never gets the built-in's speech
+  /// refusal, prices or cache rates ([CustomModel.compatibleId]).
+  static Set<String> get builtInModelIds => {
+        for (final m in [...availableModels, ...anthropicFallbackModels, ...retiredModels, ...transcriptionModels, ...phoneModels])
+          m.id,
+      };
+
   // Google Gemini API model ids (REST `models/<id>`).
   static const String geminiCarbon = 'gemini-4-carbon';
   static const String geminiPro = 'gemini-4-argon';
@@ -222,11 +231,27 @@ class AppConstants {
   /// Speech to text on the phone (X-ASR or SenseVoice).
   static const String transcriptionModelLocal = 'this-phone';
 
-  /// Tags and the one-line gist on the phone (LFM2.5 1.2B).
+  /// Tags and the one-line gist on the phone with LFM2.5 1.2B (the second
+  /// local text model).
   static const String tagModelLocal = 'this-phone-lfm';
 
-  /// Rough notes written on the phone (LFM2.5 1.2B).
+  /// A summary written on the phone with LFM2.5 1.2B.
   static const String roughNotesModelLocal = 'this-phone-notes';
+
+  /// Tags and the one-line gist on the phone with Qwen3.5 0.8B (fine-tuned),
+  /// the default local text model (1.1.9).
+  static const String tagModelQwen = 'this-phone-qwen';
+
+  /// A summary written on the phone with Qwen3.5 0.8B (fine-tuned).
+  static const String roughNotesModelQwen = 'this-phone-qwen-notes';
+
+  /// Each local text model's two picks (Tags and gists, Summaries), by its
+  /// phone_models.json `textModels` id. Which pack and file runs is
+  /// phone_models.json's business (local_ai.dart localTextPackFor).
+  static const Map<String, ({String tags, String summary})> localTextPicks = {
+    'qwen': (tags: tagModelQwen, summary: roughNotesModelQwen),
+    'lfm': (tags: tagModelLocal, summary: roughNotesModelLocal),
+  };
 
   /// The Transcription menu lists each phone speech model under a menu-only
   /// id, "this-phone#" and the model ("this-phone#senseVoice"); the saved

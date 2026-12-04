@@ -27,10 +27,10 @@ class _FrozenModels extends StateNotifier<LocalModelsState> implements LocalMode
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
 }
 
-/// HANDOFF 6.9 `downloading`: X-ASR at 42 %, LFM2.5 1.2B waiting for Wi-Fi.
+/// HANDOFF 6.9 `downloading`: X-ASR at 42 %, the default local text model waiting for Wi-Fi.
 LocalModelsState _downloading() {
   final xasr = phoneModelFacts.pack('xasr')!;
-  final lfm = phoneModelFacts.tagsPack!;
+  final text = phoneModelFacts.defaultTextPack!;
   return LocalModelsState(
     catalog: phoneModelFacts.packs,
     loaded: true,
@@ -39,7 +39,7 @@ LocalModelsState _downloading() {
     jobs: {
       xasr.id: LocalModelStatus(
           phase: LocalModelPhase.downloading, doneBytes: (xasr.downloadBytes * .42).round(), totalBytes: xasr.downloadBytes),
-      lfm.id: LocalModelStatus(phase: LocalModelPhase.waitingForWifi, doneBytes: 0, totalBytes: lfm.downloadBytes),
+      text.id: LocalModelStatus(phase: LocalModelPhase.waitingForWifi, doneBytes: 0, totalBytes: text.downloadBytes),
     },
   );
 }

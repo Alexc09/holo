@@ -1,5 +1,6 @@
 // Phone AI is offered only on an arm64 Android phone at API 26 or later
-// (user decision 2026-11-21); everywhere else holo stays cloud-only.
+// (user decision 2026-11-21) and on an arm64 iPhone (2026-12-02); everywhere
+// else holo stays cloud-only.
 
 import 'dart:ffi' show Abi;
 
@@ -27,6 +28,14 @@ void main() {
     expect(await _available(abi: Abi.androidArm), isFalse);
     expect(await _available(abi: Abi.androidX64), isFalse);
     expect(await _available(android: false, abi: Abi.macosArm64), isFalse);
+  });
+
+  test('an arm64 iPhone can, an x86 simulator can not', () async {
+    Future<bool> ios(Abi abi) =>
+        PhoneAiSupport(isAndroid: () => false, isIos: () => true, abi: () => abi, androidSdk: () async => null)
+            .isAvailable();
+    expect(await ios(Abi.iosArm64), isTrue);
+    expect(await ios(Abi.iosX64), isFalse);
   });
 
   test('an Android version that can not be read counts as no', () async {

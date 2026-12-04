@@ -113,7 +113,7 @@ class ApiPricing {
   /// never under-reported.
   static double calculateCacheCost(String modelId, int written, int read) {
     if (written == 0 && read == 0) return 0;
-    final rates = promptCachePricing[modelId];
+    final rates = cacheRates(modelId);
     if (rates == null) return calculateChatCost(modelId, written + read, 0);
     return (written * rates.$1 + read * rates.$2) / 1000000;
   }
@@ -121,10 +121,23 @@ class ApiPricing {
   /// A cache read's price as a share of [modelId]'s input price (0.05 for
   /// Opus 5.5), or null for a model without cache rates.
   static double? cacheReadShare(String modelId) {
-    final cache = promptCachePricing[modelId];
+    final cache = cacheRates(modelId);
     final rates = chatRates(modelId);
     if (cache == null || rates == null || rates.$1 <= 0) return null;
     return cache.$2 / rates.$1;
+  }
+
+  /// (cache write, cache read) rate per 1M tokens for [modelId] on [at]
+  /// (default now): the latest started [priceChanges] entry's, else
+  /// [promptCachePricing]'s; null for a model without cache rates.
+  static (double write, double read)? cacheRates(String modelId, {DateTime? at}) {
+    final base = promptCachePricing[modelId];
+    if (base == null) return null;
+    final when = at ?? now();
+    for (final c in priceChanges.reversed) {
+      if (c.id == modelId && !when.isBefore(c.from)) return c.cache ?? base;
+    }
+    return base;
   }
 
   static double calculateTranscriptionCost(int audioDurationSeconds, {String? model}) {

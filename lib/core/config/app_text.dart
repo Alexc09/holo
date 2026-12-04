@@ -37,6 +37,21 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'noSpeechFound': (placeholders: [], fallback: 'No speech found'),
   'passagePlay': (placeholders: [], fallback: 'Play this passage'),
   'passageStop': (placeholders: [], fallback: 'Stop'),
+  // iPhone: holo reloads in place after a restore (it can't restart itself).
+  'restoreConfirmIphone': (
+    placeholders: [],
+    fallback: 'Everything on this phone, every voice profile included, will be replaced with the backup. holo '
+        'reloads afterwards so it can show it.'
+  ),
+  'restoreDoneIphone': (placeholders: [], fallback: 'holo reloads to show your backup.'),
+  'reloadHolo': (placeholders: [], fallback: 'Reload holo'),
+  // iPhone: recordings always stay in holo's own storage (recordingsFolderFixed).
+  'recordingsFolderIphone': (
+    placeholders: [],
+    fallback: 'Inside holo’s own storage. On iPhone, holo always keeps recordings here.'
+  ),
+  'reloadBlockedTitle': (placeholders: [], fallback: 'Can’t reload while recording'),
+  'reloadBlockedSub': (placeholders: [], fallback: 'Stop the recording first'),
   'voiceProfilesPickHint': (
     placeholders: [],
     fallback: 'Before transcribing, tick the saved people who speak in it. holo uses their voices to match audio.'
@@ -49,6 +64,23 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     fallback: 'This model runs only when your AWS account has AWS review data retention turned on in the selected '
         'region. Turn it on with AWS’s Data Retention API, then tap Retry, or pick another model.'
   ),
+  'localModelGreedyRefused': (
+    placeholders: ['model'],
+    fallback: '{model} can’t run on this phone with the settings it was tested with, so holo didn’t run it. '
+        'Trying again won’t help: pick a cloud model for this job in Settings › Models & defaults.'
+  ),
+  // iPhone: local AI (LocalLlm.swift: low_memory, takeStoppedJob; no GPU yet).
+  'localModelLowMemory': (
+    placeholders: ['model'],
+    fallback: 'Not enough free memory on this iPhone for {model}. Close other apps and try again, or use a cloud model.'
+  ),
+  'localJobStoppedTitle': (placeholders: [], fallback: 'Last local AI job didn’t finish'),
+  'localJobStoppedSub': (
+    placeholders: ['model'],
+    fallback: 'holo closed while {model} was running. Try again, or use a cloud model.'
+  ),
+  'gpuNotOnIphone': (placeholders: [], fallback: 'Not available on iPhone yet. Tags run on the CPU.'),
+  'localInferenceRowIphone': (placeholders: [], fallback: 'Phone models and CPU'),
   'phoneSpeakersFirst': (placeholders: [], fallback: 'Download speaker detection first'),
   'phoneModelsMissing': (placeholders: ['models'], fallback: 'Download {models} first, in Settings › Local inference.'),
   'phoneDownloadAddsSpeakers': (placeholders: ['size'], fallback: 'Also downloads speaker detection · {size} in all'),
@@ -73,6 +105,12 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     placeholders: [],
     fallback: 'Nothing leaves this phone, so cloud summaries, chat and Ask are off. Switch to Both to use cloud models.'
   ),
+  'phoneOnlyChatLockBody': (
+    placeholders: [],
+    fallback: 'Local models don’t support chat. Nothing leaves this phone, so chat and Ask are off. Switch to Both '
+        'to use a cloud model.',
+  ),
+  'phoneOnlyChatNote': (placeholders: [], fallback: 'Local models don’t support chat.'),
   'switchToBoth': (placeholders: [], fallback: 'Switch to Both'),
   'switchToBothTitle': (placeholders: [], fallback: 'Switch to Both?'),
   'switchToBothPhoneModel': (
@@ -102,9 +140,17 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   // The Summary tab's summary written on the phone (1.1.8, 2026-11-22).
   'phoneSummaryLine': (placeholders: ['model'], fallback: 'Written on this phone · {model}'),
   'phoneSummaryOfferTitle': (placeholders: [], fallback: 'Summarize on this phone'),
-  'phoneSummaryOfferNoKey': (placeholders: ['minutes'], fallback: 'No cloud key, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.'),
+  'phoneSummaryOfferNoKey': (placeholders: ['key', 'minutes'], fallback: 'No {key} yet, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.'),
   'phoneSummaryOfferPhoneOnly': (placeholders: ['minutes'], fallback: 'AI runs on this phone only, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.'),
   'phoneSummaryReplaces': (placeholders: [], fallback: 'It replaces this summary.'),
+  // A job's cloud model has no key in Both (Summary tab, Suggest tags).
+  'providerKeyName': (placeholders: ['provider'], fallback: '{provider} key'),
+  'customModelKeyName': (placeholders: ['model'], fallback: 'key for {model}'),
+  'missingKeyTitle': (placeholders: ['key'], fallback: 'No {key} yet'),
+  'tagsNoKey': (placeholders: ['model'], fallback: 'Tags and gists use {model}, which needs this key.'),
+  'tagsNoKeyPhone': (placeholders: ['model', 'phoneModel'], fallback: 'Tags and gists use {model}, which needs this key. Or the phone can suggest tags for this recording with {phoneModel}: free, and nothing leaves the phone. Your Tags and gists model stays {model}.'),
+  'tagsNoKeyPhoneAll': (placeholders: ['model', 'phoneModel'], fallback: 'Tags and gists use {model}, which needs this key. Or the phone can suggest tags for these recordings with {phoneModel}: free, and nothing leaves the phone. Your Tags and gists model stays {model}.'),
+  'tagOnThisPhone': (placeholders: [], fallback: 'Tag on this phone'),
   'phoneSummaryModelNeeded': (placeholders: ['model'], fallback: 'Summaries on this phone need {model}. Download it once in Settings › Local inference.'),
   'phoneSummaryModelOnItsWay': (placeholders: ['model', 'status'], fallback: '{model}, the model it uses, is on its way ({status}).'),
   'phoneSummaryWriting': (placeholders: ['step', 'time'], fallback: '{step} · {time}. On this phone; it keeps going if you leave this page.'),
@@ -118,15 +164,167 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'saveToFolderAgain': (placeholders: ['folder'], fallback: 'Save to {folder} again'),
   'pickAnotherFolder': (placeholders: [], fallback: 'Pick another folder'),
   'saveFolderFailed': (placeholders: ['folder'], fallback: 'Couldn’t save to {folder}'),
+  'savedInFolder': (placeholders: ['folder'], fallback: 'In {folder}'),
+  'saveFolderUnreachable': (placeholders: [], fallback: 'holo can’t open that folder any more. Pick another folder, or use Share.'),
+  'shareFailed': (placeholders: [], fallback: 'Couldn’t open the share sheet'),
+  // iPhone: the recording Live Activity (Android's notification wording).
+  'recordingActivityTitle': (placeholders: [], fallback: 'Taking notes...'),
+  'recordingActivityPause': (placeholders: [], fallback: 'Pause'),
+  'recordingActivityResume': (placeholders: [], fallback: 'Resume'),
+  'recordingActivityStop': (placeholders: [], fallback: 'Stop'),
+  'recordingActivityDelete': (placeholders: [], fallback: 'Delete'),
+  'recordingActivityPaused': (placeholders: ['time'], fallback: 'Paused  {time}'),
+  'setupDoneFoldersSpoken': (
+    placeholders: [],
+    fallback: 'New recordings are saved to Default. Change it in Settings, or manage folders with the Open library button on Home.'
+  ),
+  'setupDoneFoldersStyleSpoken': (
+    placeholders: [],
+    fallback:
+        'New recordings are saved to Default with the standard summary style. Change either in Settings, or manage folders with the Open library button on Home.'
+  ),
+  'aiNotesLanguage': (placeholders: [], fallback: 'Language for AI notes'),
+  'aiNotesLanguageHelp': (
+    placeholders: [],
+    fallback: 'Summaries, gists and new tags are written in this language. Tags from your list stay as you wrote them.'
+  ),
+  'aiNotesLanguageSame': (placeholders: [], fallback: 'AI notes and new tags follow each recording'),
+  'aiNotesLanguageLocalCant': (placeholders: ['model'], fallback: '{model} can’t write it'),
+  'aiNotesLanguageLocalFallback': (
+    placeholders: ['model', 'language'],
+    fallback: '{model} can’t write {language}, so local summaries, gists and tags follow each recording.'
+  ),
+  'aiNotesLanguageLocalTags': (placeholders: ['model'], fallback: '{model} doesn’t follow this for new tags yet.'),
+  'aiNotesLanguageSaved': (placeholders: [], fallback: 'Language for AI notes saved'),
+  'tagsAndGists': (placeholders: [], fallback: 'Tags and gists'),
+  'autoTagHelp': (placeholders: [], fallback: 'Adds up to 5 tags and a gist using your Tags and gists model.'),
+  'autoTagHelpPhone': (placeholders: [], fallback: 'Adds up to 5 tags and a gist on this phone.'),
+  'declinedPhoneSpeechTags': (
+    placeholders: [],
+    fallback: 'holo will still transcribe and tag on this phone. Summaries and Ask stay off, because they need to '
+        'send data to an AI provider.',
+  ),
+  'declinedPhoneSpeech': (
+    placeholders: [],
+    fallback: 'holo will still transcribe on this phone. Tags, summaries and Ask stay off, because they need to send '
+        'data to an AI provider.',
+  ),
+  'declinedPhoneSpeechTagsSummary': (
+    placeholders: [],
+    fallback: 'holo will still transcribe, tag and summarize on this phone. Ask stays off, because it needs to send '
+        'data to an AI provider.',
+  ),
+  'declinedPhoneSpeechSummary': (
+    placeholders: [],
+    fallback: 'holo will still transcribe and summarize on this phone. Tags and Ask stay off, because they need to '
+        'send data to an AI provider.',
+  ),
   'importSettingsMessage': (
     placeholders: [],
     fallback: 'Your models, tags, prompts, theme and folders are replaced with the ones in the file. API keys and '
         'the Recordings folder are not changed.'
   ),
+  'tagPromptCloudNote': (placeholders: [], fallback: 'Used by cloud models only.'),
+  'tagPromptCloudNoteLocal': (placeholders: [], fallback: 'Used by cloud models only. Local models use the Local tagging prompt below.'),
+  'localLongRecordingsLabel': (placeholders: [], fallback: 'Long recordings'),
+  'localLongWhole': (placeholders: [], fallback: 'Whole recording'),
+  'localLongWholeSub': (placeholders: [], fallback: 'The default · tags every 15 minutes, then combines them'),
+  'localLongFirst': (placeholders: [], fallback: 'First 15 minutes only'),
+  'localLongFirstSub': (placeholders: [], fallback: 'Faster · reads only the first 15 minutes'),
+  'localLongRecordingsNote': (placeholders: [], fallback: 'First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, most on recordings of 3 hours or more and in Chinese.'),
+  'localTagPromptLabel': (placeholders: [], fallback: 'Local tagging prompt · Local model'),
+  'localTagPromptTitle': (placeholders: [], fallback: 'Local tagging prompt'),
+  'localTagPromptNote': (placeholders: [], fallback: 'What the local model is asked when it tags a recording on this phone, and each part of a long one. Its default follows Let AI suggest new tags. Cloud models use the Tagging prompt above.'),
+  'localTagPromptWarning': (placeholders: ['model'], fallback: '{model} learned the default prompt. Changing it can make local tags and gists worse. Reset to default anytime.'),
+  'localSummaryPromptLabel': (placeholders: [], fallback: 'Local summary prompt · Local model'),
+  'localSummaryPromptTitle': (placeholders: [], fallback: 'Local summary prompt'),
+  'localSummaryPromptWarning': (placeholders: ['model'], fallback: '{model} learned the default prompt. Changing it can make local summaries worse. Reset to default anytime.'),
+  // Long local tag jobs: part progress and Stop (1.1.9, M8).
+  'taggingPart': (placeholders: ['part', 'parts'], fallback: 'Tagging part {part} of {parts}'),
+  'taggingPartNotice': (placeholders: ['title', 'part', 'parts'], fallback: 'Tagging {title} · part {part} of {parts}'),
+  'taggingMerging': (placeholders: [], fallback: 'Combining the parts'),
+  'taggingMergingNotice': (placeholders: ['title'], fallback: 'Tagging {title} · combining the parts'),
+  'stopTagging': (placeholders: [], fallback: 'Stop tagging'),
+  'stoppingTagging': (placeholders: [], fallback: 'Stopping…'),
+  'taggingStoppingParts': (placeholders: [], fallback: 'Stopping… the model finishes reading this part first'),
+  'taggingStoppingWhole': (placeholders: [], fallback: 'Stopping… the model finishes reading first'),
+  'taggingStopped': (placeholders: [], fallback: 'Tagging stopped'),
+  'taggingStoppedKept': (placeholders: [], fallback: 'The recording keeps its tags.'),
+  'retagProgress': (placeholders: ['done', 'total'], fallback: 'Re-tagging recordings… {done} of {total}'),
+  'retagPartProgress': (
+    placeholders: ['recording', 'total', 'part', 'parts'],
+    fallback: 'Re-tagging recordings… {recording} of {total} · part {part} of {parts}'
+  ),
+  'retagMergeProgress': (
+    placeholders: ['recording', 'total'],
+    fallback: 'Re-tagging recordings… {recording} of {total} · combining the parts'
+  ),
+  'stopRetag': (placeholders: [], fallback: 'Stop re-tagging'),
+  'retagStopped': (placeholders: ['done', 'total'], fallback: 'Stopped. {done} of {total} re-tagged; the rest keep their tags.'),
+  'stopPreparing': (placeholders: [], fallback: 'Stop preparing'),
+  'stoppingPreparing': (placeholders: [], fallback: 'Stopping…'),
+  'preparingStoppingPhone': (placeholders: [], fallback: 'Stopping… the model finishes reading this recording first'),
+  'preparingStoppingCloud': (placeholders: [], fallback: 'Stopping… recordings already sent finish first'),
+  'preparingStopped': (
+    placeholders: ['done', 'total'],
+    fallback: 'Stopped. {done} of {total} prepared; the rest can be prepared later.'
+  ),
+  'prepareConfirmPhone': (
+    placeholders: ['model'],
+    fallback: '{model} reads each transcript on this phone and saves a one-line gist. Nothing is sent, and it’s free.'
+  ),
+  'prepareConfirmPhoneTime': (
+    placeholders: ['model', 'duration'],
+    fallback: '{model} reads each transcript on this phone and saves a one-line gist. Nothing is sent, and it’s free. '
+        'It takes {duration} in all.'
+  ),
+  'retagLocalEstimate': (
+    placeholders: ['duration'],
+    fallback: 'Runs locally, one recording at a time: {duration} in all. It’s free.'
+  ),
 };
 
 /// The messages, read from the file.
 abstract final class AppText {
+  /// Settings › Prompts › the cloud Tagging prompt's note: without the Local
+  /// tagging prompt box, and with it.
+  static String get tagPromptCloudNote => _fill('tagPromptCloudNote', const {});
+
+  static String get tagPromptCloudNoteLocal => _fill('tagPromptCloudNoteLocal', const {});
+
+  /// Settings › Local inference › Long recordings: the menu's label, its two
+  /// choices with their lines, and the note under it.
+  static String get localLongRecordingsLabel => _fill('localLongRecordingsLabel', const {});
+
+  static String get localLongWhole => _fill('localLongWhole', const {});
+
+  static String get localLongWholeSub => _fill('localLongWholeSub', const {});
+
+  static String get localLongFirst => _fill('localLongFirst', const {});
+
+  static String get localLongFirstSub => _fill('localLongFirstSub', const {});
+
+  static String get localLongRecordingsNote => _fill('localLongRecordingsNote', const {});
+
+  /// Settings › Prompts › Local tagging prompt: label, editor title, note,
+  /// and the warning when a model trained on the default ([model], its pack
+  /// name) runs an edited prompt.
+  static String get localTagPromptLabel => _fill('localTagPromptLabel', const {});
+
+  static String get localTagPromptTitle => _fill('localTagPromptTitle', const {});
+
+  static String get localTagPromptNote => _fill('localTagPromptNote', const {});
+
+  static String localTagPromptWarning(String model) => _fill('localTagPromptWarning', {'model': model});
+
+  /// Settings › Prompts › Local summary prompt (was "Phone summary prompt"):
+  /// label, editor title and the same warning for summaries.
+  static String get localSummaryPromptLabel => _fill('localSummaryPromptLabel', const {});
+
+  static String get localSummaryPromptTitle => _fill('localSummaryPromptTitle', const {});
+
+  static String localSummaryPromptWarning(String model) => _fill('localSummaryPromptWarning', {'model': model});
+
   /// Toast when Transcribe again ends without a new transcript; [title] is
   /// the recording's name already in quotes (JobNotifications.quote).
   static String transcribeAgainKeptTitle(String title) => _fill('transcribeAgainKeptTitle', {'title': title});
@@ -178,6 +376,24 @@ abstract final class AppText {
 
   static String get passageStop => _fill('passageStop', const {});
 
+  /// iPhone, Settings › Storage & backup › Restore from backup: the confirm
+  /// (Android's says holo restarts).
+  static String get restoreConfirmIphone => _fill('restoreConfirmIphone', const {});
+
+  /// iPhone, "Restore complete": the line under it and its one button.
+  static String get restoreDoneIphone => _fill('restoreDoneIphone', const {});
+
+  static String get reloadHolo => _fill('reloadHolo', const {});
+
+  /// iPhone, Settings › Storage & backup › Recordings folder: the line under
+  /// it, in place of the folder and its Change button.
+  static String get recordingsFolderIphone => _fill('recordingsFolderIphone', const {});
+
+  /// iPhone: the toast when Reload holo is tapped while a recording runs.
+  static String get reloadBlockedTitle => _fill('reloadBlockedTitle', const {});
+
+  static String get reloadBlockedSub => _fill('reloadBlockedSub', const {});
+
   /// Voice profiles, above the saved people: what ticking them does.
   static String get voiceProfilesPickHint => _fill('voiceProfilesPickHint', const {});
 
@@ -195,6 +411,29 @@ abstract final class AppText {
   static String get awsReviewNeededTitle => _fill('awsReviewNeededTitle', const {});
 
   static String get awsReviewNeededDetail => _fill('awsReviewNeededDetail', const {});
+
+  /// A local text job failed because the runtime refused greedy decoding,
+  /// the only way [model] was trained and tested (the native side never
+  /// runs it with another sampler; a GPU refusal already moved it to the
+  /// CPU, so retrying fails the same way).
+  static String localModelGreedyRefused(String model) => _fill('localModelGreedyRefused', {'model': model});
+
+  /// iPhone: a local text job didn't start because iOS left holo less free
+  /// memory than app.json `phoneAi.iosMinFreeMemoryMB` (LocalLlm.swift's
+  /// "low_memory").
+  static String localModelLowMemory(String model) => _fill('localModelLowMemory', {'model': model});
+
+  /// iPhone: the toast at start when the last run ended while [model] was
+  /// working (LocalLlm.swift takeStoppedJob).
+  static String get localJobStoppedTitle => _fill('localJobStoppedTitle', const {});
+  static String localJobStoppedSub(String model) => _fill('localJobStoppedSub', {'model': model});
+
+  /// iPhone, Settings › Local inference › Tags run on: the line under the
+  /// greyed-out GPU choice.
+  static String get gpuNotOnIphone => _fill('gpuNotOnIphone', const {});
+
+  /// iPhone, Settings: the line under Local inference.
+  static String get localInferenceRowIphone => _fill('localInferenceRowIphone', const {});
 
   /// Phone transcription needs both speaker packs (user, 2026-11-22). A
   /// model menu's line for the phone speech model while only they are
@@ -234,6 +473,11 @@ abstract final class AppText {
   /// key is saved: its title and text, and its button.
   static String get phoneOnlyLockTitle => _fill('phoneOnlyLockTitle', const {});
   static String get phoneOnlyLockBody => _fill('phoneOnlyLockBody', const {});
+
+  /// The same card in a recording's chat and on Ask, and Settings' line in
+  /// place of the Chat menu (user's wording, 2026-11-25).
+  static String get phoneOnlyChatLockBody => _fill('phoneOnlyChatLockBody', const {});
+  static String get phoneOnlyChatNote => _fill('phoneOnlyChatNote', const {});
   static String get switchToBoth => _fill('switchToBoth', const {});
 
   /// The question before a model pick Where AI runs doesn't allow.
@@ -283,11 +527,29 @@ abstract final class AppText {
 
   static String get phoneSummaryOfferTitle => _fill('phoneSummaryOfferTitle', const {});
 
-  static String phoneSummaryOfferNoKey(String minutes) => _fill('phoneSummaryOfferNoKey', {'minutes': minutes});
+  /// [key] from [providerKeyName] / [customModelKeyName] ("Gemini key").
+  static String phoneSummaryOfferNoKey(String key, String minutes) =>
+      _fill('phoneSummaryOfferNoKey', {'key': key, 'minutes': minutes});
 
   static String phoneSummaryOfferPhoneOnly(String minutes) => _fill('phoneSummaryOfferPhoneOnly', {'minutes': minutes});
 
   static String get phoneSummaryReplaces => _fill('phoneSummaryReplaces', const {});
+
+  /// A job's cloud model without its key in Both: the key's name ("Gemini
+  /// key", "key for Groq Llama"), the title naming it ("No Gemini key yet"),
+  /// Suggest tags' line under it (with [tagsNoKeyPhone] when a local text
+  /// model is ready: [phoneModel] "Qwen3.5 0.8B (fine-tuned)") and its
+  /// button that runs the phone's model this once.
+  static String providerKeyName(String provider) => _fill('providerKeyName', {'provider': provider});
+  static String customModelKeyName(String model) => _fill('customModelKeyName', {'model': model});
+  static String missingKeyTitle(String key) => _fill('missingKeyTitle', {'key': key});
+  static String tagsNoKey(String model) => _fill('tagsNoKey', {'model': model});
+  static String tagsNoKeyPhone(String model, String phoneModel) =>
+      _fill('tagsNoKeyPhone', {'model': model, 'phoneModel': phoneModel});
+  /// [tagsNoKeyPhone] for Re-tag all ("these recordings").
+  static String tagsNoKeyPhoneAll(String model, String phoneModel) =>
+      _fill('tagsNoKeyPhoneAll', {'model': model, 'phoneModel': phoneModel});
+  static String get tagOnThisPhone => _fill('tagOnThisPhone', const {});
 
   static String phoneSummaryModelNeeded(String model) => _fill('phoneSummaryModelNeeded', {'model': model});
 
@@ -319,9 +581,127 @@ abstract final class AppText {
   /// Toast when the last folder refused the save; the reason goes under it
   /// and the folder picker opens.
   static String saveFolderFailed(String folder) => _fill('saveFolderFailed', {'folder': folder});
+  static String savedInFolder(String folder) => _fill('savedInFolder', {'folder': folder});
+
+  /// iPhone: why a save failed when iOS no longer lets holo into the folder
+  /// picked earlier (moved, deleted, access lost).
+  static String get saveFolderUnreachable => _fill('saveFolderUnreachable', const {});
+
+  /// Error toast when the system share sheet fails to open; the reason
+  /// goes under it.
+  static String get shareFailed => _fill('shareFailed', const {});
+
+  /// iPhone: the recording Live Activity (lock screen and Dynamic Island),
+  /// Android's "Taking notes..." notification wording.
+  static String get recordingActivityTitle => _fill('recordingActivityTitle', const {});
+  static String get recordingActivityPause => _fill('recordingActivityPause', const {});
+  static String get recordingActivityResume => _fill('recordingActivityResume', const {});
+  static String get recordingActivityStop => _fill('recordingActivityStop', const {});
+  static String get recordingActivityDelete => _fill('recordingActivityDelete', const {});
+  /// [time]: "01:23".
+  static String recordingActivityPaused(String time) => _fill('recordingActivityPaused', {'time': time});
+
+  /// Setup's last page: what a screen reader says for the folder note,
+  /// which shows the menu icon where this names the Open library button.
+  static String get setupDoneFoldersSpoken => _fill('setupDoneFoldersSpoken', const {});
+  static String get setupDoneFoldersStyleSpoken => _fill('setupDoneFoldersStyleSpoken', const {});
+
+  /// Models & defaults: the label (and menu title) of the language menu for
+  /// new summaries, gists and new tags.
+  static String get aiNotesLanguage => _fill('aiNotesLanguage', const {});
+
+  /// The line under that menu.
+  static String get aiNotesLanguageHelp => _fill('aiNotesLanguageHelp', const {});
+
+  /// The line under that menu's "Same as the recording".
+  static String get aiNotesLanguageSame => _fill('aiNotesLanguageSame', const {});
+
+  /// The line under a language that menu greys out because the picked local
+  /// model ([model]) can't write it.
+  static String aiNotesLanguageLocalCant(String model) => _fill('aiNotesLanguageLocalCant', {'model': model});
+
+  /// A second line under that menu: the saved [language] is one the picked
+  /// local [model] can't write, so its jobs follow each recording.
+  static String aiNotesLanguageLocalFallback(String model, String language) =>
+      _fill('aiNotesLanguageLocalFallback', {'model': model, 'language': language});
+
+  /// Under that menu while a phone tag model that doesn't write new tags in
+  /// the picked language is picked.
+  static String aiNotesLanguageLocalTags(String model) => _fill('aiNotesLanguageLocalTags', {'model': model});
+
+  /// The toast after a pick in that menu.
+  static String get aiNotesLanguageSaved => _fill('aiNotesLanguageSaved', const {});
+
+  /// Models & defaults: the tags-and-gist model menu's label.
+  static String get tagsAndGists => _fill('tagsAndGists', const {});
+
+  /// Models & defaults › Auto-tag after transcription: the line under it
+  /// (cloud Tags and gists model, or the phone's).
+  static String get autoTagHelp => _fill('autoTagHelp', const {});
+  static String get autoTagHelpPhone => _fill('autoTagHelpPhone', const {});
+
+  /// Setup › after Decline, Where AI runs = Both: which of speech, tags and
+  /// summaries run on phone models (a replay keeps the user's picks).
+  static String get declinedPhoneSpeechTags => _fill('declinedPhoneSpeechTags', const {});
+  static String get declinedPhoneSpeech => _fill('declinedPhoneSpeech', const {});
+  static String get declinedPhoneSpeechTagsSummary => _fill('declinedPhoneSpeechTagsSummary', const {});
+  static String get declinedPhoneSpeechSummary => _fill('declinedPhoneSpeechSummary', const {});
 
   /// The "Import settings?" confirmation's text.
   static String get importSettingsMessage => _fill('importSettingsMessage', const {});
+
+  /// A long recording tagged by a local model ([part] of [parts] parts),
+  /// then while its parts are combined: the recording page's tag chip and
+  /// the background-work notification ([title] is quoted).
+  static String taggingPart(int part, int parts) => _fill('taggingPart', {'part': '$part', 'parts': '$parts'});
+  static String taggingPartNotice(String title, int part, int parts) =>
+      _fill('taggingPartNotice', {'title': title, 'part': '$part', 'parts': '$parts'});
+  static String get taggingMerging => _fill('taggingMerging', const {});
+  static String taggingMergingNotice(String title) => _fill('taggingMergingNotice', {'title': title});
+
+  /// Its Stop (the recording page's chip, the notification's button), the
+  /// chip after a tap, and the toast once stopped (nothing is saved).
+  static String get stopTagging => _fill('stopTagging', const {});
+  static String get stoppingTagging => _fill('stoppingTagging', const {});
+
+  /// A local tag job after Stop, until it has ended: the model finishes
+  /// reading the request it is on first. [taggingStoppingParts] for a job in
+  /// parts (the combining step too), [taggingStoppingWhole] for one request.
+  /// The recording page's progress chip, the notification, Re-tag all.
+  static String get taggingStoppingParts => _fill('taggingStoppingParts', const {});
+  static String get taggingStoppingWhole => _fill('taggingStoppingWhole', const {});
+  static String get taggingStopped => _fill('taggingStopped', const {});
+  static String get taggingStoppedKept => _fill('taggingStoppedKept', const {});
+
+  /// Settings › Tags › Re-tag all while it runs ([done] of [total]
+  /// recordings; a long one's [part] of [parts]), on the page and in the
+  /// notification; its Stop; the toast and panel after a Stop.
+  static String retagProgress(int done, int total) => _fill('retagProgress', {'done': '$done', 'total': '$total'});
+  /// [recording]: the one being tagged now, from 1 (not the finished ones).
+  static String retagPartProgress(int recording, int total, int part, int parts) =>
+      _fill('retagPartProgress', {'recording': '$recording', 'total': '$total', 'part': '$part', 'parts': '$parts'});
+  static String retagMergeProgress(int recording, int total) =>
+      _fill('retagMergeProgress', {'recording': '$recording', 'total': '$total'});
+  static String get stopRetag => _fill('stopRetag', const {});
+  static String retagStopped(int done, int total) => _fill('retagStopped', {'done': '$done', 'total': '$total'});
+
+  /// Ask across recordings › Preparing older recordings: its Stop button and
+  /// that button after a tap; the card's line (and the notification) after
+  /// Stop until the run ends, on the phone or in the cloud; the toast after.
+  static String get stopPreparing => _fill('stopPreparing', const {});
+  static String get stoppingPreparing => _fill('stoppingPreparing', const {});
+  static String get preparingStoppingPhone => _fill('preparingStoppingPhone', const {});
+  static String get preparingStoppingCloud => _fill('preparingStoppingCloud', const {});
+  /// Prepare older recordings' confirm on a phone model, with the time
+  /// estimate when [duration] is given.
+  static String prepareConfirmPhone(String model, {String? duration}) => duration == null
+      ? _fill('prepareConfirmPhone', {'model': model})
+      : _fill('prepareConfirmPhoneTime', {'model': model, 'duration': duration});
+  static String preparingStopped(int done, int total) =>
+      _fill('preparingStopped', {'done': '$done', 'total': '$total'});
+
+  /// Re-tag all's confirm on a local model: [duration] is "about 12 minutes".
+  static String retagLocalEstimate(String duration) => _fill('retagLocalEstimate', {'duration': duration});
 }
 
 Map<String, String> _texts = const {};

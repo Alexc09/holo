@@ -11,8 +11,9 @@ import 'package:holo/core/utils/constants.dart';
 
 const modelsAsset = 'assets/config/models.json';
 
-/// A dated price: from the start of [from] (UTC) on, [id] bills these rates.
-typedef PriceChange = ({String id, DateTime from, double input, double output});
+/// A dated price: from the start of [from] (UTC) on, [id] bills these rates
+/// ([cache]: (cache write, cache read), for a model with cache rates).
+typedef PriceChange = ({String id, DateTime from, double input, double output, (double, double)? cache});
 
 /// Providers whose text models carry a token price (each has its table in
 /// ApiPricing). Speech models are priced per minute instead.
@@ -23,9 +24,9 @@ const tokenPricedProviders = {'openai', 'anthropic', 'gemini', 'openrouter', 'be
 const _phone = 'local';
 
 /// Providers whose clients read prompt-cache tokens from a reply, so a
-/// `cache` block on their models is priced (Claude's marked cache, OpenAI's
-/// and Meta's automatic ones).
-const cachePricedProviders = {'anthropic', 'bedrock', 'openai', 'meta'};
+/// `cache` block on their models is priced (Claude's marked cache, OpenAI's,
+/// Meta's and Gemini's automatic ones).
+const cachePricedProviders = {'anthropic', 'bedrock', 'openai', 'meta', 'gemini'};
 
 /// Built-in model providers: every [ApiProvider] but the user's own
 /// OpenAI-compatible address.
@@ -406,7 +407,7 @@ class _Parser {
       if (automatic != null && automatic is! bool) report('$where cache: "automatic" must be true or false');
       if (rates != null && automatic == true) automaticCache.add(id);
     }
-    _changes(m['priceChanges'], id, where, hasPrice: price != null);
+    _changes(m['priceChanges'], id, where, hasPrice: price != null, hasCache: rawCache != null);
     final maxInput = m['maxInputTokens'];
     if (maxInput != null && (maxInput is! int || maxInput < 1)) {
       report('$where: "maxInputTokens" must be a whole number of 1 or more, not "$maxInput"');
@@ -423,7 +424,7 @@ class _Parser {
     );
   }
 
-  void _changes(Object? raw, String id, String where, {required bool hasPrice}) {
+  void _changes(Object? raw, String id, String where, {required bool hasPrice, required bool hasCache}) {
     if (raw == null) return;
     if (raw is! List) {
       report('$where: "priceChanges" must be a list');
@@ -436,7 +437,7 @@ class _Parser {
         report('$where: each price change must be an object');
         continue;
       }
-      keys(c, {'from', 'input', 'output'}, '$where priceChanges');
+      keys(c, {'from', 'input', 'output', 'cache'}, '$where priceChanges');
       final from = _day(c['from']);
       if (from == null) {
         report('$where: price change "from" must be a date like 2027-01-31, not "${c['from']}"');
@@ -446,8 +447,14 @@ class _Parser {
       last = from;
       final input = rate(c['input'], '$where priceChanges input');
       final output = rate(c['output'], '$where priceChanges output');
+      // A model with cache rates needs them in every change, so a cache read
+      // is never billed at the old (lower) rate after the change.
+      if (hasCache != (c['cache'] != null)) {
+        report(hasCache ? '$where: each price change needs "cache" too' : '$where: a price change has "cache" but the model has none');
+      }
+      final cache = c['cache'] == null ? null : pair(c['cache'], 'write', 'read', '$where priceChanges cache');
       if (input == null || output == null) continue;
-      changes.add((id: id, from: from, input: input, output: output));
+      changes.add((id: id, from: from, input: input, output: output, cache: cache));
     }
   }
 

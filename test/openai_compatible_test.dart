@@ -26,6 +26,7 @@ import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/model_names.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
@@ -33,6 +34,7 @@ import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/widgets/report_ai_tray.dart';
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/screens/custom_models_page.dart';
+import 'package:holo/features/settings/screens/usage_stats_screen.dart';
 import 'package:holo/features/settings/widgets/custom_model_tray.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
@@ -484,6 +486,118 @@ void main() {
     });
   });
 
+  group('a built-in model ID at your own address', () {
+    final builtIn = AppConstants.availableModels.firstWhere((m) => m.provider == 'openai').id;
+    final mine = CustomModel(
+      id: CustomModel.compatibleId(_groq, builtIn, {builtIn}),
+      modelId: builtIn,
+      displayName: 'Mine on Groq',
+      inputPricePerMillion: 1,
+      outputPricePerMillion: 2,
+      provider: CustomModel.providerOpenAiCompatible,
+      baseUrl: _groq,
+    );
+
+    test('the tray accepts it; only the same ID at the same address is refused', () {
+      String? v(String id, String url) => validateModelId(id,
+          provider: CustomModel.providerOpenAiCompatible,
+          customIds: {_llama.id},
+          builtInIds: {builtIn},
+          baseUrl: url,
+          customModels: const [_llama]);
+      expect(v(builtIn, _groq), isNull);
+      expect(v(_llama.id, 'https://api.together.xyz/v1'), isNull);
+      expect(v(_llama.id, _groq), contains('already added'));
+      // Bedrock still refuses a built-in id.
+      expect(validateModelId(builtIn, customIds: const {}, builtInIds: {builtIn}), contains('holo already has'));
+    });
+
+    test('it is saved under its own id, sends the typed ID, and keeps it through a round trip', () async {
+      expect(mine.id, isNot(builtIn));
+      expect(CustomModel.compatibleId(_groq, 'free-id', {builtIn}), 'free-id', reason: 'a free ID stays plain');
+      final back = CustomModel.fromJson(mine.toJson())!;
+      expect((back.id, back.modelId, back.displayName), (mine.id, builtIn, 'Mine on Groq'));
+
+      CustomModelStore.setForTest([_llama, mine]);
+      final adapter = _prime(_groq, _key, (o) => _reply('Hello from Groq'));
+      const keys = ProviderKeys(openai: 'sk-openai');
+      await ChatService().sendMessage('Hi?', 'transcript text', const [], model: mine.id, keys: keys);
+      final r = adapter.requests.single;
+      expect(r.uri.toString(), '$_groq/chat/completions');
+      expect(r.headers['Authorization'], 'Bearer $_key');
+      expect((r.data as Map)['model'], builtIn);
+      expect(ApiPricing.chatRates(mine.id), (1.0, 2.0));
+    });
+
+    test('the built-in keeps its provider and key', () {
+      CustomModelStore.setForTest([_llama, mine]);
+      expect(ChatService.providerOf(builtIn), ApiProvider.openai);
+      expect(ApiPricing.knownProvider(builtIn), 'openai');
+      expect(const ProviderKeys(openai: 'sk-openai').forModel(builtIn, ApiProvider.openai), 'sk-openai');
+      expect(ChatService.providerOf(mine.id), ApiProvider.openaiCompatible);
+      expect(CustomModelKeys.keyForModel(builtIn), isNull);
+    });
+  });
+
+  group('a "<base URL>#<ID>" id on screen', () {
+    final builtIn = AppConstants.availableModels.firstWhere((m) => m.provider == 'openai').id;
+    final stored = CustomModel.namespacedId(_groq, builtIn);
+    final mine = CustomModel(
+      id: stored,
+      modelId: builtIn,
+      displayName: 'Mine on Groq',
+      inputPricePerMillion: 1,
+      outputPricePerMillion: 2,
+      provider: CustomModel.providerOpenAiCompatible,
+      baseUrl: _groq,
+    );
+
+    test('shownModelId keeps only the ID; other ids stay as they are', () {
+      expect(CustomModel.shownModelId(stored), builtIn);
+      expect(CustomModel.shownModelId('meta-llama/llama-4#x'), 'meta-llama/llama-4#x', reason: 'no address, not ours');
+      expect(CustomModel.shownModelId(builtIn), builtIn);
+    });
+
+    test('the AI report names the ID sent to the server, never the stored id', () {
+      CustomModelStore.setForTest([mine]);
+      expect(reportModelLabel(stored, 'Mine on Groq'), 'Mine on Groq ($builtIn)');
+      expect(reportModelLabel(stored, builtIn), builtIn);
+      expect(reportProviderLabel(stored), 'OpenAI-compatible (api.groq.com)');
+      // Deleted: the stored id is all holo has; it still shows only the ID.
+      CustomModelStore.setForTest(const []);
+      expect(reportModelLabel(stored, stored), builtIn);
+      expect(reportModelLabel(stored, ''), builtIn);
+    });
+
+    test('a deleted model\'s chat, summary and usage rows show only the ID', () {
+      CustomModelStore.setForTest(const []);
+      expect(modelDisplayName(const [], stored), builtIn);
+    });
+
+    testWidgets('Usage › Recent activity falls back to the ID for a deleted model', (tester) async {
+      final row = UsageActivity(
+        UsageLog(
+          id: 1,
+          operationType: 'chat',
+          model: stored,
+          provider: 'openai_compatible',
+          inputTokens: 10,
+          outputTokens: 5,
+          audioDurationSeconds: 0,
+          costUsd: 0.001,
+          createdAt: DateTime(2026, 11, 20, 9),
+        ),
+        null,
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.fromMode(HoloThemeId.light),
+        home: Scaffold(body: ActivityRow(activity: row, models: const [])),
+      ));
+      expect(find.textContaining(builtIn), findsWidgets);
+      expect(find.textContaining('#'), findsNothing);
+    });
+  });
+
   group('where it shows up', () {
     test('in the summary, chat and tag model list; never in the speech list', () async {
       SharedPreferences.setMockInitialValues({
@@ -620,6 +734,54 @@ void main() {
       await tester.tap(find.text('OpenAI-compatible'));
       await frames(tester);
     }
+
+    testWidgets('a retired, speech or phone model ID is saved under its own "<base URL>#<ID>" id', (tester) async {
+      tester.view.physicalSize = const Size(1080, 4200);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final taken = [
+        AppConstants.retiredModels.first.id,
+        AppConstants.transcriptionModels.first.id,
+        AppConstants.phoneModels.first.id,
+      ];
+      for (final modelId in taken) {
+        CustomModel? saved;
+        await tester.pumpWidget(ProviderScope(
+          key: ValueKey(modelId),
+          child: MaterialApp(
+            theme: AppTheme.fromMode(HoloThemeId.light),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async => saved = await openCustomModelTray(
+                    context,
+                    customIds: const {},
+                    // What Custom models passes: the picker models only.
+                    builtInIds: {for (final m in AppConstants.availableModels) m.id},
+                    testConnection: (url, key, id) async {},
+                    savedKey: (_) => null,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('open'));
+        await frames(tester);
+        await tester.tap(find.text('OpenAI-compatible'));
+        await frames(tester);
+        await tester.enterText(find.widgetWithText(TextField, urlHint), _groq);
+        await tester.enterText(find.widgetWithText(TextField, 'Paste key'), 'gsk-typed');
+        await tester.enterText(find.widgetWithText(TextField, 'e.g. llama-3.3-70b-versatile'), modelId);
+        await tester.tap(find.text('Next'));
+        await frames(tester);
+        await tester.tap(find.text('Save model'));
+        await frames(tester);
+        expect(saved?.id, CustomModel.namespacedId(_groq, modelId), reason: modelId);
+        expect(saved?.modelId, modelId);
+      }
+    });
 
     testWidgets('placeholders: e.g. base URL, Fireworks in the sub line, e.g. 0.05 prices', (tester) async {
       final tests = <(String, String, String)>[];

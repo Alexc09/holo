@@ -35,7 +35,7 @@ class PrefKeys {
   static const defaultChatModel = 'default_chat_model';
   static const defaultSummaryModel = 'default_summary_model';
 
-  /// Settings › Models & defaults › Summary language: a `kSummaryLanguages`
+  /// Settings › Models & defaults › Language for AI notes: a `kSummaryLanguages`
   /// label, or '' / unset for "Same as the recording". Exported.
   static const summaryLanguage = 'summary_language';
   static const defaultTagModel = 'default_tag_model';
@@ -60,6 +60,17 @@ class PrefKeys {
   /// The per-part instruction of Rough notes on the phone ('' or unset =
   /// the default). Exported.
   static const roughNotesPrompt = 'rough_notes_prompt';
+
+  /// Settings › Prompts › Local tagging prompt, for the local text models
+  /// ('' or unset = the default for the "Let AI suggest new tags" switch).
+  /// Exported.
+  static const localTagPrompt = 'local_tag_prompt';
+
+  /// bool, default false. Settings › Local inference › Long recordings:
+  /// true = "First 15 minutes only" (one tag + gist request on the first
+  /// excerpt), false or unset = "Whole recording" (every part, then the
+  /// merge or vote). Exported.
+  static const localTagsFirstPartOnly = 'local_tags_first_part_only';
 
   // Theme / appearance
   static const appThemeMode = 'app_theme_mode';
@@ -102,6 +113,10 @@ class PrefKeys {
   /// settings file or a voice profile file to, offered again next time.
   /// Per install, not exported (Import settings never changes it).
   static const saveToPhoneFolder = 'save_to_phone_folder';
+
+  /// String, iPhone only: the name Files shows for [saveToPhoneFolder]
+  /// ("On My iPhone"), which its path doesn't tell. Per install, not exported.
+  static const saveToPhoneFolderName = 'save_to_phone_folder_name';
 
   // Key health: String, JSON-encoded last auth failure of a provider's key,
   // removed when the key works again or is edited. Per install, not exported.

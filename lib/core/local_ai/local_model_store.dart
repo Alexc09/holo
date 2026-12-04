@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import '../config/app_tuning.dart';
 import '../config/phone_model_facts.dart';
 import '../services/device_storage.dart';
+import 'background_model_downloads.dart';
 import 'local_ai_settings.dart' show LocalAsrModel;
 
 /// The packs the code itself needs by name. Folder names: never change them
@@ -83,6 +84,11 @@ class LocalDownloadCancelled implements Exception {
 /// 'Unpacking'.
 typedef LocalDownloadProgress = void Function(String phase, int done, int total);
 
+/// Fetches one file like [fetchUrl], by another route (iPhone: iOS
+/// background downloads, [BackgroundModelDownloads.fetch]).
+typedef ModelFileFetch = Future<void> Function(String url, File out, int expectedBytes, void Function(int done) onBytes,
+    {bool Function()? cancelled, required Duration idleTimeout, required String userAgent, required bool allowCellular});
+
 const _bytesPerMB = 1000 * 1000;
 const _bytesPerGB = 1000 * _bytesPerMB;
 
@@ -103,6 +109,7 @@ class LocalModelStore {
     this.userAgent = defaultUserAgent,
     Duration? idleTimeout,
     int? spareBytes,
+    this.backgroundFetch,
   })  : idleTimeout = idleTimeout ?? appTuning.phoneAi.downloads.idleTimeout,
         spareBytes = spareBytes ?? appTuning.phoneAi.downloads.spareBytes;
 
@@ -118,6 +125,7 @@ class LocalModelStore {
     return LocalModelStore(
       Directory('${support.path}/$folderName'),
       freeBytes: () async => (await DeviceStorage.query())?.freeBytes,
+      backgroundFetch: Platform.isIOS ? BackgroundModelDownloads.instance.fetch : null,
     );
   }
 
@@ -132,6 +140,11 @@ class LocalModelStore {
   /// Kept free on top of what a download needs.
   final int spareBytes;
   final Future<int?> Function()? _freeBytes;
+
+  /// Fetches each file instead of [fetchUrl] when set: on iPhone, iOS's
+  /// background downloads, so a download keeps going after holo leaves the
+  /// screen. Null on Android.
+  final ModelFileFetch? backgroundFetch;
 
   Directory dirOf(PhoneModelPack p) => Directory('${root.path}/${p.id}');
   String pathOf(PhoneModelPack p, String name) => '${dirOf(p).path}/$name';
@@ -252,9 +265,11 @@ class LocalModelStore {
   /// [LocalModelException] with a sentence for the user (`network` for a
   /// dropped or stalled connection; the .part stays for a resume), or
   /// [LocalDownloadCancelled]. [onClient] gets each file's [HttpClient], so a
-  /// pause can close it at once.
+  /// pause can close it at once (not with [backgroundFetch], which checks
+  /// [cancelled] itself). [allowCellular]: [backgroundFetch] may use mobile
+  /// data ([fetchUrl] leaves that to the caller's Wi-Fi watch).
   Future<void> download(PhoneModelPack p, LocalDownloadProgress onProgress,
-      {bool Function()? cancelled, void Function(HttpClient client)? onClient}) async {
+      {bool Function()? cancelled, void Function(HttpClient client)? onClient, bool allowCellular = false}) async {
     if (isReady(p)) return;
     await checkSpace(p.name, [p]);
     final dir = dirOf(p);
@@ -262,9 +277,10 @@ class LocalModelStore {
     try {
       final archive = p.archive;
       if (archive != null) {
-        await _downloadArchive(p, archive, dir, onProgress, cancelled: cancelled, onClient: onClient);
+        await _downloadArchive(p, archive, dir, onProgress,
+            cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       } else {
-        await _downloadFiles(p, dir, onProgress, cancelled: cancelled, onClient: onClient);
+        await _downloadFiles(p, dir, onProgress, cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       }
     } on FileSystemException catch (e) {
       // ENOSPC while writing: the space check above can be beaten by another
@@ -298,11 +314,12 @@ class LocalModelStore {
     LocalDownloadProgress onProgress, {
     bool Function()? cancelled,
     void Function(HttpClient client)? onClient,
+    required bool allowCellular,
   }) async {
     final file = File('${dir.path}/$_archiveName');
     if (!file.existsSync() || file.lengthSync() != archive.bytes) {
-      await fetchUrl(archive.url, file, archive.bytes, (d) => onProgress('Downloading', d, archive.bytes),
-          cancelled: cancelled, onClient: onClient, idleTimeout: idleTimeout, userAgent: userAgent);
+      await _fetch(archive.url, file, archive.bytes, (d) => onProgress('Downloading', d, archive.bytes),
+          cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
     }
     onProgress('Checking', 0, 1);
     if (await sha256OfFile(file.path) != archive.sha256) {
@@ -324,6 +341,7 @@ class LocalModelStore {
     LocalDownloadProgress onProgress, {
     bool Function()? cancelled,
     void Function(HttpClient client)? onClient,
+    required bool allowCellular,
   }) async {
     final total = p.downloadBytes;
     var before = 0;
@@ -331,8 +349,8 @@ class LocalModelStore {
       final out = File('${dir.path}/${f.name}');
       final base = before;
       if (!out.existsSync() || out.lengthSync() != f.bytes) {
-        await fetchUrl(f.url, out, f.bytes, (d) => onProgress('Downloading', base + d, total),
-            cancelled: cancelled, onClient: onClient, idleTimeout: idleTimeout, userAgent: userAgent);
+        await _fetch(f.url, out, f.bytes, (d) => onProgress('Downloading', base + d, total),
+            cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       }
       onProgress('Checking', base + f.bytes, total);
       await _verify(out, f);
@@ -341,6 +359,18 @@ class LocalModelStore {
   }
 
   static const _damaged = 'The download was damaged. Try again.';
+
+  /// One file through [backgroundFetch] when set, else [fetchUrl].
+  Future<void> _fetch(String url, File out, int expectedBytes, void Function(int done) onBytes,
+      {bool Function()? cancelled, void Function(HttpClient client)? onClient, required bool allowCellular}) {
+    final background = backgroundFetch;
+    if (background == null) {
+      return fetchUrl(url, out, expectedBytes, onBytes,
+          cancelled: cancelled, onClient: onClient, idleTimeout: idleTimeout, userAgent: userAgent);
+    }
+    return background(url, out, expectedBytes, onBytes,
+        cancelled: cancelled, idleTimeout: idleTimeout, userAgent: userAgent, allowCellular: allowCellular);
+  }
 
   Future<void> _verify(File file, PhoneModelFile f) async {
     if (!file.existsSync() || file.lengthSync() != f.bytes || await sha256OfFile(file.path) != f.sha256) {

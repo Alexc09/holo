@@ -89,7 +89,13 @@ void main() {
 
   test('the phone models are in phoneModels, free, and in no menu list', () {
     final phone = {for (final m in AppConstants.phoneModels) m.id};
-    expect(phone, {AppConstants.transcriptionModelLocal, AppConstants.tagModelLocal, AppConstants.roughNotesModelLocal});
+    expect(phone, {
+      AppConstants.transcriptionModelLocal,
+      AppConstants.tagModelQwen,
+      AppConstants.roughNotesModelQwen,
+      AppConstants.tagModelLocal,
+      AppConstants.roughNotesModelLocal,
+    });
     final menus = {for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels]) m.id};
     expect(menus.intersection(phone), isEmpty, reason: 'phone rows stay hidden until a menu adds them');
     for (final id in phone) {
@@ -183,8 +189,16 @@ void main() {
       'a missing description': ('"description": "Fast and low cost",', ''),
       'a bad price-change date': ('"from": "2027-01-01"', '"from": "2027-13-01"'),
       'price changes out of order': (
-        '[{"from": "2027-01-01", "input": 1.50, "output": 7.50}]',
-        '[{"from": "2027-01-01", "input": 1.50, "output": 7.50}, {"from": "2026-12-01", "input": 1, "output": 1}]'
+        '"output": 7.50, "cache": {"write": 1.50, "read": 0.15}}]',
+        '"output": 7.50, "cache": {"write": 1.50, "read": 0.15}}, {"from": "2026-12-01", "input": 1, "output": 1, "cache": {"write": 1, "read": 0.1}}]'
+      ),
+      'a price change without the cache rates of a model that has them': (
+        '"output": 7.50, "cache": {"write": 1.50, "read": 0.15}}]',
+        '"output": 7.50}]'
+      ),
+      'a price change with cache rates on a model without them': (
+        '"price": {"input": 0.70, "output": 2.10},',
+        '"price": {"input": 0.70, "output": 2.10},\n      "priceChanges": [{"from": "2027-02-01", "input": 1, "output": 3, "cache": {"write": 1, "read": 0.1}}],'
       ),
       'a replacement to an unknown id': ('"claude-fable-5-1": "claude-fable-5-2"', '"claude-fable-5-1": "claude-fable-9"'),
       'a replacement to a retired id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-5.6-terra": "claude-fable-5-1"'),
@@ -196,8 +210,8 @@ void main() {
       'a cache "automatic" that is not true or false': ('"read": 0.40, "automatic": true}', '"read": 0.40, "automatic": "yes"}'),
       'an unknown cache key': ('"read": 0.40, "automatic": true}', '"read": 0.40, "ttl": "30m"}'),
       'cache rates on a provider holo reads no cache tokens from': (
-        '"price": {"input": 3.00, "output": 15.00},\n',
-        '"price": {"input": 3.00, "output": 15.00},\n      "cache": {"write": 3.00, "read": 0.15},\n'
+        '"price": {"input": 0.70, "output": 2.10},\n',
+        '"price": {"input": 0.70, "output": 2.10},\n      "cache": {"write": 0.70, "read": 0.07},\n'
       ),
       'a cost estimate that is not a whole number': ('"tagOutputTokens": 25', '"tagOutputTokens": 25.5'),
       'a phone model with a price': ('"price": {"input": 0, "output": 0},', '"price": {"input": 0.1, "output": 0},'),

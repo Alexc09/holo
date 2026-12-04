@@ -102,13 +102,22 @@ void main() {
       return (await db.getTranscriptForRecording(_rid))!;
     }
 
-    test('a completed summary saves its gist (cleaned), replacing the tag one', () async {
+    // User, 2026-11-25: the gist belongs to the "Tags and gists" model; a
+    // summary only fills one that is missing.
+    test('a completed summary keeps the tag gist', () async {
       reply({'overview': 'Ann gets the budget approved.', 'points': [], 'decisions': [], 'actions': [], 'gist': '“Ann gets the budget approved”'});
       final t = await run();
       final sent = (http.requests.single.json['messages'] as List).cast<Map>().last['content'] as String;
       expect(sent, endsWith(SummaryPromptBuilder.outputContract));
-      expect(t.gist, 'Ann gets the budget approved', reason: 'cleanGist strips the quotes');
+      expect(t.gist, 'Old gist from tagging');
       expect(t.summary, isNot(contains('Ann gets the budget approved”')));
+    });
+
+    test('a completed summary fills a missing gist (cleaned)', () async {
+      await db.saveGist(_tid, null);
+      reply({'overview': 'Ann gets the budget approved.', 'points': [], 'decisions': [], 'actions': [], 'gist': '“Ann gets the budget approved”'});
+      final t = await run();
+      expect(t.gist, 'Ann gets the budget approved', reason: 'cleanGist strips the quotes');
     });
 
     test('a summary with no gist keeps the old one', () async {

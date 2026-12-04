@@ -89,17 +89,16 @@ class SettingsScreen extends ConsumerWidget {
     // Local inference only where this phone can run phone AI; elsewhere the
     // AI group is 1.1.7's.
     final phoneAi = ref.watch(phoneAiSupportProvider).valueOrNull ?? false;
-    // Why Ask can't run, named as its lock card names it.
-    final chatLine = switch (phoneAi ? ref.watch(cloudAiLockProvider) : CloudAiLock.open) {
-      CloudAiLock.needsKey => 'Ask needs a cloud key',
-      CloudAiLock.phoneOnly => AppText.phoneOnlyLockTitle,
-      CloudAiLock.open => 'Chat: ${chat.displayName}',
-    };
+    // Why Ask can't run, named as its lock card names it: only while AI runs
+    // on this phone only (a keyless chat pick is no lock, 2026-11-28).
+    final chatLine = phoneAi && ref.watch(cloudAiLockProvider) == CloudAiLock.phoneOnly
+        ? AppText.phoneOnlyLockTitle
+        : 'Chat: ${chat.displayName}';
     String help(SettingsPage p) => switch (p) {
           SettingsPage.appearance => '${theme.label} theme',
           SettingsPage.keys => '$connected of ${ApiProvider.keyed.length} providers connected',
           SettingsPage.models => '$chatLine · auto-transcribe ${s.autoTranscribe ? 'on' : 'off'}',
-          SettingsPage.phone => 'Phone models, GPU and CPU',
+          SettingsPage.phone => localAiOnIphone() ? AppText.localInferenceRowIphone : 'Phone models, GPU and CPU',
           SettingsPage.tags =>
             '${plural(s.configuredTags.length, 'allowed tag')} · auto-tag ${s.autoTag ? 'on' : 'off'}',
           SettingsPage.custom => plural(custom.length, 'custom model'),

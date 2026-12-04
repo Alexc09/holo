@@ -1,6 +1,6 @@
 // The lock on summaries, chat and Ask while they can't use a cloud AI
 // (1.1.8, HANDOFF 6.13 "Summary, Chat and Ask locked"; from holo v2): no
-// cloud key while speech runs on the phone ("… needs a cloud key", Add key
+// key for the job's own model in Both ("… needs a cloud key", Add key
 // for the summary model's provider, or the chat model's for chat and Ask), or Where AI runs = On this phone,
 // key or not ("AI runs on this phone only", Switch to Both: never "needs a
 // cloud key" then, QA 1.1.8 2026-11-22). Never shown in the cloud
@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/constants.dart' show AIModel;
 import '../../../core/widgets/holo_icon.dart';
 import '../../settings/services/model_pick.dart' show switchToBoth;
 import '../../settings/widgets/key_tray.dart' show openKeyTray;
@@ -23,14 +24,24 @@ import 'transcript_states.dart';
 /// The key tray for the summary model's provider, or with [chat] the chat
 /// model's (chat and Ask); an OpenAI-compatible model: Settings › Custom
 /// models.
-void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin, bool chat = false}) {
-  final model = ref.read(chat ? chatKeyModelProvider : cloudKeyModelProvider);
+void addCloudKey(BuildContext context, WidgetRef ref, {BuildContext? origin, bool chat = false}) =>
+    addKeyFor(context, ref.read(chat ? chatKeyModelProvider : cloudKeyModelProvider), origin: origin);
+
+/// The key tray for [model]'s provider; an OpenAI-compatible model:
+/// Settings › Custom models.
+void addKeyFor(BuildContext context, AIModel model, {BuildContext? origin}) {
   if (model.apiProvider.perModelKey) {
     unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.custom)));
   } else {
     unawaited(openKeyTray(context, model.apiProvider, origin: origin != null && origin.mounted ? origin : null));
   }
 }
+
+/// The key [model] needs, in words: "Gemini key", or "key for Groq Llama"
+/// for an OpenAI-compatible custom model.
+String keyNameFor(AIModel model) => model.apiProvider.perModelKey
+    ? AppText.customModelKeyName(model.displayName)
+    : AppText.providerKeyName(model.apiProvider.longLabel);
 
 /// Where the user changes Where AI runs: the top of Settings › Models &
 /// defaults (HANDOFF 6.13 says Local inference; Where AI runs lives in
@@ -48,13 +59,10 @@ Widget cloudLockCard(BuildContext context, WidgetRef ref, CloudAiLock lock, {req
       onSwitchToBoth: () => unawaited(switchToBoth(context)),
     );
 
-/// Where Send was on the switched-off composer: Add key, or Switch to Both
-/// when AI runs on this phone only.
-Widget cloudLockComposerAction(BuildContext context, WidgetRef ref, CloudAiLock lock) => lock == CloudAiLock.needsKey
-    ? Builder(
-        builder: (button) =>
-            HoloTextButton(label: CloudLockCard.addKeyLabel, onTap: () => addCloudKey(context, ref, origin: button, chat: true)))
-    : HoloTextButton(label: CloudLockCard.switchToBothLabel, onTap: () => unawaited(switchToBoth(context)));
+/// Where Send was on the switched-off composer: Switch to Both (chat and
+/// Ask lock only while AI runs on this phone only, cloudLockProvider).
+Widget cloudLockComposerAction(BuildContext context) =>
+    HoloTextButton(label: CloudLockCard.switchToBothLabel, onTap: () => unawaited(switchToBoth(context)));
 
 /// Summaries, chat and Ask use a cloud AI and there is no key for them, or
 /// AI is set to run on this phone only ([phoneOnly]: the card says where AI
@@ -83,6 +91,7 @@ class CloudLockCard extends StatelessWidget {
       'bring your own key and pay the provider only for what you use.';
   static String get phoneOnlyTitle => AppText.phoneOnlyLockTitle;
   static String get phoneOnlyBody => AppText.phoneOnlyLockBody;
+  static String get phoneOnlyChatBody => AppText.phoneOnlyChatLockBody;
   static const addKeyLabel = 'Add key';
   static const changePlaceLabel = 'Change where AI runs';
   static String get switchToBothLabel => AppText.switchToBoth;
@@ -100,7 +109,7 @@ class CloudLockCard extends StatelessWidget {
       icon: HoloIcon(HoloIcons.key, size: 22, color: holo.textMuted),
       iconFill: holo.text.withValues(alpha: .07),
       title: titleFor(phoneOnly ? CloudAiLock.phoneOnly : CloudAiLock.needsKey, ask: ask),
-      body: phoneOnly ? phoneOnlyBody : body,
+      body: phoneOnly ? (ask ? phoneOnlyChatBody : phoneOnlyBody) : body,
       titleStyle: holo.textStyles.barTitle,
       action: phoneOnly
           ? onSwitchToBoth == null

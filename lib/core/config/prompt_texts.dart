@@ -151,6 +151,14 @@ abstract final class Prompts {
   static const tagsGistInLanguage = PromptText('tags/gist_in_language',
       tokens: ['gist_style', 'language', 'reply'],
       fallback: 'Also write a gist: {{gist_style}}. Write it in {{language}}. {{reply}}');
+  // New tags (not from the user's list) follow Settings › Language for AI
+  // notes, or the text's own language; list tags stay as written.
+  static const tagsNewInLanguage = PromptText('tags/new_tags_in_language',
+      tokens: ['language'], fallback: 'Write each tag you make up yourself in {{language}}.');
+  static const tagsNewSameLanguage = PromptText('tags/new_tags_same_language',
+      fallback: 'Write each tag you make up yourself in the same language as the text above.');
+  static const tagsListAsWritten = PromptText('tags/list_tags_as_written',
+      fallback: 'Copy tags from the list exactly as written, never translated.');
   static const tagsGistReply = PromptText('tags/gist_reply',
       fallback: 'Reply with only a JSON object: {"tags": [the tags], "gist": "the sentence"}');
 
@@ -245,8 +253,95 @@ abstract final class Prompts {
       tokens: ['speakers', 'points', 'gist_style'],
       fallback: 'Speakers: {{speakers}}\n\nKey points:\n{{points}}\n\nReply with exactly two lines:\n'
           'Overview: <at most three sentences>\nGist: <the gist>\nThe gist is {{gist_style}}.');
+  // Settings › Language for AI notes, when the phone's model can write the
+  // picked language: last in each part and overview prompt, instead of the
+  // transcript's language hint.
+  static const phoneLanguage =
+      PromptText('phone/language', tokens: ['what', 'language'], fallback: 'Write {{what}} in {{language}}.');
   static const phoneRoughNotesSystem =
       PromptText('phone/rough_notes_system', fallback: 'You are a helpful assistant. Follow the user\'s instructions exactly.');
+  // "Prepare older recordings" on a local model that wasn't fine-tuned
+  // (LFM2.5): the gist-only request, ending with the language by name (QA4
+  // 1.1.9: the cloud wording, which names Chinese for the length, got
+  // Chinese gists for English transcripts). Not the frozen phone/tags/ files.
+  static const phoneGist = PromptText('phone/gist',
+      tokens: ['transcript', 'gist_style', 'language_line'],
+      fallback: 'Transcript:\n{{transcript}}\n\nWrite a gist of this recording: {{gist_style}}. Reply with only that '
+          'sentence.\n{{language_line}}');
+  static const phoneGistLocalStyle = PromptText('phone/gist_style',
+      tokens: ['max_chars', 'cjk_length'], fallback: 'one plain sentence of at most {{max_chars}} characters{{cjk_length}}');
+  static const phoneGistCjkLength =
+      PromptText('phone/gist_cjk_length', fallback: '(about 22 Chinese, Japanese or Korean characters)');
+  static const phoneGistSameLanguage = PromptText('phone/gist_same_language',
+      fallback: 'Write the gist in the same language as the transcript; if it mixes languages, use the main one.');
+
+  // Tags and gists written on the phone (whole recording, each part of a long
+  // one, the merge of the parts, the gist backfill). FROZEN: byte for byte
+  // the text the fine-tuned local model was trained on, so they never follow
+  // an edit of the cloud files above (assets/config/prompts/README.md). The
+  // first ones are copies of tags/*, library/gist_style, library/
+  // mixed_language, language/transcript_hint and chat/neutral.
+  static const phoneTagsDefault = PromptText('phone/tags/default',
+      tokens: ['allowed_tags', 'transcript'],
+      fallback: 'Pick 0-5 tags from [{{allowed_tags}}] for this text. Reply with a JSON array.\n\n{{transcript}}');
+  static const phoneTagsDefaultSuggest = PromptText('phone/tags/default_suggest',
+      tokens: ['allowed_tags', 'transcript'],
+      fallback: 'Pick 0-5 tags for this text, preferring [{{allowed_tags}}]. Reply with a JSON array of lowercase '
+          'strings.\n\n{{transcript}}');
+  static const phoneTagsNoList = PromptText('phone/tags/no_list',
+      tokens: ['source'], fallback: 'Pick 0-5 short tags for the {{source}} above. Reply with a JSON array of lowercase strings.');
+  static const phoneTagsGist = PromptText('phone/tags/gist',
+      tokens: ['gist_style', 'mixed_language', 'reply'],
+      fallback: 'Also write a gist: {{gist_style}}. Use the language of the text above; {{mixed_language}} {{reply}}');
+  static const phoneTagsGistInLanguage = PromptText('phone/tags/gist_in_language',
+      tokens: ['gist_style', 'language', 'reply'],
+      fallback: 'Also write a gist: {{gist_style}}. Write it in {{language}}. {{reply}}');
+  static const phoneTagsGistReply = PromptText('phone/tags/gist_reply',
+      fallback: 'Reply with only a JSON object: {"tags": [the tags], "gist": "the sentence"}');
+  static const phoneTagsNewInLanguage = PromptText('phone/tags/new_tags_in_language',
+      tokens: ['language'], fallback: 'Write each tag you make up yourself in {{language}}.');
+  static const phoneTagsNewSameLanguage = PromptText('phone/tags/new_tags_same_language',
+      fallback: 'Write each tag you make up yourself in the same language as the text above.');
+  static const phoneTagsListAsWritten = PromptText('phone/tags/list_tags_as_written',
+      fallback: 'Copy tags from the list exactly as written, never translated.');
+  static const phoneGistStyle = PromptText('phone/tags/gist_style',
+      tokens: ['max_chars'], fallback: 'one plain sentence of at most {{max_chars}} characters');
+  static const phoneGistMixedLanguage =
+      PromptText('phone/tags/mixed_language', fallback: 'if it mixes languages, use the main one.');
+  static const phoneTranscriptLanguageHint = PromptText('phone/tags/transcript_hint',
+      tokens: ['language', 'what'], fallback: 'The transcript is in {{language}}; write {{what}} in it.');
+  static const phoneTagsSystem =
+      PromptText('phone/tags/system', fallback: 'You are a helpful assistant. Follow the instructions exactly.');
+  // The merge of a long recording's parts: the head, one line per part
+  // ([phoneMergePartLine], or [phoneMergePartLineGist] when the part has a
+  // gist; tags joined with ", ", or [phoneMergeNoTags]), the tag sentence for
+  // the mode, the new-tag line, and the gist block for the whole recording.
+  static const phoneMergeHead = PromptText('phone/tags/merge_head',
+      fallback: 'Here are notes on each part of one long recording, in order.');
+  static const phoneMergePartLine = PromptText('phone/tags/merge_part_line',
+      tokens: ['number', 'start', 'end', 'tags'], fallback: 'Part {{number}} ({{start}}–{{end}}): tags: {{tags}}');
+  static const phoneMergePartLineGist = PromptText('phone/tags/merge_part_line_gist',
+      tokens: ['number', 'start', 'end', 'tags', 'gist'],
+      fallback: 'Part {{number}} ({{start}}–{{end}}): tags: {{tags}} | gist: {{gist}}');
+  static const phoneMergeNoTags = PromptText('phone/tags/merge_no_tags', fallback: 'none');
+  static const phoneMergeNoList = PromptText('phone/tags/merge_no_list',
+      fallback: 'Pick 0-5 short tags for the whole recording from the part notes above. Reply with a JSON array of '
+          'lowercase strings.');
+  static const phoneMergePreferList = PromptText('phone/tags/merge_prefer_list',
+      tokens: ['allowed_tags'],
+      fallback: 'Pick 0-5 tags for the whole recording from the part notes above, preferring [{{allowed_tags}}]. '
+          'Reply with a JSON array of lowercase strings.');
+  static const phoneMergePickFromList = PromptText('phone/tags/merge_pick_from_list',
+      tokens: ['allowed_tags'],
+      fallback: 'Pick 0-5 tags for the whole recording from the part notes above from [{{allowed_tags}}]. Reply with '
+          'a JSON array.');
+  static const phoneMergeGist = PromptText('phone/tags/merge_gist',
+      tokens: ['gist_style', 'mixed_language', 'reply'],
+      fallback: 'Also write a gist of the whole recording: {{gist_style}}. Use the language of the part notes above; '
+          '{{mixed_language}} {{reply}}');
+  static const phoneMergeGistInLanguage = PromptText('phone/tags/merge_gist_in_language',
+      tokens: ['gist_style', 'language', 'reply'],
+      fallback: 'Also write a gist of the whole recording: {{gist_style}}. Write it in {{language}}. {{reply}}');
 
   static const all = [
     summaryDefault,
@@ -269,6 +364,9 @@ abstract final class Prompts {
     tagsNoList,
     tagsGist,
     tagsGistInLanguage,
+    tagsNewInLanguage,
+    tagsNewSameLanguage,
+    tagsListAsWritten,
     tagsGistReply,
     gistStyle,
     gistMixedLanguage,
@@ -298,7 +396,34 @@ abstract final class Prompts {
     phoneRoughNotesPart,
     phoneRoughNotesPartFrame,
     phoneRoughNotesOverview,
+    phoneLanguage,
     phoneRoughNotesSystem,
+    phoneGist,
+    phoneGistLocalStyle,
+    phoneGistCjkLength,
+    phoneGistSameLanguage,
+    phoneTagsDefault,
+    phoneTagsDefaultSuggest,
+    phoneTagsNoList,
+    phoneTagsGist,
+    phoneTagsGistInLanguage,
+    phoneTagsGistReply,
+    phoneTagsNewInLanguage,
+    phoneTagsNewSameLanguage,
+    phoneTagsListAsWritten,
+    phoneGistStyle,
+    phoneGistMixedLanguage,
+    phoneTranscriptLanguageHint,
+    phoneTagsSystem,
+    phoneMergeHead,
+    phoneMergePartLine,
+    phoneMergePartLineGist,
+    phoneMergeNoTags,
+    phoneMergeNoList,
+    phoneMergePreferList,
+    phoneMergePickFromList,
+    phoneMergeGist,
+    phoneMergeGistInLanguage,
   ];
 }
 

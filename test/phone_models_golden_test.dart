@@ -28,6 +28,10 @@ Map<String, Object?> _pack(PhoneModelPack p) => {
       'modelPage': p.modelPage,
       'creature': p.creature?.name,
       'glyph': p.glyph?.name,
+      'outputLanguages': p.outputLanguages,
+      'newTagLanguage': p.newTagLanguage,
+      'strictListPrompt': p.strictListPrompt,
+      'longRecordings': p.longRecordings.name,
       if (p.archive case final a?) 'archive': {'url': a.url, 'bytes': a.bytes, 'sha256': a.sha256},
       'files': [
         for (final f in p.files)
@@ -50,7 +54,10 @@ String _capture() {
     'speechModels': [
       for (final m in facts.speechModels) {'id': m.id, 'pack': m.packId, 'name': m.name, 'description': m.description},
     ],
-    'tagsPack': facts.tagsPack?.id,
+    'textModels': [
+      for (final m in facts.textModels) {'id': m.id, 'pack': m.packId, 'name': m.name, 'description': m.description},
+    ],
+    'defaultTextPack': facts.defaultTextPack?.id,
     'defaultPacks': [for (final p in facts.defaultPacks) p.id],
     'defaultDownloadBytes': facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes),
     'socNames': {for (final k in facts.socNames.keys.toList()..sort()) k: facts.socNames[k]},

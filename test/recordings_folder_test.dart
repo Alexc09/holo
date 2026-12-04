@@ -64,4 +64,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     expect(await recordingsFolderPath(), p.join(docs.path, 'holo'));
   });
+
+  // iOS lets holo into a folder picked in Files only until holo closes, so
+  // the iPhone never uses one, even a folder saved earlier or restored.
+  test('iPhone: recordings stay in holo’s own storage even with a usable picked folder', () async {
+    addTearDown(() => recordingsFolderFixed = () => Platform.isIOS);
+    recordingsFolderFixed = () => true;
+    final picked = await Directory(p.join(root.path, 'Download', 'holo')).create(recursive: true);
+    SharedPreferences.setMockInitialValues({PrefKeys.storageFolder: picked.path});
+    expect(await recordingsFolderPath(), p.join(docs.path, 'holo'));
+  });
 }

@@ -44,6 +44,7 @@
   "phoneAi": {
     "minAndroidApi": 26,
     "autoThreadsMax": 4,
+    "iosMinFreeMemoryMB": 2048,
     "voiceDetection": {"threshold": 0.5, "minSilenceSeconds": 0.5, "minSpeechSeconds": 0.25, "maxSpeechSeconds": 20},
     "speakers": {
       "clusterThreshold": 0.8,
@@ -59,12 +60,24 @@
       "withSpeakers": {"decode": 0.03, "voiceDetection": 0.07, "speech": 0.4, "speakers": 0.5},
       "withoutSpeakers": {"decode": 0.06, "voiceDetection": 0.14, "speech": 0.8, "speakers": 0}
     },
-    "llm": {"contextTokens": 4096, "inputTokens": 3000, "outputTokens": 160, "retagSecondsPerRecording": 30},
+    "llm": {
+      "contextTokens": 4096,
+      "inputTokens": 3000,
+      "outputTokens": 160,
+      "retagSecondsPerRecording": 30,
+      "scriptTokenFactors": {
+        "cyrillic": 1.1, "arabic": 1.2, "thai": 1.1, "greek": 1.5, "hebrew": 1.9,
+        "devanagari": 1.8, "bengali": 1.8, "gurmukhi": 1.8, "gujarati": 1.8, "tamil": 1.8,
+        "telugu": 2.7, "kannada": 2.7, "malayalam": 2.7, "sinhala": 2.7,
+        "myanmar": 2.2, "georgian": 2.3, "armenian": 3.1, "khmer": 3.8, "lao": 3.8, "ethiopic": 6.2
+      }
+    },
     "roughNotes": {
       "partTokens": 2400,
       "partOutputTokens": 384,
       "overviewInputTokens": 2800,
       "overviewOutputTokens": 160,
+      "overviewSpareTokens": 200,
       "secondsPerPoint": 45,
       "minPoints": 1,
       "maxPoints": 10,

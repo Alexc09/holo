@@ -3,7 +3,7 @@ part of 'summary_tab.dart';
 // Summaries written on the phone (1.1.8, from holo v2; the job is
 // services/rough_notes_manager.dart, the method local_ai/services/
 // rough_notes.dart). A saved one shows as a normal Summary with one grey
-// line, "Written on this phone · LFM2.5 1.2B" (user decision, 2026-11-22;
+// line, "Written on this phone · <the model that wrote it>" (user decision, 2026-11-22;
 // it was "Rough notes"). While no cloud summary can run (the cloud lock),
 // the tab offers one from the phone, shows its progress ("Part 3 of 9")
 // with Cancel, and a failure with its reason.
@@ -26,7 +26,17 @@ class RoughNotesView {
     this.modelOnItsWay = false,
     this.onDownloadModel,
     this.onShowDownload,
+    this.model = AppConstants.roughNotesModelQwen,
+    required this.keyName,
   });
+
+  /// The key the Summaries model needs ("Gemini key"), named while it is
+  /// missing ([CloudAiLock.needsKey]).
+  final String keyName;
+
+  /// The local summary pick a summary written now runs (the Summaries
+  /// pick's local model, else the default one).
+  final String model;
 
   /// The phone may write the summary in place of the cloud: no cloud
   /// summary can run ([lock]) and the phone understood the speech.
@@ -72,9 +82,10 @@ class RoughNotesView {
   /// its model on the phone).
   bool get canWrite => offer && modelMissing == null;
 
-  /// "Written on this phone · LFM2.5 1.2B": the grey line under a phone
-  /// summary's heading.
-  static String get line => AppText.phoneSummaryLine(localTagModelName);
+  /// "Written on this phone · Qwen3.5 0.8B (fine-tuned)": the grey line
+  /// under a phone summary's heading, naming the model that wrote it
+  /// ([writtenBy]: the summary's saved model id).
+  static String lineFor(String? writtenBy) => AppText.phoneSummaryLine(localTextModelName(writtenBy));
 
   /// A run's failure in words for this tab: the phone's own reason, except
   /// a missing model, which names the one the phone's summaries need.
@@ -88,9 +99,9 @@ class RoughNotesView {
         null => null,
       };
 
-  /// The phone's summaries need the tags model ("LFM2.5 1.2B"), not a
-  /// summary model.
-  static String get modelNeededLine => AppText.phoneSummaryModelNeeded(localTagModelName);
+  /// A summary on the phone needs its local text model ("Qwen3.5 0.8B
+  /// (fine-tuned)").
+  String get modelNeededLine => AppText.phoneSummaryModelNeeded(localTextModelName(model));
 }
 
 /// [RoughNotesView] for recording [recordingId], from the lock, the run and
@@ -110,7 +121,10 @@ RoughNotesView roughNotesViewOf(
   // A run's progress is written into its task, so watch the map, not the task.
   final task = ref.watch(roughNotesProvider)[recordingId];
   final offer = lock != null && !missed && segments.isNotEmpty;
-  final tagsPack = phoneModelFacts.tagsPack;
+  // The model the phone writes with: the Summaries pick's local model, else
+  // the default one.
+  final model = localSummaryModelFor(ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultSummaryModel)));
+  final tagsPack = localTextPackFor(model);
   final (modelMissing, modelOnItsWay) = !offer || tagsPack == null
       ? (null, false)
       : ref.watch(localModelsProvider.select((m) => (
@@ -144,10 +158,13 @@ RoughNotesView roughNotesViewOf(
     modelOnItsWay: modelOnItsWay,
     onDownloadModel: tagsPack == null ? null : () => downloadLocalModels(context, ref, [tagsPack]),
     onShowDownload: () => openLocalInference(context),
+    model: model,
+    keyName: keyNameFor(ref.watch(cloudKeyModelProvider)),
   );
 }
 
-/// "Summarize on this phone": no cloud key (or AI on this phone only), so
+/// "Summarize on this phone": no key for the Summaries model ("No Gemini
+/// key yet"; or AI on this phone only), so
 /// the phone can write an overview and key points [Generate summary] [Add
 /// key]. Without the tags model on the phone it says so, with Download.
 class _RoughOfferCard extends StatelessWidget {
@@ -158,7 +175,7 @@ class _RoughOfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final t = holo.textStyles;
-    final minutes = roughNotesMinutes(view.parts);
+    final minutes = roughNotesMinutes(view.parts, model: view.model);
     final about = '$minutes minute${minutes == 1 ? '' : 's'}';
     final error = view.error;
     final missing = view.modelMissing;
@@ -189,14 +206,14 @@ class _RoughOfferCard extends StatelessWidget {
           TextSpan(
             text: view.lock == CloudAiLock.phoneOnly
                 ? AppText.phoneSummaryOfferPhoneOnly(about)
-                : AppText.phoneSummaryOfferNoKey(about),
+                : AppText.phoneSummaryOfferNoKey(view.keyName, about),
           ),
           if (view.replacing) TextSpan(text: ' ${AppText.phoneSummaryReplaces}'),
           if (missing != null && error == null)
             TextSpan(
                 text: view.modelOnItsWay
-                    ? ' ${AppText.phoneSummaryModelOnItsWay(localTagModelName, missing)}'
-                    : ' ${RoughNotesView.modelNeededLine}'),
+                    ? ' ${AppText.phoneSummaryModelOnItsWay(localTextModelName(view.model), missing)}'
+                    : ' ${view.modelNeededLine}'),
         ],
       ),
       action: Wrap(

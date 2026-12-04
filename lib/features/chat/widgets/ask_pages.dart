@@ -16,7 +16,7 @@ import '../../../core/widgets/skeleton.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/holo_context_sheet.dart';
 import '../../home/widgets/home_empty_state.dart' show SmallEmptyState;
-import '../../home/widgets/home_formatting.dart' show formatDay, formatDuration;
+import '../../home/widgets/home_formatting.dart' show formatDay, formatDuration, plural;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
 import '../../transcription/widgets/cloud_lock.dart' show cloudLockCard;
@@ -56,8 +56,9 @@ class AskNewQuestionPage extends ConsumerWidget {
       );
     }
     final past = askPastThreads(chat).length;
-    // 1.1.8: no cloud AI for Ask (HANDOFF 6.13): the lock card in place of
-    // the intro and Prepare older recordings; past questions still open.
+    // 1.1.8: AI runs on this phone only (HANDOFF 6.13): the lock card in
+    // place of the intro and Prepare older recordings; past questions still
+    // open. A pick with no key is no lock: the composer says so.
     final lock = ref.watch(cloudLockProvider);
     if (lock != null) {
       return ListView(
@@ -78,7 +79,8 @@ class AskNewQuestionPage extends ConsumerWidget {
         const SmallEmptyState(
           title: 'Ask across your recordings',
           body: 'A new question searches again, so new recordings are included. '
-              'Follow-ups stick to the recordings the first answer read.',
+              // A no-break hyphen: font 2.0 at 320 dp split "Follow-" / "ups".
+              'Follow\u2011ups stick to the recordings the first answer read.',
         ),
         AskPrepareCard(onPrepare: onPrepare!),
       ],
@@ -122,7 +124,9 @@ class AskPastPage extends ConsumerWidget {
       );
     }
     final now = ref.read(clockProvider)();
-    final header = '${chat.questionCount} question${chat.questionCount == 1 ? '' : 's'}'
+    // r11: counts conversations, as Past questions (N) and search's "Your
+    // questions across recordings" do; a row adds its follow-ups.
+    final header = '${plural(items.length, 'question')}'
         '${ApiPricing.costSoFarSuffix(chat.totalCost, unknown: chat.messages.any((m) => m.role == 'assistant' && ApiPricing.answerCostUnknown(m.model, m.costUsd)))}';
     return ListView(
       padding: askPageSides.copyWith(top: HoloSpace.s2, bottom: HoloSpace.s4),
@@ -139,7 +143,7 @@ class AskPastPage extends ConsumerWidget {
               sub: [
                 LibraryScope.decode(p.thread.scope).label,
                 formatDay(p.thread.createdAt, now: now),
-                if (p.questions > 1) '${p.questions} questions',
+                if (p.questions > 1) plural(p.questions - 1, 'follow\u2011up'),
               ].join(' · '),
               selecting: selecting,
               selected: selected.contains(p.thread.id),

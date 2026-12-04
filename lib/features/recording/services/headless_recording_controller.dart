@@ -13,6 +13,7 @@ import '../../widgets/services/widget_data_service.dart';
 import '../providers/recording_provider.dart';
 import '../widgets/recorder_format.dart';
 import 'audio_recorder_service.dart';
+import 'ios_recording_activity.dart';
 import 'recording_host.dart';
 import 'recording_journal.dart';
 import 'recording_notification.dart';
@@ -102,6 +103,9 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   HeadlessRecordingController(this._audioService, this._db, this._widgetService)
       : super(const HeadlessRecordingState()) {
     FlutterForegroundTask.addTaskDataCallback(_onNotificationAction);
+    // iPhone: the Live Activity's buttons, same ids and paths as Android's
+    // notification buttons.
+    if (Platform.isIOS) IosRecordingActivity.onAction = _onNotificationAction;
   }
 
   void Function()? onNotificationPressed;
@@ -353,6 +357,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     _stopElapsedTimer();
     _stopwatch.stop();
     FlutterForegroundTask.removeTaskDataCallback(_onNotificationAction);
+    if (Platform.isIOS) IosRecordingActivity.onAction = null;
     super.dispose();
   }
 }

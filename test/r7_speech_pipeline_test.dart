@@ -179,7 +179,15 @@ void main() {
       for (var i = 0; i < 200 && voiceRun.existsSync(); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      await tmp.delete(recursive: true);
+      // The job may still be removing other files of its own; a file it took
+      // away first is not an error. Try again until tmp is gone.
+      for (var i = 0; i < 5 && tmp.existsSync(); i++) {
+        try {
+          await tmp.delete(recursive: true);
+        } on PathNotFoundException {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
     });
 
     /// The job's clean-up runs just after its future completes.

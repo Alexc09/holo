@@ -8,11 +8,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/local_ai/local_model_store.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart' show localAiOnIphone;
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
@@ -23,6 +27,7 @@ import 'package:holo/features/local_ai/providers/ai_place.dart';
 import 'package:holo/features/local_ai/providers/local_ai_settings_provider.dart';
 import 'package:holo/features/local_ai/providers/local_gpu.dart';
 import 'package:holo/features/local_ai/providers/local_models_provider.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/phone/local_inference_page.dart';
 import 'package:holo/features/settings/screens/phone/local_model_lines.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,6 +83,18 @@ final _seg = _pack('diar');
 final _campplus = _pack('campplus');
 final _lfm = _pack('lfm25_12b');
 
+
+/// Where AI runs, fixed, remembering whether each save moved the picks.
+class _Place extends AiPlaceNotifier {
+  _Place(super.place) : super.fixed();
+  final moves = <bool>[];
+  @override
+  Future<void> set(AiPlace place, {bool movePicks = true}) {
+    moves.add(movePicks);
+    return super.set(place, movePicks: movePicks);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
@@ -114,6 +131,8 @@ void main() {
       PrefKeys.aiPlace: place.name,
       if (settings != null) PrefKeys.localAiSettings: jsonEncode(settings.toJson()),
     });
+    // Settings (Long recordings) read the saved keys too.
+    FlutterSecureStorage.setMockInitialValues({});
     await tester.runAsync(loadAppFonts);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = surface;
@@ -124,7 +143,7 @@ void main() {
     c = ProviderContainer(overrides: [
       localModelsProvider.overrideWith((ref) => m),
       localGpuCheckProvider.overrideWith((ref) => g),
-      aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(place)),
+      aiPlaceProvider.overrideWith((ref) => _Place(place)),
       localCpuProvider.overrideWith((ref) async => const LocalCpuInfo(cores: 8, fast: 4)),
     ]);
     addTearDown(c.dispose);
@@ -177,7 +196,7 @@ void main() {
     expect(find.text('Local inference'), findsOneWidget);
     expect(find.text('Nothing downloaded yet.'), findsOneWidget);
     expect(find.text('Phone AI is off'), findsNothing);
-    for (final g in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GIST', 'DOWNLOADS', 'SPEED']) {
+    for (final g in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GISTS', 'DOWNLOADS', 'SPEED']) {
       expect(find.text(g), findsOneWidget, reason: g);
     }
     for (final p in phoneModelFacts.packs) {
@@ -437,6 +456,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Phone AI is off'), findsNothing);
     expect(toast('Saved').sub, 'Where AI runs · Both');
+    expect((f.c.read(aiPlaceProvider.notifier) as _Place).moves, [false], reason: 'Use Both changes no pick');
   });
 
   testWidgets('GPU not checked yet: Detect GPU runs the check', (tester) async {
@@ -471,7 +491,7 @@ void main() {
           'Using more than the fast ones can make it slower and warmer.'),
       findsOneWidget,
     );
-    final tags = tester.widget<RichSelect<bool>>(find.byType(RichSelect<bool>));
+    final tags = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend')));
     expect(tags.items.firstWhere((i) => i.value).label, 'GPU · Adreno 740');
     expect(tags.items.firstWhere((i) => i.value).enabled, isTrue);
   });
@@ -484,7 +504,7 @@ void main() {
     expect(find.text('No GPU found on this phone'), findsOneWidget);
     expect(find.text('Tags run on the CPU.'), findsOneWidget);
     expect(find.text('Checked just now'), findsNothing); // a saved result, not this session's
-    final gpuItem = tester.widget<RichSelect<bool>>(find.byType(RichSelect<bool>)).items.firstWhere((i) => i.value);
+    final gpuItem = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend'))).items.firstWhere((i) => i.value);
     expect(gpuItem.label, 'GPU · None found');
     expect(gpuItem.enabled, isFalse);
 
@@ -492,6 +512,36 @@ void main() {
     await tester.pump();
     final t = toast('Tags moved to the CPU');
     expect(t.sub, 'This phone has no GPU holo can use.');
+  });
+
+  testWidgets('iPhone: GPU greyed out with the reason, no GPU check, no move toast; a saved GPU pick shows CPU',
+      (tester) async {
+    final before = localAiOnIphone;
+    localAiOnIphone = () => true;
+    addTearDown(() => localAiOnIphone = before);
+    final f = await pump(
+      tester,
+      settings: const LocalAiSettings(tagsOnGpu: true),
+      gpu: const GpuCheckState(
+        loaded: true,
+        phase: GpuCheckPhase.failed,
+        info: GpuInfo(available: false, reason: GpuInfo.iphoneNotTested, renderer: 'Apple A16 GPU'),
+      ),
+    );
+    final tags = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend')));
+    expect(tags.value, isFalse, reason: 'the CPU runs them on iPhone');
+    final gpuItem = tags.items.firstWhere((i) => i.value);
+    expect(gpuItem.label, 'GPU');
+    expect(gpuItem.sub, AppText.gpuNotOnIphone);
+    expect(gpuItem.enabled, isFalse);
+    expect(find.text('Detect GPU'), findsNothing);
+    expect(find.text('Detect again'), findsNothing);
+    expect(find.textContaining('GPU can’t run'), findsNothing);
+    expect(f.c.read(localAiSettingsProvider)!.tagsOnGpu, isTrue, reason: 'nothing flips the saved pick');
+
+    f.gpu.put(f.gpu.state.copyWith(tagsMovedToCpu: 1));
+    await tester.pump();
+    expect([...toasts.toasts, ...toasts.queued].where((t) => t.message == 'Tags moved to the CPU'), isEmpty);
   });
 
   testWidgets('Advanced: explanations, live values, Fast / Thorough, Reset to defaults', (tester) async {
@@ -582,6 +632,42 @@ void main() {
       expect(tester.getRect(row(p)).right, lessThanOrEqualTo(320), reason: p.id);
     }
   });
+
+  // Long recordings (1.1.9): Whole recording by default; a pick saves at once.
+  testWidgets('Long recordings: Whole recording by default, First 15 minutes only saves', (tester) async {
+    final f = await pump(tester);
+    final long = find.byKey(const ValueKey('local-long-recordings'));
+    expect(find.text('Long recordings'), findsWidgets);
+    expect(tester.widget<RichSelect<bool>>(long).value, isFalse);
+    expect(find.descendant(of: long, matching: find.text('Whole recording')), findsOneWidget);
+    expect(
+        find.text('First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, '
+            'most on recordings of 3 hours or more and in Chinese.'),
+        findsOneWidget);
+    await tester.ensureVisible(long);
+    await tester.tap(long);
+    await pumpFor(tester);
+    final first = find.descendant(of: find.byType(RichMenuRow<bool>), matching: find.text('First 15 minutes only'));
+    expect(first, findsOneWidget);
+    await tester.tap(first);
+    await pumpFor(tester);
+    await saving(tester);
+    expect((await tester.runAsync(SharedPreferences.getInstance))!.getBool(PrefKeys.localTagsFirstPartOnly), isTrue);
+    expect(f.c.read(settingsProvider).value!.localTagsFirstPartOnly, isTrue);
+    expect((await saved()).tagsOnGpu, isFalse, reason: 'Tags run on did not move');
+  });
+
+  for (final width in [320.0, 411.0]) {
+    testWidgets('Long recordings at text scale 2.0, $width dp wide: fits, the note whole', (tester) async {
+      await pump(tester, textScale: 2, surface: Size(width, 30000));
+      expect(tester.takeException(), isNull);
+      final long = find.byKey(const ValueKey('local-long-recordings'));
+      expect(tester.getRect(long).right, lessThanOrEqualTo(width));
+      final note = find.textContaining('First 15 minutes only is faster');
+      expect(tester.getRect(note).right, lessThanOrEqualTo(width));
+      expect(tester.renderObject<RenderParagraph>(note).didExceedMaxLines, isFalse);
+    });
+  }
 
   testWidgets('right to left: rows mirror, the button sits on the left', (tester) async {
     await pump(tester, models: busy, gpu: tested, advanced: true, dir: TextDirection.rtl);

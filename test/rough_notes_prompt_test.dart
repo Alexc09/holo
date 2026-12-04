@@ -174,12 +174,12 @@ void main() {
       }
     });
 
-    testWidgets('phone AI: a third editor, saved as you type; Reset, then Undo', (tester) async {
+    testWidgets('phone AI: the Local tagging and Local summary editors; saved as you type; Reset, then Undo', (tester) async {
       await loadAppFonts();
       try {
         final h = await open(tester, phoneAi: true);
         expect(find.text(roughNotesPromptLabel), findsOneWidget);
-        expect(find.byType(EditableText), findsNWidgets(3));
+        expect(find.byType(EditableText), findsNWidgets(4));
         expect(find.text(roughNotesPromptNote), findsOneWidget);
         expect(find.textContaining('Cloud summaries use the Summary prompt above.'), findsOneWidget);
 
@@ -198,7 +198,7 @@ void main() {
         await h.tap(find.bySemanticsLabel(RegExp(r'^Reset to default')).last, settleMs: 1000);
         await h.tap(find.text('Reset').last, settleMs: 1000);
         expect(prefs.getString(PrefKeys.roughNotesPrompt), SettingsState.defaultRoughNotesPrompt);
-        expect(find.text('Phone summary prompt reset to default'), findsOneWidget);
+        expect(find.text('Local summary prompt reset to default'), findsOneWidget);
         await h.tap(find.text('Undo'), settleMs: 1000);
         expect(prefs.getString(PrefKeys.roughNotesPrompt), _mine);
       } finally {

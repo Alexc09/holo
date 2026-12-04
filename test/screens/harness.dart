@@ -270,6 +270,18 @@ class ScreenHarness {
   }
 }
 
+/// Test-only: the test engine has no emoji face and no system font
+/// fallback, so emoji (the Language for AI notes flags) draw "NO GLYPH".
+/// A render that loads an emoji face under this family name (store shots)
+/// sets it here; the theme's text then falls back to it, as a phone falls
+/// back to its system emoji. Null: unchanged.
+String? shotEmojiFamily;
+
+ThemeData _withEmoji(ThemeData t) {
+  final family = shotEmojiFamily;
+  return family == null ? t : t.copyWith(textTheme: t.textTheme.apply(fontFamilyFallback: [family]));
+}
+
 class _ShotApp extends StatelessWidget {
   const _ShotApp({required this.shotKey, required this.router, required this.theme, required this.reducedMotion, this.textDirection});
   final bool reducedMotion;
@@ -286,7 +298,7 @@ class _ShotApp extends StatelessWidget {
       key: shotKey,
       child: MaterialApp.router(
         title: 'holo',
-        theme: AppTheme.fromMode(theme),
+        theme: _withEmoji(AppTheme.fromMode(theme)),
         routerConfig: router,
         debugShowCheckedModeBanner: false,
         builder: (context, child) => MediaQuery(

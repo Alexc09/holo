@@ -13,6 +13,7 @@ import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../settings/providers/custom_models_provider.dart';
+import '../../settings/screens/models_page.dart' show ModelKeyNote;
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/model_select.dart';
 import '../../transcription/providers/phone_ai_view.dart' show CloudAiLock;
@@ -74,10 +75,10 @@ class ChatComposer extends ConsumerStatefulWidget {
   /// recordings while its scope has no recordings).
   final bool canSend;
 
-  /// No cloud AI for chat and Ask (1.1.8, HANDOFF 6.13; null when they
-  /// work, always in the cloud): the field is off with "Ask needs a cloud
-  /// key", and Add key (or Change where AI runs) sits where the model chip
-  /// and Send were. Unsent text stays kept ([draftKey]).
+  /// AI runs on this phone only, so no chat or Ask (1.1.8, HANDOFF 6.13;
+  /// null otherwise, key or not): the field is off with the lock's title,
+  /// and Switch to Both sits where the model chip and Send were. Unsent
+  /// text stays kept ([draftKey]).
   final CloudAiLock? cloudLock;
 
   @override
@@ -153,7 +154,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     final reduce = context.reduceMotion;
     final lock = widget.cloudLock;
     // Stop stays while an answer from before the lock is still coming.
-    final lockedAction = lock == null || widget.isSending ? null : cloudLockComposerAction(context, ref, lock);
+    final lockedAction = lock == null || widget.isSending ? null : cloudLockComposerAction(context);
+    final model = widget.model;
     // Padding 12 8 8 16, textarea (8 dp top, 16/1.5),
     // 4 dp gap, then `.c-row` pulled 12 dp left so the chip's label lines up
     // with the text; send button bottom-right. 1 px glass ring at rest, 2 px
@@ -201,6 +203,13 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
             ),
           ),
           const SizedBox(height: HoloSpace.s1),
+          // A pick with no key keeps the box and the menu: the line says so,
+          // with Add key, as under Settings' pickers (user, 2026-11-28).
+          if (lockedAction == null && model != null)
+            Padding(
+              padding: const EdgeInsets.only(left: HoloSpace.s3),
+              child: ModelKeyNote(provider: model.apiProvider, model: model),
+            ),
           if (lockedAction != null)
             Row(children: [const Spacer(), lockedAction])
           else

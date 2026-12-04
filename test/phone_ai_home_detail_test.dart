@@ -84,7 +84,8 @@ class _FakeModels extends StateNotifier<LocalModelsState> implements LocalModels
 }
 
 PhoneModelPack _pack(String id) => phoneModelFacts.pack(id)!;
-final _lfm = phoneModelFacts.tagsPack!;
+final _lfm = phoneModelFacts.pack('lfm25_12b')!;
+final _qwen = phoneModelFacts.defaultTextPack!;
 
 LocalModelsState _models({Set<String>? ready, Map<String, LocalModelStatus> jobs = const {}}) => LocalModelsState(
       catalog: phoneModelFacts.packs,
@@ -100,7 +101,7 @@ class _FakeRough extends RoughNotesManager {
   void put(Map<String, RoughNotesTask> tasks) => state = tasks;
 
   @override
-  Future<void> start(String recordingId) async => calls.add('start:$recordingId');
+  Future<void> start(String recordingId, {String? model}) async => calls.add('start:$recordingId');
 
   @override
   void cancel(String recordingId) => calls.add('cancel:$recordingId');
@@ -235,9 +236,18 @@ void main() {
     });
 
     test('the model names come from phone_models.json', () {
-      expect(localTagModelName, _lfm.name);
-      expect(phoneCostRowsOf(const RecordingPhoneWork(transcriptionFree: true, taggingFree: true), 'X-ASR'),
+      expect(localTextModelName(), _qwen.name);
+      expect(localTextModelName(AppConstants.tagModelLocal), _lfm.name);
+      // The Tagging row names the model the tags ran with.
+      expect(
+          phoneCostRowsOf(
+              const RecordingPhoneWork(transcriptionFree: true, taggingFree: true, taggingModel: AppConstants.tagModelLocal),
+              'X-ASR'),
           (transcription: 'X-ASR · on this phone', tagging: '${_lfm.name} · on this phone'));
+      expect(
+          phoneCostRowsOf(
+              const RecordingPhoneWork(taggingFree: true, taggingModel: AppConstants.tagModelQwen), 'X-ASR'),
+          (transcription: null, tagging: '${_qwen.name} · on this phone'));
       expect(phoneCostRowsOf(RecordingPhoneWork.none, 'X-ASR'), noPhoneCostRows);
     });
   });
@@ -344,12 +354,12 @@ void main() {
   group('a summary written on the phone, on the Summary tab', () {
     setUp(() => VisibilityDetectorController.instance.updateInterval = Duration.zero);
 
-    testWidgets('no cloud key: the offer, Generate summary starts the job; a cloud user sees Generate summary', (tester) async {
+    testWidgets('no key for the Summaries model: the offer names it, Generate summary starts the job; a cloud user sees Generate summary', (tester) async {
       late _FakeRough rough;
       await tester.pumpWidget(_app(_summary(), overrides: _summaryOverrides((ref) => rough = _FakeRough(ref))));
       await tester.pump();
       expect(find.text('Summarize on this phone'), findsOneWidget);
-      expect(find.textContaining('No cloud key, so the phone can write the summary'), findsOneWidget);
+      expect(find.textContaining('No Google Gemini key yet, so the phone can write the summary'), findsOneWidget);
       expect(find.text('Add key'), findsOneWidget);
       expect(find.textContaining('ough notes'), findsNothing);
       await tester.tap(find.text('Generate summary'));
@@ -371,11 +381,11 @@ void main() {
         localModelsProvider.overrideWith((ref) => models),
       ]));
       await tester.pump();
-      expect(find.textContaining('Summaries on this phone need ${_lfm.name}'), findsOneWidget);
+      expect(find.textContaining('Summaries on this phone need ${_qwen.name}'), findsOneWidget);
       expect(find.text('Generate summary'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('rough-download')));
       await tester.pump();
-      expect(models.calls, ['download:${_lfm.id}']);
+      expect(models.calls, ['download:${_qwen.id}']);
       // Leaves for Settings › Local inference; drain the route push.
       await tester.pumpAndSettle();
     });
@@ -400,7 +410,7 @@ void main() {
       await tester.pump();
       expect(find.textContaining(LocalLlmException.notDownloadedMessage), findsNothing,
           reason: 'the phone’s line says "tags model"; the summary names the model it needs');
-      expect(find.textContaining('Summaries on this phone need ${_lfm.name}'), findsOneWidget);
+      expect(find.textContaining('Summaries on this phone need ${_qwen.name}'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       task.stopwatch.stop();
     });

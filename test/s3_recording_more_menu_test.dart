@@ -36,6 +36,7 @@ class _FakeTagService extends TagService {
     String? customPrompt,
     bool allowAiSuggestedTags = false,
     String? summary,
+    String? language,
   }) async {
     calls++;
     await gate?.future;

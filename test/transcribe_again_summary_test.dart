@@ -66,7 +66,11 @@ class _SummarySpy extends TagService {
       bool allowAiSuggestedTags = false,
       String? summary,
       bool withGist = false,
-      String? gistLanguage}) async {
+      String? language,
+      Duration? recordingLength,
+      void Function(int done, int total)? onProgress,
+      LocalJobStop? stop,
+      bool localFirstPartOnly = false}) async {
     summaries.add(summary);
     return (tags: <String>['budget'], gist: null, inputTokens: 1, outputTokens: 1, billedModel: model,
         cacheWriteTokens: 0, cacheReadTokens: 0);

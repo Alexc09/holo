@@ -126,9 +126,11 @@ class RecordingActions {
     };
   }
 
-  /// For good (D8, no Undo): the audio file when it can, then the
-  /// recording; Home's list and the storage figures refresh.
+  /// For good (D8, no Undo): the recording, then the audio file when it
+  /// can (as Home does), so a failed delete never leaves a recording
+  /// without its audio; Home's list and the storage figures refresh.
   Future<void> delete(String audioFilePath) async {
+    await db.deleteRecording(recordingId);
     try {
       final f = File(audioFilePath);
       if (await f.exists()) await f.delete();
@@ -136,7 +138,6 @@ class RecordingActions {
       // The recording goes either way (D8); a file that won't delete only stays on disk.
       if (kDebugMode) debugPrint('[Delete] audio file left behind: ${e.osError?.message ?? e.message}');
     }
-    await db.deleteRecording(recordingId);
     invalidate(recordingsProvider);
     invalidate(storageStatsProvider);
     invalidate(deviceStorageProvider);

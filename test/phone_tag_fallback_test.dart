@@ -80,7 +80,8 @@ void main() {
     final row = (await db.watchUsageLogsForRecording('r').first).single;
     expect(row.model, AppConstants.tagModelLocal);
     expect(row.costUsd, 0);
-    expect(ai.service.texts, contains('Tagging recordings on this phone…'));
+    // A local run numbers the recording being tagged (QA2 bug 2).
+    expect(ai.service.texts, contains('Re-tagging recordings… 1 of 1'));
   });
 
   test('a phone failure is shown in its own words', () {
@@ -88,11 +89,11 @@ void main() {
         LocalLlmException.failedMessage);
   });
 
-  test('how long Re-tag all takes on the phone (30 s each)', () {
-    expect(localRetagDuration(1), 'about 30 seconds');
-    expect(localRetagDuration(2), 'about 1 minute');
-    expect(localRetagDuration(9), 'about 5 minutes');
-    expect(localRetagDuration(120), 'about 1 hour');
-    expect(localRetagDuration(150), 'about 1 hour 15 minutes');
+  test('Re-tag all\'s time on the phone in words (the seconds: local_tag_jobs_test)', () {
+    expect(localRetagDuration(30), 'about 30 seconds');
+    expect(localRetagDuration(60), 'about 1 minute');
+    expect(localRetagDuration(270), 'about 5 minutes');
+    expect(localRetagDuration(3600), 'about 1 hour');
+    expect(localRetagDuration(4500), 'about 1 hour 15 minutes');
   });
 }

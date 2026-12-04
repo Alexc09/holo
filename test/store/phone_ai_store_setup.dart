@@ -28,13 +28,14 @@ class _FrozenGpu extends StateNotifier<GpuCheckState> implements LocalGpuNotifie
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
 }
 
-/// Every model on the phone but the optional SenseVoice.
-LocalModelsState _downloaded() => LocalModelsState(
+/// Every model on the phone but the optional SenseVoice ([everyModel]:
+/// SenseVoice too).
+LocalModelsState _downloaded({bool everyModel = false}) => LocalModelsState(
   catalog: phoneModelFacts.packs,
   loaded: true,
   readyPacks: {
     for (final p in phoneModelFacts.packs)
-      if (p.id != 'sensevoice_2024') p.id,
+      if (everyModel || p.id != 'sensevoice_2024') p.id,
   },
 );
 
@@ -46,17 +47,19 @@ const _adreno = GpuInfo(
   fastCores: 4,
 );
 
-/// A phone that runs phone AI, with Where AI runs = Phone and cloud.
-List<Override> phoneAiOverrides() => [
+/// A phone that runs phone AI, with Where AI runs = [place] (Both unless
+/// a shot needs another); [everyModel] adds the optional SenseVoice, so no
+/// menu row says "Not downloaded".
+List<Override> phoneAiOverrides({AiPlace place = AiPlace.both, bool everyModel = false}) => [
   phoneAiSupportProvider.overrideWith((ref) async => true),
-  localModelsProvider.overrideWith((ref) => _FrozenModels(_downloaded())),
+  localModelsProvider.overrideWith((ref) => _FrozenModels(_downloaded(everyModel: everyModel))),
   localGpuCheckProvider.overrideWith(
     (ref) => _FrozenGpu(
       GpuCheckState(loaded: true, phase: GpuCheckPhase.ok, info: _adreno, checkedAt: DateTime(2026, 11, 20)),
     ),
   ),
   localCpuProvider.overrideWith((ref) async => const LocalCpuInfo(cores: 8, fast: 4)),
-  aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.both)),
+  aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(place)),
   cloudKeyReadyProvider.overrideWithValue(true),
 ];
 

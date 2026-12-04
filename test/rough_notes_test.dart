@@ -10,17 +10,21 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
+import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/local_ai/local_ai_settings.dart';
 import 'package:holo/core/local_ai/local_model_store.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/gist_style.dart' show kGistMaxChars;
+import 'package:holo/core/utils/script_hint.dart' show mainLanguage;
 import 'package:holo/features/local_ai/services/rough_notes.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/rough_notes_manager.dart';
@@ -153,6 +157,142 @@ void main() {
     });
   });
 
+  group('the overview request fits the phone model\'s window (TODO: very long recordings)', () {
+    final t = appTuning.phoneAi;
+    int overviewTokens(String prompt) =>
+        estimateTokensLfm(Prompts.phoneRoughNotesSystem.text) +
+        estimateTokensLfm(prompt) +
+        t.roughNotes.overviewOutputTokens +
+        t.roughNotes.overviewSpareTokens;
+
+    // The rule before the fix, as the fine-tuned model was trained on it
+    // (holo-tagtune summary_rows.overview_prompt): all points, or each
+    // part's first 2 when they are over overviewInputTokens.
+    String before(List<RoughPartPoints> parts, List<String> speakers, {String? language}) {
+      String join(List<RoughPartPoints> ps) =>
+          ps.map((p) => '${p.label}:\n${p.points.map((x) => '- $x').join('\n')}').join('\n\n');
+      var points = join(parts);
+      if (estimateTokensLfm(points) > t.roughNotes.overviewInputTokens) {
+        points = join([for (final p in parts) (label: p.label, points: p.points.take(2).toList())]);
+      }
+      final prompt = Prompts.phoneRoughNotesOverview.fill({
+        'speakers': speakers.isEmpty ? 'unknown' : speakers.join(', '),
+        'points': points,
+        'gist_style': Prompts.phoneGistStyle.fill({'max_chars': '$kGistMaxChars'}),
+      });
+      final line = language != null
+          ? Prompts.phoneLanguage.fill({'what': 'both lines', 'language': language})
+          : switch (mainLanguage(points)) {
+              final main? => Prompts.phoneTranscriptLanguageHint.fill({'language': main, 'what': 'both lines'}),
+              null => null,
+            };
+      return line == null ? prompt : '$prompt\n$line';
+    }
+
+    /// [n] parts of [perPart] points, about 20 words each, as a ~9-minute part gives.
+    List<RoughPartPoints> partsOf(int n, {int perPart = 10, bool chinese = false}) => [
+          for (var p = 1; p <= n; p++)
+            (
+              label: 'Part $p (${(p - 1) * 9}:00–${p * 9}:00)',
+              points: [
+                for (var i = 0; i < perPart; i++)
+                  chinese
+                      ? '王经理和李工程师讨论了第$p部分第$i项预算，决定把春季发布的场地和差旅费用重新分配给市场团队。'
+                      : 'Michael and Emily agree on budget item $p-$i for the spring launch, after a long talk about '
+                          'the venue and the travel.',
+              ],
+            ),
+        ];
+
+    test('every request that fit before is sent byte for byte as before', () {
+      var compared = 0;
+      for (final chinese in [false, true]) {
+        for (final perPart in [2, 10]) {
+          for (var n = 1; n <= 80; n++) {
+            final parts = partsOf(n, perPart: perPart, chinese: chinese);
+            for (final language in [null, 'French']) {
+              final old = before(parts, ['Michael', 'Emily'], language: language);
+              if (overviewTokens(old) > t.llm.contextTokens) continue;
+              expect(roughOverviewPrompt(parts, ['Michael', 'Emily'], language: language), old,
+                  reason: '$n parts of $perPart points, chinese $chinese, language $language');
+              compared++;
+            }
+          }
+        }
+      }
+      // English with 10 points a part fits up to about 28 parts as before.
+      expect(before(partsOf(28), ['Michael', 'Emily']), roughOverviewPrompt(partsOf(28), ['Michael', 'Emily']));
+      expect(compared, greaterThan(200));
+    });
+
+    for (final (hours, chinese) in [(5, false), (10, false), (10, true)]) {
+      test('a $hours h ${chinese ? 'Chinese' : 'English'} recording: the overview fits; the summary keeps every point',
+          () async {
+        // A line every 20 s of about 95 words (or 140 characters): parts of
+        // about 8 minutes, as the summary pilot's long English meetings.
+        final segs = [
+          for (var i = 0; i < hours * 180; i++)
+            _seg(i, i.isEven ? 'Michael' : 'Emily',
+                chinese ? List.filled(14, '我们讨论预算和场地安排').join() : List.filled(95, 'launch').join(' '),
+                atMs: i * 20000),
+        ];
+        final parts = roughNotesParts(roughNotesLines(segs)).length;
+        expect(parts, greaterThan(hours * 6));
+        final sent = <String>[];
+        var part = 0;
+        final notes = await writeRoughNotes(segs, call: (p, max) async {
+          sent.add(p);
+          if (_isOverview(p)) return 'Overview: Plans.\nGist: Launch';
+          part++;
+          return [
+            for (var i = 0; i < 10; i++)
+              chinese
+                  ? '- 王经理和李工程师讨论了第$part部分第$i项预算，决定把春季发布的场地费用重新分配。'
+                  : '- Michael and Emily agree on budget item $part-$i for the spring launch, after a long talk about '
+                      'the venue, the travel, the hotel rooms and who pays for the dinner on the second night.',
+          ].join('\n');
+        });
+        final overview = sent.last;
+        expect(_isOverview(overview), isTrue);
+        expect(overviewTokens(overview), lessThanOrEqualTo(t.llm.contextTokens), reason: '$parts parts');
+        // The rule before the fix passed the window here.
+        final split = roughNotesParts(roughNotesLines(segs));
+        final spans = [for (final p in split) p.span];
+        var k = 0;
+        final kept = [
+          for (final points in sent.where((p) => !_isOverview(p)).map((_) => ++k))
+            (
+              label: 'Part $points (${spans[points - 1]})',
+              points: [
+                for (var i = 0; i < math.min(10, roughPointsCap(split[points - 1])); i++)
+                  chinese
+                      ? '王经理和李工程师讨论了第$points部分第$i项预算，决定把春季发布的场地费用重新分配。'
+                      : 'Michael and Emily agree on budget item $points-$i for the spring launch, after a long talk about '
+                          'the venue, the travel, the hotel rooms and who pays for the dinner on the second night.',
+              ],
+            ),
+        ];
+        expect(overviewTokens(before(kept, ['Michael', 'Emily'])), greaterThan(t.llm.contextTokens));
+        // The first and the last part are always in the overview's input.
+        expect(overview, contains(chinese ? '第1部分第0项' : 'budget item 1-0 '));
+        expect(overview, contains(chinese ? '第$parts部分第0项' : 'budget item $parts-0 '));
+        // The summary keeps every part's points (up to its cap), uncut.
+        final caps = [for (final p in split) math.min(10, roughPointsCap(p))];
+        expect(notes.points.length, caps.fold<int>(0, (a, b) => a + b));
+      });
+    }
+
+    test('very many parts: evenly spaced parts, one point each, labels kept', () {
+      final parts = partsOf(200);
+      final prompt = roughOverviewPrompt(parts, ['Michael', 'Emily']);
+      expect(overviewTokens(prompt), lessThanOrEqualTo(t.llm.contextTokens));
+      expect(prompt, contains('Part 1 (0:00–9:00):\n- Michael and Emily agree on budget item 1-0 '));
+      expect(prompt, isNot(contains('budget item 1-1 ')));
+      expect(prompt, contains('Part 200 ('));
+      expect(prompt, isNot(contains('Part 2 (')));
+    });
+  });
+
   group('the overview and the summary', () {
     test('two labelled lines; bold or no label still read', () {
       expect(parseRoughOverview('Overview: Michael and Emily plan the beta.\nGist: Emily ships the beta Friday'),
@@ -234,9 +374,13 @@ void main() {
     });
   });
 
-  test('time estimate: about half a minute a part (app.json)', () {
-    expect(roughNotesMinutes(1), 1);
-    expect(roughNotesMinutes(9), 5);
+  test('time estimate per local model (phone_models.json pack times)', () {
+    // LFM2.5 1.2B: 30 s a part + 15 s overview.
+    expect(roughNotesMinutes(1, model: AppConstants.roughNotesModelLocal), 1);
+    expect(roughNotesMinutes(9, model: AppConstants.roughNotesModelLocal), 5);
+    // Qwen3.5 0.8B (fine-tuned): 45 s a part + 45 s overview.
+    expect(roughNotesMinutes(1, model: AppConstants.roughNotesModelQwen), 2);
+    expect(roughNotesMinutes(9, model: AppConstants.roughNotesModelQwen), 8);
   });
 
   group('the job', () {
@@ -283,7 +427,7 @@ void main() {
       addTearDown(c.dispose);
       await c.read(roughNotesProvider.notifier).start('r');
       final t = (await db.getTranscriptForRecording('r'))!;
-      expect(t.summaryModel, AppConstants.roughNotesModelLocal);
+      expect(t.summaryModel, AppConstants.roughNotesModelQwen);
       expect(jsonDecode(t.summaryJson!)['points'], ['Emily lists the launch steps']);
       expect(t.summary, contains('Emily walks through the launch plan.'));
       expect(t.gist, 'Emily’s launch plan');
@@ -366,7 +510,7 @@ void main() {
 
       void usePhone(_Engine engine, {bool downloaded = true}) {
         final store = LocalModelStore(Directory('${root.path}/models'));
-        if (downloaded) File('${store.dirOf(phoneModelFacts.tagsPack!).path}/.ok').createSync(recursive: true);
+        if (downloaded) File('${store.dirOf(phoneModelFacts.defaultTextPack!).path}/.ok').createSync(recursive: true);
         LocalLlm.instance = LocalLlm(
             engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 1));
       }
@@ -380,7 +524,7 @@ void main() {
         expect(engine.calls.map((a) => a['maxOutput']), [384, 160]);
         expect(engine.calls.first['system'], "You are a helpful assistant. Follow the user's instructions exactly.");
         expect(engine.calls.first['prompt'], startsWith('Here is part 1 of 1 of a recorded conversation'));
-        expect((await db.getTranscriptForRecording('r'))!.summaryModel, AppConstants.roughNotesModelLocal);
+        expect((await db.getTranscriptForRecording('r'))!.summaryModel, AppConstants.roughNotesModelQwen);
       });
 
       test('Cancel ends the native call: no error, nothing saved', () async {

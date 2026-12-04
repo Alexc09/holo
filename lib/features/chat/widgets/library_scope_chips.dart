@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -126,6 +128,14 @@ class LibraryLookInChips extends StatelessWidget {
 
   LibraryScope? get _filters => selected.kind == LibraryScopeKind.filters && !selected.isAll ? selected : null;
 
+  /// The Tag ▾ list (r11): only tags with recordings in the scope, so a
+  /// folder doesn't offer tags none of its recordings have; the picked tag
+  /// stays, so it can still be seen and changed.
+  Map<String, int> get _tagsOffered => {
+        for (final e in tagCounts.entries)
+          if (e.value > 0 || e.key == _filters?.tag) e.key: e.value,
+      };
+
   Future<void> _pickFolder(BuildContext context) => folders.length < 2 && _filters?.folder == null
       ? showHoloContextSheet(
           context,
@@ -159,26 +169,38 @@ class LibraryLookInChips extends StatelessWidget {
           ],
         );
 
-  Future<void> _pickTag(BuildContext context) => showHoloContextSheet(
-        context,
-        title: 'Tag',
-        items: [
-          ContextSheetItem(
-            icon: HoloIcons.tag,
-            label: 'Any tag',
-            selected: _filters?.tag == null,
-            onTap: () => onSelect(selected.withFilters(tag: null)),
+  // No tags in the scope (a folder whose recordings have none): the sheet
+  // says so, as Folder ▾ does with one folder, and the chip stays put.
+  Future<void> _pickTag(BuildContext context) => _tagsOffered.isEmpty
+      ? showHoloContextSheet(
+          context,
+          title: 'Tag',
+          items: const [],
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s2, HoloSpace.s3, HoloSpace.s4),
+            child: Text('None of the recordings you’re looking in have tags.', style: context.holo.textStyles.body),
           ),
-          for (final e in tagCounts.entries)
+        )
+      : showHoloContextSheet(
+          context,
+          title: 'Tag',
+          items: [
             ContextSheetItem(
               icon: HoloIcons.tag,
-              label: e.key,
-              sub: plural(e.value, 'recording'),
-              selected: _filters?.tag == e.key,
-              onTap: () => onSelect(selected.withFilters(tag: e.key)),
+              label: 'Any tag',
+              selected: _filters?.tag == null,
+              onTap: () => onSelect(selected.withFilters(tag: null)),
             ),
-        ],
-      );
+            for (final e in _tagsOffered.entries)
+              ContextSheetItem(
+                icon: HoloIcons.tag,
+                label: e.key,
+                sub: plural(e.value, 'recording'),
+                selected: _filters?.tag == e.key,
+                onTap: () => onSelect(selected.withFilters(tag: e.key)),
+              ),
+          ],
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -315,6 +337,16 @@ class LibraryLookInChips extends StatelessWidget {
       );
     }
 
+    // r11: the chip the scope last set (tag, else folder, else speaker,
+    // else the picked scope chip) is scrolled fully into view, ✕ included;
+    // a Tag chip from search sat half off the edge at 412 dp.
+    final Object focus = f?.tag != null
+        ? 'tag'
+        : f?.folder != null
+            ? 'folder'
+            : f?.speaker != null
+                ? 'said'
+                : selected;
     final chips = <Widget>[
       scope(const LibraryScope.all()),
       filter(
@@ -339,18 +371,89 @@ class LibraryLookInChips extends StatelessWidget {
       scope(const LibraryScope.days(30)),
     ];
 
-    // Sized by its chips (not a fixed 44 dp), so large text isn't clipped.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    final keys = <Object>[
+      const LibraryScope.all(),
+      'folder',
+      if (tagCounts.isNotEmpty || f?.tag != null) 'tag',
+      if (said != null) 'said',
+      const LibraryScope.days(7),
+      const LibraryScope.days(30),
+    ];
+    return _RevealRow(
       padding: padding,
-      child: Row(
-        children: [
-          for (var i = 0; i < chips.length; i++) ...[
-            if (i > 0) const SizedBox(width: HoloSpace.s2),
-            chips[i],
-          ],
-        ],
-      ),
+      focus: keys.indexOf(focus),
+      focusId: '$selected',
+      chips: chips,
     );
   }
+}
+
+/// The Look in chips in a sideways row, sized by its chips (not a fixed
+/// 44 dp, so large text isn't clipped). When [focusId] changes (and on the
+/// first frame) it scrolls just enough to show chip [focus] whole.
+class _RevealRow extends StatefulWidget {
+  const _RevealRow({required this.padding, required this.focus, required this.focusId, required this.chips});
+  final EdgeInsets padding;
+  final int focus;
+  final String focusId;
+  final List<Widget> chips;
+
+  @override
+  State<_RevealRow> createState() => _RevealRowState();
+}
+
+class _RevealRowState extends State<_RevealRow> {
+  final _scroll = ScrollController();
+  final _focusKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(_RevealRow old) {
+    super.didUpdateWidget(old);
+    if (old.focusId != widget.focusId) _reveal(animate: true);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _reveal({required bool animate}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final box = _focusKey.currentContext?.findRenderObject();
+        final viewport = RenderAbstractViewport.maybeOf(box);
+        if (!mounted || box == null || viewport == null || !_scroll.hasClients) return;
+        final p = _scroll.position;
+        // Chip at the start edge / at the end edge, with the row's padding.
+        final atStart = viewport.getOffsetToReveal(box, 0).offset - widget.padding.left;
+        final atEnd = viewport.getOffsetToReveal(box, 1).offset + widget.padding.right;
+        // Already whole: stay. Wider than the screen: show its start.
+        final target = (atEnd > atStart ? atStart : p.pixels.clamp(atEnd, atStart)).clamp(p.minScrollExtent, p.maxScrollExtent);
+        if ((target - p.pixels).abs() < .5) return;
+        if (!animate || context.reduceMotion) {
+          p.jumpTo(target);
+        } else {
+          p.animateTo(target, duration: HoloMotion.m, curve: HoloMotion.out);
+        }
+      });
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: widget.padding,
+        child: Row(
+          children: [
+            for (var i = 0; i < widget.chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: HoloSpace.s2),
+              if (i == widget.focus) KeyedSubtree(key: _focusKey, child: widget.chips[i]) else widget.chips[i],
+            ],
+          ],
+        ),
+      );
 }

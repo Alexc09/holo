@@ -17,9 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
+import '../../../core/services/app_restart.dart';
 import '../../../core/services/device_storage.dart';
 import '../../../core/services/document_picker.dart';
 import '../../../core/services/recordings_folder.dart';
+import '../../../core/services/share_sheet.dart';
 import '../../../core/services/storage_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -42,13 +44,17 @@ import '../widgets/holo_dialog.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
-/// "N recordings · audio X · transcripts and summaries Y · Z free".
-String storageHelper(StorageStats stats, StorageSpace? space) => [
-      plural(stats.recordingCount, 'recording'),
-      'audio ${holoBytes(stats.audioBytes)}',
-      'transcripts and summaries ${holoBytes(stats.databaseBytes)}',
-      if (space != null) '${holoBytes(space.freeBytes)} free',
-    ].join(' · ');
+/// "N recordings · audio X · transcripts and summaries Y · Z free". A size
+/// keeps its number and unit on one line ("1 MB" never splits).
+String storageHelper(StorageStats stats, StorageSpace? space) {
+  String size(int bytes) => holoBytes(bytes).replaceAll(' ', '\u00A0');
+  return [
+    plural(stats.recordingCount, 'recording'),
+    'audio ${size(stats.audioBytes)}',
+    'transcripts and summaries ${size(stats.databaseBytes)}',
+    if (space != null) '${size(space.freeBytes)} free',
+  ].join(' · ');
+}
 
 /// Whether holo can save recordings in a folder ([canSaveRecordingsIn]),
 /// asked each time the page shows it.
@@ -233,8 +239,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
   Future<void> _shareBackup(BuildContext dialog) async {
     final path = ref.read(backupProvider).resultPath;
     if (path == null) return;
-    final result = await Share.shareXFiles([XFile(path)]);
-    if (result.status == ShareResultStatus.dismissed) return;
+    final result = await openShareSheet(dialog, (origin) => Share.shareXFiles([XFile(path)], sharePositionOrigin: origin));
+    if (result == null || result.status == ShareResultStatus.dismissed) return;
     await ref.read(backupProvider.notifier).discard();
     if (dialog.mounted) Navigator.of(dialog).pop();
   }
@@ -268,7 +274,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
       if (saved == null) return;
       if (dialog.mounted) Navigator.of(dialog).pop();
       if (mounted) {
-        showHoloToast(context, 'Saved ${saved.path.split('/').last}', kind: ToastKind.success, sub: saved.folder);
+        showHoloToast(context, 'Saved ${saved.path.split('/').last}', kind: ToastKind.success,
+            sub: AppText.savedInFolder(SaveFolderMemory.displayName(saved.folder)));
       }
     } catch (_) {
       // The reason is on the dialog (BackupState.saveError).
@@ -290,8 +297,10 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     final ok = await showConfirmDialog(
       context,
       title: 'Restore from a backup?',
-      message: 'Everything on this phone, every voice profile included, will be replaced with the backup. holo '
-          'restarts afterwards so it can load it.',
+      message: AppRestart.reloadsInPlace()
+          ? AppText.restoreConfirmIphone
+          : 'Everything on this phone, every voice profile included, will be replaced with the backup. holo '
+              'restarts afterwards so it can load it.',
       confirmLabel: 'Choose backup file',
       destructive: true,
       icon: HoloIcons.upload,
@@ -422,7 +431,9 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     final used = stats?.totalBytes ?? 0;
     final frac = space == null || used + space.freeBytes <= 0 ? null : used / (used + space.freeBytes);
     final strong = h.textStyles.body.copyWith(fontWeight: FontWeight.w600);
-    final folder = s?.storageFolder ?? '';
+    // iPhone: no folder choice, recordings stay in holo's own storage.
+    final folderFixed = recordingsFolderFixed();
+    final folder = folderFixed ? '' : s?.storageFolder ?? '';
     // Assumed usable until checked, so the path doesn't flicker.
     final folderUsable = folder.isEmpty || (ref.watch(_folderUsableProvider(folder)).valueOrNull ?? true);
     // Only asked about when the folder is refused (Android 10 and older: why).
@@ -480,7 +491,11 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                       Text('Recordings folder', style: strong),
                       const SizedBox(height: 2),
                       Text(
-                        folder.isEmpty || !folderUsable ? 'Default · inside holo’s own storage' : folder,
+                        folderFixed
+                            ? AppText.recordingsFolderIphone
+                            : folder.isEmpty || !folderUsable
+                                ? 'Default · inside holo’s own storage'
+                                : folder,
                         style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400),
                       ),
                       // A folder picked earlier that holo can no longer
@@ -500,13 +515,15 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                   ),
                 ),
               ),
-              const SizedBox(width: HoloSpace.s3),
-              HoloButton(
-                label: 'Change',
-                kind: HoloButtonKind.tonal,
-                semanticLabel: 'Change recordings folder',
-                onTap: _changeFolder,
-              ),
+              if (!folderFixed) ...[
+                const SizedBox(width: HoloSpace.s3),
+                HoloButton(
+                  label: 'Change',
+                  kind: HoloButtonKind.tonal,
+                  semanticLabel: 'Change recordings folder',
+                  onTap: _changeFolder,
+                ),
+              ],
             ],
           ),
         ),
@@ -544,8 +561,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                 'settings.',
               ),
               const SheetSub(
-                'Voice clips stay on this phone and in your backups. They’re sent only to your chosen AI provider, when '
-                'a transcription uses them. To share only some people, use Export in Voice profiles.',
+                'Voice clips stay on this phone and in your backups. They’re sent only to your speech-to-text provider, '
+                'when a transcription uses them. To share only some people, use Export in Voice profiles.',
               ),
               ButtonCluster(
                 children: [

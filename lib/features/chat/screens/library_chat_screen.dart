@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/network_status.dart' show connectivitySourceProvider;
@@ -19,7 +20,9 @@ import '../../home/providers/recordings_provider.dart';
 import '../../home/widgets/holo_context_sheet.dart';
 import '../../home/widgets/home_formatting.dart' show plural;
 import '../../library/services/folder_service.dart' show folderProvider;
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, localTextModelFor;
 import '../../settings/providers/custom_models_provider.dart';
+import '../../settings/providers/retag_provider.dart' show localRetagDuration;
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../transcription/providers/phone_ai_view.dart' show cloudLockProvider;
@@ -129,6 +132,10 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
 
     final chat = ref.read(libraryChatViewModelProvider).valueOrNull;
     if (chat == null) return keep();
+    // Ask is locked (AI runs on this phone only): the card
+    // says why. Never the data-use question first: nothing could be sent
+    // (QA8e, 2026-11-25).
+    if (ref.read(cloudLockProvider) != null) return keep();
     if (chat.isSending) return keep('holo is still answering', 'Tap Send when that answer is done.');
     final provider = ChatService.providerOf(chat.selectedModel.id);
     if (provider == null) return keep('This model isn’t available any more', 'Pick another model, then tap Send.');
@@ -284,19 +291,26 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
 
   /// "Prepare older recordings": the cost first, then the run.
   Future<void> _prepare(GistBackfillInfo info) async {
-    final name = modelDisplayName(ref.read(allModelsProvider), info.model);
+    // A phone model: nothing is sent and it's free (the run starts on the
+    // same model, see GistBackfillNotifier.start).
+    final onPhone = isLocalTagModel(info.model);
+    final name = (onPhone ? localTextModelFor(info.model)?.name : null) ??
+        modelDisplayName(ref.read(allModelsProvider), info.model);
     final n = info.count;
     final ok = await showConfirmDialog(
       context,
       title: 'Prepare $n older recording${n == 1 ? '' : 's'}?',
-      message: 'holo sends ${n == 1 ? 'its transcript' : 'each transcript'} to $name once and saves a one-line gist, '
-          'so it can pick the right recordings when you ask. '
-          '${ApiPricing.costUnknown(info.model) ? 'Its cost is unknown: no prices were entered for $name' : aboutCostSentence(info.cost, 'in total')}. '
-          'It runs in the background, and the cost shows in API usage.',
+      message: onPhone
+          ? AppText.prepareConfirmPhone(name, duration: info.seconds > 0 ? localRetagDuration(info.seconds) : null)
+          : 'holo sends ${n == 1 ? 'its transcript' : 'each transcript'} to $name once and saves a one-line gist, '
+              'so it can pick the right recordings when you ask. '
+              '${ApiPricing.costUnknown(info.model) ? 'Its cost is unknown: no prices were entered for $name' : aboutCostSentence(info.cost, 'in total')}. '
+              'It runs in the background, and the cost shows in API usage.',
       confirmLabel: 'Prepare',
       icon: HoloIcons.chat,
     );
-    if (!ok || !mounted || !await ensureDataUseConsent(context)) return;
+    // On the phone nothing is sent, so no data-use consent is needed.
+    if (!ok || !mounted || (!onPhone && !await ensureDataUseConsent(context))) return;
     await ref.read(gistBackfillProvider.notifier).start();
   }
 
@@ -311,6 +325,8 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
         action: ToastAction(keys ? 'Add key' : 'Models',
             () => context.push(HoloRoutes.settingsPage(keys ? SettingsPage.keys : SettingsPage.models))),
       );
+    } else if (now.isDone && now.stopped && before?.isRunning == true) {
+      showHoloToast(context, AppText.preparingStopped(now.completed, now.total), kind: ToastKind.info);
     } else if (now.isDone && before?.isRunning == true) {
       final all = now.failed == 0;
       showHoloToast(

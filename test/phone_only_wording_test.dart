@@ -63,6 +63,22 @@ void main() {
     expect(_textWith('summary style'), findsNothing);
   });
 
+  testWidgets('setup Done: a screen reader names the Open library button where the menu icon is', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, OnboardingDonePage(onFinish: () {}, finishing: false));
+    expect(
+        find.bySemanticsLabel('New recordings are saved to Default with the standard summary style. Change either in '
+            'Settings, or manage folders with the Open library button on Home.'),
+        findsOneWidget);
+    await _pump(tester, OnboardingDonePage(onFinish: () {}, finishing: false, phoneOnly: true));
+    expect(
+        find.bySemanticsLabel('New recordings are saved to Default. Change it in Settings, or manage folders with the '
+            'Open library button on Home.'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'the\s+/?\s*menu')), findsNothing);
+    handle.dispose();
+  });
+
   for (final (place, sent) in [
     (AiPlace.cloud, 'Voices are sent only to your speech-to-text provider, when a transcription uses them.'),
     (AiPlace.phone, 'holo matches voices on this phone: nothing is sent.'),

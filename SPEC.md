@@ -14,7 +14,7 @@
 
 | Layer | Choice | Notes |
 |-------|--------|-------|
-| Framework | Flutter 3.44.1 / Dart 3.12.1 | Android only, no iOS |
+| Framework | Flutter 3.44.1 / Dart 3.12.1 | Android, plus an iPhone build in progress (ios/, iOS 26+) |
 | State | Riverpod (flutter_riverpod + riverpod_annotation + riverpod_generator) | |
 | Database | Drift (SQLite), schema v4 | `holo.sqlite` in app documents |
 | Audio record | `record` ^5.x | AAC-LC, 44.1kHz, 128kbps |
@@ -28,7 +28,7 @@
 | Native (Kotlin) | AccessibilityService hotkey, home widgets, per-plugin registration | |
 | Package manager | pnpm (JS tooling if any), uv (Python if any) | Per user preference |
 
-**Build target:** Android (minSdk inherited from Flutter defaults, compileSdk 36). No iOS, no web, no desktop.
+**Build target:** Android (minSdk inherited from Flutter defaults, compileSdk 36). iPhone (iOS 26 and later) in progress: same Dart code, iPhone-only parts in ios/ and behind `Platform.isIOS`. No web, no desktop.
 
 **Package name:** `com.holo.assistant`
 
@@ -127,6 +127,8 @@ Cost tracking: actual token counts from API responses, stored per-operation in `
 - Stop transcribing: while a recording is transcribed its Transcribe button becomes "Stop transcribing" ("Stopping…" after a tap), and the background-work notification has a "Stop transcribing" button. Nothing more is sent and nothing half-made is saved. A stopped Transcribe again keeps the old transcript, summary and tags; a stopped first transcription leaves the recording "Not transcribed". Parts already answered were paid for, so their cost is logged.
 
 ### 4.3 Summarization & Tagging
+- Settings › Models & defaults › **Tags and gists** picks the model for tags and each recording's one-line gist: one request writes both (auto-tag after each transcription, Re-tag all recordings, Prepare older recordings). A summary, cloud or phone, only fills a gist that is missing (user, 2026-11-25). Transcribe again starts a new transcript with no gist.
+- Settings › Models & defaults › **Language for AI notes** ("Same as the recording" or one of 18 languages) sets the language of new summaries, gists and NEW tags (ones the model makes up). Tags from the user's list stay as written, and list-only tagging ("Let AI suggest new tags" off) is unchanged. A phone model writes only the languages in its pack's `outputLanguages` (phone_models.json; Qwen3.5 0.8B (fine-tuned): English, Chinese (Simplified), Korean, Japanese, Spanish, French (user, 2026-11-25); LFM2.5 1.2B: English, Arabic, Chinese (Simplified), French, German, Japanese, Korean, Spanish, from Liquid AI's model card). While a phone model is picked for summaries or tags, the other languages are greyed out in the menu; a saved one stays saved, the phone jobs follow each recording's language and a line under the menu says so (user, 2026-11-25). A phone tag model asks for new tags in the language only when its pack has `newTagLanguage: true`; Qwen3.5 0.8B (fine-tuned) does (1.1.9); LFM2.5 1.2B doesn't (it translated list tags in tests), so its new tags get no language line and the menu says "LFM2.5 1.2B doesn’t follow this for new tags yet." Its gists still follow the setting (user, 2026-11-25).
 - Runs after transcription completes, in background.
 - Model and prompt are user-configurable.
 - Summary prompt must output plain text only (no markdown, no headings).
@@ -155,9 +157,15 @@ Cost tracking: actual token counts from API responses, stored per-operation in `
 ### 4.8 Where AI runs (1.1.8)
 - Settings has three choices: In the cloud, On this phone (nothing leaves the phone, so no chat or Ask), and Both.
 - In Both every job (speech to text, summaries, tags) has its own pick, phone or cloud, and one pick never changes another.
+- Switching to Both (Settings, Local inference's Use Both, a setup replay) keeps every pick as it is. Only a first setup into Both starts speech to text and tags on the phone, since its next steps download the phone models and ask a key only for summaries and Ask. On this phone moves speech to text and tags to the phone models even before they are downloaded; a transcription then offers Download.
 - Picking a model the current choice doesn't allow first asks "Switch to Both?"; only Switch to Both widens it and saves the pick, Cancel changes nothing. A lock card's "Switch to Both" widens it at once, with the toast "AI mode is now Both, so local or cloud models can be used" and Undo. The choice never narrows by itself.
+- Chat and Ask across recordings lock only in On this phone ("Local models don’t support chat.", Switch to Both). In the cloud or Both they always show the normal screen and model menu; models without a key are greyed with Add key, and a picked model without a key shows "No <provider> key yet" + Add key above the menu (the pick is never changed).
+- Summaries and tags in Both whose cloud pick has no key work the same way, whatever the other picks are (the Speech to text pick never matters). The Summary tab shows "Summarize on this phone" ("No <provider> key yet, so the phone can write the summary…") with Generate summary and Add key. Suggest tags / Retag checks the key before the data-use question: with a local text model downloaded, a dialog "No <provider> key yet" offers Add key or Tag on this phone (that recording only, with the local model; the Tags and gists pick stays); without one, or in the cloud, a toast with Add key. Nothing is sent and no data-use question is asked before the key is there; a phone job never asks it.
 - Phone speech to text needs speaker detection: voice detection, the speech model and both speaker models (pyannote segmentation, 3D-Speaker CAM++) must be on the phone. Downloading a phone speech model also downloads the speaker models. If speaker detection fails during a run, the transcript says so ("Speakers couldn’t be told apart on this phone…") instead of passing as one speaker.
-- A summary written on the phone is a normal Summary, with one small line "Written on this phone · LFM2.5 1.2B" (it was called "Rough notes").
+- A summary written on the phone is a normal Summary, with one small line "Written on this phone · <its model>", e.g. "Written on this phone · Qwen3.5 0.8B (fine-tuned)" (it was called "Rough notes").
+- Two local text models (1.1.9, phone_models.json `textModels`), for tags, gists and phone summaries: Qwen3.5 0.8B (fine-tuned), the default and described as the better one, and LFM2.5 1.2B, the second choice. Setup downloads only Qwen; LFM is optional in Settings › Local inference. Tags and gists and Summaries each pick their own model. Existing LFM picks stay (no migration).
+- Long recordings on the phone: tags are made per part (~15 min each), then merged: Qwen sends one learned merge request (its gist is the merged gist); LFM takes a vote of the parts' tags, its gist from the most central part. This is Settings › Local inference › Long recordings › Whole recording (the default); First 15 minutes only sends the one request a short recording gets, on the first ~15 minutes (no parts, no combining; Re-tag all's time estimate counts one request each): much faster (under a minute for a 2-hour recording, against 6–10 minutes), but tags and gists can miss later topics, most on 3 h+ recordings and Chinese. The setting is in the settings file (Export settings). The gist backfill always sends one request on the first excerpt. When a recording's summary was written on the phone, the local model tags from the transcript, not the summary; a cloud summary is still used. A tag list over ~40 is sent whole; Help says the local model is tuned for up to about 40 tags.
+- Local prompts are separate from cloud prompts: the phone reads frozen copies (assets/config/prompts/phone/), locked to the fine-tune's training data by a test. Settings › Prompts has 4 boxes: Summary prompt and Tagging prompt ("Used by cloud models only."), Local tagging prompt and Local summary prompt (was "Phone summary prompt"); the local boxes show only on a phone that can run local AI. Editing a local box away from its default shows a warning while that job's local model (its pick, or the default local model when a cloud model is picked) is Qwen3.5 0.8B (fine-tuned) (`strictListPrompt` packs). Merge, overview, gist and language wording stay fixed.
 
 ---
 
@@ -224,7 +232,7 @@ adb devices
 - Don't use worktrees unless explicitly told.
 - Don't change `pref_keys.dart` string values or `backup_service.dart` literal strings without explicit approval.
 - Don't add tests (no test infrastructure, manual testing only).
-- Don't target iOS/web/desktop.
+- Don't target web/desktop. iPhone changes must leave Android unchanged.
 - Don't introduce new state management patterns (stick to Riverpod).
 - Don't call `FFprobeKit.getMediaInformation()` (crashes on API 36 — use just_audio for duration).
 - Don't reuse `AudioRecorder` instances across recording sessions.
@@ -298,7 +306,7 @@ Holo is an Android voice recorder (Flutter, Material 3) for meetings, interviews
 | **Organisation** | Folders (create, rename, delete with "Move to Default" or "Delete all", collapse/expand, drag to reorder). Sort by newest/oldest/name A–Z/Z–A/longest/shortest (saved). Multi-select recordings (long-press), drag-select across a list, select all in a folder, batch move/rename/delete, drag selected recordings onto another folder. |
 | **Search (home)** | Searches titles (instant) and transcript text (after 250 ms pause). Results in two groups: "Recordings" and "In Transcripts (N)" with highlighted snippets; tapping a snippet opens the transcript scrolled to that segment. |
 | **Export** | Transcript as TXT, SRT, VTT or PDF, either saved to a chosen folder or shared to other apps. |
-| **Backup** | Full backup to a zip (database + audio + per-recording transcript JSON), restore from a zip (then the app asks to restart). Separate settings export/import as JSON (never includes API keys). |
+| **Backup** | Full backup to a zip (database + audio + per-recording transcript JSON), restore from a zip (then the app asks to restart; on iPhone, which can't relaunch an app, "Reload holo" rebuilds the app state in place on the restored data and opens Home, refused while recording). Separate settings export/import as JSON (never includes API keys). |
 | **Cost tracking** | Cost bar at top of transcript viewer and chat. "API Usage" screen: total, by provider, by operation, last 50 operations. |
 | **AI models** | Selectable chat/summary/tag/transcription models from OpenAI and AWS Bedrock (transcription: OpenAI or Meta), plus user-added custom Bedrock models (ID, display name, price per 1M tokens in/out). |
 | **Appearance** | Four themes: Dark Glass, Light, Pastel (the default for new installs), Midnight. |
@@ -525,7 +533,7 @@ Widgets are **hard-coded dark** and do not follow the in-app theme. They are cla
 Added 2026-11-22. A short map of how the app works inside. The code is the truth; check it before relying on a detail.
 
 ### Stack
-- Flutter / Dart, Android only for now (built platform-neutral so an iOS port only re-implements the Android pieces: Kotlin widgets, the foreground-service notification, MainActivity channels).
+- Flutter / Dart. Android, and an iPhone build in progress (iOS 26+). The iPhone re-implements the Android pieces in Swift (ios/Runner): Import, Mail report, job notifications, saving to a Files folder, free space, background work (BGContinuedProcessingTask with iOS's own progress and stop button). Differences on iPhone: Restore reloads holo in place ("Reload holo"); recordings always stay in holo's own storage; jobs stop when holo is swiped away (open holo and tap Retry); home-screen widgets, lock-screen recording controls and phone AI are not built yet.
 - State: Riverpod 2.6. Database: drift (SQLite, file `holo.sqlite`). Routing: go_router. HTTP: dio.
 - Recording: `record` (AAC-LC 44.1 kHz). Recording quality setting: Standard = mono 64 kbps (default), High = stereo 128 kbps.
 - Playback: just_audio. Audio processing: `ffmpeg_kit_flutter_new_audio` (LGPL build, audio-only; FFmpeg stays as separate dynamically linked .so files and the app's licence page names FFmpeg, LGPL-3.0 and where to get the source).
@@ -563,6 +571,7 @@ Added 2026-11-22. A short map of how the app works inside. The code is the truth
 - Only chat uses prompt caching; one-off requests (summaries, tags, gists, Ask's pick step) ask providers not to cache.
 - An unknown model id is never routed; it fails with a clear error.
 - Ask across recordings first picks recordings from a short index line each, then reads up to 5 picks whole within a token budget (the smaller of Ask's own cap and the model's input limit), and says on screen when some picks didn't fit.
+- Prepare older recordings (the card in Ask across recordings) has Stop preparing while it runs, on the phone or in the cloud: no recording starts after it, and prepared ones keep their gists. On the phone the request running is cancelled, but the model finishes reading it first, so the card and notification say "Stopping… the model finishes reading this recording first" until it ends (cloud: "Stopping… recordings already sent finish first"); then a toast says "Stopped. 3 of 10 prepared; the rest can be prepared later." The notification has no Stop button.
 
 ### Platform details
 - While a recording, model download or background job runs, MainActivity keeps the Flutter engine alive when the activity closes (Back or swipe from Recents).

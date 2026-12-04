@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_text.dart';
-import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/services/local_llm_channel.dart' show LocalLlmException;
@@ -28,7 +27,9 @@ import '../../chat/widgets/report_ai_tray.dart';
 import '../../local_ai/providers/ai_place.dart' show summaryAiLockProvider;
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/providers/local_notes.dart';
+import '../../local_ai/services/local_ai.dart' show localSummaryModelFor, localTextPackFor;
 import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel, roughNotesMinutes, roughNotesPartCount;
+import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/services/model_pick.dart' show switchToBoth;
 import '../../settings/screens/phone/local_model_lines.dart'
     show downloadLocalModels, localPickMissing, openLocalInference;
@@ -142,9 +143,9 @@ class SummaryTab extends StatelessWidget {
       child = _FailedCard(
         key: const ValueKey('rough-failed'),
         reason: _sentence(phoneError),
-        model: localTagModelName,
+        model: localTextModelName(rough!.model),
         at: null,
-        onRetry: rough!.onWrite,
+        onRetry: rough.onWrite,
       );
     } else if (tr.summaryStatus == SummaryStatus.failed && (summary == null || summary.isEmpty)) {
       child = _FailedCard(
@@ -158,7 +159,7 @@ class SummaryTab extends StatelessWidget {
       child = _GistCard(key: const ValueKey('gist'), onGenerate: onGenerate);
     } else {
       // A summary written on the phone shows like a cloud one, with the
-      // line "Written on this phone · LFM2.5 1.2B" (user decision,
+      // line "Written on this phone · <its model>" (user decision,
       // 2026-11-22). While no cloud summary can run, Regenerate on it writes
       // it on the phone again (hidden while the phone can't); over a cloud
       // summary it brings up the phone's offer (PhoneAiActions).
@@ -174,8 +175,8 @@ class SummaryTab extends StatelessWidget {
         transcript: tr,
         segments: segments,
         model: _modelFor(tr.summaryModel),
-        modelLabel: onPhone ? localTagModelName : _modelName(tr.summaryModel),
-        phoneLine: onPhone ? RoughNotesView.line : null,
+        modelLabel: onPhone ? localTextModelName(tr.summaryModel) : _modelName(tr.summaryModel),
+        phoneLine: onPhone ? RoughNotesView.lineFor(tr.summaryModel) : null,
         failedReason: phoneError != null
             ? _sentence(phoneError)
             : tr.summaryStatus == SummaryStatus.failed

@@ -1,7 +1,8 @@
 // The backup / restore dialog: "Creating
 // backup…" with a bar, % and Cancel → "Backup ready" with Share / Save to
 // phone → "Saving backup…" with bytes copied; restore → "Restore complete" →
-// Restart holo (it has to start again to load the restored database).
+// Restart holo (it has to start again to load the restored database; iPhone:
+// Reload holo, in place).
 //
 // The bar arrives at its value and springs only as the value changes
 // (HairlineProgress); nothing else moves.
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/services/app_restart.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../settings/widgets/holo_dialog.dart';
@@ -159,15 +161,29 @@ class BackupProgressDialog extends StatelessWidget {
     }
 
     if (state.requiresRestart) {
+      // iPhone reloads in place (it can't restart an app); refused while
+      // recording, which a toast says.
+      final iphone = AppRestart.reloadsInPlace();
       return HoloDialogPanel(
         title: 'Restore complete',
         icon: HoloIcons.checkCircle,
-        message: 'holo restarts to load your backup.',
+        message: iphone ? AppText.restoreDoneIphone : 'holo restarts to load your backup.',
         body: state.voicesNotRestored
             ? Text(voicesNotRestoredNote, style: h.textStyles.caption.copyWith(color: h.text))
             : null,
         actions: [
-          HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart),
+          if (iphone)
+            HoloButton(
+              label: AppText.reloadHolo,
+              autofocus: true,
+              onTap: () async {
+                if (!await AppRestart.restart() && context.mounted) {
+                  showHoloToast(context, AppText.reloadBlockedTitle, sub: AppText.reloadBlockedSub);
+                }
+              },
+            )
+          else
+            HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart),
         ],
       );
     }

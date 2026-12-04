@@ -81,7 +81,6 @@ class LibraryChatState {
   final String? activeThreadId;
 
   bool get isEmpty => messages.isEmpty && streamingText == null;
-  int get questionCount => messages.where((m) => m.role == 'user').length;
 
   /// Questions with no answer after them (the send failed): "Not answered".
   Set<String> get unansweredIds => LibraryChatViewModel.unanswered(messages, sending: isSending);

@@ -35,10 +35,18 @@ Future<String> internalRecordingsPath() async {
   return dir.path;
 }
 
+/// iPhone: recordings always stay in holo's own folder. iOS lets holo into a
+/// folder picked in Files only until holo closes (file_picker keeps no
+/// bookmark), so a picked folder would quietly stop working. Settings ›
+/// Storage & backup shows no folder choice there.
+bool Function() recordingsFolderFixed = () => Platform.isIOS;
+
 /// Where new recordings, imports and restored audio go: the folder picked in
-/// Settings › Storage & backup when holo can save there, else its own folder.
-/// The recorder, imports and restore all use this.
+/// Settings › Storage & backup when holo can save there, else its own folder
+/// (always on iPhone, [recordingsFolderFixed]). The recorder, imports and
+/// restore all use this.
 Future<String> recordingsFolderPath() async {
+  if (recordingsFolderFixed()) return internalRecordingsPath();
   final prefs = await SharedPreferences.getInstance();
   final custom = prefs.getString(PrefKeys.storageFolder);
   if (custom != null && custom.isNotEmpty && await canSaveRecordingsIn(custom)) return custom;

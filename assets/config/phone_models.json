@@ -143,9 +143,40 @@
       ]
     },
     {
+      "id": "qwen35_08b_ft",
+      "name": "Qwen3.5 0.8B (fine-tuned)",
+      "group": "tags",
+      "creature": "fox",
+      "purpose": "Summaries, tags and the one-line gist · recommended",
+      "credit": "Fine-tuned from Qwen3.5-0.8B by the Qwen team; LiteRT conversion by the app's developer.",
+      "licence": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/blob/0ab669fcb9c6045c8f325347ddc7acee46670d1d/LICENSE"
+      },
+      "modelPage": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT",
+      "outputLanguages": ["English", "Chinese (Simplified)", "Korean", "Japanese", "Spanish", "French"],
+      "newTagLanguage": true,
+      "strictListPrompt": true,
+      "longRecordings": "merge",
+      "tagSecondsWhole": 20,
+      "tagSecondsPerPart": 32,
+      "tagSecondsMerge": 13,
+      "summarySecondsPerPart": 45,
+      "summaryExtraSeconds": 45,
+      "files": [
+        {
+          "name": "Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
+          "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/resolve/0ab669fcb9c6045c8f325347ddc7acee46670d1d/Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
+          "bytes": 881710304,
+          "sha256": "00d26ea785299f97a63289495f8e8cda85a47d36f1640521ab29fb722285ade8"
+        }
+      ]
+    },
+    {
       "id": "lfm25_12b",
       "name": "LFM2.5 1.2B",
       "group": "tags",
+      "optional": true,
       "creature": "hummingbird",
       "purpose": "Summaries, tags and the one-line gist",
       "credit": "LFM2.5-1.2B-Instruct by Liquid AI, LiteRT conversion by litert-community.",
@@ -154,6 +185,13 @@
         "url": "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/blob/9319c661d4924d27f0289315da786b29ceefe685/LICENSE"
       },
       "modelPage": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct",
+      "outputLanguages": ["English", "Arabic", "Chinese (Simplified)", "French", "German", "Japanese", "Korean", "Spanish"],
+      "longRecordings": "vote",
+      "tagSecondsWhole": 30,
+      "tagSecondsPerPart": 30,
+      "tagSecondsMerge": 0,
+      "summarySecondsPerPart": 30,
+      "summaryExtraSeconds": 15,
       "files": [
         {
           "name": "LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
@@ -178,7 +216,20 @@
       "description": "Also Japanese, Korean and Cantonese"
     }
   ],
-  "tagsPack": "lfm25_12b",
+  "textModels": [
+    {
+      "id": "qwen",
+      "pack": "qwen35_08b_ft",
+      "name": "Qwen3.5 0.8B (fine-tuned)",
+      "description": "Better tags and summaries · 6 languages"
+    },
+    {
+      "id": "lfm",
+      "pack": "lfm25_12b",
+      "name": "LFM2.5 1.2B",
+      "description": "Second choice · 8 languages"
+    }
+  ],
   "socNames": {
     "SM8850": "Snapdragon 8 Elite Gen 5",
     "SM8750": "Snapdragon 8 Elite",

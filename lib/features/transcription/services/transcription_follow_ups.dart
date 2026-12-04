@@ -22,6 +22,7 @@ import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
 import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
+import '../providers/local_tag_jobs.dart';
 import 'background_summary_manager.dart';
 import 'tag_service.dart';
 import 'tagging_action.dart';
@@ -119,7 +120,7 @@ class AutoFollowUps {
       if (missed) return;
       final q = JobNotifications.quote(recording.title);
       BackgroundWorkKeeper.update(jobId, tagsOnPhone ? 'Tagging $q on this phone' : 'Tagging $q…');
-      await maybeAutoTag(recording.id);
+      await maybeAutoTag(recording.id, jobId: jobId, title: recording.title);
     }
 
     if (onDevice) {
@@ -236,7 +237,11 @@ class AutoFollowUps {
     }
   }
 
-  Future<void> maybeAutoTag(String recordingId, {ChatService? chat}) async {
+  /// Auto-tag [recordingId] (titled [title]) after its transcript. On a
+  /// local model a long recording shows its part and Stop tagging on the
+  /// recording page and on background-work job [jobId]'s notification; a
+  /// Stop keeps the tags and gist it had.
+  Future<void> maybeAutoTag(String recordingId, {ChatService? chat, String? jobId, String title = ''}) async {
     try {
       final settings = _ref.read(settingsProvider).valueOrNull;
       if (settings == null || !settings.autoTag) return;
@@ -247,7 +252,7 @@ class AutoFollowUps {
       if (!onPhone && !await hasDataUseConsent()) return;
       // The tags model isn't on the phone yet: the recording says so, with
       // a Download button.
-      if (onPhone && !await LocalLlm.instance.isReady()) {
+      if (onPhone && !await LocalLlm.instance.isReady(model: model)) {
         await _ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsSkipped, true);
         return;
       }
@@ -259,8 +264,32 @@ class AutoFollowUps {
       // and the gist of an earlier transcript (even with none: they came
       // from the old text); manual tags stay.
       final tagSettings = model == settings.defaultTagModel ? settings : settings.copyWith(defaultTagModel: model);
-      await TaggingAction(_ref.read(databaseProvider), TagService(chatService: chat))
-          .run(recordingId, settings: tagSettings, keys: keys, withGist: true, cleanup: true);
+      final action = TaggingAction(_ref.read(databaseProvider), TagService(chatService: chat));
+      if (onPhone) {
+        // A tag job still running for this recording (Retag, Re-tag all)
+        // read the old transcript: it stops, saving nothing, and the new
+        // transcript is tagged now.
+        await _ref.read(localTagJobsProvider.notifier).run(
+              recordingId,
+              title: title,
+              keeperJobId: jobId,
+              replace: true,
+              mergeRequest: localTagMergeRequest(model),
+              job: (onProgress, stop) => action.run(recordingId,
+                  settings: tagSettings,
+                  keys: keys,
+                  withGist: true,
+                  cleanup: true,
+                  onProgress: onProgress,
+                  stop: stop),
+            );
+      } else {
+        // A phone tag job still running for this recording read the old
+        // transcript: it stops, saving nothing, so the newer finisher can't
+        // overwrite these tags.
+        await _ref.read(localTagJobsProvider.notifier).stop(recordingId);
+        await action.run(recordingId, settings: tagSettings, keys: keys, withGist: true, cleanup: true);
+      }
       unawaited(_ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsSkipped, false));
     } catch (e) {
       // Tagging is best-effort: log it, never fail the transcript.

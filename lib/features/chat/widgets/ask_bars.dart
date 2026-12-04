@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
@@ -470,7 +471,9 @@ class AskPrepareCard extends ConsumerWidget {
                 padding: const EdgeInsets.only(right: HoloSpace.s2),
                 child: Text.rich(
                   HoloType.tabularDigits(
-                    run.isRunning
+                    run.stopping
+                        ? run.stoppingLine
+                        : run.isRunning
                         ? '${run.completed} of ${run.total} done. You can keep asking meanwhile.'
                         : '$n recording${n == 1 ? ' has' : 's have'} no summary or gist yet, so holo can only pick '
                             '${n == 1 ? 'it' : 'them'} by title, tags and words. Prepare ${n == 1 ? 'it' : 'them'} once so it picks better.',
@@ -484,6 +487,19 @@ class AskPrepareCard extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [HoloTextButton(label: 'Prepare…', onTap: () => onPrepare(info))],
+                )
+              else if (run.isRunning)
+                // Every long job can be stopped where it shows; what is
+                // already prepared stays.
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    HoloTextButton(
+                      label: run.stopping ? AppText.stoppingPreparing : AppText.stopPreparing,
+                      icon: HoloIcons.stop,
+                      onTap: run.stopping ? null : () => ref.read(gistBackfillProvider.notifier).stop(),
+                    ),
+                  ],
                 )
               else
                 const SizedBox(height: HoloSpace.s2),

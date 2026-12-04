@@ -61,6 +61,8 @@ current price stays until that day:
 
 From the start of that day (UTC) on, requests bill the new rates. List a
 model's changes oldest first. Usage rows already logged keep their cost.
+A model with `cache` rates gives each change its new ones too
+(`"cache": {"write": 1.50, "read": 0.15}`); the check fails without them.
 
 ### Retire a model
 
@@ -90,8 +92,10 @@ leaves this file, so retire it rather than deleting it.
 - `unlistedModels`: models holo calls but never offers, priced only
   (`gpt-4o-transcribe`, used when speaker labels are off).
 - `phoneModels`: the models that run on the phone (provider `local`):
-  `this-phone` (speech to text), `this-phone-lfm` (tags and gists) and
-  `this-phone-notes` (rough notes). They are free, so their `price` or
+  `this-phone` (speech to text), `this-phone-qwen` and `this-phone-lfm`
+  (tags and gists with Qwen3.5 0.8B fine-tuned or LFM2.5 1.2B), and
+  `this-phone-qwen-notes` and `this-phone-notes` (summaries written on the
+  phone with each). They are free, so their `price` or
   `perMinute` must be 0, and every `local` model belongs here. A menu
   shows them only on a phone that can run them (arm64, Android 8 or
   later). Which model file runs is in `phone_models.json`. Their ids are
@@ -128,7 +132,7 @@ An id may appear only once across all lists.
   (local: always 0).
 - `cache` (optional): prompt-cache rates, per 1 million tokens:
   `{"write": 2.50, "read": 0.10}` (cache write, cache read). Only for
-  anthropic, bedrock, openai and meta models.
+  anthropic, bedrock, openai, meta and gemini models.
   - Claude (anthropic, bedrock): the 5-minute cache write. A model with
     `cache` is one holo turns "Save on follow-up questions" on for.
   - OpenAI: add `"automatic": true`. GPT-5.6 and later cache every prompt
@@ -143,6 +147,12 @@ An id may appear only once across all lists.
     bills no cache write (so `write` is the input price) and has no
     opt-out, so one-off requests send nothing extra. `read` is the "Cached
     input" price on dev.meta.ai/docs/pricing-rate-limits.
+  - Gemini: `"automatic": true` too. Gemini 2.5 and later cache long
+    prompts by themselves (implicit caching), with no write fee (`write` =
+    input) and no opt-out. `read` is the "Context caching" price on
+    aistudio.google.com/docs/pricing (the text rate). A reply's
+    `cachedContentTokenCount` is inside its `promptTokenCount`, so holo
+    takes it out of the input and bills it at `read`.
   - Cache tokens a reply reports for a model without `cache` are billed at
     its input rate. The "≈" estimates shown before a job runs (and "About
     $0.01 per question") leave caching out.
@@ -352,6 +362,10 @@ with `UPDATE_GOLDENS=1` and check the diff.
     arm64, holo works as a cloud-only app.
   - `autoThreadsMax`: "Auto" CPU threads use the fast cores, at most this
     many.
+  - `iosMinFreeMemoryMB` (iPhone only): a tags, gist or summary job on the
+    phone starts only while iOS still lets holo use at least this many MB
+    (2048: the text models use about 2 GB on the CPU). iOS ends an app that
+    goes past its memory limit without an error holo could show.
   - `voiceDetection` (Silero VAD): `threshold` (speech probability, 0 to
     1), `minSilenceSeconds` (silence that ends a piece),
     `minSpeechSeconds` (shorter speech is ignored), `maxSpeechSeconds` (a
@@ -360,7 +374,8 @@ with `UPDATE_GOLDENS=1` and check the diff.
     and `shiftThorough` (the window shift of "Fast" and "Thorough"; 0.1 is
     about five times slower), `minDurationOnSeconds` and
     `minDurationOffSeconds` (the shortest turn and gap), `pieceDominance`
-    (the share of a transcript piece one speaker needs to own it).
+    (the share of a transcript piece, or of a sentence inside it, one
+    speaker needs to own it).
   - `speakerMerge` (RESEARCH_DIARIZATION §9.7): speakers under
     `tinySeconds` or `tinyShare` of all speech fold into their nearest;
     two speakers merge at `bigCosine`, or at `smallCosine` when the
@@ -370,12 +385,22 @@ with `UPDATE_GOLDENS=1` and check the diff.
   - `progressStages`: the progress bar's share per stage (`decode`,
     `voiceDetection`, `speech`, `speakers`), `withSpeakers` and
     `withoutSpeakers`; each set adds up to 1.
-  - `llm` (LiteRT-LM, LFM2.5): `contextTokens`, the most `inputTokens`
-    holo gives it and the longest answer (`outputTokens`; both must fit
-    in the context), and `retagSecondsPerRecording` for Re-tag all's time
-    estimate.
+  - `llm` (LiteRT-LM, the local text models): `contextTokens`, the most
+    `inputTokens` holo gives it and the longest answer (`outputTokens`;
+    both must fit in the context), and `retagSecondsPerRecording`, Re-tag
+    all's seconds per request for a pack without its own times (see
+    `tagSecondsWhole` below). `scriptTokenFactors`: how many times the
+    usual estimate (a quarter token per character) one character of a
+    listed script counts, for example `"devanagari": 1.8`, so a local
+    request in that script still fits the 4,096-token window (a Hindi
+    excerpt measured at 5,387 Qwen tokens without it). The excerpt and the
+    long-recording part cutter both use it. Latin and Chinese, Japanese or
+    Korean text are not affected; a script not listed counts as usual.
   - `roughNotes`: part and overview sizes in tokens (`partTokens`,
-    `partOutputTokens`, `overviewInputTokens`, `overviewOutputTokens`),
+    `partOutputTokens`, `overviewInputTokens`, `overviewOutputTokens`;
+    `overviewSpareTokens` is room the overview request leaves in
+    `llm.contextTokens` beyond its answer, so a very long recording's
+    overview is cut to fit),
     one point per `secondsPerPoint` of audio from `minPoints` to
     `maxPoints`, and the time estimate (`secondsPerPart` per part plus
     `extraSeconds`).
@@ -415,7 +440,7 @@ flutter test test/phone_models_content_test.dart test/phone_models_golden_test.d
 
 The content test names any unknown key, group, creature or glyph, a
 missing field, an address that isn't `https://`, a bad SHA-256, a changed
-pack id and a speech model or tags pack that names no pack. Problems also
+pack id and a speech or text model that names no pack of its group. Problems also
 show in the debug log as lines starting `Phone models:`. The golden test
 pins today's models; after a wanted change, update it with
 `UPDATE_GOLDENS=1 flutter test test/phone_models_golden_test.dart` and
@@ -426,7 +451,8 @@ check the diff.
 - `packs`: one entry per model, in the order shown and downloaded:
   - `id`: the folder the files go in on the phone. **Never change it**: a
     phone that has the files would download them again. Today: `vad`,
-    `xasr`, `sensevoice_2024`, `diar`, `campplus`, `lfm25_12b`.
+    `xasr`, `sensevoice_2024`, `diar`, `campplus`, `qwen35_08b_ft`,
+    `lfm25_12b`.
   - `name`, `purpose` (the short line under the name) and `about`
     (optional: the longer text on Settings › Local inference; `purpose`
     when absent).
@@ -442,13 +468,48 @@ check the diff.
   - `files`: each file's `name` on the phone, `url`, `bytes` and `sha256`
     (64 lower-case hex digits). Pin addresses to a fixed commit or release,
     never `main`.
+  - `outputLanguages` (optional, text models): the Settings › Language for
+    AI notes languages the model can write, spelled exactly as that menu
+    does (`"Chinese (Simplified)"`). With a local model picked, the menu
+    greys out the others, and a saved one it can't write makes its
+    summaries, gists and tags follow each recording. Absent: none. A label
+    the menu doesn't have is named and left out.
+  - `newTagLanguage` (optional, text models, default false): true when the
+    model writes the tags it makes up in the picked language and keeps the
+    user's list tags as written; holo then asks it to. False: its new tags
+    get no language line, and Settings says so under the menu (LFM2.5 1.2B
+    translated list tags in tests, 2026-11-25).
+  - `strictListPrompt` (optional, text models, default false): true sends
+    the strict list-only tag prompt when "Let AI suggest new tags" is off,
+    as the cloud does (the fine-tuned Qwen learned it). False: the
+    prefer-list prompt (LFM2.5 1.2B's 1.1.8 workaround).
+  - `longRecordings` (optional, text models): how a recording too long for
+    one request is tagged. `"merge"`: each part is tagged, then one merge
+    request writes the tags and gist (the fine-tuned Qwen learned it).
+    `"vote"` (the default): the tags most parts gave win, no merge request.
+  - Time estimates (optional, text models, whole seconds on a phone CPU,
+    measured on a Galaxy S23 Ultra): `tagSecondsWhole` (a tag request that
+    fits in one go), `tagSecondsPerPart` (one part of a long recording),
+    `tagSecondsMerge` (the merge request; 0 for a vote model),
+    `summarySecondsPerPart` and `summaryExtraSeconds` (a phone summary's
+    part and its overview). Re-tag all's confirm adds them up per
+    recording, counting each long recording's parts. Qwen3.5 0.8B
+    (fine-tuned): whole 6–29 s by length, parts 20–37 s, merge 8–17 s,
+    summary parts 41–47 s, overview 43 s (2026-11-26). Left out: app.json's
+    `phoneAi.llm.retagSecondsPerRecording` and `phoneAi.roughNotes`
+    `secondsPerPart` / `extraSeconds`.
   - `archive` (optional): when the files come out of one `.tar.bz2`: its
     `url`, `bytes` and `sha256`; each file then names its `archiveMember`
     (its path inside) instead of a `url`.
 - `speechModels`: the phone's speech models in the Speech model menu:
   `id` (the saved choice: `xasr` or `senseVoice`), the `pack` it needs,
   `name` and `description`.
-- `tagsPack`: the pack that runs tags, gists and rough notes.
+- `textModels`: the local text models (tags, gists and phone summaries) in
+  the Tags and gists and Summaries menus: `id` (`qwen` or `lfm`; each has
+  two fixed saved picks in the code, AppConstants.localTextPicks), the
+  `pack` it runs (a `tags` pack), `name` and `description` (the menu line).
+  The first is the default for new setups (Qwen3.5 0.8B fine-tuned). Each
+  job keeps its own pick; a pick runs its own pack's file.
 - `socNames`: a phone chip's code (Android's `Build.SOC_MODEL`, upper case)
   and the name shown for it after a GPU check ("SM8550": "Snapdragon 8 Gen
   2"). A chip not listed shows its code.

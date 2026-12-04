@@ -53,18 +53,31 @@ typedef PhoneEmbeddingWindows = ({int maxTurns, double minSeconds, double maxSec
 typedef PhoneProgressStages = ({double decode, double voiceDetection, double speech, double speakers});
 
 /// The on-phone language model (LiteRT-LM): its context, the most input
-/// holo gives it, the longest answer, and the time estimate per recording
-/// for Re-tag all.
-typedef PhoneLlm = ({int contextTokens, int inputTokens, int outputTokens, int retagSecondsPerRecording});
+/// holo gives it, the longest answer, the time estimate per recording for
+/// Re-tag all, and [scriptTokenFactors]: how many times the usual estimate
+/// (a quarter token per character) a character of each listed script
+/// counts ("devanagari": 1.8), so a text in that script still fits the
+/// model's window. Scripts not listed count as usual.
+typedef PhoneLlm = ({
+  int contextTokens,
+  int inputTokens,
+  int outputTokens,
+  int retagSecondsPerRecording,
+  Map<String, double> scriptTokenFactors,
+});
 
 /// Rough notes on the phone: part and overview sizes in tokens, points per
 /// part (one per [secondsPerPoint] of audio, [minPoints] to [maxPoints]),
 /// and the time estimate ([secondsPerPart] per part plus [extraSeconds]).
+/// [overviewSpareTokens]: room the overview request keeps in the model's
+/// window, beyond its answer, for the chat template and the token
+/// estimate's error.
 typedef PhoneRoughNotes = ({
   int partTokens,
   int partOutputTokens,
   int overviewInputTokens,
   int overviewOutputTokens,
+  int overviewSpareTokens,
   int secondsPerPoint,
   int minPoints,
   int maxPoints,
@@ -127,6 +140,7 @@ class PhoneAiTuning {
     required this.languageCheck,
     required this.voiceMatch,
     this.advancedSliders = defaultAdvancedSliders,
+    this.iosMinFreeMemoryMB = 2048,
   });
 
   /// Phone AI is offered from this Android API level on (LiteRT-LM's native
@@ -148,10 +162,16 @@ class PhoneAiTuning {
   final PhoneLanguageCheck languageCheck;
   final PhoneVoiceMatch voiceMatch;
   final PhoneAdvancedSliders advancedSliders;
+
+  /// iPhone: a text model job starts only while iOS still lets holo use at
+  /// least this much memory (os_proc_available_memory); past its limit iOS
+  /// ends the app with no error to catch.
+  final int iosMinFreeMemoryMB;
 }
 
 const _keys = {
   'minAndroidApi',
+  'iosMinFreeMemoryMB',
   'autoThreadsMax',
   'voiceDetection',
   'speakers',
@@ -186,13 +206,15 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
   final merge = r.object('speakerMerge')..onlyKeys({'tinySeconds', 'tinyShare', 'smallShare', 'smallCosine', 'bigCosine'});
   final windows = r.object('embeddingWindows')..onlyKeys({'maxTurns', 'minSeconds', 'maxSeconds'});
   final stages = r.object('progressStages')..onlyKeys({'withSpeakers', 'withoutSpeakers'});
-  final llm = r.object('llm')..onlyKeys({'contextTokens', 'inputTokens', 'outputTokens', 'retagSecondsPerRecording'});
+  final llm = r.object('llm')
+    ..onlyKeys({'contextTokens', 'inputTokens', 'outputTokens', 'retagSecondsPerRecording', 'scriptTokenFactors'});
   final notes = r.object('roughNotes')
     ..onlyKeys({
       'partTokens',
       'partOutputTokens',
       'overviewInputTokens',
       'overviewOutputTokens',
+      'overviewSpareTokens',
       'secondsPerPoint',
       'minPoints',
       'maxPoints',
@@ -212,6 +234,11 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
   if (inputTokens + outputTokens > contextTokens) {
     llm.report('${llm.where}: "inputTokens" + "outputTokens" must fit in "contextTokens"');
   }
+  final overviewOutputTokens = notes.whole('overviewOutputTokens', fallback: 160, min: 1);
+  final overviewSpareTokens = notes.whole('overviewSpareTokens', fallback: 200);
+  if (overviewOutputTokens + overviewSpareTokens >= contextTokens) {
+    notes.report('${notes.where}: "overviewOutputTokens" + "overviewSpareTokens" must be under "contextTokens"');
+  }
 
   final voiceDetection = (
     threshold: share(vad, 'threshold', 0.5),
@@ -229,6 +256,7 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
   return PhoneAiTuning(
     minAndroidApi: r.whole('minAndroidApi', fallback: 26, min: 24),
     autoThreadsMax: r.whole('autoThreadsMax', fallback: 4, min: 1),
+    iosMinFreeMemoryMB: r.whole('iosMinFreeMemoryMB', fallback: 2048, min: 256),
     voiceDetection: voiceDetection,
     speakers: (
       clusterThreshold: clusterThreshold,
@@ -263,12 +291,14 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
       inputTokens: inputTokens,
       outputTokens: outputTokens,
       retagSecondsPerRecording: llm.whole('retagSecondsPerRecording', fallback: 30, min: 1),
+      scriptTokenFactors: _scriptTokenFactors(llm),
     ),
     roughNotes: (
       partTokens: notes.whole('partTokens', fallback: 2400, min: 1),
       partOutputTokens: notes.whole('partOutputTokens', fallback: 384, min: 1),
       overviewInputTokens: notes.whole('overviewInputTokens', fallback: 2800, min: 1),
-      overviewOutputTokens: notes.whole('overviewOutputTokens', fallback: 160, min: 1),
+      overviewOutputTokens: overviewOutputTokens,
+      overviewSpareTokens: overviewSpareTokens,
       secondsPerPoint: notes.whole('secondsPerPoint', fallback: 45, min: 1),
       minPoints: minPoints,
       maxPoints: maxPoints,
@@ -338,6 +368,14 @@ PhoneSliderRange _slider(ConfigReader g, String key, PhoneSliderRange fallback, 
 const _stepSlack = 1e-6;
 
 /// One set of stage shares; they must add up to 1.
+/// `llm.scriptTokenFactors`: script name → factor, each at least 1; none
+/// when absent.
+Map<String, double> _scriptTokenFactors(ConfigReader llm) {
+  if (!llm.has('scriptTokenFactors')) return const {};
+  final g = llm.object('scriptTokenFactors');
+  return {for (final k in g.keys) k: g.number(k, fallback: 1, min: 1)};
+}
+
 PhoneProgressStages _stages(ConfigReader g, PhoneProgressStages fallback) {
   g.onlyKeys({'decode', 'voiceDetection', 'speech', 'speakers'});
   final read = (

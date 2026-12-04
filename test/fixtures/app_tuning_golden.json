@@ -178,6 +178,7 @@
       "partOutputTokens": 384,
       "overviewInputTokens": 2800,
       "overviewOutputTokens": 160,
+      "overviewSpareTokens": 200,
       "secondsPerPoint": 45,
       "minPoints": 1,
       "maxPoints": 10,

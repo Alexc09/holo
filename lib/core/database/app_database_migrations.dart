@@ -1,10 +1,22 @@
 import 'package:drift/drift.dart';
 
+import '../services/app_container.dart';
 import 'app_database.dart';
 
 /// The schema migrations ([AppDatabase.migration] returns this).
 extension AppDatabaseMigrations on AppDatabase {
   MigrationStrategy get migrationStrategy => MigrationStrategy(
+    // iPhone: before anything reads a recording, its audio path follows the
+    // app to its new folder after a reinstall or update (app_container.dart).
+    beforeOpen: (_) async {
+      if (!appContainerMoves()) return;
+      try {
+        await rebaseMovedAudioPaths(await currentContainerPath());
+      } catch (_) {
+        // Never stops the database opening: a path left as it was only
+        // shows that recording's audio as missing, as before this repair.
+      }
+    },
     onCreate: (Migrator m) async {
       await m.createAll();
     },

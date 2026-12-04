@@ -7,11 +7,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/phone_model_facts.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/providers/local_notes.dart';
+import '../../local_ai/services/local_ai.dart' show localTagModelFor, localTextPackFor;
+import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels, openLocalInference;
 import 'transcript_states.dart';
 
@@ -30,7 +31,9 @@ class LocalRecordingNotes extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final skipped = ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.tagsSkipped))) ?? false;
-    final tagsPack = phoneModelFacts.tagsPack;
+    // The Tags and gists pick's local text model (else the default one).
+    final pick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));
+    final tagsPack = localTextPackFor(localTagModelFor(pick));
     if (!skipped || tagsPack == null) return const SizedBox.shrink();
     // Once the tags model is on the phone, Suggest tags does the rest.
     final (ready, active) = ref.watch(localModelsProvider.select((m) {

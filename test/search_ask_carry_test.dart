@@ -21,6 +21,7 @@ import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/toast_host.dart' show ToastHost;
+import 'package:holo/features/settings/screens/models_page.dart' show ModelKeyNote;
 import 'package:holo/features/chat/screens/library_chat_screen.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
@@ -339,9 +340,11 @@ void main() {
       expect(chat.asked, isEmpty);
       expect(await questions(tester, db), isEmpty, reason: 'nothing saved');
       expect(composer(tester), 'What about the budget?');
-      expect(find.text('No OpenAI key yet'), findsOneWidget);
+      // The toast and the composer's key line (2026-11-28).
+      expect(find.text('No OpenAI key yet'), findsNWidgets(2));
       expect(find.text('Add one in Settings › API keys, then tap Send.'), findsOneWidget);
-      await tester.tap(find.text('Add key'));
+      final line = find.descendant(of: find.byType(ModelKeyNote), matching: find.text('Add key')).evaluate().toSet();
+      await tester.tap(find.byElementPredicate((e) => e.widget is Text && (e.widget as Text).data == 'Add key' && !line.contains(e)));
       await settleAsync(tester);
       expect(find.text('settings keys'), findsOneWidget);
       await _done(tester, db);

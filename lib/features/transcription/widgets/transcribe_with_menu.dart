@@ -19,7 +19,7 @@ import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
 import '../../settings/providers/settings_provider.dart';
-import '../../settings/screens/phone/models_phone_parts.dart' show phoneMenuModels, phoneModelMissing;
+import '../../settings/screens/phone/models_phone_parts.dart' show phoneMenuModels, phoneModelPickable;
 import '../../settings/services/model_pick.dart' show ModelJob, phoneSpeechMenuId, phoneSpeechOfMenuId, pickJobModel;
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/model_select.dart';
@@ -39,7 +39,7 @@ import '../../settings/widgets/model_select.dart';
   bool canPick(AIModel m) {
     final id = AppConstants.menuBaseId(m.id);
     if (!isLocalTranscriptionModel(id)) return true;
-    return phoneModelMissing(state, id, asr: phoneSpeechOfMenuId(m.id)) == null;
+    return phoneModelPickable(state, id, asr: phoneSpeechOfMenuId(m.id));
   }
 
   return (

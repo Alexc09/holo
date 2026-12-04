@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'core/config/phone_model_facts.dart';
+import 'core/config/app_text.dart';
 import 'core/local_ai/phone_ai_support.dart';
 import 'core/services/background_work_keeper.dart';
 import 'core/services/local_llm_channel.dart';
@@ -74,11 +74,19 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     ref.read(localModelsProvider);
     ref.read(aiPlaceProvider);
     ref.read(localGpuCheckProvider);
+    // iPhone: no GPU yet (nothing falls back from it). A local job the last
+    // run never finished (crash, memory kill or swipe-away) is said once.
+    if (localAiOnIphone()) {
+      final model = await takeStoppedLocalJob();
+      if (model != null && mounted) {
+        ref.read(glassToastsProvider).show(AppText.localJobStoppedTitle, kind: ToastKind.info, sub: AppText.localJobStoppedSub(model));
+      }
+      return;
+    }
     // The GPU failed in a tags job, which then ran on the CPU (once: the GPU
     // isn't offered again; Settings › Local inference keeps saying so).
-    _gpuFallbacks = LocalLlm.instance.gpuFallbacks.where((e) => e.jobFinished).listen((_) {
-      final model = phoneModelFacts.tagsPack?.name ?? 'the tags model';
-      ref.read(glassToastsProvider).show('Tags moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run $model.');
+    _gpuFallbacks = LocalLlm.instance.gpuFallbacks.where((e) => e.jobFinished).listen((e) {
+      ref.read(glassToastsProvider).show('Tags moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run ${e.model}.');
     });
   }
 

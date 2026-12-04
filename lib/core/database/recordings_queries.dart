@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 
+import '../services/app_container.dart';
 import 'app_database.dart';
 
 /// Recordings: lists, folders, job state, storage totals.
@@ -35,6 +38,22 @@ extension RecordingQueries on AppDatabase {
       (select(recordings)..where((t) => t.id.equals(id))).getSingleOrNull();
 
   /// The recording whose audio is at [path] (first match), if any.
+  /// iPhone, once per open: audio paths saved before a reinstall or update
+  /// point into the app's old folder ([appContainerMoves]); each one whose
+  /// file is in the current folder is rewritten to it. A path whose file
+  /// isn't there either stays as it was. Returns how many were rewritten.
+  Future<int> rebaseMovedAudioPaths(String currentRoot) async {
+    var n = 0;
+    for (final r in await select(recordings).get()) {
+      final moved = rebasedIntoContainer(r.audioFilePath, currentRoot);
+      if (moved == null || !await File(moved).exists()) continue;
+      await (update(recordings)..where((t) => t.id.equals(r.id)))
+          .write(RecordingsCompanion(audioFilePath: Value(moved)));
+      n++;
+    }
+    return n;
+  }
+
   Future<Recording?> getRecordingByAudioPath(String path) =>
       (select(recordings)
             ..where((t) => t.audioFilePath.equals(path))

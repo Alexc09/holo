@@ -45,5 +45,10 @@ class DemoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      RecordingListTile(recording: recording, transcript: transcript, frozen: true, showDivider: divider);
+      RecordingListTile(
+        recording: recording,
+        brief: transcript == null ? null : TranscriptBrief.of(transcript!),
+        frozen: true,
+        showDivider: divider,
+      );
 }

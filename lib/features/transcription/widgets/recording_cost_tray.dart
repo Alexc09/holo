@@ -25,7 +25,7 @@ const PhoneCostRows noPhoneCostRows = (transcription: null, tagging: null);
 /// transcript.
 PhoneCostRows phoneCostRowsOf(RecordingPhoneWork work, String speechModel) => (
       transcription: work.transcriptionFree ? '$speechModel · on this phone' : null,
-      tagging: work.taggingFree ? '$localTagModelName · on this phone' : null,
+      tagging: work.taggingFree ? '${localTextModelName(work.taggingModel)} · on this phone' : null,
     );
 
 /// "Details and cost" from anywhere that only has a recording id (Home row

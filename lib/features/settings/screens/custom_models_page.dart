@@ -65,6 +65,7 @@ class CustomModelsPage extends ConsumerWidget {
       origin: origin,
       customIds: {for (final m in custom) m.id},
       builtInIds: {for (final m in AppConstants.availableModels) m.id},
+      customModels: custom,
       check: (m) async => ChatService().checkModel(
         m.id,
         ApiProvider.fromId(m.provider) ?? ApiProvider.bedrock,
@@ -217,11 +218,11 @@ class _CustomModelRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: h.textStyles.body.copyWith(fontWeight: FontWeight.w600),
           ),
-          if (model.displayName != model.id)
+          if (model.displayName != model.modelId)
             Semantics(
-              label: model.id,
+              label: model.modelId,
               child: ExcludeSemantics(
-                child: Text(model.id, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                child: Text(model.modelId, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
               ),
             ),
           Text(price, style: small.copyWith(fontFeatures: HoloFonts.tabular)),

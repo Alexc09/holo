@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
@@ -67,6 +68,8 @@ class OnboardingDonePage extends StatelessWidget {
                 ),
                 const TextSpan(text: ' menu on Home.'),
               ]),
+              // The icon has no words, so the spoken text names the button.
+              semanticsLabel: phoneOnly ? AppText.setupDoneFoldersSpoken : AppText.setupDoneFoldersStyleSpoken,
               style: h.textStyles.secondary.copyWith(color: h.textMuted),
             );
           }),

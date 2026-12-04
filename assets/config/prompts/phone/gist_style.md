@@ -1,0 +1,1 @@
+one plain sentence of at most {{max_chars}} characters{{cjk_length}} with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes

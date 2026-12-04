@@ -7,14 +7,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
 import '../../local_ai/providers/ai_place.dart';
 import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_notes.dart' show localSpeechModelProvider;
-import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel;
+import '../../../core/config/phone_model_facts.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel, localTextPackOrDefault;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 
@@ -45,8 +45,10 @@ String localSpeechModelName(LocalAsrModel model, {PhoneModelFacts? facts}) {
   return model.name;
 }
 
-/// The tags model's name ("LFM2.5 1.2B"), from phone_models.json.
-String get localTagModelName => phoneModelFacts.tagsPack?.name ?? AppConstants.tagModelLocal;
+/// The name of the local text model behind the pick [modelId] (a tags or
+/// summary id: "Qwen3.5 0.8B (fine-tuned)", "LFM2.5 1.2B"), from
+/// phone_models.json; null or another id: the default local text model's.
+String localTextModelName([String? modelId]) => localTextPackOrDefault(modelId)?.name ?? 'the local model';
 
 /// The picked speech model on the phone ("X-ASR"): what runs next.
 final localSpeechModelNameProvider = Provider<String>(
@@ -68,6 +70,7 @@ class RecordingPhoneWork {
     this.transcribedOnPhone = false,
     this.transcriptionFree = false,
     this.taggingFree = false,
+    this.taggingModel,
     this.cloudAfterPhone,
   });
 
@@ -80,6 +83,10 @@ class RecordingPhoneWork {
 
   /// Cost sheet: Tagging reads "Free" (the tags model on the phone).
   final bool taggingFree;
+
+  /// The model the latest tags ran with (its usage row): names the local
+  /// text model in the cost sheet.
+  final String? taggingModel;
 
   /// Transcribed again in the cloud after a phone transcript: the cloud
   /// model's id and that run's cost, for the line over the transcript.
@@ -101,6 +108,7 @@ class RecordingPhoneWork {
       transcribedOnPhone: onPhone,
       transcriptionFree: onPhone && sumOf('transcription') <= 0,
       taggingFree: tagging != null && isLocalTagModel(tagging.model) && sumOf('tagging') <= 0,
+      taggingModel: tagging?.model,
       cloudAfterPhone: transcription != null && !onPhone && hadPhone
           ? (model: transcription.model, cost: transcription.costUsd)
           : null,
@@ -113,10 +121,11 @@ class RecordingPhoneWork {
       other.transcribedOnPhone == transcribedOnPhone &&
       other.transcriptionFree == transcriptionFree &&
       other.taggingFree == taggingFree &&
+      other.taggingModel == taggingModel &&
       other.cloudAfterPhone == cloudAfterPhone;
 
   @override
-  int get hashCode => Object.hash(transcribedOnPhone, transcriptionFree, taggingFree, cloudAfterPhone);
+  int get hashCode => Object.hash(transcribedOnPhone, transcriptionFree, taggingFree, taggingModel, cloudAfterPhone);
 }
 
 /// [RecordingPhoneWork] for one recording, live from its usage rows (a
@@ -135,11 +144,13 @@ final roughNotesOfferProvider = StateProvider.autoDispose.family<bool, String>((
 String transcriptionModelName(String id) =>
     AppConstants.transcriptionModels.where((m) => m.id == id).firstOrNull?.displayName ?? id;
 
-/// The lock on summaries, chat and Ask ([CloudAiLock.needsKey] or
-/// [CloudAiLock.phoneOnly]); null when they work (always in the cloud).
+/// The lock on chat and Ask: [CloudAiLock.phoneOnly] while AI runs on this
+/// phone only, else null. A chat pick with no key never locks them (user,
+/// 2026-11-28): the normal screen shows, the composer says the pick has no
+/// key with Add key, and keyless models are greyed with Add key in its menu.
 final cloudLockProvider = Provider<CloudAiLock?>((ref) {
   final lock = ref.watch(cloudAiLockProvider);
-  return lock == CloudAiLock.open ? null : lock;
+  return lock == CloudAiLock.phoneOnly ? lock : null;
 });
 
 /// The model whose key the Summary tab's "Add key" asks for: the summary

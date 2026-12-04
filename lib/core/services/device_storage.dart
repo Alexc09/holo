@@ -22,13 +22,13 @@ class StorageSpace {
       totalBytes <= 0 ? 0 : ((totalBytes - freeBytes) / totalBytes).clamp(0.0, 1.0);
 }
 
-/// Device free-space query. Android only for now (a `StatFs` call in
-/// `MainActivity.kt`, no permission needed); other platforms return null
-/// until they get their own implementation.
+/// Device free-space query: a `StatFs` call in `MainActivity.kt` on Android,
+/// `volumeAvailableCapacityForImportantUsage` in `AppDelegate.swift` on
+/// iPhone (no permission needed); other platforms return null.
 class DeviceStorage {
   DeviceStorage._();
 
-  // Same channel MainActivity already serves.
+  // Same channel MainActivity (and the iPhone's HoloChannel) already serves.
   static const _channel = MethodChannel('holo/hotkey');
 
   /// 2 GB (app.json `storage`), decimal like Android's own storage screen.
@@ -36,9 +36,10 @@ class DeviceStorage {
 
   static bool isLow(int freeBytes) => freeBytes <= lowStorageThresholdBytes;
 
-  /// Null when the platform can't tell (not Android, or the call failed).
+  /// Null when the platform can't tell (not Android or iPhone, or the call
+  /// failed).
   static Future<StorageSpace?> query() async {
-    if (kIsWeb || !Platform.isAndroid) return null;
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>('getFreeSpace');
       final free = (result?['free'] as num?)?.toInt();

@@ -34,6 +34,12 @@
         "trick": null
       },
       {
+        "icon": "mic",
+        "title": "Home-screen widgets",
+        "text": "Add holo’s Record or Recent recordings widget to your home screen. Record starts or stops recording; tap a recording to open it.",
+        "trick": null
+      },
+      {
         "icon": "history",
         "title": "If holo gets closed",
         "text": "If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played.",
@@ -54,19 +60,19 @@
       {
         "icon": "sliders",
         "title": "Mix phone and cloud",
-        "text": "In Both, speech to text, tags and gist, and summaries each pick their own model, phone or cloud; one pick never changes another. Pick a model your setting doesn’t allow and holo asks Switch to Both? first.",
+        "text": "In Both, speech to text, tags and gists, and summaries each pick their own model, phone or cloud. Switching to Both changes none of them. Pick a model your setting doesn’t allow and holo asks Switch to Both? first.",
         "trick": null
       },
       {
         "icon": "download",
         "title": "Download the models",
-        "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 940 MB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
+        "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 1.05 GB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
         "trick": null
       },
       {
         "icon": "waveform",
         "title": "What the phone does",
-        "text": "Transcripts with speakers, tags, gists and summaries, free and offline. A summary written here has one small line: Written on this phone · LFM2.5 1.2B. Chat and Ask always run in the cloud, with your own key.",
+        "text": "Transcripts with speakers, tags, gists and summaries, free and offline. Qwen3.5 0.8B (fine-tuned) is the better local model; LFM2.5 1.2B is a second choice to download in Settings › Local inference. Chat and Ask always run in the cloud.",
         "trick": null
       },
       {
@@ -102,13 +108,31 @@
       {
         "icon": null,
         "title": "The line under each title",
-        "text": "The short line under each recording’s title is its gist: what it’s about in a few words. Regenerate on the Summary tab rewrites it.",
+        "text": "The short line under each recording’s title is its gist: what it’s about in a few words.",
         "trick": null
       },
       {
         "icon": "info",
         "title": "Where a gist comes from",
-        "text": "Auto-tag writes a gist after each transcription, from the summary or else the whole transcript. On the phone it reads the summary, or about the first 15 minutes. Summarize and Settings › Tags › Re-tag all recordings write a new one too.",
+        "text": "The Tags and gists model writes it after each transcription, from the summary or the transcript (a local model skips a summary written on the phone). Settings › Tags › Re-tag all recordings rewrites it. Summaries only fill a missing one.",
+        "trick": null
+      },
+      {
+        "icon": "tag",
+        "title": "Long recordings on the phone",
+        "text": "With Long recordings on Whole recording (the default), each part of about 15 minutes is tagged. Qwen3.5 0.8B (fine-tuned) then writes tags and one gist for the whole recording; LFM2.5 1.2B keeps the most common tags and one part’s gist.",
+        "trick": null
+      },
+      {
+        "icon": "tag",
+        "title": "Faster tags for long recordings",
+        "text": "First 15 minutes only takes under a minute for a 2-hour recording instead of 6–10, but tags and gists can miss later topics, most on recordings of 3 hours or more and in Chinese.",
+        "trick": null
+      },
+      {
+        "icon": "stop",
+        "title": "Stop long local tagging",
+        "text": "With Whole recording, a long recording’s page shows Tagging part 3 of 20 and Stop tagging; holo’s notification has it too. Stopping keeps that recording’s old tags and gist. Settings › Tags › Re-tag all recordings has Stop re-tagging.",
         "trick": null
       },
       {
@@ -175,6 +199,12 @@
         "icon": "tag",
         "title": "Tags",
         "text": "After transcribing, holo can add tags. Change them with Tags in the menu: pick a tag, type a new one, or tap × to remove one. It prefers your tags in Settings › Tags, and uses only those with Let AI suggest new tags off.",
+        "trick": null
+      },
+      {
+        "icon": "tag",
+        "title": "Long tag lists",
+        "text": "The local model is tuned for up to about 40 tags in Settings › Tags. With more, it still gets your whole list.",
         "trick": null
       }
     ]
@@ -453,6 +483,12 @@
         "title": "Past questions",
         "text": "Past questions, or Your questions across recordings in search, lists what you asked before. Tap one to follow it up. Hold one to select several and delete them.",
         "trick": null
+      },
+      {
+        "icon": "stop",
+        "title": "Prepare older recordings",
+        "text": "Recordings with no summary or gist can show a Prepare older recordings card. Prepare… shows the cost first. Stop preparing keeps the ones done; on the phone, the model finishes reading its recording first.",
+        "trick": null
       }
     ]
   },
@@ -509,6 +545,12 @@
         "trick": null
       },
       {
+        "icon": "key",
+        "title": "No key for a pick",
+        "text": "In Both, if the summary or tags model has no key, Summary and Suggest tags say which key is missing, with Add key, and offer the phone’s model for that recording instead. Your pick stays.",
+        "trick": null
+      },
+      {
         "icon": "cpu",
         "title": "GPU or CPU",
         "text": "In Settings › Local inference, “Tags run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
@@ -522,8 +564,14 @@
       },
       {
         "icon": "file",
-        "title": "Summaries in one language",
-        "text": "Settings › Models & defaults › Summary language sets the language of new summaries and gists. To redo an older summary, tap Regenerate on its Summary tab.",
+        "title": "Summaries, gists and tags in one language",
+        "text": "Settings › Models & defaults › Language for AI notes sets the language of new summaries, gists and tags; list tags stay as written. Local models offer fewer languages; LFM2.5 1.2B ignores it for new tags. Regenerate redoes an older summary.",
+        "trick": null
+      },
+      {
+        "icon": "globe",
+        "title": "Languages on the phone",
+        "text": "Qwen3.5 0.8B (fine-tuned) writes gists and summaries in English, Chinese (Simplified), Korean, Japanese, Spanish and French. LFM2.5 1.2B also writes Arabic and German. While one is picked, other languages are greyed out in Language for AI notes.",
         "trick": null
       },
       {
@@ -565,13 +613,19 @@
       {
         "icon": "prompt",
         "title": "What the prompts do",
-        "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked. For tags, {transcript} is the summary if there is one.",
+        "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked, both for cloud models. For tags, {transcript} is the summary if there is one.",
         "trick": null
       },
       {
         "icon": "prompt",
-        "title": "Phone summary prompt",
-        "text": "On a phone that can run AI, summaries written on the phone have their own prompt: what the phone’s model is asked for each part of a recording.",
+        "title": "Local prompts",
+        "text": "On a phone that can run AI, local models have their own Local tagging prompt and Local summary prompt: what the local model is asked for each part of a recording.",
+        "trick": null
+      },
+      {
+        "icon": "prompt",
+        "title": "Local models like the default",
+        "text": "Qwen3.5 0.8B (fine-tuned) learned the default local prompts, so a changed one shows a warning: tags, gists or summaries can get worse. Tap Reset to go back.",
         "trick": null
       },
       {
@@ -625,7 +679,7 @@
       {
         "icon": "download",
         "title": "Save to phone",
-        "text": "After your first save, holo offers the same folder again for backups, settings files and voice files. Tap Pick another folder to choose a new one.",
+        "text": "After your first save, holo offers the same folder again for backups, settings files and voice files; Pick another folder changes it. Android 11 and newer won’t let apps use Download itself: pick Documents or a folder inside it.",
         "trick": null
       },
       {

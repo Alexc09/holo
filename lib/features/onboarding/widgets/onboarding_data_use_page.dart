@@ -3,14 +3,17 @@
 // `data_use_consent` = true with the time; declining stores false and shows
 // the record-only view (D-S9). On a replay with consent on file the step is
 // read-only (one Continue). Where AI runs = Both: the list leads with what
-// stays on the phone, and the declined view says speech and tags still run
-// there.
+// stays on the phone, and the declined view says which jobs still run there
+// (a replay into Both keeps the picks, so they may be cloud ones).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../settings/providers/settings_provider.dart';
+import '../../settings/services/model_pick.dart';
 import '../../settings/widgets/privacy_policy.dart';
 import '../data_use_copy.dart';
 import '../providers/onboarding_provider.dart';
@@ -115,6 +118,16 @@ class _Declined extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final notifier = ref.read(onboardingProvider.notifier);
+    final s = ref.read(onboardingProvider);
+    // A first setup into Both starts speech and tags on the phone; a replay
+    // keeps the picks the user has, so it reads them.
+    final settings = ref.read(settingsProvider).valueOrNull;
+    bool onPhone(ModelJob job, String? id) => !s.replay || (id != null && isPhoneModelFor(job, id));
+    final phoneSpeech = s.place == AiPlace.both && onPhone(ModelJob.speech, settings?.defaultTranscriptionModel);
+    final phoneTags = phoneSpeech && onPhone(ModelJob.tags, settings?.defaultTagModel);
+    // Setup never moves the summary pick, so it is read on a first setup too.
+    final summaryId = settings?.defaultSummaryModel;
+    final phoneSummary = phoneSpeech && summaryId != null && isPhoneModelFor(ModelJob.summary, summaryId);
     return ObPage(
       body: [
         Align(
@@ -133,17 +146,19 @@ class _Declined extends StatelessWidget {
           ),
         ),
         const ObTitle('Recording still works'),
-        // Both: speech and tags still run on the phone.
-        if (ref.read(onboardingProvider).place == AiPlace.both) ...[
-          const ObLead(
-            'holo will still transcribe and tag on this phone. Summaries and Ask stay off, '
-            'because they need to send data to an AI provider.',
-          ),
+        // Both with phone speech: what still runs on the phone.
+        if (phoneSpeech) ...[
+          ObLead(switch ((phoneTags, phoneSummary)) {
+            (true, true) => AppText.declinedPhoneSpeechTagsSummary,
+            (true, false) => AppText.declinedPhoneSpeechTags,
+            (false, true) => AppText.declinedPhoneSpeechSummary,
+            (false, false) => AppText.declinedPhoneSpeech,
+          }),
           ObNote(
             icon: HoloIcons.info,
-            child: obRichText(context, const [
-              ('When you tap ', false),
-              ('Summarize', true),
+            child: obRichText(context, [
+              (phoneSummary ? 'When you open ' : 'When you tap ', false),
+              (phoneSummary ? 'Ask' : 'Summarize', true),
               (' later, holo shows this choice again.', false),
             ]),
           ),

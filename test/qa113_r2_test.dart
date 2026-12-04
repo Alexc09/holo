@@ -112,7 +112,10 @@ void main() {
         await svc.generateTags('We talked budget.', model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'), withGist: true);
         expect(sent(), endsWith(TagService.gistInstruction));
         await svc.generateTags(_zh, model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'));
-        expect(sent(), isNot(contains('mainly in')), reason: 'no gist asked, no hint');
+        // No gist asked: no gist hint, but new tags follow the text's language
+        // (user, 2026-11-25).
+        expect(sent(), isNot(contains('write the gist')), reason: 'no gist asked, no gist hint');
+        expect(sent(), endsWith('The transcript is mainly in Chinese; write new tags in that language.'));
 
         expect(LibraryAsk.gistPrompt(_zh), endsWith('The transcript is mainly in Chinese; write the gist in that language.'));
         expect(LibraryAsk.gistPrompt('We talked budget.'), endsWith('Reply with only that sentence.'));

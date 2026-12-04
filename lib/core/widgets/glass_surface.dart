@@ -28,7 +28,7 @@ import '../theme/holo_theme_ext.dart';
 /// read, unless [shareBackdrop] is false. Glass that can OVERLAP other glass
 /// (stacked toasts) must pass false: filters sharing a backdrop key read the
 /// backdrop once, so the front one would not blur the glass behind it.
-class GlassSurface extends StatelessWidget {
+class GlassSurface extends StatefulWidget {
   const GlassSurface({
     super.key,
     required this.child,
@@ -95,7 +95,9 @@ class GlassSurface extends StatelessWidget {
       solid || context.holo.glass.solid || GlassScope.isOverGlass(context);
 
   @override
-  Widget build(BuildContext context) {
+  State<GlassSurface> createState() => _GlassSurfaceState();
+
+  Widget _build(BuildContext context, GlobalKey childKey) {
     final holo = context.holo;
     final g = holo.glass;
     final isSolid = resolvesSolid(context, solid: solid);
@@ -103,7 +105,12 @@ class GlassSurface extends StatelessWidget {
     final ring = isSolid ? (solidRingColor ?? ringColor ?? g.line) : (ringColor ?? g.line);
     final color = isSolid ? holo.background : (fill ?? (strong ? g.fillStrong : g.fill));
 
-    Widget content = child;
+    // The wrappers around the child change at opacity 0 and 1 (blur, Opacity).
+    // The key moves the child instead of building it again, so its state stays
+    // and its semantics nodes keep their ids and parents. Rebuilt, a fading
+    // menu's GlobalKey-ed items kept their ids under new parent nodes, and
+    // iOS then lost their parents and placed them at the screen's top-left.
+    Widget content = KeyedSubtree(key: childKey, child: child);
     if (padding != null) content = Padding(padding: padding!, child: content);
 
     Widget body = CustomPaint(
@@ -150,6 +157,13 @@ class GlassSurface extends StatelessWidget {
     // Opacity 0 skips painting; the subtree has no BackdropFilter then.
     return Opacity(opacity: opacity.clamp(0.0, 1.0), child: body);
   }
+}
+
+class _GlassSurfaceState extends State<GlassSurface> {
+  final _childKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => widget._build(context, _childKey);
 }
 
 /// Marks a subtree as sitting on glass: every [GlassSurface] inside renders

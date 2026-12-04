@@ -1,5 +1,6 @@
 // T1: TagService — "your own tags always stay" on retag / auto-tag
 // (applyAutoTags), the model-reply parser and the prompt it sends.
+import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -34,6 +35,43 @@ class _FakeChat extends ChatService {
 }
 
 void main() {
+  // New tags follow Settings › Language for AI notes only on a model that
+  // keeps list tags as written (the pack's newTagLanguage): the fine-tuned
+  // Qwen3.5 0.8B and the cloud get the line; LFM2.5 1.2B translated list
+  // tags (QA8i, 2026-11-25), so it gets none. Its gist still follows.
+  test('new-tag language line: Qwen and the cloud get it, LFM does not; the gist follows on both', () async {
+    Future<String> local(String model) async {
+      String? sent;
+      await TagService(localCall: (r, stop) async {
+        sent = r.messages.single['content'];
+        return (text: '{"tags": ["launch date"], "gist": "x"}', inputTokens: 1, outputTokens: 1, billedModel: model, cacheWriteTokens: 0, cacheReadTokens: 0);
+      }).generateTags('Sarah: The launch moves to April 24.',
+          model: model,
+          allowedTags: const ['launch date'],
+          allowAiSuggestedTags: true,
+          withGist: true,
+          language: 'Korean');
+      return sent!;
+    }
+
+    const line = 'Write each tag you make up yourself in Korean. Copy tags from the list exactly as written, never translated.';
+    final lfm = await local(AppConstants.tagModelLocal);
+    expect(lfm, isNot(contains('make up yourself')));
+    expect(lfm, isNot(contains('never translated')));
+    expect(lfm, contains('Write it in Korean.'), reason: 'the gist still follows the setting');
+    final qwen = await local(AppConstants.tagModelQwen);
+    expect(qwen, contains(line));
+    expect(qwen, contains('Write it in Korean.'));
+    final cloud = _FakeChat('{"tags": ["launch date"], "gist": "x"}');
+    await TagService(chatService: cloud).generateTags('Sarah: The launch moves to April 24.',
+        model: 'gpt-6-luna',
+        allowedTags: const ['launch date'],
+        allowAiSuggestedTags: true,
+        withGist: true,
+        language: 'Korean');
+    expect(cloud.prompt, contains(line));
+  });
+
 
   group('applyAutoTags', () {
     late AppDatabase db;

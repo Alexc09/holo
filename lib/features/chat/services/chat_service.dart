@@ -22,12 +22,17 @@ class CitationParser {
   /// `[#12 3:59]` (a model echoing the full handle). Inside parentheses the
   /// `#` is required so ordinary "(2024)" or "(3)" text is left alone.
   /// Full-width `【#12】` too (gpt-oss on Groq writes those), also with `#`
-  /// required, so `【注意】`-style headings stay.
+  /// required, so `【注意】`-style headings stay. A handle may carry markdown
+  /// bold or italic marks (`[__#2__, __#4__]`, `[**#12**]`).
   static final _citation = RegExp(
-    r'\[\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\]'
-    r'|\(\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*\)'
-    r'|【\s*#\d+(?:\s+\d+:\d{2}(?::\d{2})?)?(?:\s*,\s*#?\d+(?:\s+\d+:\d{2}(?::\d{2})?)?)*\s*】',
+    '\\[\\s*$_em#?$_handle(?:\\s*,\\s*$_em#?$_handle)*\\s*\\]'
+    '|\\(\\s*$_em#$_handle(?:\\s*,\\s*$_em#?$_handle)*\\s*\\)'
+    '|【\\s*$_em#$_handle(?:\\s*,\\s*$_em#?$_handle)*\\s*】',
   );
+  /// Markdown emphasis marks a model may put around a handle.
+  static const _em = r'[*_]{0,2}';
+  /// The number, an optional echoed time, then any closing emphasis marks.
+  static const _handle = r'\d+(?:\s+\d+:\d{2}(?::\d{2})?)?[*_]{0,2}';
   static final _number = RegExp(r'#?(\d+)');
   /// A space (or ideographic space) left before punctuation once a marker is
   /// gone: "3万美元 [#4]。" → "3万美元。", "tight [#1]." → "tight.".
@@ -75,7 +80,7 @@ class ChatService {
   /// summary and tag services want: they put everything in the message.
   /// The answer-language rule ([answerLanguageRule] for [question]) is the
   /// LAST line, after the summary and transcript, so a summary in another
-  /// language (Settings › Summary language) can't pull the answer into it.
+  /// language (Settings › Language for AI notes) can't pull the answer into it.
   static String systemPrompt(
     String transcriptContext, {
     String? summary,

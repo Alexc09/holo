@@ -124,6 +124,7 @@ Future<void> _logVoiceNames(AppDatabase db, SpeechPipeline speech, String record
         billedModel: names.namesModel,
         inputTokens: names.namesInputTokens,
         outputTokens: names.namesOutputTokens,
+        cacheReadTokens: names.namesCacheReadTokens,
         recordingId: recordingId);
   } catch (e) {
     if (kDebugMode) debugPrint('[Transcription] voice names usage log failed: $e');

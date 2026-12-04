@@ -1,6 +1,10 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/utils/duration_formatter.dart';
+
+import 'ios_recording_activity.dart';
 
 const String kRecordingToggleAction = 'rec_toggle';
 const String kRecordingStopAction = 'rec_stop';
@@ -36,7 +40,9 @@ class _RecordingTaskHandler extends TaskHandler {
   }
 }
 
-void initRecordingForegroundTask() {
+/// [iosShowNotification]: iPhone only, false while the Live Activity
+/// carries the recording's controls (no second, plain notification).
+void initRecordingForegroundTask({bool iosShowNotification = true}) {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
       channelId: 'holo_recording',
@@ -44,7 +50,7 @@ void initRecordingForegroundTask() {
       channelDescription: 'Shown while holo is recording audio.',
       onlyAlertOnce: true,
     ),
-    iosNotificationOptions: const IOSNotificationOptions(),
+    iosNotificationOptions: IOSNotificationOptions(showNotification: iosShowNotification),
     foregroundTaskOptions: ForegroundTaskOptions(
       eventAction: ForegroundTaskEventAction.nothing(),
       allowWifiLock: true,
@@ -84,6 +90,12 @@ Future<bool> startRecordingNotification() async {
       NotificationPermission.granted) {
     await FlutterForegroundTask.requestNotificationPermission();
   }
+  // iPhone: the Live Activity (lock screen, Dynamic Island) has the
+  // notification's timer and buttons; the plain notification only shows
+  // when Live Activities are off for holo.
+  if (Platform.isIOS) {
+    initRecordingForegroundTask(iosShowNotification: !await IosRecordingActivity.start());
+  }
   // BackgroundWorkKeeper may already hold the service for a running
   // transcription. Recording needs the microphone type, which can't be added
   // to a running service, so restart it. Microphone only: Android 15 caps
@@ -107,6 +119,7 @@ Future<bool> startRecordingNotification() async {
   if (result is ServiceRequestSuccess) return true;
   // Give the service back to any background jobs (or stop it).
   await BackgroundWorkKeeper.setRecordingActive(false);
+  if (Platform.isIOS) await IosRecordingActivity.end();
   return false;
 }
 
@@ -114,6 +127,7 @@ Future<void> updateRecordingNotification({
   required Duration elapsed,
   required bool paused,
 }) async {
+  if (Platform.isIOS) await IosRecordingActivity.update(elapsed, paused);
   if (!await FlutterForegroundTask.isRunningService) return;
   await FlutterForegroundTask.updateService(
     notificationTitle: 'Taking notes...',
@@ -127,4 +141,11 @@ Future<void> stopRecordingNotification() async {
   // Hands the service over to any in-flight background jobs (transcription,
   // summary) or stops it if there are none.
   await BackgroundWorkKeeper.setRecordingActive(false);
+  // iPhone: jobs use iOS's own background task (BackgroundWorkKeeper), so
+  // the recorder's service is only the recording's: end it with its Live
+  // Activity.
+  if (Platform.isIOS) {
+    await IosRecordingActivity.end();
+    if (await FlutterForegroundTask.isRunningService) await FlutterForegroundTask.stopService();
+  }
 }

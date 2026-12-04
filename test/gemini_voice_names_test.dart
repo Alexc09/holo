@@ -230,6 +230,7 @@ void main() {
             turns: [turn('Person 1', 'good morning everyone'), turn('Unknown 1', 'i called three hotels')],
             inputTokens: 1000,
             outputTokens: 200,
+            cacheReadTokens: 3000,
           );
         },
       );
@@ -238,8 +239,13 @@ void main() {
       expect(r.segments.map((s) => s.speaker), [VoiceLabels.person('s1'), 'B']);
       expect(r.segments.map((s) => s.start), [0, 3]);
       expect(r.fullText, raw.fullText);
-      expect((client.namesInputTokens, client.namesOutputTokens, client.namesRequests), (1000, 200, 1));
-      expect(client.namesCostUsd, ApiPricing.calculateChatCost(AppConstants.geminiFlash, 1000, 200));
+      expect((client.namesInputTokens, client.namesOutputTokens, client.namesCacheReadTokens, client.namesRequests),
+          (1000, 200, 3000, 1));
+      // The implicit cache hit is billed at the cache-read rate, not as input.
+      expect(client.namesCostUsd,
+          ApiPricing.calculateChatCost(AppConstants.geminiFlash, 1000, 200) +
+              ApiPricing.calculateCacheCost(AppConstants.geminiFlash, 0, 3000));
+      expect(client.namesCostUsd, lessThan(ApiPricing.calculateChatCost(AppConstants.geminiFlash, 4000, 200)));
     });
 
     test('one speech label holding two people comes back split; linking and lettering treat the parts as people',
@@ -265,6 +271,7 @@ void main() {
           ],
           inputTokens: 1,
           outputTokens: 1,
+          cacheReadTokens: 0,
         ),
       );
       final r1 = await client.transcribe('/p1.m4a');
@@ -331,7 +338,7 @@ void main() {
         picked,
         askNames: (_) async {
           asks++;
-          return (turns: [turn('Person 2', 'i called three hotels')], inputTokens: 1, outputTokens: 1);
+          return (turns: [turn('Person 2', 'i called three hotels')], inputTokens: 1, outputTokens: 1, cacheReadTokens: 0);
         },
       );
       await expectLater(client.transcribe('/p.m4a'), throwsA(isA<TranscriptionException>()));

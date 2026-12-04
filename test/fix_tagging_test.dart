@@ -69,6 +69,7 @@ class _FakeTagService extends TagService {
     String? customPrompt,
     bool allowAiSuggestedTags = false,
     String? summary,
+    String? language,
   }) async {
     prompts.add(customPrompt);
     return TagSuggestion(tags: reply, inputTokens: 1, outputTokens: 1, billedModel: model);
@@ -229,6 +230,9 @@ void main() {
 
   group('recording page', () {
     late GoRouter router;
+
+    // Suggest tags checks the tag model's key first (Gemini, the default).
+    setUp(() => FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'test-gemini'}));
 
     Future<(_FakeTagService, GlassToasts)> pump(WidgetTester tester, AppDatabase db, List<String> reply) async {
       final fake = _FakeTagService(reply);

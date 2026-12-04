@@ -18,6 +18,9 @@
         {
           "title": "Hide the recorder",
           "text": "Drag the handle down or press Back. It keeps recording, and the bar above Record brings it back. Press Back again and holo leaves, still recording.",
+          "ios": {
+            "text": "Drag the handle down. It keeps recording, and the bar above Record brings it back."
+          },
           "icon": "collapse"
         },
         {
@@ -28,11 +31,25 @@
         {
           "title": "From the notification",
           "text": "While you record, the notification shows the time and lets you pause or stop. Tap it to come back.",
+          "ios": {
+            "text": "While you record, the lock screen and Dynamic Island show the time with Pause, Stop and Delete. Tap it to come back."
+          },
           "icon": "bell"
+        },
+        {
+          "title": "Home-screen widgets",
+          "text": "Add holo’s Record or Recent recordings widget to your home screen. Record starts or stops recording; tap a recording to open it.",
+          "ios": {
+            "text": "Add holo’s Record or Recent recordings widget to your home screen. Record starts or stops recording without opening holo; if it can’t (say, the microphone isn’t allowed yet), it opens holo. Tap a recording to open it."
+          },
+          "icon": "mic"
         },
         {
           "title": "If holo gets closed",
           "text": "If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played.",
+          "ios": {
+            "text": "If holo is closed mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played."
+          },
           "icon": "history"
         }
       ]
@@ -48,18 +65,24 @@
         },
         {
           "title": "Mix phone and cloud",
-          "text": "In Both, speech to text, tags and gist, and summaries each pick their own model, phone or cloud; one pick never changes another. Pick a model your setting doesn’t allow and holo asks Switch to Both? first.",
+          "text": "In Both, speech to text, tags and gists, and summaries each pick their own model, phone or cloud. Switching to Both changes none of them. Pick a model your setting doesn’t allow and holo asks Switch to Both? first.",
           "icon": "sliders"
         },
         {
           "title": "Download the models",
-          "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 940 MB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
+          "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 1.05 GB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
           "icon": "download"
         },
         {
           "title": "What the phone does",
-          "text": "Transcripts with speakers, tags, gists and summaries, free and offline. A summary written here has one small line: Written on this phone · LFM2.5 1.2B. Chat and Ask always run in the cloud, with your own key.",
+          "text": "Transcripts with speakers, tags, gists and summaries, free and offline. Qwen3.5 0.8B (fine-tuned) is the better local model; LFM2.5 1.2B is a second choice to download in Settings › Local inference. Chat and Ask always run in the cloud.",
           "icon": "waveform"
+        },
+        {
+          "title": "If holo closes mid-job",
+          "text": "If holo closes while a local model is working, it says “Last local AI job didn’t finish” when you open it again. Try again, or use a cloud model.",
+          "iosOnly": true,
+          "icon": "alert"
         },
         {
           "title": "Saved people on the phone",
@@ -91,12 +114,30 @@
         },
         {
           "title": "The line under each title",
-          "text": "The short line under each recording’s title is its gist: what it’s about in a few words. Regenerate on the Summary tab rewrites it."
+          "text": "The short line under each recording’s title is its gist: what it’s about in a few words."
         },
         {
           "title": "Where a gist comes from",
-          "text": "Auto-tag writes a gist after each transcription, from the summary or else the whole transcript. On the phone it reads the summary, or about the first 15 minutes. Summarize and Settings › Tags › Re-tag all recordings write a new one too.",
+          "text": "The Tags and gists model writes it after each transcription, from the summary or the transcript (a local model skips a summary written on the phone). Settings › Tags › Re-tag all recordings rewrites it. Summaries only fill a missing one.",
           "icon": "info"
+        },
+        {
+          "title": "Long recordings on the phone",
+          "text": "With Long recordings on Whole recording (the default), each part of about 15 minutes is tagged. Qwen3.5 0.8B (fine-tuned) then writes tags and one gist for the whole recording; LFM2.5 1.2B keeps the most common tags and one part’s gist.",
+          "icon": "tag"
+        },
+        {
+          "title": "Faster tags for long recordings",
+          "text": "First 15 minutes only takes under a minute for a 2-hour recording instead of 6–10, but tags and gists can miss later topics, most on recordings of 3 hours or more and in Chinese.",
+          "icon": "tag"
+        },
+        {
+          "title": "Stop long local tagging",
+          "text": "With Whole recording, a long recording’s page shows Tagging part 3 of 20 and Stop tagging; holo’s notification has it too. Stopping keeps that recording’s old tags and gist. Settings › Tags › Re-tag all recordings has Stop re-tagging.",
+          "ios": {
+            "text": "With Whole recording, a long recording’s page shows Tagging part 3 of 20 and Stop tagging. Stopping keeps that recording’s old tags and gist. Settings › Tags › Re-tag all recordings has Stop re-tagging."
+          },
+          "icon": "stop"
         },
         {
           "title": "Transcribed on the phone",
@@ -156,6 +197,11 @@
           "title": "Tags",
           "text": "After transcribing, holo can add tags. Change them with Tags in the menu: pick a tag, type a new one, or tap × to remove one. It prefers your tags in Settings › Tags, and uses only those with Let AI suggest new tags off.",
           "icon": "tag"
+        },
+        {
+          "title": "Long tag lists",
+          "text": "The local model is tuned for up to about 40 tags in Settings › Tags. With more, it still gets your whole list.",
+          "icon": "tag"
         }
       ]
     },
@@ -206,6 +252,9 @@
         {
           "title": "Stop a transcription",
           "text": "While it runs, Transcribe turns into Stop transcribing; holo’s notification has Stop transcribing too. Transcribe again stopped keeps your old transcript; a first transcription stopped leaves the recording untranscribed.",
+          "ios": {
+            "text": "While it runs, Transcribe turns into Stop transcribing. Transcribe again stopped keeps your old transcript; a first transcription stopped leaves the recording untranscribed."
+          },
           "icon": "stop"
         },
         {
@@ -405,6 +454,11 @@
           "title": "Past questions",
           "text": "Past questions, or Your questions across recordings in search, lists what you asked before. Tap one to follow it up. Hold one to select several and delete them.",
           "icon": "history"
+        },
+        {
+          "title": "Prepare older recordings",
+          "text": "Recordings with no summary or gist can show a Prepare older recordings card. Prepare… shows the cost first. Stop preparing keeps the ones done; on the phone, the model finishes reading its recording first.",
+          "icon": "stop"
         }
       ]
     },
@@ -456,8 +510,16 @@
           "icon": "info"
         },
         {
+          "title": "No key for a pick",
+          "text": "In Both, if the summary or tags model has no key, Summary and Suggest tags say which key is missing, with Add key, and offer the phone’s model for that recording instead. Your pick stays.",
+          "icon": "key"
+        },
+        {
           "title": "GPU or CPU",
           "text": "In Settings › Local inference, “Tags run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
+          "ios": {
+            "text": "In Settings › Local inference, “Tags run on” uses the iPhone’s main processor (CPU). The GPU choice stays greyed out until it’s tested on iPhone. More CPU cores isn’t always faster."
+          },
           "icon": "cpu"
         },
         {
@@ -466,9 +528,14 @@
           "icon": "globe"
         },
         {
-          "title": "Summaries in one language",
-          "text": "Settings › Models & defaults › Summary language sets the language of new summaries and gists. To redo an older summary, tap Regenerate on its Summary tab.",
+          "title": "Summaries, gists and tags in one language",
+          "text": "Settings › Models & defaults › Language for AI notes sets the language of new summaries, gists and tags; list tags stay as written. Local models offer fewer languages; LFM2.5 1.2B ignores it for new tags. Regenerate redoes an older summary.",
           "icon": "file"
+        },
+        {
+          "title": "Languages on the phone",
+          "text": "Qwen3.5 0.8B (fine-tuned) writes gists and summaries in English, Chinese (Simplified), Korean, Japanese, Spanish and French. LFM2.5 1.2B also writes Arabic and German. While one is picked, other languages are greyed out in Language for AI notes.",
+          "icon": "globe"
         },
         {
           "title": "Sending data",
@@ -504,12 +571,17 @@
         },
         {
           "title": "What the prompts do",
-          "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked. For tags, {transcript} is the summary if there is one.",
+          "text": "Settings › Prompts has a Summary prompt for what summaries cover and a Tagging prompt for how tags get picked, both for cloud models. For tags, {transcript} is the summary if there is one.",
           "icon": "prompt"
         },
         {
-          "title": "Phone summary prompt",
-          "text": "On a phone that can run AI, summaries written on the phone have their own prompt: what the phone’s model is asked for each part of a recording.",
+          "title": "Local prompts",
+          "text": "On a phone that can run AI, local models have their own Local tagging prompt and Local summary prompt: what the local model is asked for each part of a recording.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Local models like the default",
+          "text": "Qwen3.5 0.8B (fine-tuned) learned the default local prompts, so a changed one shows a warning: tags, gists or summaries can get worse. Tap Reset to go back.",
           "icon": "prompt"
         },
         {
@@ -531,6 +603,9 @@
         {
           "title": "Work keeps going",
           "text": "Transcripts, summaries, tags and imports keep going when you switch apps, lock the phone, press Back or swipe holo away. The notification shows how far along they are.",
+          "ios": {
+            "text": "Transcripts, summaries, tags and imports keep going when you switch apps or lock the phone, and iOS shows how far along they are, with a stop button. Swipe holo away and they stop; open holo and tap Retry."
+          },
           "icon": "bell",
           "trick": "backgroundWork"
         },
@@ -542,6 +617,9 @@
         {
           "title": "Turn on notifications",
           "text": "Notifications off? Tap Allow when holo offers it. On Android 12 and older, that opens holo’s notification settings.",
+          "ios": {
+            "text": "Notifications off? Tap Allow when holo offers it."
+          },
           "icon": "bell"
         },
         {
@@ -556,17 +634,26 @@
         },
         {
           "title": "Save to phone",
-          "text": "After your first save, holo offers the same folder again for backups, settings files and voice files. Tap Pick another folder to choose a new one.",
+          "text": "After your first save, holo offers the same folder again for backups, settings files and voice files; Pick another folder changes it. Android 11 and newer won’t let apps use Download itself: pick Documents or a folder inside it.",
+          "ios": {
+            "text": "Each time you save a backup, settings file or voice file, pick where to save it in Files."
+          },
           "icon": "download"
         },
         {
           "title": "Restore",
           "text": "Restore can’t start while holo is recording, importing or transcribing; it says why. On older Android, long-press the backup file, then tap Open.",
+          "ios": {
+            "text": "Restore can’t start while holo is recording, importing or transcribing; it says why."
+          },
           "icon": "download"
         },
         {
           "title": "Recordings folder",
           "text": "In Settings › Storage & backup, pick a folder for new recordings, like one in Download. If holo can’t save there, it says why and keeps them in its own storage. Import settings never changes it.",
+          "ios": {
+            "text": "On iPhone, holo always keeps recordings in its own storage. To keep a copy somewhere else, use Export backup in Settings › Storage & backup."
+          },
           "icon": "folder"
         },
         {

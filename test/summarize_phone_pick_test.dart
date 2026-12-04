@@ -31,7 +31,7 @@ class _FakeRough extends RoughNotesManager {
   final calls = <String>[];
 
   @override
-  Future<void> start(String recordingId) async => calls.add('start:$recordingId');
+  Future<void> start(String recordingId, {String? model}) async => calls.add('start:$recordingId');
 }
 
 class _Wifi implements WifiSource {

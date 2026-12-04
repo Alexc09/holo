@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ import 'core/config/phone_model_facts.dart';
 import 'core/services/document_picker.dart';
 import 'core/services/local_llm_channel.dart';
 import 'core/theme/holo_theme_ext.dart';
+import 'core/widgets/in_place_reload.dart';
 import 'features/backup/services/backup_service.dart';
 import 'features/local_ai/providers/ai_place.dart' show AiPlace, primeAiPlace, primedAiPlaceProvider;
 import 'features/local_ai/services/common_english_words.dart' show scowlLicense;
@@ -159,12 +161,29 @@ void main() async {
     debugPrint('Where AI runs not read at start: $e');
   }
 
-  runApp(
-    ProviderScope(
-      overrides: [primedAiPlaceProvider.overrideWithValue(aiPlace), ...aiPlaceSettingsOverrides],
-      child: HoloApp(showOnboarding: !onboardingComplete),
-    ),
-  );
+  if (Platform.isIOS) {
+    // iPhone can't relaunch holo after a restore: it reloads in place
+    // (AppRestart), reading again what was read above.
+    runApp(InPlaceReload(
+      prepare: () async {
+        final prefs = await SharedPreferences.getInstance();
+        onboardingComplete = prefs.getBool(PrefKeys.onboardingComplete) ?? false;
+        await CustomModelStore.load();
+        aiPlace = await primeAiPlace();
+      },
+      builder: (_) => ProviderScope(
+        overrides: [primedAiPlaceProvider.overrideWithValue(aiPlace), ...aiPlaceSettingsOverrides],
+        child: HoloApp(showOnboarding: !onboardingComplete),
+      ),
+    ));
+  } else {
+    runApp(
+      ProviderScope(
+        overrides: [primedAiPlaceProvider.overrideWithValue(aiPlace), ...aiPlaceSettingsOverrides],
+        child: HoloApp(showOnboarding: !onboardingComplete),
+      ),
+    );
+  }
 
   // Custom-model keys: read after the first frame is queued (E13), not
   // before it. The settings load, which the first screen starts, reads them

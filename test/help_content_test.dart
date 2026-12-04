@@ -43,7 +43,13 @@ void main() {
     for (final p in (root['pages'] as List).cast<Map<String, dynamic>>()) {
       expect(p.keys.toSet().difference({'id', 'title', 'tips'}), isEmpty, reason: '${p['id']}');
       for (final t in (p['tips'] as List).cast<Map<String, dynamic>>()) {
-        expect(t.keys.toSet().difference({'title', 'text', 'icon', 'trick', 'picture'}), isEmpty, reason: '${p['id']} › ${t['title']}');
+        expect(t.keys.toSet().difference({'title', 'text', 'ios', 'iosOnly', 'icon', 'trick', 'picture'}), isEmpty, reason: '${p['id']} › ${t['title']}');
+        final ios = t['ios'] as Map<String, dynamic>?;
+        if (ios != null) {
+          expect(ios.keys.toSet().difference(helpIosKeys), isEmpty, reason: '${p['id']} › ${t['title']}: ios');
+          expect(ios, isNotEmpty, reason: '${p['id']} › ${t['title']}: empty ios');
+          if (ios['hidden'] == true) expect(t['trick'], isNull, reason: '${p['id']} › ${t['title']}: a trick tip can’t be hidden on iPhone');
+        }
       }
     }
   });
@@ -69,6 +75,71 @@ void main() {
     expect(tip.text, 'x {{nope}}');
     expect(problems, hasLength(5));
     expect(problems, contains('nope › A: unknown picture "nope"'));
+  });
+
+  group('iPhone wording', () {
+    test('the iPhone pages have no problem, curly quotes only, and every trick once', () {
+      final problems = <String>[];
+      final pages = parseHelpPages(json, problem: problems.add, ios: true);
+      expect(problems, isEmpty);
+      final tricks = [for (final p in pages) for (final t in p.tips) ?t.trick];
+      expect(tricks.toSet(), HelpTrick.values.toSet());
+      expect(tricks.length, HelpTrick.values.length);
+      for (final p in pages) {
+        expect(p.tips, isNotEmpty, reason: p.title);
+        for (final t in p.tips) {
+          expect('${t.title} ${t.text}', isNot(matches(RegExp('[\'"]'))), reason: '${p.title} › ${t.title}');
+          expect(t.text, isNot(contains('Android')), reason: '${p.title} › ${t.title}');
+          expect(t.text, isNot(contains(RegExp(r'\bBack\b'))), reason: '${p.title} › ${t.title}');
+        }
+      }
+    });
+
+    test('the switch picks the iPhone text on iOS and the plain text otherwise', () {
+      const one = '{"pages": [{"id": "record", "title": "Record", "tips": ['
+          '{"title": "A", "text": "Press Back.", "ios": {"text": "Drag it down."}},'
+          '{"title": "B", "text": "Notification.", "ios": {"hidden": true}},'
+          '{"title": "C", "text": "Same.", "ios": {"title": "C2"}}]}]}';
+      final saved = helpOnIphone;
+      addTearDown(() => helpOnIphone = saved);
+      helpOnIphone = () => true;
+      expect([for (final t in parseHelpPages(one).single.tips) '${t.title}: ${t.text}'], ['A: Drag it down.', 'C2: Same.']);
+      helpOnIphone = () => false;
+      expect([for (final t in parseHelpPages(one).single.tips) '${t.title}: ${t.text}'], ['A: Press Back.', 'B: Notification.', 'C: Same.']);
+    });
+
+    test('Android reads only the plain wording: the file without its ios objects gives the same pages', () {
+      final root = jsonDecode(json) as Map<String, dynamic>;
+      for (final p in (root['pages'] as List).cast<Map<String, dynamic>>()) {
+        for (final t in (p['tips'] as List).cast<Map<String, dynamic>>()) {
+          t.remove('ios');
+        }
+      }
+      String words(List<HelpPage> pages) => [for (final p in pages) for (final t in p.tips) '${p.title} › ${t.title}: ${t.text}'].join('\n');
+      expect(words(parseHelpPages(json, ios: false)), words(parseHelpPages(jsonEncode(root), ios: false)));
+    });
+
+    test('the real file: Hide the recorder drops Back and the notification tip names the lock screen on iPhone', () {
+      final android = parseHelpPages(json, ios: false).first.tips;
+      final iphone = parseHelpPages(json, ios: true).first.tips;
+      expect(android.firstWhere((t) => t.title == 'From the notification').text, contains('the notification shows'));
+      expect(iphone.firstWhere((t) => t.title == 'From the notification').text, contains('lock screen and Dynamic Island'));
+      expect(android.firstWhere((t) => t.title == 'Hide the recorder').text, contains('press Back'));
+      expect(iphone.firstWhere((t) => t.title == 'Hide the recorder').text, 'Drag the handle down. It keeps recording, and the bar above Record brings it back.');
+    });
+
+    test('an iosOnly tip shows on iPhone only', () {
+      const only = '{"pages": [{"id": "record", "title": "T", "tips": [{"title": "A", "text": "x"}, {"title": "B", "text": "y", "iosOnly": true}]}]}';
+      expect(parseHelpPages(only, ios: false).first.tips.map((t) => t.title), ['A']);
+      expect(parseHelpPages(only, ios: true).first.tips.map((t) => t.title), ['A', 'B']);
+    });
+
+    test('an unknown ios key is reported', () {
+      const bad = '{"pages": [{"id": "record", "title": "T", "tips": [{"title": "A", "text": "x", "ios": {"txt": "y"}}]}]}';
+      final problems = <String>[];
+      parseHelpPages(bad, problem: problems.add, ios: false);
+      expect(problems, ['record › A: unknown ios key "txt"']);
+    });
   });
 
   test('a broken file keeps the pages as they were', () {

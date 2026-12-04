@@ -33,7 +33,7 @@ part 'onboarding_download_rows.dart';
 const phoneModelGroups = [
   (PhoneModelGroup.speech, 'Speech to text'),
   (PhoneModelGroup.speakers, 'Speaker detection'),
-  (PhoneModelGroup.tags, 'Tags and gist'),
+  (PhoneModelGroup.tags, 'Tags and gists'),
 ];
 
 /// (lower case, sentence case) names of a list's models, for status lines.
@@ -120,7 +120,7 @@ String? phoneGpuSay(SetupGpu g) => switch (g.phase) {
         'GPU found: ${[g.renderer ?? 'this phone’s GPU', ?g.openClVersion].join(' · ')}. Tags can run on the GPU',
       GpuCheckPhase.failed => g.noGpu
           ? 'No GPU found on this phone. Tags run on the CPU'
-          : 'This phone’s GPU can’t run ${phoneModelFacts.tagsPack?.name ?? 'the tags model'}. Tags run on the CPU instead',
+          : 'This phone’s GPU can’t run ${phoneModelFacts.defaultTextPack?.name ?? 'the tags model'}. Tags run on the CPU instead',
     };
 
 /// What TalkBack reads when a model's download changes state (not every %).

@@ -16,6 +16,10 @@
       "modelPage": "https://github.com/snakers4/silero-vad",
       "creature": null,
       "glyph": "waveform",
+      "outputLanguages": [],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "files": [
         {
           "name": "silero_vad.onnx",
@@ -43,6 +47,10 @@
       "modelPage": "https://huggingface.co/GilgameshWind/X-ASR-zh-en",
       "creature": "parrot",
       "glyph": null,
+      "outputLanguages": [],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "archive": {
         "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2",
         "bytes": 136396739,
@@ -97,6 +105,10 @@
       "modelPage": "https://huggingface.co/FunAudioLLM/SenseVoiceSmall",
       "creature": "parrot",
       "glyph": null,
+      "outputLanguages": [],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "files": [
         {
           "name": "model.int8.onnx",
@@ -130,6 +142,10 @@
       "modelPage": "https://huggingface.co/pyannote/segmentation-3.0",
       "creature": null,
       "glyph": "split",
+      "outputLanguages": [],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "files": [
         {
           "name": "segmentation.int8.onnx",
@@ -157,6 +173,10 @@
       "modelPage": "https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
       "creature": null,
       "glyph": "users",
+      "outputLanguages": [],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "files": [
         {
           "name": "campplus_zh_en_advanced.onnx",
@@ -169,11 +189,49 @@
       "installedBytes": 28281164
     },
     {
+      "id": "qwen35_08b_ft",
+      "name": "Qwen3.5 0.8B (fine-tuned)",
+      "group": "tags",
+      "needed": false,
+      "optional": false,
+      "purpose": "Summaries, tags and the one-line gist · recommended",
+      "about": "Summaries, tags and the one-line gist · recommended",
+      "credit": "Fine-tuned from Qwen3.5-0.8B by the Qwen team; LiteRT conversion by the app's developer.",
+      "licence": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/blob/0ab669fcb9c6045c8f325347ddc7acee46670d1d/LICENSE"
+      },
+      "modelPage": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT",
+      "creature": "fox",
+      "glyph": null,
+      "outputLanguages": [
+        "English",
+        "Chinese (Simplified)",
+        "Korean",
+        "Japanese",
+        "Spanish",
+        "French"
+      ],
+      "newTagLanguage": true,
+      "strictListPrompt": true,
+      "longRecordings": "learned",
+      "files": [
+        {
+          "name": "Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
+          "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/resolve/0ab669fcb9c6045c8f325347ddc7acee46670d1d/Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
+          "bytes": 881710304,
+          "sha256": "00d26ea785299f97a63289495f8e8cda85a47d36f1640521ab29fb722285ade8"
+        }
+      ],
+      "downloadBytes": 881710304,
+      "installedBytes": 881710304
+    },
+    {
       "id": "lfm25_12b",
       "name": "LFM2.5 1.2B",
       "group": "tags",
       "needed": false,
-      "optional": false,
+      "optional": true,
       "purpose": "Summaries, tags and the one-line gist",
       "about": "Summaries, tags and the one-line gist",
       "credit": "LFM2.5-1.2B-Instruct by Liquid AI, LiteRT conversion by litert-community.",
@@ -184,6 +242,19 @@
       "modelPage": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct",
       "creature": "hummingbird",
       "glyph": null,
+      "outputLanguages": [
+        "English",
+        "Arabic",
+        "Chinese (Simplified)",
+        "French",
+        "German",
+        "Japanese",
+        "Korean",
+        "Spanish"
+      ],
+      "newTagLanguage": false,
+      "strictListPrompt": false,
+      "longRecordings": "vote",
       "files": [
         {
           "name": "LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
@@ -210,15 +281,29 @@
       "description": "Also Japanese, Korean and Cantonese"
     }
   ],
-  "tagsPack": "lfm25_12b",
+  "textModels": [
+    {
+      "id": "qwen",
+      "pack": "qwen35_08b_ft",
+      "name": "Qwen3.5 0.8B (fine-tuned)",
+      "description": "Better tags and summaries · 6 languages"
+    },
+    {
+      "id": "lfm",
+      "pack": "lfm25_12b",
+      "name": "LFM2.5 1.2B",
+      "description": "Second choice · 8 languages"
+    }
+  ],
+  "defaultTextPack": "qwen35_08b_ft",
   "defaultPacks": [
     "vad",
     "xasr",
     "diar",
     "campplus",
-    "lfm25_12b"
+    "qwen35_08b_ft"
   ],
-  "defaultDownloadBytes": 903083031,
+  "defaultDownloadBytes": 1048572567,
   "socNames": {
     "GS101": "Google Tensor",
     "GS201": "Google Tensor G2",

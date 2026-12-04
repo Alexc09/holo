@@ -5,9 +5,9 @@
 // Job routing keeps reading the per-job model ids (speech, tags, summaries,
 // chat); the place only bounds them:
 // - phone: nothing leaves the phone. Speech is "On this phone"
-//   (AppConstants.transcriptionModelLocal), tags LFM2.5
-//   (AppConstants.tagModelLocal); summaries run only with the phone summary
-//   model (AppConstants.roughNotesModelLocal); chat and Ask are off
+//   (AppConstants.transcriptionModelLocal), tags a local text model (the
+//   picked one, else the default: Qwen3.5 0.8B fine-tuned); summaries run
+//   only with a local summary pick; chat and Ask are off
 //   ([cloudAiLockProvider]).
 // - cloud: every pick is a cloud model.
 // - both: every job has its own pick, phone or cloud, and one pick never
@@ -84,8 +84,9 @@ enum CloudAiLock {
   open,
 
   /// No key for the job's own model (chat and Ask: the chat model;
-  /// summaries: the summary model) while speech runs on the phone in Both:
-  /// "… needs a cloud key".
+  /// summaries: the summary model) in Both, whatever the other picks are
+  /// (one pick never moves another): "… needs a cloud key", and the
+  /// Summary tab offers the phone.
   needsKey,
 
   /// AI runs on this phone only, key or not: "AI runs on this phone only"
@@ -196,14 +197,14 @@ Future<String> cloudTagModel() async {
   return AppConstants.defaultTagModelFor(text);
 }
 
-/// The tag model a job runs with for the pick [picked]: LFM2.5 whenever AI
-/// runs on this phone only (whatever the pick says: a restored backup, a
-/// kill mid-switch); else [picked]. In Both a phone pick stays the phone's
-/// while LFM2.5 isn't on the phone: each tag job then says the tags model
-/// isn't downloaded, with Download, and sends nothing (never a quiet cloud
-/// run).
+/// The tag model a job runs with for the pick [picked]: a local text model
+/// whenever AI runs on this phone only ([picked] when it is one, else the
+/// default local text model's: a restored backup, a kill mid-switch); else
+/// [picked]. In Both a phone pick stays the phone's while its model isn't on
+/// the phone: each tag job then says the tags model isn't downloaded, with
+/// Download, and sends nothing (never a quiet cloud run).
 Future<String> resolveTagModel(String picked) async =>
-    await loadAiPlace() == AiPlace.phone ? AppConstants.tagModelLocal : picked;
+    await loadAiPlace() == AiPlace.phone && !isLocalTagModel(picked) ? defaultLocalTagModel() : picked;
 
 /// Where AI runs = On this phone: nothing goes to a cloud AI. The backstop
 /// under every cloud job (summaries, chat and Ask, a cloud transcript),
@@ -240,7 +241,7 @@ Future<void> alignPicksToAiPlace({AiPlace? place}) async {
 
 /// Puts the speech and tag picks in line with [where]: the phone models in
 /// phone / both (the cloud picks they replace are remembered; Both only
-/// when set from setup or Local inference's "Use Both"), the
+/// from a first setup), the
 /// remembered cloud models in the cloud. On this phone only the Summaries
 /// pick becomes the phone summary model too (no cloud summary runs there;
 /// QA 1.1.8 N1), its cloud pick remembered for the way back. Writes nothing
@@ -255,11 +256,11 @@ Future<void> _movePicks(AiPlace where, AiModelPicks picks) async {
     }
     if (!isLocalTagModel(tags)) {
       if (tags != null) await prefs.setString(PrefKeys.cloudTagModel, tags);
-      await picks.setTags(AppConstants.tagModelLocal);
+      await picks.setTags(defaultLocalTagModel());
     }
-    if (where == AiPlace.phone && summary != AppConstants.roughNotesModelLocal) {
+    if (where == AiPlace.phone && !isLocalSummaryModel(summary)) {
       if (summary != null) await prefs.setString(PrefKeys.cloudSummaryModel, summary);
-      await picks.setSummary(AppConstants.roughNotesModelLocal);
+      await picks.setSummary(defaultLocalSummaryModel());
     }
     return;
   }
@@ -271,13 +272,13 @@ Future<void> _movePicks(AiPlace where, AiModelPicks picks) async {
   // The phone summary model has no place in the cloud: the cloud summary
   // pick made last comes back, else the text provider's model (onboarding's
   // default for summaries).
-  if (summary == AppConstants.roughNotesModelLocal) await picks.setSummary(await _cloudSummaryModel());
+  if (isLocalSummaryModel(summary)) await picks.setSummary(await _cloudSummaryModel());
 }
 
 Future<String> _cloudSummaryModel() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString(PrefKeys.cloudSummaryModel);
-  if (saved != null && saved != AppConstants.roughNotesModelLocal) return saved;
+  if (saved != null && !isLocalSummaryModel(saved)) return saved;
   final text = ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ?? ApiProvider.gemini;
   return AppConstants.defaultTextModelFor(text);
 }
@@ -345,10 +346,15 @@ final cloudKeyReadyProvider = Provider<bool?>((ref) => null);
 /// summary model needs none). Without Settings: as [cloudKeyReadyProvider].
 final summaryKeyReadyProvider = Provider<bool?>((ref) => ref.watch(cloudKeyReadyProvider));
 
-/// The Summaries pick is the phone summary model
-/// (AppConstants.roughNotesModelLocal; Settings answers, main.dart). False
-/// without Settings.
+/// The Summaries pick is a local summary model (Qwen's or LFM's,
+/// isLocalSummaryModel; Settings answers, main.dart). False without
+/// Settings.
 final summaryOnPhoneProvider = Provider<bool>((ref) => false);
+
+/// The Tags and gists pick (Settings answers, main.dart), so the tags job's
+/// place follows the picked local text model's download. Null without
+/// Settings: the default local text model.
+final tagModelPickProvider = Provider<String?>((ref) => null);
 
 /// The Speech to text pick is the phone's ("On this phone"; Settings
 /// answers, main.dart). Null without Settings: counted as the phone's.
@@ -383,10 +389,10 @@ class AiPlaceNotifier extends StateNotifier<AiPlace> {
   }
 
   /// Saves [place]. Going to phone or cloud moves the speech and tag picks
-  /// with it; so does Both from setup and Local inference ("phone for
-  /// transcripts and tags"). [movePicks] false keeps every pick as it is:
-  /// Settings' Where AI runs entering Both, a widen to Both and its Undo
-  /// (model_pick.dart). Never moves to the phone where phone AI can't run.
+  /// with it; so does Both from a first setup. [movePicks] false keeps every
+  /// pick as it is, and every other way into Both passes it (Both never
+  /// changes the picks you have): Settings' Where AI runs, Local inference's
+  /// Use Both, a setup replay, a widen to Both and its Undo (model_pick.dart). Never moves to the phone where phone AI can't run.
   Future<void> set(AiPlace place, {bool movePicks = true}) async {
     final ref = _ref;
     if (place.usesPhone && ref != null && !await PhoneAiSupport.instance.isAvailable()) {
@@ -404,7 +410,7 @@ class AiPlaceNotifier extends StateNotifier<AiPlace> {
 final aiPlaceProvider = StateNotifierProvider<AiPlaceNotifier, AiPlace>(
     (ref) => AiPlaceNotifier(ref, primed: ref.read(primedAiPlaceProvider)));
 
-/// Speech to text's place now (also used by [cloudAiLockProvider]). In the
+/// Speech to text's place now ([aiRoutingProvider]). In the
 /// cloud it never looks at the phone's models, so a 1.1.7 user never even
 /// starts the download notifier.
 final _speechPlaceProvider = Provider<JobPlace>((ref) {
@@ -435,12 +441,14 @@ final summaryAiLockProvider = Provider<CloudAiLock>((ref) {
 
 /// A cloud job's lock where AI runs now, [hasKey] saying whether its model
 /// has its key (null: not known yet, open). On this phone only it is
-/// [CloudAiLock.phoneOnly] whatever the key: the mode is the cause.
+/// [CloudAiLock.phoneOnly] whatever the key: the mode is the cause. In Both
+/// only the job's own key counts, never the Speech to text pick (one pick
+/// never moves another).
 CloudAiLock _lockFor(Ref ref, bool? hasKey) {
   final place = ref.watch(aiPlaceProvider);
   if (place == AiPlace.phone) return CloudAiLock.phoneOnly;
   if (place == AiPlace.cloud || hasKey == null) return CloudAiLock.open;
-  return !hasKey && ref.watch(_speechPlaceProvider) == JobPlace.phone ? CloudAiLock.needsKey : CloudAiLock.open;
+  return hasKey ? CloudAiLock.open : CloudAiLock.needsKey;
 }
 
 /// Where each job runs now: the one value screens read. [AiRouting.cloud]
@@ -452,7 +460,7 @@ final aiRoutingProvider = Provider<AiRouting>((ref) {
   return AiRouting(
     place: place,
     speech: ref.watch(_speechPlaceProvider),
-    tags: localJobPlace(place, ready: !models.loaded || models.tagsReady),
+    tags: localJobPlace(place, ready: !models.loaded || models.textReady(ref.watch(tagModelPickProvider))),
     summaries: ref.watch(summaryOnPhoneProvider)
         ? JobPlace.phone
         : place == AiPlace.phone

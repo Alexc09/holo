@@ -13,7 +13,17 @@ import 'package:holo/core/utils/constants.dart';
 /// tracking keeps working for them (optional for OpenAI-compatible models:
 /// without them the cost shows as unknown, see [priced]).
 class CustomModel {
+  /// The id holo knows the model by (pickers, defaults, usage rows). Equal
+  /// to [modelId], except for an OpenAI-compatible model whose model ID is
+  /// already taken (a built-in id like `gpt-5.6-mini`, or the same ID at
+  /// another address): then it is [namespacedId], so the built-in keeps its
+  /// own provider and key.
   final String id;
+
+  /// The model ID sent to the provider, as the user typed it.
+  String get modelId => _modelId ?? id;
+  final String? _modelId;
+
   final String displayName;
   final double inputPricePerMillion;
   final double outputPricePerMillion;
@@ -40,7 +50,8 @@ class CustomModel {
     this.provider = providerBedrock,
     this.baseUrl,
     this.priced = true,
-  });
+    String? modelId,
+  }) : _modelId = modelId == id ? null : modelId;
 
   static const providerBedrock = 'bedrock';
   static const providerOpenRouter = 'openrouter';
@@ -50,6 +61,26 @@ class CustomModel {
   static const providers = [providerBedrock, providerOpenRouter, providerOpenAiCompatible];
 
   bool get isOpenAiCompatible => provider == providerOpenAiCompatible;
+
+  /// The [id] of an OpenAI-compatible model whose [modelId] is taken:
+  /// `https://api.groq.com/openai/v1#gpt-5.6-mini`. No built-in or Bedrock
+  /// or OpenRouter id has `://` in it.
+  static String namespacedId(String baseUrl, String modelId) => '$baseUrl#$modelId';
+
+  /// The model ID to show for a stored [id] holo may no longer know (a
+  /// deleted custom model): the part after `#` of a [namespacedId]
+  /// ("gpt-5.6-mini"), any other id as it is. A base URL never holds `#`
+  /// ([parseBaseUrl] refuses one).
+  static String shownModelId(String id) {
+    final hash = id.indexOf('#');
+    return hash > 0 && id.substring(0, hash).contains('://') ? id.substring(hash + 1) : id;
+  }
+
+  /// The [id] to save an OpenAI-compatible [modelId] at [baseUrl] under:
+  /// [modelId] itself while no other model uses it ([taken]), else
+  /// [namespacedId]. Models saved before this keep their plain ids.
+  static String compatibleId(String baseUrl, String modelId, Set<String> taken) =>
+      taken.contains(modelId) ? namespacedId(baseUrl, modelId) : modelId;
 
   /// The host requests go to ("api.groq.com"), for OpenAI-compatible models.
   String? get host => baseUrl == null ? null : Uri.tryParse(baseUrl!)?.host;
@@ -133,6 +164,7 @@ class CustomModel {
   /// The stored (and exported) form. Never holds a key.
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (modelId != id) 'model_id': modelId,
         'name': displayName,
         'input': inputPricePerMillion,
         'output': outputPricePerMillion,
@@ -156,9 +188,12 @@ class CustomModel {
       baseUrl = parseBaseUrl(raw).url;
       if (baseUrl == null) return null;
     }
+    final sent = (json['model_id'] as String?)?.trim();
+    final modelId = known == providerOpenAiCompatible && sent != null && sent.isNotEmpty ? sent : id;
     return CustomModel(
       id: id,
-      displayName: name == null || name.isEmpty ? id : name,
+      modelId: modelId,
+      displayName: name == null || name.isEmpty ? modelId : name,
       inputPricePerMillion: (json['input'] as num?)?.toDouble() ?? 0,
       outputPricePerMillion: (json['output'] as num?)?.toDouble() ?? 0,
       provider: known,
@@ -175,9 +210,11 @@ class CustomModel {
     String? provider,
     String? baseUrl,
     bool? priced,
+    String? modelId,
   }) {
     return CustomModel(
       id: id ?? this.id,
+      modelId: modelId ?? _modelId,
       displayName: displayName ?? this.displayName,
       inputPricePerMillion: inputPricePerMillion ?? this.inputPricePerMillion,
       outputPricePerMillion: outputPricePerMillion ?? this.outputPricePerMillion,

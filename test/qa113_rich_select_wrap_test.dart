@@ -128,8 +128,14 @@ void main() {
       expect(kSummaryLanguageFlags['Arabic'], '🇸🇦');
     });
 
-    for (final (scale, width) in [(1.0, 384.0), (2.0, 384.0), (2.0, 320.0)]) {
-      testWidgets('menu and field line up with no overflow at font $scale, ${width.round()} dp', (tester) async {
+    // With a local model picked, the languages it can't write are greyed out
+    // with a line that says why (2026-11-25): that line must fit too.
+    for (final (local, scale, width) in [
+      for (final local in [null, 'lfm25_12b', 'qwen35_08b_ft'])
+        for (final (scale, width) in [(1.0, 384.0), (2.0, 384.0), (2.0, 320.0)]) (local, scale, width),
+    ]) {
+      testWidgets('menu and field line up with no overflow at font $scale, ${width.round()} dp'
+          '${local == null ? '' : ', $local picked'}', (tester) async {
         await loadAppFonts();
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = Size(width, 900);
@@ -138,7 +144,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final semantics = tester.ensureSemantics();
         await tester.pumpWidget(testApp(
-          RichSelect<String>(items: summaryLanguageItems(), value: 'Chinese (Simplified)', onChanged: (_) {}, title: 'Summary language', semanticLabel: 'Summary language'),
+          RichSelect<String>(items: summaryLanguageItems(localWriters: [?phoneModelFacts.pack(local ?? '')]), value: 'Chinese (Simplified)', onChanged: (_) {}, title: 'Summary language', semanticLabel: 'Summary language'),
         ));
         await tester.pump();
         expect(tester.takeException(), isNull);

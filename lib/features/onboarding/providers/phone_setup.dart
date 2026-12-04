@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:holo/core/config/phone_model_facts.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart' show localAiOnIphone;
 import 'package:holo/features/local_ai/providers/ai_place.dart';
 import 'package:holo/features/local_ai/providers/local_ai_settings_provider.dart';
 import 'package:holo/features/local_ai/providers/local_gpu.dart';
@@ -52,7 +53,7 @@ abstract class PhoneSetup {
   Future<AiPlace> loadPlace();
 
   /// Saves where AI runs (and moves the speech and tag picks with it).
-  Future<void> savePlace(AiPlace place);
+  Future<void> savePlace(AiPlace place, {bool movePicks = true});
 
   /// Starts [packs] (tap-only; Wi-Fi only unless mobile data is allowed).
   Future<void> download(List<PhoneModelPack> packs);
@@ -74,10 +75,12 @@ class _PhoneAiSetup implements PhoneSetup {
   @override
   Future<AiPlace> loadPlace() => loadAiPlace();
 
-  /// Moves the speech and tag picks too. Throws StateError where phone AI
-  /// can't run: setup only asks where PhoneAiSupport says yes.
+  /// Moves the speech and tag picks too, unless [movePicks] is false.
+  /// Throws StateError where phone AI can't run: setup only asks where
+  /// PhoneAiSupport says yes.
   @override
-  Future<void> savePlace(AiPlace place) => _ref.read(aiPlaceProvider.notifier).set(place);
+  Future<void> savePlace(AiPlace place, {bool movePicks = true}) =>
+      _ref.read(aiPlaceProvider.notifier).set(place, movePicks: movePicks);
 
   @override
   Future<void> download(List<PhoneModelPack> packs) => _models.download(packs);
@@ -105,7 +108,10 @@ final phoneSetupViewProvider = Provider<PhoneSetupView>((ref) {
     loaded: models.loaded,
     useMobileData: models.useMobileData,
     tagsOnGpu: ref.watch(localAiSettingsProvider.select((s) => s?.tagsOnGpu)) ?? false,
-    gpu: (phase: gpu.phase, renderer: info?.renderer, openClVersion: info?.openClVersion, noGpu: info?.noGpu ?? false),
+    // iPhone: the GPU isn't offered yet (CPU only), so setup shows no GPU line.
+    gpu: localAiOnIphone()
+        ? PhoneSetupView.noGpuCheck
+        : (phase: gpu.phase, renderer: info?.renderer, openClVersion: info?.openClVersion, noGpu: info?.noGpu ?? false),
   );
 });
 

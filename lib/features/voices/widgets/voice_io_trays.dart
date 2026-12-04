@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/services/document_picker.dart';
+import '../../../core/services/share_sheet.dart';
 import '../../../core/services/storage_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -239,8 +240,8 @@ Future<void> _share(BuildContext context, _ExportFlow flow) async {
   final path = flow.path;
   if (path == null) return;
   final tray = MorphingTray.of(context);
-  final result = await Share.shareXFiles([XFile(path)]);
-  if (result.status == ShareResultStatus.dismissed) return;
+  final result = await openShareSheet(context, (origin) => Share.shareXFiles([XFile(path)], sharePositionOrigin: origin));
+  if (result == null || result.status == ShareResultStatus.dismissed) return;
   tray.close();
 }
 
@@ -274,7 +275,8 @@ Future<void> _save(BuildContext context, _ExportFlow flow, {bool pickAnother = f
     );
     if (saved == null) return;
     tray.close();
-    flow.toasts.show('Saved ${p.basename(saved.path)}', kind: ToastKind.success, sub: saved.folder);
+    flow.toasts.show('Saved ${p.basename(saved.path)}', kind: ToastKind.success,
+        sub: AppText.savedInFolder(SaveFolderMemory.displayName(saved.folder)));
   } on BackupSaveException catch (e) {
     flow.toasts.show('Couldn’t save the file', kind: ToastKind.error, sub: e.message);
   } finally {

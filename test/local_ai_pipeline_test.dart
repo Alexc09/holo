@@ -87,6 +87,41 @@ void main() {
       expect(pieces.map((p) => p.text.trim()), ['hi', 'yes']);
     });
 
+    // Token times from a real two-speaker clip (X-ASR on the phone). The
+    // diarizer's turn change lands inside or just before a sentence's last
+    // word; that word used to start the next speaker's turn.
+    test("a sentence's last word stays with its speaker before the pause", () {
+      final pieces = speakerPieces(
+        [
+          seg(12, 15, 'the sharing feature. That makes sense.',
+              tokens: const [' the', ' sha', 'ring', ' f', 'e', 'at', 'ure', ' .', ' That', ' makes', ' sense', ' .'],
+              ts: const [0.3, 0.86, 1.02, 1.22, 1.34, 1.42, 1.54, 1.66, 1.98, 2.26, 2.54, 2.78]),
+        ],
+        const [DiarSeg(6.6, 13.5, 0), DiarSeg(13.5, 20.75, 1)],
+      );
+      expect(pieces.map((p) => (p.speaker, p.text)), [
+        (0, 'the'),
+        (0, 'sharing'),
+        (0, 'feature.'),
+        (1, 'That makes sense.'),
+      ]);
+    });
+
+    test('a sentence one speaker covers stays whole, even past the turn change', () {
+      final pieces = speakerPieces(
+        [
+          seg(18.9, 21.5, 'Are we still at four ninety nine a month? Yes.',
+              tokens: const [' Are', ' we', ' still', ' at', ' four', ' nine', 'ty', ' nine', ' a', ' mo', 'n', 'th', ' ?', ' Yes', ' .'],
+              ts: const [0.1, 0.3, 0.5, 0.76, 0.96, 1.16, 1.32, 1.48, 1.68, 1.8, 1.92, 1.96, 2.04, 2.28, 2.48]),
+        ],
+        const [DiarSeg(13.5, 20.75, 1), DiarSeg(20.82, 28.82, 0)],
+      );
+      expect(pieces.map((p) => (p.speaker, p.text)), [
+        (1, 'Are we still at four ninety nine a month?'),
+        (0, 'Yes.'),
+      ]);
+    });
+
     test('without speaker detection every piece is speaker -1 (A)', () {
       final pieces = speakerPieces([seg(0, 1, '你好')], const []);
       expect(pieces.single.speaker, -1);

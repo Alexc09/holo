@@ -88,7 +88,8 @@ class ProviderRegistry {
         ApiProvider.openrouter => OpenRouterText(key),
         ApiProvider.bedrock => BedrockText(key, region: keys.bedrockRegion),
         ApiProvider.meta => MetaText(key),
-        ApiProvider.openaiCompatible => OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key),
+        ApiProvider.openaiCompatible =>
+          OpenAiCompatibleText(baseUrl: _baseUrlOf(model), apiKey: key, modelId: CustomModelStore.byId(model)?.modelId),
         ApiProvider.deepgram => throw ModelNotAvailableException(model),
         // Tags, gists and rough notes on the phone; never chat (PhoneText).
         ApiProvider.local => PhoneText(model: model),

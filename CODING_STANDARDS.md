@@ -49,7 +49,7 @@ Before the refactor, adding Deepgram touched 19 files.
 - Every AI cost row is written through `UsageLogger` (core/services/usage_logger.dart). Never build a `UsageLogsCompanion` by hand.
 - Prices are computed only in `ApiPricing` (pricing.dart), including the prompt-cache write and read rates. The E10 cache-read rates are 2.5%, 5% or 10% depending on the model, not "10% everywhere".
 - **Only chat caches (user decision, 2026-11-21).** A one-off request (summary and its language repair, tags, gists, the Ask-across-recordings pick step, the speaker linker, the model check) sets `TextRequest.oneOff` (`ChatService.sendMessage` and `checkModel` do it). Claude caches only what `TextRequest.cache` marks (chat with "Save on follow-up questions"); OpenAI's own cache is switched off per request by providers.json `noCacheFields`, only for models.json `"automatic": true` models (older OpenAI models answer 400 to the field). OpenAI-compatible servers get no extra fields.
-- **Cache tokens:** any OpenAI-shaped reply (OpenAI, OpenRouter, a custom server) can report `cached_tokens`; a model without cache rates in models.json prices them at its input rate. Automatic caches (OpenAI, `"automatic": true`) bill writes at 1.25× input.
+- **Cache tokens:** any OpenAI-shaped reply (OpenAI, OpenRouter, a custom server) can report `cached_tokens`; a model without cache rates in models.json prices them at its input rate. Gemini's `cachedContentTokenCount` (implicit caching) is inside `promptTokenCount`, so `GeminiClient.usageOf` subtracts it from the input. Automatic caches (OpenAI, `"automatic": true`) bill writes at 1.25× input.
 
 ## 4. State (Riverpod 2.6)
 

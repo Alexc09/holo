@@ -12,6 +12,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_tuning.dart';
@@ -196,11 +197,14 @@ class LocalAiSettings {
 
   /// The thread count to run with: [threads] (at most the core count), or
   /// for Auto min(`phoneAi.autoThreadsMax`, fast cores) ([fastCoreCount]),
-  /// counting all cores when the CPU frequencies can't be read.
-  Future<int> resolveThreads({String cpuRoot = cpuSysRoot, int? cores}) async {
+  /// counting all cores when the CPU frequencies can't be read. iPhone:
+  /// the performance cores iOS reports ([iosPerformanceCores]; no /sys).
+  Future<int> resolveThreads({String cpuRoot = cpuSysRoot, int? cores, bool? ios}) async {
     final all = math.max(1, cores ?? Platform.numberOfProcessors);
     if (threads > 0) return threads.clamp(1, all);
-    final fast = fastCoreCount(await readMaxFrequencies(cpuRoot, all));
+    final fast = (ios ?? Platform.isIOS)
+        ? await iosPerformanceCores()
+        : fastCoreCount(await readMaxFrequencies(cpuRoot, all));
     return math.min(appTuning.phoneAi.autoThreadsMax, fast ?? all);
   }
 
@@ -241,7 +245,26 @@ int? fastCoreCount(List<int> maxFrequencies) {
 
 /// This phone's cores: all of them, and those outside the slowest cluster
 /// ([fastCoreCount]; all of them when the frequencies can't be read).
-Future<({int cores, int fast})> localCpuCores({String cpuRoot = cpuSysRoot, int? cores}) async {
+/// iPhone: the performance cores iOS reports ([iosPerformanceCores]).
+Future<({int cores, int fast})> localCpuCores({String cpuRoot = cpuSysRoot, int? cores, bool? ios}) async {
   final all = math.max(1, cores ?? Platform.numberOfProcessors);
-  return (cores: all, fast: fastCoreCount(await readMaxFrequencies(cpuRoot, all)) ?? all);
+  final fast = (ios ?? Platform.isIOS)
+      ? await iosPerformanceCores()
+      : fastCoreCount(await readMaxFrequencies(cpuRoot, all));
+  return (cores: all, fast: math.min(fast ?? all, all));
+}
+
+/// iPhone: the performance cores (sysctl hw.perflevel0.logicalcpu) from
+/// ios/Runner/LocalLlm.swift on the "holo/local_llm" channel; null when it
+/// can't say. iOS has no /sys/devices/system/cpu to read.
+Future<int?> iosPerformanceCores() async {
+  try {
+    final n = await const MethodChannel('holo/local_llm').invokeMethod<int>('performanceCores');
+    return n != null && n > 0 ? n : null;
+  } on PlatformException catch (e) {
+    debugPrint('[LocalAi] performance cores unreadable: $e');
+  } on MissingPluginException catch (e) {
+    debugPrint('[LocalAi] performance cores unreadable: $e');
+  }
+  return null;
 }

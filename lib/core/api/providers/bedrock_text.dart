@@ -16,14 +16,27 @@ class BedrockText implements TextModelClient {
   @override
   TextCapabilities get capabilities => const TextCapabilities();
 
+  /// Cache tokens of a request holo marked ([TextRequest.cache], Claude) go
+  /// to its [PromptCache.onTokens]. Any other answer's go in the reply:
+  /// AWS caches some models' prompts by itself (OpenAI ones), and Converse's
+  /// `inputTokens` leaves cache tokens out, so dropping them would bill less
+  /// than was paid.
   @override
   Future<TextReply> complete(TextRequest r) async {
+    var written = 0, read = 0;
     final reply = await client.invokeModel(r.model, r.messages,
         systemPrompt: r.system,
         maxTokens: r.maxTokens,
         cachePrefix: r.cache?.prefixLength ?? 0,
-        onCacheTokens: r.cache?.onTokens);
-    return (text: reply.text, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0);
+        onCacheTokens: r.cache?.onTokens ?? (w, rd) => (written, read) = (w, rd));
+    return (
+      text: reply.text,
+      inputTokens: reply.inputTokens,
+      outputTokens: reply.outputTokens,
+      billedModel: r.model,
+      cacheWriteTokens: written,
+      cacheReadTokens: read,
+    );
   }
 
   /// `converse-stream`; if it fails before the first piece, the
@@ -32,8 +45,17 @@ class BedrockText implements TextModelClient {
   /// repeat text already shown.
   @override
   Stream<String> stream(TextRequest r, {void Function(TextReply usage)? onUsage}) async* {
-    void report(int input, int output) =>
-        onUsage?.call((text: '', inputTokens: input, outputTokens: output, billedModel: r.model, cacheWriteTokens: 0, cacheReadTokens: 0));
+    // Unmarked answers' cache tokens, reported just before the counts (see
+    // [complete]).
+    var written = 0, read = 0;
+    void report(int input, int output) => onUsage?.call((
+          text: '',
+          inputTokens: input,
+          outputTokens: output,
+          billedModel: r.model,
+          cacheWriteTokens: written,
+          cacheReadTokens: read,
+        ));
 
     var yieldedText = false;
     try {
@@ -44,7 +66,7 @@ class BedrockText implements TextModelClient {
         maxTokens: r.maxTokens,
         onUsage: onUsage == null ? null : report,
         cachePrefix: r.cache?.prefixLength ?? 0,
-        onCacheTokens: r.cache?.onTokens,
+        onCacheTokens: r.cache?.onTokens ?? (w, rd) => (written, read) = (w, rd),
       )) {
         yieldedText = true;
         yield text;
@@ -55,6 +77,7 @@ class BedrockText implements TextModelClient {
     }
 
     final result = await complete(r);
+    (written, read) = (result.cacheWriteTokens, result.cacheReadTokens);
     report(result.inputTokens, result.outputTokens);
 
     // Word-sized pieces, so the answer still appears to stream.

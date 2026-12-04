@@ -1,0 +1,1 @@
+Based on the {{source}} above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: ["meeting", "project update", "quarterly review"]

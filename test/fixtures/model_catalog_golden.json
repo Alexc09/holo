@@ -516,14 +516,40 @@
       "forModel": "parrot"
     },
     {
-      "id": "this-phone-lfm",
+      "id": "this-phone-qwen",
       "displayName": "On this phone",
       "provider": "local",
-      "strength": "Free · offline · LFM2.5 1.2B",
+      "strength": "Free · offline · Qwen3.5 0.8B (fine-tuned), the better local model",
       "creature": "parrot",
       "notice": null,
       "tier": 0,
-      "strengthLabel": "Free · offline · LFM2.5 1.2B",
+      "strengthLabel": "Free · offline · Qwen3.5 0.8B (fine-tuned), the better local model",
+      "providerLabel": "This phone",
+      "apiProvider": "local",
+      "forModel": "parrot"
+    },
+    {
+      "id": "this-phone-qwen-notes",
+      "displayName": "On this phone",
+      "provider": "local",
+      "strength": "Free · offline · a summary written on this phone by Qwen3.5 0.8B (fine-tuned)",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Free · offline · a summary written on this phone by Qwen3.5 0.8B (fine-tuned)",
+      "providerLabel": "This phone",
+      "apiProvider": "local",
+      "forModel": "parrot"
+    },
+    {
+      "id": "this-phone-lfm",
+      "displayName": "On this phone",
+      "provider": "local",
+      "strength": "Free · offline · LFM2.5 1.2B, the second local model",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Free · offline · LFM2.5 1.2B, the second local model",
       "providerLabel": "This phone",
       "apiProvider": "local",
       "forModel": "parrot"
@@ -684,6 +710,8 @@
     "mistralai/unknown": "FALLBACK",
     "something-else": "FALLBACK",
     "": "FALLBACK",
+    "this-phone-qwen": "FALLBACK",
+    "this-phone-qwen-notes": "FALLBACK",
     "this-phone-lfm": "FALLBACK",
     "this-phone-notes": "FALLBACK",
     "this-phone#senseVoice": "FALLBACK"
@@ -752,6 +780,8 @@
     "mistralai/unknown": "blob",
     "something-else": "blob",
     "": "blob",
+    "this-phone-qwen": "blob",
+    "this-phone-qwen-notes": "blob",
     "this-phone-lfm": "blob",
     "this-phone-notes": "blob",
     "this-phone#senseVoice": "parrot",
@@ -930,6 +960,14 @@
     "this-phone-notes": [
       0.0,
       0.0
+    ],
+    "this-phone-qwen": [
+      0.0,
+      0.0
+    ],
+    "this-phone-qwen-notes": [
+      0.0,
+      0.0
     ]
   },
   "promptCachePricing": {
@@ -964,6 +1002,34 @@
     "claude-sonnet-5-5": [
       2.5,
       0.1
+    ],
+    "gemini-3.1-flash-lite": [
+      0.25,
+      0.025
+    ],
+    "gemini-3.5-flash-lite": [
+      0.3,
+      0.03
+    ],
+    "gemini-3.8-flash": [
+      0.75,
+      0.075
+    ],
+    "gemini-4-argon": [
+      2.0,
+      0.1
+    ],
+    "gemini-4-carbon": [
+      2.0,
+      0.1
+    ],
+    "gemini-4-hydrogen": [
+      1.5,
+      0.075
+    ],
+    "gemini-4-neon": [
+      3.0,
+      0.15
     ],
     "global.anthropic.claude-fable-5-1": [
       12.5,
@@ -1028,21 +1094,33 @@
       "from": "2026-12-01T00:00:00.000Z",
       "isUtc": true,
       "input": 4.0,
-      "output": 20.0
+      "output": 20.0,
+      "cache": [
+        4.0,
+        0.2
+      ]
     },
     {
       "id": "gemini-4-argon",
       "from": "2026-12-01T00:00:00.000Z",
       "isUtc": true,
       "input": 4.0,
-      "output": 20.0
+      "output": 20.0,
+      "cache": [
+        4.0,
+        0.2
+      ]
     },
     {
       "id": "gemini-3.8-flash",
       "from": "2027-01-01T00:00:00.000Z",
       "isUtc": true,
       "input": 1.5,
-      "output": 7.5
+      "output": 7.5,
+      "cache": [
+        1.5,
+        0.15
+      ]
     }
   ],
   "estimates": {
@@ -1850,8 +1928,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.132642,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0294321,
       "cacheCostWriteOnly": 0.006,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -1948,8 +2026,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.132642,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0294321,
       "cacheCostWriteOnly": 0.006,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -2046,8 +2124,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.198963,
+      "cacheReadShare": 0.049999999999999996,
+      "cacheCost": 0.044148150000000004,
       "cacheCostWriteOnly": 0.009,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -2144,8 +2222,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.0994815,
+      "cacheReadShare": 0.049999999999999996,
+      "cacheCost": 0.022074075000000002,
       "cacheCostWriteOnly": 0.0045,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -2242,8 +2320,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.04974075,
+      "cacheReadShare": 0.09999999999999999,
+      "cacheCost": 0.013074075000000001,
       "cacheCostWriteOnly": 0.00225,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -2340,8 +2418,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.0198963,
+      "cacheReadShare": 0.1,
+      "cacheCost": 0.00522963,
       "cacheCostWriteOnly": 0.0009,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -2438,8 +2516,8 @@
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
-      "cacheReadShare": null,
-      "cacheCost": 0.01658025,
+      "cacheReadShare": 0.1,
+      "cacheCost": 0.004358025,
       "cacheCostWriteOnly": 0.00075,
       "transcriptionCostHour": 0.36,
       "transcriptionCost37s": 0.0037,
@@ -6574,6 +6652,202 @@
         "2026-12-31T23:59:59.000Z": null,
         "2027-01-01T00:00:00.000Z": null,
         "2027-06-01T00:00:00.000Z": null
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "this-phone-qwen": {
+      "knownProvider": "local",
+      "getProvider": "local",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone-qwen",
+      "billingModelServed": "this-phone-qwen",
+      "billingModelRequested": "this-phone-qwen",
+      "chatRatesNow": [
+        0.0,
+        0.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "this-phone-qwen-notes": {
+      "knownProvider": "local",
+      "getProvider": "local",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.0,
+      "formatCostPerHour": "Free",
+      "costUnknown": false,
+      "isFree": true,
+      "menuBaseId": "this-phone-qwen-notes",
+      "billingModelServed": "this-phone-qwen-notes",
+      "billingModelRequested": "this-phone-qwen-notes",
+      "chatRatesNow": [
+        0.0,
+        0.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.0,
+          0.0
+        ]
       },
       "chatCostAt": {
         "2026-11-13T00:00:00.000Z": 0.0,

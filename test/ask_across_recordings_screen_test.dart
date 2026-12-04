@@ -5,25 +5,32 @@
 // what it read and that follow-ups use those, "New question" goes back to
 // the clean page, a card opens its recording at that line, and a question
 // from search lands in the composer with the scope picked there.
+import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
+import 'package:holo/features/chat/providers/gist_backfill_provider.dart' show localGistSeconds;
 import 'package:holo/features/chat/screens/library_chat_screen.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/core/local_ai/phone_ai_support.dart';
+import 'package:holo/features/settings/providers/retag_provider.dart' show localRetagDuration;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_harness.dart';
+import 'support/phone_ai_fakes.dart' show supportedPhone;
 import 'support/seed.dart';
 
 void main() {
@@ -279,6 +286,36 @@ void main() {
     final pressable = find.bySemanticsLabel('Prepare…');
     expect(tester.getSize(pressable).width, lessThan(160));
     expect(tester.getTopRight(pressable).dx, closeTo(tester.getTopRight(card).dx - 8, 1));
+    await done(tester, db);
+  });
+
+  testWidgets('QA4 1.1.9: Prepare on a phone model says it runs on this phone and asks no data-use question', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'default_chat_model': 'gpt-6-luna', 'ai_place': 'both', 'default_tag_model': 'this-phone-lfm'});
+    PhoneAiSupport.instance = supportedPhone;
+    addTearDown(() => PhoneAiSupport.instance = const PhoneAiSupport());
+    // The run checks the phone's model (not downloaded here: it says so).
+    final dir = Directory.systemTemp.createTempSync('ask_prepare');
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    final db = await seed(tester, big: true);
+    await pump(tester, db);
+    await tester.ensureVisible(find.text('Prepare…'));
+    await tester.pump();
+    await tester.tap(find.text('Prepare…'));
+    await settleAsync(tester);
+    final message = AppText.prepareConfirmPhone('LFM2.5 1.2B', duration: localRetagDuration(3 * localGistSeconds('this-phone-lfm')));
+    // The 3 recordings without a gist: Weekly sync, Dentist, Archive.
+    expect(find.text(message), findsOneWidget);
+    expect(message, contains('LFM2.5 1.2B reads each transcript on this phone'));
+    expect(find.textContaining('this-phone-lfm'), findsNothing, reason: 'the model by name, not its id');
+    expect(find.textContaining('API usage'), findsNothing);
+    expect(find.textContaining(r'$'), findsNothing);
+    await tester.tap(find.text('Prepare').last);
+    await settleAsync(tester);
+    expect(find.text('How holo uses your data'), findsNothing, reason: 'nothing is sent, so no data-use question');
     await done(tester, db);
   });
 

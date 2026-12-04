@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTagModel;
 import '../../recording/services/audio_recorder_service.dart';
 import 'settings_state.dart';
 
@@ -78,7 +79,10 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     // a phone that can run them (PhoneAiSupport); elsewhere they move to the
     // replacement or default like any unknown id.
     final phoneIds = await PhoneAiSupport.instance.isAvailable()
-        ? {AppConstants.tagModelLocal, AppConstants.transcriptionModelLocal, AppConstants.roughNotesModelLocal}
+        ? {
+            AppConstants.transcriptionModelLocal,
+            for (final p in AppConstants.localTextPicks.values) ...[p.tags, p.summary],
+          }
         : const <String>{};
     final validModelIds = {
       ...AppConstants.availableModels.map((m) => m.id),
@@ -86,11 +90,13 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     };
     // A stale built-in id (from before a model-list upgrade) is remapped to
     // its replacement and persisted, so the picker and cost tracking agree.
-    // [phoneId]: the phone model this key may also hold.
-    Future<String> validModel(String key, String fallback, {String? phoneId}) async {
+    // [isPhone]: the phone models this key may also hold.
+    Future<String> validModel(String key, String fallback, {bool Function(String id)? isPhone}) async {
       final stored = prefs.getString(key);
       if (stored == null) return fallback;
-      if (validModelIds.contains(stored) || (stored == phoneId && phoneIds.contains(stored))) return stored;
+      if (validModelIds.contains(stored) || ((isPhone?.call(stored) ?? false) && phoneIds.contains(stored))) {
+        return stored;
+      }
       final replacement = AppConstants.replacementModelId(stored, fallback);
       await prefs.setString(key, replacement);
       return replacement;
@@ -168,12 +174,12 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           ApiProvider.gemini,
       defaultChatModel: chatModel,
       defaultSummaryModel: await validModel(_keyDefaultSummaryModel, AppConstants.defaultSummaryModel,
-          phoneId: AppConstants.roughNotesModelLocal),
+          isPhone: isLocalSummaryModel),
       defaultTranscriptionModel: transcriptionModel,
       autoTranscribe: prefs.getBool(_keyAutoTranscribe) ?? false,
       storageFolder: prefs.getString(_keyStorageFolder) ?? '',
       autoTag: prefs.getBool(_keyAutoTag) ?? true,
-      defaultTagModel: await validModel(_keyDefaultTagModel, AppConstants.defaultTagModel, phoneId: AppConstants.tagModelLocal),
+      defaultTagModel: await validModel(_keyDefaultTagModel, AppConstants.defaultTagModel, isPhone: isLocalTagModel),
       configuredTags: prefs.getStringList(_keyConfiguredTags) ?? [],
       // On unless the user turned it off (2026-11-11): an unset key means
       // they never touched the switch, so it gets the new default.
@@ -193,6 +199,14 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
         final saved? when saved.trim().isNotEmpty => saved,
         _ => null,
       },
+      // Unset or blank is the default for the switch, like the Rough notes
+      // prompt; the cloud Tagging prompt is never copied here.
+      localTagPrompt: switch (prefs.getString(PrefKeys.localTagPrompt)) {
+        final saved? when saved.trim().isNotEmpty => saved,
+        _ => null,
+      },
+      // Unset: Whole recording.
+      localTagsFirstPartOnly: prefs.getBool(PrefKeys.localTagsFirstPartOnly) ?? false,
     );
   }
 
@@ -351,6 +365,22 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     await prefs.setString(PrefKeys.roughNotesPrompt, prompt);
     final current = state.valueOrNull ?? const SettingsState();
     state = AsyncData(current.copyWith(roughNotesPrompt: prompt));
+  }
+
+  /// Settings › Prompts › Local tagging prompt.
+  Future<void> setLocalTagPrompt(String prompt) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(PrefKeys.localTagPrompt, prompt);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(localTagPrompt: prompt));
+  }
+
+  /// Settings › Local inference › Long recordings; used from the next tag run.
+  Future<void> setLocalTagsFirstPartOnly(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(PrefKeys.localTagsFirstPartOnly, value);
+    final current = state.valueOrNull ?? const SettingsState();
+    state = AsyncData(current.copyWith(localTagsFirstPartOnly: value));
   }
 
   Future<void> setAutoSummary(bool value) async {

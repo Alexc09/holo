@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 23 November 2026_
+_Last updated: 3 December 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -69,7 +69,7 @@ Claude Fable 5.2 on AWS Bedrock needs AWS review turned on in your AWS account: 
 - **Deepgram** (audio, api.deepgram.com): https://deepgram.com/privacy
 - **Anthropic** (text, api.anthropic.com): https://www.anthropic.com/legal/privacy
 - **OpenRouter** (text, openrouter.ai): https://openrouter.ai/privacy
-- **AWS Bedrock** (text, in the AWS region you choose): https://aws.amazon.com/privacy/
+- **AWS Bedrock** (text, sent to the AWS region you choose. For the Claude models, AWS may process a request in another AWS region (AWS global cross-Region inference)): https://aws.amazon.com/privacy/
 - **OpenAI-compatible custom models** (text, the https:// address you entered): the policy of the service that runs it.
 
 ## How long providers keep it

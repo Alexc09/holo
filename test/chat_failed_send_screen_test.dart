@@ -38,7 +38,8 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
         }
         await h.settle(300);
-        expect(find.text('No OpenRouter key yet'), findsNothing);
+        // Only the composer's key line stays (2026-11-28): the toast went.
+        expect(find.text('No OpenRouter key yet'), findsOneWidget);
       }
 
       Finder inChat(String text) => find.descendant(of: find.byType(ChatTab), matching: find.text(text));
@@ -46,15 +47,16 @@ void main() {
       for (final q in ['q1', 'q2', 'q3']) {
         unawaited(vm.sendMessage(q));
         await h.settle(900);
-        expect(find.text('No OpenRouter key yet'), findsOneWidget, reason: 'send "$q" says why it failed');
-        expect(find.text('Add key'), findsOneWidget);
+        // The toast, and the composer's key line under the box.
+        expect(find.text('No OpenRouter key yet'), findsNWidgets(2), reason: 'send "$q" says why it failed');
+        expect(find.text('Add key'), findsNWidgets(2));
         await waitForToastToGo();
       }
       expect(inChat('Not answered'), findsNWidgets(3));
       expect(inChat('Retry'), findsNWidgets(3));
 
       await h.tap(inChat('Retry').last, settleMs: 900);
-      expect(find.text('No OpenRouter key yet'), findsOneWidget, reason: 'a failed Retry says why too');
+      expect(find.text('No OpenRouter key yet'), findsNWidgets(2), reason: 'a failed Retry says why too');
       expect((await tester.runAsync(() => h.db.getChatMessages('r1')))!.length, before + 3,
           reason: 'Retry re-sends the question in place, it never adds another');
       expect(inChat('Not answered'), findsNWidgets(3));

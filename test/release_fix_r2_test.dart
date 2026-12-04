@@ -202,6 +202,20 @@ void main() {
       expect(posted.single['text'], 'Weekly sync · Summary and tags skipped: no Anthropic key yet');
     });
 
+    test('Where AI runs = Both, auto-tag with no key for its cloud pick: said, never a quiet phone run', () async {
+      SharedPreferences.setMockInitialValues({
+        'data_use_consent': true,
+        'auto_tag': true,
+        'auto_summary': false,
+        PrefKeys.aiPlace: 'both',
+        PrefKeys.defaultTagModel: AppConstants.defaultTagModel,
+      });
+      await transcribe();
+      expect(posted.single['text'], 'Weekly sync · Tags skipped: no Google Gemini key yet');
+      expect(http.requests.map((r) => r.uri.path), ['/v1/audio/transcriptions'], reason: 'no tag call anywhere');
+      expect(await db.getTagsForRecording('r1'), isEmpty);
+    });
+
     test('keys in place (or the jobs off): the plain "Transcript ready"', () async {
       SharedPreferences.setMockInitialValues({'data_use_consent': true, 'auto_tag': false, 'auto_summary': false});
       await transcribe();
@@ -234,7 +248,7 @@ void main() {
       tmp = await Directory.systemTemp.createTemp('r2_audio_');
       shared = [];
       AudioShare.tempDir = () async => tmp;
-      AudioShare.shareFiles = (files, {subject}) async => shared.add(files);
+      AudioShare.shareFiles = (files, {subject, sharePositionOrigin}) async => shared.add(files);
     });
 
     tearDown(() async {
@@ -432,21 +446,27 @@ void main() {
 
       // One write per runAsync, frames between: the live count re-queries in
       // the test's fake zone, and a second real-zone write would wait on it.
-      Future<void> add(String id, String role) async {
+      Future<void> add(String id, String role, {String thread = 'th'}) async {
         await tester.runAsync(() => db.insertLibraryMessage(
-            LibraryMessagesCompanion.insert(id: id, threadId: 'th', role: role, content: 'x', model: 'gpt-6-luna')));
+            LibraryMessagesCompanion.insert(id: id, threadId: thread, role: role, content: 'x', model: 'gpt-6-luna')));
         await settle(tester);
       }
 
-      await tester.runAsync(() => db.insertLibraryThread(LibraryThreadsCompanion.insert(id: 'th', scope: '{"kind":"all"}')));
-      await settle(tester);
+      for (final t in ['th', 'th2']) {
+        await tester.runAsync(() => db.insertLibraryThread(LibraryThreadsCompanion.insert(id: t, scope: '{"kind":"all"}')));
+        await settle(tester);
+      }
+      // The count is of conversations: a follow-up (q2) doesn't add one.
       for (final (id, role) in [('q1', 'user'), ('a1', 'assistant'), ('q2', 'user')]) {
         await add(id, role);
       }
+      await add('q3', 'user', thread: 'th2');
       // Live while search stays open (QA-113 r2: it stayed at 9 after 2 more).
       expect(find.text('Your questions across recordings'), findsOneWidget);
       expect(find.text('2 questions', findRichText: true), findsOneWidget);
-      await add('q3', 'user');
+      await tester.runAsync(() => db.insertLibraryThread(LibraryThreadsCompanion.insert(id: 'th3', scope: '{"kind":"all"}')));
+      await settle(tester);
+      await add('q4', 'user', thread: 'th3');
       expect(find.text('3 questions', findRichText: true), findsOneWidget);
       await tester.tap(find.text('Your questions across recordings'));
       expect(asked, ['history']);

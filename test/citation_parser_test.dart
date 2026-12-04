@@ -50,6 +50,21 @@ void main() {
     });
   });
 
+  group('CitationParser with markdown marks', () {
+    test('bold or italic handles are citations and leave no marks behind', () {
+      final r = CitationParser.parse('Budget was cut [__#2__, __#4__]. Ben agreed [**#7**].');
+      expect(r.handles, [2, 4, 7]);
+      expect(r.text, 'Budget was cut. Ben agreed.');
+      expect(CitationParser.handles('See (*#3*) and 【__#5__】'), [3, 5]);
+    });
+
+    test('ordinary bold text and numbers are left alone', () {
+      const text = 'It costs **12** dollars (__2024__) and [__note__].';
+      expect(CitationParser.handles(text), isEmpty);
+      expect(CitationParser.strip(text), text);
+    });
+  });
+
   group('TranscriptContext', () {
     final segments = [
       seg(10, 0, 'A', 'Emma', 0, 'Okay, let us start.'),

@@ -9,11 +9,17 @@
 // test/help_content_test.dart fails on an unknown name; at runtime a bad
 // name falls back (no demo, holo's logo, no trick) instead of crashing.
 //
+// A tip that isn't true on an iPhone carries an `ios` object with its iPhone
+// `title` and/or `text`, or `"hidden": true` to leave the tip out there.
+// A tip with `"iosOnly": true` shows on iPhone only.
+// Android reads only the plain `title` and `text`, word for word.
+//
 // RULE: when a new gesture or trick ships, add it to [HelpTrick],
 // give it a tip on the right page in the JSON (and its demo, if it's a
 // gesture), or test/s6_help_demos_test.dart fails.
 
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 
@@ -97,7 +103,7 @@ class HelpPage {
 }
 
 Widget _record(bool active) => RecordDemo(active: active);
-Widget _phone(bool active) => PhoneDemo(active: active);
+Widget _phone(bool active) => helpOnIphone() ? PhoneDemoIphone(active: active) : PhoneDemo(active: active);
 Widget _search(bool active) => PullSearchDemo(active: active);
 Widget _hold(bool active) => HoldRowDemo(active: active);
 Widget _tabs(bool active) => RecordingTabsDemo(active: active);
@@ -109,7 +115,7 @@ Widget _ask(bool active) => AskDemo(active: active);
 Widget _jump(bool active) => JumpDemo(active: active);
 Widget _price(bool active) => PriceDemo(active: active);
 Widget _prompts(bool active) => PromptDemo(active: active);
-Widget _away(bool active) => BackgroundDemo(active: active);
+Widget _away(bool active) => helpOnIphone() ? BackgroundDemoIphone(active: active) : BackgroundDemo(active: active);
 Widget _noDemo(bool active) => const SizedBox.shrink();
 
 /// Each JSON page id's demo.
@@ -147,19 +153,29 @@ String fillHelpPlaceholders(String text) {
 
 const helpAsset = 'assets/text/help_en.json';
 
-/// Turns help JSON into pages. [problem] hears each entry that had to fall
-/// back: an unknown page id, icon, trick, picture or placeholder, or an empty title
-/// or text.
-List<HelpPage> parseHelpPages(String json, {void Function(String problem)? problem}) {
+/// True on an iPhone: Help shows a tip's `ios` wording. Replaced in tests
+/// (they run as macOS).
+@visibleForTesting
+bool Function() helpOnIphone = () => Platform.isIOS;
+
+/// The keys a tip's `ios` object may use.
+const helpIosKeys = {'title', 'text', 'hidden'};
+
+/// Turns help JSON into pages, with the iPhone wording when [ios] (default
+/// [helpOnIphone]). [problem] hears each entry that had to fall back: an
+/// unknown page id, icon, trick, picture, placeholder or `ios` key, or an
+/// empty title or text (iPhone wording included, whichever is shown).
+List<HelpPage> parseHelpPages(String json, {void Function(String problem)? problem, bool? ios}) {
   final report = problem ?? (_) {};
+  final onIos = ios ?? helpOnIphone();
   final root = jsonDecode(json) as Map<String, dynamic>;
   return [
     for (final p in (root['pages'] as List).cast<Map<String, dynamic>>())
-      _page(p, report),
+      _page(p, report, onIos),
   ];
 }
 
-HelpPage _page(Map<String, dynamic> p, void Function(String) report) {
+HelpPage _page(Map<String, dynamic> p, void Function(String) report, bool ios) {
   final id = p['id'] as String? ?? '';
   final title = p['title'] as String? ?? '';
   final demo = helpDemos[id];
@@ -167,12 +183,21 @@ HelpPage _page(Map<String, dynamic> p, void Function(String) report) {
   if (title.trim().isEmpty) report('page "$id": empty title');
   final tips = (p['tips'] as List? ?? const []).cast<Map<String, dynamic>>();
   if (tips.isEmpty) report('page "$id": no tips');
-  return HelpPage(id: id, title: title, demo: demo ?? _noDemo, tips: [for (final t in tips) _tip(t, '$id › ${t['title']}', report)]);
+  return HelpPage(id: id, title: title, demo: demo ?? _noDemo, tips: [
+    for (final t in tips)
+      if (ios ? _iosOf(t)['hidden'] != true : t['iosOnly'] != true) _tip(t, '$id › ${t['title']}', report, ios),
+  ]);
 }
 
-HelpTip _tip(Map<String, dynamic> t, String where, void Function(String) report) {
-  final title = t['title'] as String? ?? '';
-  final raw = t['text'] as String? ?? '';
+Map<String, dynamic> _iosOf(Map<String, dynamic> t) => t['ios'] as Map<String, dynamic>? ?? const {};
+
+HelpTip _tip(Map<String, dynamic> t, String where, void Function(String) report, bool ios) {
+  final alt = _iosOf(t);
+  for (final key in alt.keys) {
+    if (!helpIosKeys.contains(key)) report('$where: unknown ios key "$key"');
+  }
+  final title = (ios ? alt['title'] as String? : null) ?? t['title'] as String? ?? '';
+  final raw = (ios ? alt['text'] as String? : null) ?? t['text'] as String? ?? '';
   if (title.trim().isEmpty) report('$where: empty title');
   if (raw.trim().isEmpty) report('$where: empty text');
   for (final m in _placeholder.allMatches(raw)) {

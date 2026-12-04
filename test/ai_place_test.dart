@@ -185,7 +185,7 @@ void main() {
     await c.read(aiPlaceProvider.notifier).set(AiPlace.both);
     var s = c.read(settingsProvider).value!;
     expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelLocal);
-    expect(s.defaultTagModel, AppConstants.tagModelLocal);
+    expect(s.defaultTagModel, AppConstants.tagModelQwen);
     expect(s.voiceProvider, ApiProvider.local);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(PrefKeys.aiPlace), 'both');
@@ -237,7 +237,7 @@ void main() {
     expect(await resolveTagModel(AppConstants.tagModelLocal), AppConstants.tagModelLocal,
         reason: 'the tag job says the tags model is missing; never the cloud tag model quietly');
 
-    ready([phonePack(vadPackId), phoneAsrPack(LocalAsrModel.xasr), phoneModelFacts.tagsPack!]);
+    ready([phonePack(vadPackId), phoneAsrPack(LocalAsrModel.xasr), phoneModelFacts.defaultTextPack!]);
     await c.read(localModelsProvider.notifier).refresh();
     r = c.read(aiRoutingProvider);
     // The speech pack without the speaker packs isn't enough (2026-11-22).

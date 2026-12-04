@@ -3,10 +3,12 @@
 // language card and is NOT auto-tagged or re-tagged by Re-tag all (tags and
 // a gist of it would be invented). Transcribing it again in the cloud clears
 // the card and tags it as usual. Fake engine and fake network.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -142,5 +144,72 @@ void main() {
     expect(await db.getTagsForRecording('fr'), isEmpty);
     expect(http.requests, hasLength(1));
     expect(await c.read(localNotesProvider.notifier).missedSpeechIds(), {'fr'});
+  });
+
+  // QA8j (2026-11-25): the dialog said "Re-tag 8 recordings?" and 10 ran. It
+  // took every phone-language mark off the count, also marks on recordings
+  // with no text (or deleted ones). It now counts the run's own list.
+  group('Re-tag all count and progress', () {
+    Future<(AppDatabase, ProviderContainer)> setUpRetag(Map<String, String> texts) async {
+      mockStorage(prefs: {
+        PrefKeys.dataUseConsent: true,
+        PrefKeys.defaultTagModel: AppConstants.openAiTextModel,
+        PrefKeys.configuredTags: ['travel'],
+        PrefKeys.allowAiSuggestedTags: false,
+      }, keys: {'openai_api_key': 'sk-qa'});
+      final db = memoryDb();
+      final c = dbContainer(db);
+      addTearDown(() async {
+        c.dispose();
+        await db.close();
+      });
+      for (final e in texts.entries) {
+        await db.insertRecording(RecordingsCompanion.insert(id: e.key, title: e.key, audioFilePath: '/${e.key}.m4a'));
+        await db.insertTranscript(TranscriptsCompanion.insert(id: 't${e.key}', recordingId: e.key, fullText: e.value));
+      }
+      await c.read(settingsProvider.future);
+      return (db, c);
+    }
+
+    test('a mark on a recording with no text, or a deleted one, doesn\'t lower the count', () async {
+      final (db, c) = await setUpRetag({'en': 'We booked the train.', 'fr': frenchAsWords, 'quiet': ''});
+      http.reset((_) => _tagsReply());
+      final notes = c.read(localNotesProvider.notifier);
+      for (final id in ['fr', 'quiet', 'gone']) {
+        await notes.set(id, LocalNote.littleSpeech, true);
+      }
+      final missed = await notes.missedSpeechIds();
+      // The old count: 2 with text − 3 marks = 0, "Nothing to re-tag yet".
+      expect([for (final t in await retagTargets(db, missed)) t.id], ['en']);
+      await c.read(retagProvider.notifier).startRetag();
+      expect(c.read(retagProvider).total, 1, reason: 'the dialog\'s number is the run\'s');
+    });
+
+    test('the progress moves as each recording finishes, not after the whole batch', () async {
+      final (_, c) = await setUpRetag({'a': 'We booked the train.', 'b': 'The hotel is near the station.', 'c': 'Pack light.'});
+      final replies = <Completer<FakeReply>>[];
+      http.reset((_) {
+        final r = Completer<FakeReply>();
+        replies.add(r);
+        return r.future;
+      });
+      final run = c.read(retagProvider.notifier).startRetag();
+      for (var i = 0; i < 200 && replies.length < 3; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(replies, hasLength(3));
+      expect((c.read(retagProvider).completed, c.read(retagProvider).total), (0, 3));
+      replies[0].complete(_tagsReply());
+      for (var i = 0; i < 200 && c.read(retagProvider).completed == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(c.read(retagProvider).isRunning, isTrue);
+      expect(c.read(retagProvider).completed, 1, reason: '"Re-tagging recordings… 1 of 3"');
+      replies[1].complete(_tagsReply());
+      replies[2].complete(_tagsReply());
+      await run;
+      final s = c.read(retagProvider);
+      expect((s.isDone, s.completed, s.total), (true, 3, 3));
+    });
   });
 }

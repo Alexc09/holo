@@ -34,9 +34,10 @@ const frenchAsWords = 'Bonjourse, enjour duis nouse lens parle du proge de lauve
     'tune trebo';
 
 /// The packs phone transcription needs (voice detection, X-ASR and both
-/// speaker packs; 2026-11-22), tags (LFM2.5).
+/// speaker packs; 2026-11-22), tags (both local text models: Qwen3.5 0.8B
+/// fine-tuned and LFM2.5 1.2B, so a test's pick of either is ready).
 const speechPackIds = [vadPackId, 'xasr', segmentationPackId, speakerEmbeddingPackId];
-List<String> get tagsPackIds => [phoneModelFacts.tagsPack!.id];
+List<String> get tagsPackIds => [for (final m in phoneModelFacts.textModels) m.packId];
 
 /// A speech engine that returns [asr] (one speaker) and counts its runs;
 /// [gate], when set, holds each run until it completes.

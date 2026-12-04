@@ -417,6 +417,7 @@ void main() {
                   ],
                   inputTokens: (hit['input_tokens'] as num?)?.toInt() ?? 0,
                   outputTokens: (hit['output_tokens'] as num?)?.toInt() ?? 0,
+                  cacheReadTokens: (hit['cache_read_tokens'] as num?)?.toInt() ?? 0,
                 );
               }
               if (!_live) throw const _NoCache();
@@ -426,6 +427,7 @@ void main() {
                 'turns': [for (final t in a.turns) {'speaker': t.speaker, 'text': t.text}],
                 'input_tokens': a.inputTokens,
                 'output_tokens': a.outputTokens,
+                'cache_read_tokens': a.cacheReadTokens,
               });
               return flashAnswer = a;
             });

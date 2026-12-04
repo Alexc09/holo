@@ -3,9 +3,11 @@ import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 
-/// The phone's own text models (`this-phone-lfm` for tags and gists,
-/// `this-phone-notes` for rough notes): LFM2.5 1.2B through [LocalLlm], on
-/// the phone, at no cost. Nothing goes over HTTP.
+/// The phone's own text models (`this-phone-qwen` / `this-phone-lfm` for
+/// tags and gists, `this-phone-qwen-notes` / `this-phone-notes` for
+/// summaries): Qwen3.5 0.8B (fine-tuned) or LFM2.5 1.2B through [LocalLlm],
+/// which runs the request's model's own file, on the phone, at no cost.
+/// Nothing goes over HTTP.
 ///
 /// Only one-off requests ([TextRequest.oneOff]) with a single user message
 /// run here: holo has no chat on the phone (user decision, V2_PORT_PLAN), so

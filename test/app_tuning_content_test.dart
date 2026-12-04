@@ -72,7 +72,14 @@ void main() {
       expect(bare.progressWithSpeakers, shipped.progressWithSpeakers);
       expect(bare.progressWithoutSpeakers, shipped.progressWithoutSpeakers);
       expect(bare.roughNotes, shipped.roughNotes);
-      expect(bare.llm, shipped.llm);
+      // The per-script token factors (R14) live only in app.json: without
+      // the file every script counts the bench's way.
+      expect(bare.llm.scriptTokenFactors, isEmpty);
+      expect(shipped.llm.scriptTokenFactors, isNotEmpty);
+      expect(
+        (bare.llm.contextTokens, bare.llm.inputTokens, bare.llm.outputTokens, bare.llm.retagSecondsPerRecording),
+        (shipped.llm.contextTokens, shipped.llm.inputTokens, shipped.llm.outputTokens, shipped.llm.retagSecondsPerRecording),
+      );
       expect(bare.downloads, shipped.downloads);
       expect(_sliders(bare.advancedSliders), _sliders(shipped.advancedSliders));
     });

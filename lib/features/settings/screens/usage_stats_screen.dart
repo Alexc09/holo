@@ -20,6 +20,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/custom_models.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
@@ -427,7 +428,7 @@ class ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final log = activity.log;
-    final model = models.where((m) => m.id == log.model).firstOrNull?.displayName ?? log.model;
+    final model = models.where((m) => m.id == log.model).firstOrNull?.displayName ?? CustomModel.shownModelId(log.model);
     final small = h.textStyles.caption.copyWith(fontWeight: FontWeight.w400);
     final icon = switch (log.operationType) {
       'transcription' => HoloIcon(HoloIcons.waveform, size: 20, color: h.textMuted),

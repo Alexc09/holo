@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/share_sheet.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
@@ -131,7 +132,7 @@ Future<void> showExportTray(
     if (result.dest == _Dest.share) {
       if (result.format == ExportFormat.txt) {
         final text = service.generateTxt(title: title, segments: data.segments, summary: data.transcript.summary);
-        await Share.share(text, subject: title);
+        await openShareSheet(context, (origin) => Share.share(text, subject: title, sharePositionOrigin: origin));
       } else {
         final path = await service.exportToFile(
           format: result.format,
@@ -141,7 +142,8 @@ Future<void> showExportTray(
           durationMs: recording.durationMs,
           createdAt: recording.createdAt,
         );
-        await Share.shareXFiles([XFile(path)]);
+        if (!context.mounted) return;
+        await openShareSheet(context, (origin) => Share.shareXFiles([XFile(path)], sharePositionOrigin: origin));
       }
       return;
     }

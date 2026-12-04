@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/audio/audio_tools.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/app_container.dart';
 import '../../../core/services/unfinished_audio.dart';
 import '../../home/providers/recordings_provider.dart';
 import 'headless_recording_controller.dart';
@@ -109,18 +110,20 @@ Future<int> recoverInterruptedRecordings(
   var added = 0;
   for (final r in notes) {
     try {
-      final file = File(r.path);
+      // iPhone: a note from before an update points into the app's old folder.
+      final path = await resolveMovedAppPath(r.path);
+      final file = File(path);
       final size = await file.exists() ? await file.length() : 0;
-      if (size > 0 && await db.getRecordingByAudioPath(r.path) == null) {
+      if (size > 0 && await db.getRecordingByAudioPath(path) == null) {
         // Cut off before Android wrote its index: kept so the user knows it
         // happened, shown as failed with the reason, never uploaded.
-        final unfinished = audioNeverFinished(r.path);
-        final duration = unfinished ? 0 : await (probeDurationMs ?? _probeDurationMs)(r.path);
+        final unfinished = audioNeverFinished(path);
+        final duration = unfinished ? 0 : await (probeDurationMs ?? _probeDurationMs)(path);
         await db.insertRecording(RecordingsCompanion(
           id: Value(const Uuid().v4()),
           title: Value(recoveredTitle(r.title)),
           folder: Value(r.folder),
-          audioFilePath: Value(r.path),
+          audioFilePath: Value(path),
           durationMs: Value(duration),
           fileSize: Value(size),
           isTranscribed: const Value(false),

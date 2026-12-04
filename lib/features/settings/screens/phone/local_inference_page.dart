@@ -2,7 +2,7 @@
 // lists, each with its models next to their settings: Speech to text
 // (Silero VAD, X-ASR, SenseVoice + Speech model), Speaker detection
 // (pyannote segmentation, CAM++ + Detect speakers), Tags and gist (LFM2.5
-// 1.2B + Tags run on and Detect GPU); then Downloads (Use mobile data), Speed
+// 1.2B + Tags run on, Detect GPU and Long recordings); then Downloads (Use mobile data), Speed
 // (CPU cores) and Advanced. Every change saves at once. With Where AI runs =
 // In the cloud a "Phone AI is off" banner comes first. Only where
 // PhoneAiSupport says this phone can run phone AI: the route sends other
@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_text.dart';
 import '../../../../core/config/phone_model_facts.dart';
+import '../../../../core/local_ai/phone_ai_support.dart' show localAiOnIphone;
 import '../../../../core/router/holo_routes.dart';
 import '../../../../core/theme/holo_theme_ext.dart';
 import '../../../../core/utils/constants.dart' show ModelCreature;
@@ -28,6 +29,8 @@ import '../../../local_ai/providers/ai_place.dart';
 import '../../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../../local_ai/providers/local_gpu.dart';
 import '../../../local_ai/providers/local_models_provider.dart';
+import '../../../local_ai/services/local_ai.dart' show localTextPackOrDefault;
+import '../../providers/settings_provider.dart';
 import '../../widgets/settings_kit.dart';
 import '../settings_screen.dart';
 import 'gpu_check_card.dart';
@@ -63,13 +66,16 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
     });
     // A GPU check that moved tags off the GPU says so once.
     ref.listen(localGpuCheckProvider.select((g) => g.tagsMovedToCpu), (before, now) {
-      if (before == null || now <= before) return;
+      // iPhone: the GPU isn't offered yet, so nothing moves off it.
+      if (before == null || now <= before || localAiOnIphone()) return;
       final none = ref.read(localGpuCheckProvider).info?.noGpu ?? false;
       showHoloToast(
         context,
         'Tags moved to the CPU',
         kind: ToastKind.info,
-        sub: none ? 'This phone has no GPU holo can use.' : 'This phone’s GPU can’t run LFM2.5 1.2B.',
+        sub: none
+            ? 'This phone has no GPU holo can use.'
+            : 'This phone’s GPU can’t run ${_textModelName(ref.read(settingsProvider).valueOrNull?.defaultTagModel)}.',
       );
     });
 
@@ -137,7 +143,7 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
                     ),
             ],
           ),
-        const GroupLabel('Tags and gist'),
+        const GroupLabel('Tags and gists'),
         list(PhoneModelGroup.tags),
         if (settings != null) _TagsPanel(settings: settings),
         const GroupLabel('Downloads'),
@@ -158,10 +164,12 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
     );
   }
 
-  /// The banner's "Use Both". The page only opens where phone AI
-  /// can run, so [AiPlaceNotifier.set] can't refuse here.
+  /// The banner's "Use Both". Every pick stays as it is (Both never changes
+  /// them; user, 2026-11-24): the phone models become pickable in each menu.
+  /// The page only opens where phone AI can run, so [AiPlaceNotifier.set]
+  /// can't refuse here.
   void _turnOn() {
-    unawaited(ref.read(aiPlaceProvider.notifier).set(AiPlace.both));
+    unawaited(ref.read(aiPlaceProvider.notifier).set(AiPlace.both, movePicks: false));
     showHoloToast(context, 'Saved', kind: ToastKind.success, sub: 'Where AI runs · ${AiPlace.both.label}');
   }
 
@@ -203,6 +211,11 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
   }
 }
 
+/// The name of the local text model the Tags and gists pick [tagPick] runs
+/// (the default one while the pick is a cloud model), for the GPU lines: one
+/// GPU setting covers whichever local text model runs.
+String _textModelName(String? tagPick) => localTextPackOrDefault(tagPick)?.name ?? 'the local model';
+
 /// Why the phone speech model [a] can't be picked, or null when it can.
 String? _speechMissing(LocalModelsState s, LocalAsrModel a) =>
     localPickMissing(s, [?phoneModelFacts.pack(speechPackIdOf(a) ?? '')]);
@@ -230,7 +243,7 @@ class _PhoneAiOffBanner extends StatelessWidget {
         icon: HoloIcons.info,
         title: 'Phone AI is off',
         body: 'Where AI runs is In the cloud, so nothing here is used. '
-            'Turn it on to transcribe and tag on this phone, free and offline.',
+            'Use Both to pick phone models for speech to text and tags, free and offline. Your current picks stay as they are.',
         action: HoloButton(
           key: const ValueKey('phone-ai-turn-on'),
           label: 'Use Both',
@@ -241,7 +254,8 @@ class _PhoneAiOffBanner extends StatelessWidget {
       );
 }
 
-/// Tags run on (CPU / GPU with the chip names) and Detect GPU under it.
+/// Tags run on (CPU / GPU with the chip names) and Detect GPU under it, then
+/// Long recordings (Whole recording / First 15 minutes only).
 class _TagsPanel extends ConsumerWidget {
   const _TagsPanel({required this.settings});
   final LocalAiSettings settings;
@@ -251,16 +265,22 @@ class _TagsPanel extends ConsumerWidget {
     final h = context.holo;
     final gpu = ref.watch(localGpuCheckProvider);
     final info = gpu.info;
+    // iPhone: the GPU waits for a real-iPhone test (CPU only): its choice is
+    // greyed out with the reason, and there is no GPU check to run.
+    final iphone = localAiOnIphone();
     final none = info?.noGpu ?? false;
+    final model = _textModelName(ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel)));
     final cpuName = info?.socName;
-    final gpuName = none ? 'None found' : info?.renderer;
-    final gpuSub = switch (gpu.phase) {
-      GpuCheckPhase.failed => none ? 'This phone has no GPU holo can use.' : 'This phone’s GPU can’t run LFM2.5 1.2B.',
+    final gpuName = iphone ? null : (none ? 'None found' : info?.renderer);
+    final gpuSub = iphone ? AppText.gpuNotOnIphone : switch (gpu.phase) {
+      GpuCheckPhase.failed => none ? 'This phone has no GPU holo can use.' : 'This phone’s GPU can’t run $model.',
       GpuCheckPhase.checking => 'Checking this phone’s GPU…',
       GpuCheckPhase.unknown => 'Not checked yet · tap Detect GPU below',
       GpuCheckPhase.ok => 'About twice the memory · faster on long texts',
     };
-    final onGpu = settings.tagsOnGpu && gpu.phase != GpuCheckPhase.failed;
+    final onGpu = !iphone && settings.tagsOnGpu && gpu.phase != GpuCheckPhase.failed;
+    // Long recordings (Settings, exported); null until the settings load.
+    final firstPartOnly = ref.watch(settingsProvider.select((s) => s.valueOrNull?.localTagsFirstPartOnly));
     return SettingsPanel(
       bottom: HoloSpace.s5,
       child: Column(
@@ -284,26 +304,49 @@ class _TagsPanel extends ConsumerWidget {
                 icon: HoloIcons.cpu,
                 // A GPU that can't run it is never pickable; one not checked
                 // yet (or being checked) only while it is already the pick.
-                enabled: gpu.phase == GpuCheckPhase.ok || (gpu.phase != GpuCheckPhase.failed && onGpu),
+                enabled: !iphone && (gpu.phase == GpuCheckPhase.ok || (gpu.phase != GpuCheckPhase.failed && onGpu)),
               ),
             ],
             onChanged: (v) =>
                 unawaited(ref.read(localAiSettingsProvider.notifier).update((x) => x.copyWith(tagsOnGpu: v))),
-            note: gpu.phase == GpuCheckPhase.checking
+            note: gpu.phase == GpuCheckPhase.checking && !iphone
                 ? 'Checking this phone’s GPU…'
-                : 'For the Tagging model “On this phone”.',
+                : 'For the Tags and gists model “On this phone”.',
           ),
-          const SizedBox(height: HoloSpace.s4),
-          DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: h.line))),
-            child: Padding(
-              padding: const EdgeInsets.only(top: HoloSpace.s4),
-              child: GpuCheckCard(
-                state: gpu,
-                onDetect: () => unawaited(ref.read(localGpuCheckProvider.notifier).detect()),
+          if (!iphone) ...[
+            const SizedBox(height: HoloSpace.s4),
+            DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: h.line))),
+              child: Padding(
+                padding: const EdgeInsets.only(top: HoloSpace.s4),
+                child: GpuCheckCard(
+                  state: gpu,
+                  modelName: model,
+                  onDetect: () => unawaited(ref.read(localGpuCheckProvider.notifier).detect()),
+                ),
               ),
             ),
-          ),
+          ],
+          if (firstPartOnly != null) ...[
+            const SizedBox(height: HoloSpace.s4),
+            DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: h.line))),
+              child: Padding(
+                padding: const EdgeInsets.only(top: HoloSpace.s4),
+                child: _Field<bool>(
+                  selectKey: const ValueKey('local-long-recordings'),
+                  label: AppText.localLongRecordingsLabel,
+                  value: firstPartOnly,
+                  items: [
+                    RichSelectItem(value: false, label: AppText.localLongWhole, sub: AppText.localLongWholeSub),
+                    RichSelectItem(value: true, label: AppText.localLongFirst, sub: AppText.localLongFirstSub),
+                  ],
+                  onChanged: (v) => unawaited(ref.read(settingsProvider.notifier).setLocalTagsFirstPartOnly(v)),
+                  note: AppText.localLongRecordingsNote,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

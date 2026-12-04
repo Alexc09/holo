@@ -270,7 +270,7 @@ void main() {
     unawaited(f.c.read(aiPlaceProvider.notifier).set(AiPlace.phone));
     await settle(tester);
     var s = f.c.read(settingsProvider).value!;
-    expect(s.defaultSummaryModel, AppConstants.roughNotesModelLocal);
+    expect(s.defaultSummaryModel, AppConstants.roughNotesModelQwen);
     expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelLocal);
     expect(f.c.read(summaryAiLockProvider), CloudAiLock.open, reason: 'the phone writes the summary');
     var prefs = await tester.runAsync(SharedPreferences.getInstance);

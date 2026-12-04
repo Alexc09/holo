@@ -14,9 +14,11 @@
 // - A recording transcribed on the phone: its Transcript tab says
 //   "X-ASR · on this phone · Free" over the lines. The finger taps Summary:
 //   a summary written on the phone, a Summary like any other with the one
-//   line "Written on this phone · LFM2.5 1.2B" under its heading (1.1.8).
+//   line "Written on this phone · <the default local text model>" under its
+//   heading (1.1.8; Qwen3.5 0.8B (fine-tuned) from 1.1.9).
 // - Settings › Models & defaults with AI In the cloud: the finger taps
-//   Summaries, the menu lists "LFM2.5 1.2B · on this phone" first, it taps
+//   Summaries, the menu lists the default local text model ("· on this
+//   phone") first, it taps
 //   that, and holo asks "Switch to Both?" (model_pick.dart pickJobModel:
 //   the pick isn't allowed In the cloud). It taps Switch to Both: Where AI
 //   runs says Both, Summaries the phone model, and "Model saved" shows.
@@ -43,6 +45,8 @@
 // inference's list is rebuilt here in the page's order down to Downloads
 // (LocalInferencePage needs its providers and the model folder), so when
 // that page changes (local_inference_page.dart), change this list too.
+// An iPhone shows PhoneDemoIphone (phone_demo_iphone.dart): this demo with
+// no GPU check.
 
 import 'dart:math' as math;
 
@@ -66,8 +70,10 @@ import '../../../core/widgets/rich_select.dart';
 import '../../../core/widgets/scroll_blur_header.dart';
 import '../../local_ai/providers/ai_place.dart' show AiPlace;
 import '../../local_ai/providers/local_gpu.dart' show GpuCheckPhase, GpuCheckState;
+import '../../local_ai/services/local_ai.dart' show defaultLocalSummaryModel;
 import '../../local_ai/providers/local_models_state.dart' show LocalModelPhase, LocalModelStatus, LocalModelsState;
 import '../../onboarding/providers/onboarding_state.dart' show OnboardingState, defaultPhonePicks;
+import '../../onboarding/providers/phone_setup.dart' show PhoneSetupView;
 import '../../onboarding/widgets/onboarding_download_page.dart' show PhoneModelsView, phoneGpuLine;
 import '../../onboarding/widgets/onboarding_kit.dart' show kObHeaderHeight;
 import '../../onboarding/widgets/onboarding_progress.dart';
@@ -87,17 +93,20 @@ import 'demo_model_menu.dart';
 import 'recording_page_demo.dart';
 import 'recording_top_demo.dart' show DemoGrow;
 
+part 'phone_demo_iphone.dart';
+
 class PhoneDemo extends StatelessWidget {
   const PhoneDemo({super.key, this.active = true});
   final bool active;
 
-  static const semantics =
+  /// Names the default local text model (phone_models.json textModels).
+  static String get semantics =>
       'Animation: in setup, Where should holo run AI? starts on In the cloud. A finger picks Both '
       'and taps Continue. The Download step checks this phone’s GPU, the finger taps Download and each phone '
       'model gets its own progress bar. Then, in Settings, Local inference, it taps Detect again and the GPU check '
       'finds Adreno 740. Last, a recording transcribed on the phone says X-ASR, on this phone, Free, over its '
-      'transcript, and its summary, written on the phone, says Written on this phone, LFM2.5 1.2B. Then, in '
-      'Settings, Models and defaults, with AI in the cloud, it picks LFM2.5 1.2B on this phone for summaries; '
+      'transcript, and its summary, written on the phone, says Written on this phone, $_modelName. Then, in '
+      'Settings, Models and defaults, with AI in the cloud, it picks $_modelName on this phone for summaries; '
       'holo asks Switch to Both?, it taps Switch to Both, and Where AI runs becomes Both.';
 
   @override
@@ -169,12 +178,15 @@ final _summary = Transcript(
   fullText: '',
   createdAt: DateTime(2026),
   summaryStatus: SummaryStatus.idle,
-  summaryModel: AppConstants.roughNotesModelLocal,
+  summaryModel: defaultLocalSummaryModel(),
   summaryAt: DateTime.now(),
   summaryJson: '{"overview": "Emily asked Jake about the photos from Saturday. He’ll pick the best ones tonight '
       'and send them before Friday so she can print them.", '
       '"points": ["Jake picks the best photos tonight.", "He sends them before Friday for printing."]}',
 );
+
+/// The default local text model's name ("Qwen3.5 0.8B (fine-tuned)").
+String get _modelName => phoneModelFacts.defaultTextModel?.name ?? '';
 
 /// The download stops here in the loop (of each model's bytes).
 const _fillTo = .35;
@@ -185,8 +197,11 @@ bool _isText(Widget w, bool Function(String) test) => w is Text && test(w.data ?
 final _downloadLabel = RegExp(r'^Download \d');
 
 class _Stage extends StatefulWidget {
-  const _Stage({required this.clock});
+  const _Stage({required this.clock, this.iphone = false});
   final DemoClock clock;
+
+  /// As an iPhone shows it ([PhoneDemoIphone]): no GPU check anywhere.
+  final bool iphone;
 
   @override
   State<_Stage> createState() => _StageState();
@@ -376,7 +391,8 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 downA: _T.summaryDown,
                 outA: _T.summaryUp + 150,
               ),
-              FingerMove(
+              if (!widget.iphone)
+                FingerMove(
                 from: DemoAnchor.key(_detect, nudge: const Offset(-40, 80)),
                 to: DemoAnchor.key(_detect),
                 inA: _T.detectDown - 800,
@@ -407,8 +423,13 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
             totalBytes: p.downloadBytes,
           )
         : const LocalModelStatus();
-    final gpuPhase = t.after(_T.gpuOk) ? GpuCheckPhase.ok : GpuCheckPhase.checking;
-    final gpuLine = phoneGpuLine((
+    // iPhone: setup runs no GPU check (phone_setup.dart), so no line.
+    final gpuPhase = widget.iphone
+        ? PhoneSetupView.noGpuCheck.phase
+        : t.after(_T.gpuOk) ? GpuCheckPhase.ok : GpuCheckPhase.checking;
+    final gpuLine = widget.iphone
+        ? phoneGpuLine(PhoneSetupView.noGpuCheck, tagsOnGpu: false)
+        : phoneGpuLine((
       phase: gpuPhase,
       renderer: _gpuName,
       openClVersion: _openCl,
@@ -558,7 +579,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
           ),
         ],
       ),
-      const GroupLabel('Tags and gist'),
+      const GroupLabel('Tags and gists'),
       rows(PhoneModelGroup.tags),
       SettingsPanel(
         key: _tagsPanel,
@@ -566,6 +587,20 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.iphone)
+              // local_inference_page.dart's _TagsPanel on an iPhone: the GPU
+              // greyed out with the reason, no chip names, no GPU check.
+              field<bool>('Tags run on', false, [
+                RichSelectItem(value: false, label: 'CPU', sub: 'The default · about 2 GB of memory', icon: HoloIcons.cpu),
+                RichSelectItem(
+                  value: true,
+                  label: 'GPU',
+                  sub: AppText.gpuNotOnIphone,
+                  icon: HoloIcons.cpu,
+                  enabled: false,
+                ),
+              ], 'For the Tags and gists model “On this phone”.')
+            else ...[
             field<bool>('Tags run on', false, [
               RichSelectItem(
                 value: false,
@@ -580,7 +615,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 icon: HoloIcons.cpu,
                 enabled: !checking,
               ),
-            ], checking ? 'Checking this phone’s GPU…' : 'For the Tagging model “On this phone”.'),
+            ], checking ? 'Checking this phone’s GPU…' : 'For the Tags and gists model “On this phone”.'),
             const SizedBox(height: HoloSpace.s4),
             DecoratedBox(
               decoration: BoxDecoration(
@@ -591,6 +626,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 child: GpuCheckCard(state: gpu, onDetect: () {}, detectKey: _detect, now: () => _checkedAt),
               ),
             ),
+            ],
           ],
         ),
       ),
@@ -661,7 +697,6 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     final h = context.holo;
     final saved = t.after(_T.yesUp);
     final place = saved ? AiPlace.both : AiPlace.cloud;
-    final tags = phoneModelFacts.tagsPack;
     final phoneSummary = _phoneSummary;
     final summaries = _summaries;
     final items = _summaryItems;
@@ -730,7 +765,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     final dialog = t.ms < _T.yesUp ? t.span(_T.dialogIn, _T.dialogIn + 200, HoloMotion.out) : 1 - t.span(_T.yesUp, _T.yesUp + 150);
     final rect = _fieldRect;
     final top = ScrollBlurHeader.heightOf(context);
-    final name = tags?.name ?? 'LFM2.5 1.2B';
+    final name = _modelName;
 
     return ExcludeFocus(
       child: DemoPhone(

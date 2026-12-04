@@ -1,10 +1,12 @@
+import '../config/custom_models.dart';
 import 'constants.dart';
 
 /// A readable name for any stored model id (Q3 #4): an id from the catalog
 /// or the user's custom models ([models], usually `allModelsProvider`), a
 /// Claude id with a Bedrock region/inference prefix or version suffix
 /// ("us.anthropic.claude-sonnet-5-5-v1:0"), or a retired model. Unknown ids
-/// come back without their routing prefix rather than as a raw id.
+/// come back without their routing prefix rather than as a raw id, and a
+/// deleted custom model's `<base URL>#<ID>` id as its ID.
 String modelDisplayName(List<AIModel> models, String id) {
   final all = [...models, ...AppConstants.anthropicFallbackModels, ...AppConstants.retiredModels];
   for (final m in all) {
@@ -15,7 +17,7 @@ String modelDisplayName(List<AIModel> models, String id) {
     if (_bare(m.id) == key) return m.displayName;
   }
   if (key.startsWith('claude-')) return _claude(key);
-  return key.isEmpty ? id : key;
+  return key.isEmpty ? id : CustomModel.shownModelId(key);
 }
 
 final _prefix = RegExp(r'^(?:(?:global|us|eu|apac|ap|jp|au|ca|us-gov)\.)?(?:anthropic\.)?');

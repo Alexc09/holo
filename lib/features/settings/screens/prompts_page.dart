@@ -1,26 +1,30 @@
-// Settings › Prompts: C3 PromptEditor for the summary and tagging prompts,
-// and on a phone that can run phone AI the Phone summary prompt (saved as you
-// type, "Saved ✓"). Reset asks in a tray with the diff, then "… reset to
-// default · Undo".
+// Settings › Prompts: C3 PromptEditor for the cloud Summary and Tagging
+// prompts, and on a phone that can run phone AI the Local tagging prompt and
+// the Local summary prompt (saved as you type, "Saved ✓"). Reset asks in a
+// tray with the diff, then "… reset to default · Undo". A local box warns
+// when its text is edited while the picked local model learned the default.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/config/app_tuning.dart';
+import '../../../core/config/phone_model_facts.dart' show PhoneModelPack;
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/prompt_editor.dart';
+import '../../local_ai/services/local_ai.dart' show localTextPackOrDefault;
 import '../../local_ai/services/rough_notes.dart' show roughPointsForSeconds;
 import '../providers/settings_provider.dart';
 import '../widgets/prompt_reset_tray.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
-/// The Phone summary editor's label and note (holo v2's wording; the numbers
+/// The Local summary editor's label and note (holo v2's wording; the numbers
 /// are app.json `phoneAi.roughNotes`).
-const roughNotesPromptLabel = 'Phone summary prompt · Local model';
+String get roughNotesPromptLabel => AppText.localSummaryPromptLabel;
 String get roughNotesPromptNote {
   final points = appTuning.phoneAi.roughNotes;
   return 'What the local model is asked for each part of a recording when it writes a summary on this phone. '
@@ -36,6 +40,16 @@ const double _tenMinutesSeconds = 600;
 /// The default tagging prompt depends on whether AI may suggest new tags (v1).
 String defaultTagPromptFor(SettingsState s) => s.defaultTagPromptForSwitch;
 
+/// The warning under a local box: shown when its text isn't the default and
+/// the local model the job runs ([pack], the job's pick or else the default
+/// local model) learned the default prompt (`strictListPrompt`); else null.
+String? localPromptWarning({
+  required bool edited,
+  required PhoneModelPack? pack,
+  required String Function(String model) wording,
+}) =>
+    edited && pack != null && pack.strictListPrompt ? wording(pack.name) : null;
+
 class PromptsPage extends ConsumerWidget {
   const PromptsPage({super.key});
 
@@ -49,8 +63,18 @@ class PromptsPage extends ConsumerWidget {
       return const SettingsSubPageScaffold(page: SettingsPage.prompts, children: []);
     }
 
-    void resetToast(String what, VoidCallback undo) =>
-        showHoloToast(context, '$what prompt reset to default', kind: ToastKind.success, undo: undo);
+    void resetToast(String title, VoidCallback undo) =>
+        showHoloToast(context, '$title reset to default', kind: ToastKind.success, undo: undo);
+    final localTagWarning = localPromptWarning(
+      edited: !SettingsState.isDefaultLocalTagPrompt(s.localTagPrompt),
+      pack: localTextPackOrDefault(s.defaultTagModel),
+      wording: AppText.localTagPromptWarning,
+    );
+    final localSummaryWarning = localPromptWarning(
+      edited: s.roughNotesPrompt.trim().isNotEmpty && s.roughNotesPrompt != SettingsState.defaultRoughNotesPrompt,
+      pack: localTextPackOrDefault(s.defaultSummaryModel),
+      wording: AppText.localSummaryPromptWarning,
+    );
 
     return SettingsSubPageScaffold(
       page: SettingsPage.prompts,
@@ -68,7 +92,7 @@ class PromptsPage extends ConsumerWidget {
                 defaultValue: SettingsState.defaultSummaryPrompt,
                 onSaved: n.setSummaryPrompt,
                 confirmReset: promptResetConfirm(PromptPlaceholders.summary),
-                onReset: (before) => resetToast('Summary', () => n.setSummaryPrompt(before)),
+                onReset: (before) => resetToast('Summary prompt', () => n.setSummaryPrompt(before)),
               ),
             ],
           ),
@@ -87,29 +111,58 @@ class PromptsPage extends ConsumerWidget {
                 defaultValue: defaultTagPromptFor(s),
                 onSaved: n.setTagPrompt,
                 confirmReset: promptResetConfirm(PromptPlaceholders.tagging),
-                onReset: (before) => resetToast('Tagging', () => n.setTagPrompt(before)),
+                onReset: (before) => resetToast('Tagging prompt', () => n.setTagPrompt(before)),
               ),
+              FieldNote(showsRoughNotes ? AppText.tagPromptCloudNoteLocal : AppText.tagPromptCloudNote),
             ],
           ),
         ),
-        // What each part of a phone summary is asked on the phone.
+        // What the local models are asked when they tag on the phone.
+        if (showsRoughNotes)
+          SettingsPanel(
+            bottom: HoloSpace.s4,
+            child: Column(
+              key: const ValueKey('local-tag-prompt'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FieldLabel(AppText.localTagPromptLabel),
+                PromptEditor(
+                  title: AppText.localTagPromptTitle,
+                  // A blank or default shows the switch's local default (what is sent).
+                  value: s.effectiveLocalTagPrompt,
+                  placeholders: PromptPlaceholders.tagging,
+                  defaultValue: s.defaultLocalTagPromptForSwitch,
+                  onSaved: n.setLocalTagPrompt,
+                  confirmReset: promptResetConfirm(PromptPlaceholders.tagging),
+                  onReset: (before) => resetToast(AppText.localTagPromptTitle, () => n.setLocalTagPrompt(before)),
+                ),
+                FieldNote(AppText.localTagPromptNote),
+                if (localTagWarning != null)
+                  FieldNote(localTagWarning, key: const ValueKey('local-tag-prompt-warning'), error: true),
+              ],
+            ),
+          ),
+        // What each part of a local summary is asked on the phone.
         if (showsRoughNotes)
           SettingsPanel(
             child: Column(
               key: const ValueKey('rough-notes-prompt'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const FieldLabel(roughNotesPromptLabel),
+                FieldLabel(roughNotesPromptLabel),
                 PromptEditor(
-                  title: 'Phone summary prompt',
+                  title: AppText.localSummaryPromptTitle,
                   value: s.roughNotesPrompt,
                   placeholders: PromptPlaceholders.roughNotes,
                   defaultValue: SettingsState.defaultRoughNotesPrompt,
                   onSaved: n.setRoughNotesPrompt,
                   confirmReset: promptResetConfirm(PromptPlaceholders.roughNotes),
-                  onReset: (before) => resetToast('Phone summary', () => n.setRoughNotesPrompt(before)),
+                  onReset: (before) =>
+                      resetToast(AppText.localSummaryPromptTitle, () => n.setRoughNotesPrompt(before)),
                 ),
                 FieldNote(roughNotesPromptNote),
+                if (localSummaryWarning != null)
+                  FieldNote(localSummaryWarning, key: const ValueKey('local-summary-prompt-warning'), error: true),
               ],
             ),
           ),

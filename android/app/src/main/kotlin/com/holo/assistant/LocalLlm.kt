@@ -40,8 +40,9 @@ import java.util.concurrent.Executors
 ///   (LiteRT-LM #3165).
 /// - CPU: Backend.CPU(threads). GPU: FP32 activations, never FP16 (FP16
 ///   garbles digits on the Adreno 740, #4001).
-/// - The XNNPack weight cache is used only with the model's size + 1 GB free:
-///   TFLite aborts the whole process when that write hits a full disk.
+/// - The XNNPack weight cache is written only with the model's size + 1 GB
+///   free (TFLite aborts the whole process when that write hits a full disk);
+///   one already written is always used.
 /// - GPU: only when OpenCL loads and the GPU isn't an old Mali / Tensor
 ///   G1-G3 (as Google AI Edge Gallery's HardwareUtils.isOldMaliGpu). A
 ///   "GPU job running" marker (the process id) is written before the GPU
@@ -130,7 +131,8 @@ object LocalLlm {
                     main.post { result.success(out) }
                 } catch (e: Throwable) {
                     Log.e(TAG, "${e.javaClass.simpleName}: ${e.message}", e)
-                    main.post { result.error("local_llm", "${e.javaClass.simpleName}: ${e.message}", null) }
+                    val code = if (e is GreedyRefused) "greedy_refused" else "local_llm"
+                    main.post { result.error(code, "${e.javaClass.simpleName}: ${e.message}", null) }
                 } finally {
                     runningCall = null
                     // This call's cancel and any older stale ones.
@@ -272,8 +274,14 @@ object LocalLlm {
         val requested = call.argument<Int>("maxTokens")
         val fileCtx = runCatching { ModelInfo.from(modelPath).use { it.maxContextTokens() } }.getOrNull()
         val maxTokens = if (requested != null && fileCtx != null && fileCtx in 1 until requested) fileCtx else requested
-        val free = File(cacheDir).usableSpace
-        val useCache = free > File(modelPath).length() + (1L shl 30)
+        val model = File(modelPath)
+        // LiteRT-LM 0.19.1 names the cache <file>_<mtime s>_<size>.xnnpack_cache.
+        // One already written is read, not written, so it needs no free space;
+        // without it every prefill size packs its own weights (2.6–2.9 GB RSS,
+        // killed for low memory). A new one needs the model's size + 1 GB free.
+        val cached = File(cacheDir, "${model.name}_${model.lastModified() / 1000}_${model.length()}.xnnpack_cache")
+        val useCache = (cached.isFile && cached.length() > 0) ||
+            File(cacheDir).usableSpace > model.length() + (1L shl 30)
         fun config(gpu: Boolean) = EngineConfig(
             modelPath = modelPath,
             backend = if (gpu) Backend.GPU() else Backend.CPU(threadCount = threads.takeIf { it > 0 }),
@@ -283,7 +291,8 @@ object LocalLlm {
             activationDataType = if (gpu) ActivationDataType.FLOAT32 else null,
         )
 
-        // Greedy, like the bench; the engine's sampler if a backend rejects it.
+        // Greedy, as in training and every eval; a backend that refuses it
+        // fails the job (GreedyRefused) instead of writing with another sampler.
         val greedy = SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0, seed = 0)
         /// Loads [gpu]'s engine, runs the prompt, closes it: (text, loadSec, wallSec).
         fun run(gpu: Boolean): Triple<String, Double, Double> {
@@ -301,15 +310,22 @@ object LocalLlm {
                         maxOutputToken = maxOutput,
                     ),
                 )
+                // Never the engine's own sampler instead: every local text
+                // model was trained and checked with greedy decoding only.
                 val c = try {
                     conv(greedy)
                 } catch (t: Throwable) {
-                    conv(null)
+                    Log.e(TAG, "Greedy decoding refused (${if (gpu) "GPU" else "CPU"}); not running with another sampler", t)
+                    throw GreedyRefused("${t.javaClass.simpleName}: ${t.message}")
                 }
                 val t1 = System.nanoTime()
                 active = c
                 val text = try {
-                    c.use { send(it, prompt) }
+                    c.use {
+                        // A cancel after the check above found no conversation to end.
+                        if (cancelRequested) throw CancellationException("Cancelled")
+                        send(it, prompt)
+                    }
                 } finally {
                     active = null
                 }
@@ -394,3 +410,10 @@ object LocalLlm {
         return synchronized(sb) { sb.toString() }
     }
 }
+
+/// The engine refused greedy decoding (topK 1). The job fails rather than run
+/// with the engine's default sampler: the local text models were trained and
+/// checked with greedy decoding only. On the GPU it counts as a GPU failure
+/// (the CPU runs the job); on the CPU it reaches Dart as a PlatformException
+/// with code "greedy_refused".
+class GreedyRefused(message: String) : Exception("Greedy decoding refused: $message")

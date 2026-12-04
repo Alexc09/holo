@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/phone_model_facts.dart';
 import '../../../../core/services/local_llm_channel.dart' show GpuInfo;
 import '../../../../core/theme/holo_theme_ext.dart';
 import '../../../../core/widgets/holo_icon.dart';
@@ -13,7 +14,8 @@ import '../../../local_ai/providers/local_gpu.dart';
 import '../../widgets/settings_kit.dart';
 
 class GpuCheckCard extends StatelessWidget {
-  const GpuCheckCard({super.key, required this.state, required this.onDetect, this.detectKey, this.now});
+  const GpuCheckCard(
+      {super.key, required this.state, required this.onDetect, this.detectKey, this.now, this.modelName});
   final GpuCheckState state;
   final VoidCallback onDetect;
 
@@ -22,6 +24,10 @@ class GpuCheckCard extends StatelessWidget {
 
   /// The time "Checked 3 min ago" counts from (tests); default the clock.
   final DateTime Function()? now;
+
+  /// The local text model the GPU verdict is about (the Tags and gists
+  /// pick's); default the default local text model's name.
+  final String? modelName;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +43,7 @@ class GpuCheckCard extends StatelessWidget {
       meta = min < 1 ? 'Checked just now' : 'Checked $min min ago';
     }
     final small = rowHelpStyle(h);
+    final model = modelName ?? phoneModelFacts.defaultTextPack?.name ?? 'the local model';
 
     Widget result(HoloIcons icon, Color color, String title, String detail) => Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,11 +80,11 @@ class GpuCheckCard extends StatelessWidget {
     } else if (state.phase == GpuCheckPhase.failed) {
       said = none
           ? 'No GPU found on this phone. Tags run on the CPU'
-          : 'This phone’s GPU can’t run LFM2.5 1.2B. Tags run on the CPU';
+          : 'This phone’s GPU can’t run $model. Tags run on the CPU';
       shown = result(
         HoloIcons.info,
         h.warning,
-        none ? 'No GPU found on this phone' : 'This phone’s GPU can’t run LFM2.5 1.2B',
+        none ? 'No GPU found on this phone' : 'This phone’s GPU can’t run $model',
         none ? 'Tags run on the CPU.' : 'Tags run on the CPU instead.',
       );
     } else if (state.phase == GpuCheckPhase.ok) {

@@ -64,6 +64,7 @@ class _FakeTagService extends TagService {
     String? customPrompt,
     bool allowAiSuggestedTags = false,
     String? summary,
+    String? language,
   }) async {
     calls.add((allowedTags: allowedTags, allowNew: allowAiSuggestedTags));
     return TagSuggestion(tags: allowedTags?.take(1).toList() ?? const [], inputTokens: 10, outputTokens: 2, billedModel: model);
@@ -628,6 +629,7 @@ void main() {
         'allow_ai_suggested_tags': false,
         'data_use_consent': true,
       });
+      FlutterSecureStorage.setMockInitialValues({'gemini_api_key': 'test-gemini'});
       final db = memoryDb();
       final (fake, _) = await pumpChips(tester, db);
       // In the test zone, with settleAsync letting the database answer (runAsync

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_tuning.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/share_sheet.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../../core/widgets/glass_toasts.dart';
 
@@ -18,8 +19,9 @@ class AudioShare {
   static Future<Directory> Function() tempDir = getTemporaryDirectory;
 
   @visibleForTesting
-  static Future<void> Function(List<XFile> files, {String? subject}) shareFiles =
-      (files, {subject}) => Share.shareXFiles(files, subject: subject);
+  static Future<void> Function(List<XFile> files, {String? subject, Rect? sharePositionOrigin}) shareFiles =
+      (files, {subject, sharePositionOrigin}) =>
+          Share.shareXFiles(files, subject: subject, sharePositionOrigin: sharePositionOrigin);
 }
 
 /// The audio's extension as the share tray shows it (".m4a"; imports keep
@@ -58,7 +60,11 @@ Future<void> shareRecordingAudio(BuildContext context, Recording recording) asyn
     }
     path = link;
   }
-  await AudioShare.shareFiles([XFile(path)], subject: recording.title);
+  if (!context.mounted) return;
+  await openShareSheet(
+    context,
+    (origin) => AudioShare.shareFiles([XFile(path)], subject: recording.title, sharePositionOrigin: origin),
+  );
 }
 
 /// At app start (not awaited): deletes the share copies earlier runs left in

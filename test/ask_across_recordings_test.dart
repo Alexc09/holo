@@ -460,6 +460,12 @@ void main() {
       check('["meeting"]', ['meeting'], null);
       check('{"tags": ["a", "b"], "gist": ""}', ['b'], null, allowed: ['b']);
       check('no json', [], null);
+      // The phone's model sometimes adds a note after a valid array (QA8h,
+      // 2026-11-25: holo kept no tags at all).
+      check('["서비스 예약", "날짜"]  # note: "launch date"는 포함하지 않았지만', ['서비스 예약', '날짜'], null);
+      check('["リリース日", "マーケティング"]\n\nNote: I created additional tags in Japanese.', ['リリース日', 'マーケティング'], null);
+      check('["a]b", "c"] then [x', ['a]b', 'c'], null);
+      expect(TagService.parseTags('["launch date"] Note: {kept short}'), ['launch date']);
       expect(TagService.parseTagReply('{"gist": "${'x' * 300}"}').gist, '${'x' * (kGistMaxWidth - 1)}…', reason: 'cleanGist safety cap: no boundary, so "…"');
     });
 

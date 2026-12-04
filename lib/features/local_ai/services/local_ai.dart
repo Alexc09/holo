@@ -11,6 +11,7 @@ import '../../../core/config/pref_keys.dart';
 import '../../../core/local_ai/local_ai_settings.dart';
 import '../../../core/local_ai/local_model_store.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/summary_language.dart' show summaryLanguageForPrompt;
 import '../providers/ai_place.dart';
 
 /// The model store: `<app support>/local_models` (the same folder as holo
@@ -20,8 +21,75 @@ final localModelStoreProvider = FutureProvider<LocalModelStore>((ref) => LocalMo
 /// True when [modelId] is the phone's speech-to-text model.
 bool isLocalTranscriptionModel(String? modelId) => modelId == AppConstants.transcriptionModelLocal;
 
-/// True when [modelId] is the phone's tags and gist model.
-bool isLocalTagModel(String? modelId) => modelId == AppConstants.tagModelLocal;
+/// True when [modelId] is a local tags and gist pick (Qwen's or LFM's).
+bool isLocalTagModel(String? modelId) => AppConstants.localTextPicks.values.any((p) => p.tags == modelId);
+
+/// True when [modelId] is a local summary pick (Qwen's or LFM's).
+bool isLocalSummaryModel(String? modelId) => AppConstants.localTextPicks.values.any((p) => p.summary == modelId);
+
+/// True when [modelId] runs on a local text model: one of the four tag and
+/// summary picks.
+bool isLocalTextModel(String? modelId) => isLocalTagModel(modelId) || isLocalSummaryModel(modelId);
+
+/// The local text model behind the pick [modelId] (a tags or a summary id),
+/// or null for any other id or one phone_models.json doesn't list.
+PhoneTextModel? localTextModelFor(String? modelId, {PhoneModelFacts? facts}) =>
+    (facts ?? phoneModelFacts).textModelForPick(modelId);
+
+/// The pack the pick [modelId] (a tags or a summary id) runs, or null.
+PhoneModelPack? localTextPackFor(String? modelId, {PhoneModelFacts? facts}) =>
+    (facts ?? phoneModelFacts).textPackForPick(modelId);
+
+/// The Tags and gists pick of the local text model [textModelId] ("qwen").
+String? localTagModelOf(String? textModelId) => AppConstants.localTextPicks[textModelId]?.tags;
+
+/// The Summaries pick of the local text model [textModelId] ("qwen").
+String? localSummaryModelOf(String? textModelId) => AppConstants.localTextPicks[textModelId]?.summary;
+
+/// The Tags and gists pick a new setup gets on the phone: the default
+/// local text model's (Qwen3.5 0.8B fine-tuned).
+String defaultLocalTagModel({PhoneModelFacts? facts}) =>
+    localTagModelOf((facts ?? phoneModelFacts).defaultTextModel?.id) ?? AppConstants.tagModelQwen;
+
+/// The Summaries pick a new setup gets on the phone (see
+/// [defaultLocalTagModel]).
+String defaultLocalSummaryModel({PhoneModelFacts? facts}) =>
+    localSummaryModelOf((facts ?? phoneModelFacts).defaultTextModel?.id) ?? AppConstants.roughNotesModelQwen;
+
+/// The local tags pick a job on the phone runs for the Tags and gists pick
+/// [pick]: [pick] when it is a local one, else the default
+/// ([defaultLocalTagModel]).
+String localTagModelFor(String? pick, {PhoneModelFacts? facts}) =>
+    isLocalTagModel(pick) ? pick! : defaultLocalTagModel(facts: facts);
+
+/// The local summary pick a summary written on the phone runs for the
+/// Summaries pick [pick]: [pick] when it is a local one, else the default
+/// ([defaultLocalSummaryModel]; the phone's offer when no cloud summary can
+/// run).
+String localSummaryModelFor(String? pick, {PhoneModelFacts? facts}) =>
+    isLocalSummaryModel(pick) ? pick! : defaultLocalSummaryModel(facts: facts);
+
+/// The pack a local job with the pick [modelId] runs: its own, else (no or
+/// an unknown pick) the default local text model's.
+PhoneModelPack? localTextPackOrDefault(String? modelId, {PhoneModelFacts? facts}) =>
+    (facts ?? phoneModelFacts).textPackForPickOrDefault(modelId);
+
+/// True when the local text model of the pick [model] can write [language]
+/// (a Settings › Language for AI notes label): its pack's `outputLanguages`.
+/// [model] null: the default local text model.
+bool phoneModelWrites(String? language, {String? model, PhoneModelFacts? facts}) =>
+    localTextPackOrDefault(model, facts: facts)?.outputLanguages.contains(language) ?? false;
+
+/// The language a summary, gist or new tags are written in for Settings ›
+/// Language for AI notes [stored], as a prompt names it; null for the
+/// recording's own. A local model gets only the languages it can write
+/// ([phoneModelWrites]); the setting itself never changes. Pass the job's
+/// pick as [model] (it says whether it runs locally, and on which model);
+/// [onPhone] without [model] means the default local text model.
+String? aiNotesLanguageFor(String? stored, {bool onPhone = false, String? model, PhoneModelFacts? facts}) {
+  final local = model != null ? isLocalTextModel(model) : onPhone;
+  return !local || phoneModelWrites(stored, model: model, facts: facts) ? summaryLanguageForPrompt(stored) : null;
+}
 
 /// Speech to text can run on the phone from [store] with [settings]' speech
 /// model: every pack of [phoneSpeechPackIds] (Silero VAD, that model and

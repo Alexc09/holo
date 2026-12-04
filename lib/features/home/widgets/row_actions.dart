@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/share_sheet.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../transcription/services/audio_share.dart';
 import '../../transcription/services/summary_service.dart';
@@ -41,5 +42,5 @@ Future<void> shareRecordingAsText(BuildContext context, WidgetRef ref, Recording
   final body = StringBuffer(recording.title)..writeln()..writeln();
   if (summary != null) body..writeln('Summary')..writeln(summary)..writeln();
   body..writeln('Transcript')..write(text);
-  await Share.share(body.toString(), subject: recording.title);
+  await openShareSheet(context, (origin) => Share.share(body.toString(), subject: recording.title, sharePositionOrigin: origin));
 }

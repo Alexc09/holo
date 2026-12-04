@@ -235,7 +235,7 @@ void main() {
       expect(llm.prompts, hasLength(1));
       expect(http.requests, isEmpty);
       final tagging = (await db.watchUsageLogsForRecording('a').first).where((r) => r.operationType == 'tagging');
-      expect(tagging.single.model, AppConstants.tagModelLocal);
+      expect(tagging.single.model, AppConstants.tagModelQwen);
       expect(tagging.single.costUsd, 0);
       expect(LocalAiLane.instance.pending, 0);
     });

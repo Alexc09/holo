@@ -114,7 +114,7 @@ void main() {
 
     await pump(tester, const ModelsPage());
     expect(tester.takeException(), isNull);
-    for (final label in ['Summaries model', 'Chat model', 'Tagging model']) {
+    for (final label in ['Summaries model', 'Chat model', 'Tags and gists model']) {
       expect(shown(tester, label)?.id, haiku, reason: label);
     }
     await tearDownAll(tester);
@@ -140,7 +140,7 @@ void main() {
     });
     await pump(tester, const ModelsPage());
     expect(tester.takeException(), isNull);
-    for (final label in ['Summaries model', 'Chat model', 'Tagging model']) {
+    for (final label in ['Summaries model', 'Chat model', 'Tags and gists model']) {
       expect(shown(tester, label)?.id, renamed.id, reason: label);
     }
     await tearDownAll(tester);
@@ -157,7 +157,7 @@ void main() {
         }));
     await pump(tester, const ModelsPage());
     expect(tester.takeException(), isNull);
-    for (final label in ['Summaries model', 'Chat model', 'Tagging model']) {
+    for (final label in ['Summaries model', 'Chat model', 'Tags and gists model']) {
       final m = shown(tester, label);
       expect(m == null || AppConstants.availableModels.any((b) => b.id == m.id), isTrue,
           reason: '$label: blank or a real model, never the missing id');

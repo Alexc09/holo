@@ -27,6 +27,7 @@ import '../../../core/services/local_llm_channel.dart' show LocalLlmCancelled, L
 import '../../../core/utils/constants.dart';
 import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
+import '../../local_ai/services/local_ai.dart' show aiNotesLanguageFor, localSummaryModelFor;
 import '../../local_ai/services/rough_notes.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../providers/transcription_provider.dart' show transcriptProvider;
@@ -41,20 +42,21 @@ StructuredSummary roughNotesSummary(RoughNotes notes) =>
 /// ends the call in progress (and every later one of this run).
 typedef RoughRun = ({RoughCall call, void Function() cancel});
 
-/// The phone's model, through [ProviderRegistry.text] (a one-off request,
-/// the system line from phone/rough_notes_system.md). The registry's phone
-/// client ([PhoneText]) runs each call in the one-job-at-a-time phone lane;
-/// its cancel ends only this run's call, also one still waiting its turn.
-RoughRun phoneRoughRun() {
-  final client = ProviderRegistry.text(AppConstants.roughNotesModelLocal, ProviderKeys.none);
+/// The phone's model for the local summary pick [model] (Qwen's or LFM's),
+/// through [ProviderRegistry.text] (a one-off request, the system line from
+/// phone/rough_notes_system.md). The registry's phone client ([PhoneText])
+/// runs each call in the one-job-at-a-time phone lane; its cancel ends only
+/// this run's call, also one still waiting its turn.
+RoughRun phoneRoughRun({String model = AppConstants.roughNotesModelQwen}) {
+  final client = ProviderRegistry.text(model, ProviderKeys.none);
   if (client is! PhoneText) {
-    throw StateError('${AppConstants.roughNotesModelLocal} must route to PhoneText, got ${client.runtimeType}');
+    throw StateError('$model must route to PhoneText, got ${client.runtimeType}');
   }
   return (
     call: (prompt, maxOutputTokens) async {
       try {
         final reply = await client.complete(TextRequest(
-          model: AppConstants.roughNotesModelLocal,
+          model: model,
           system: Prompts.phoneRoughNotesSystem.text,
           messages: [
             {'role': 'user', 'content': prompt},
@@ -105,24 +107,26 @@ String phoneSummaryStep(RoughNotesTask task) => task.parts == 0
         ? AppText.phoneSummaryOverviewStep
         : AppText.phoneSummaryPart(task.part, task.parts);
 
-/// Phone summary runs by recording id, one at a time per recording. A run
+/// Local summary runs by recording id, one at a time per recording. A run
 /// that finishes leaves the map (the saved summary shows); a failed one stays
 /// with its [RoughNotesTask.error] until [dismiss]; a cancelled one leaves
 /// it and saves nothing.
 class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
   /// [run] replaces the phone's model (tests).
   RoughNotesManager(this._ref, {RoughRun Function()? run})
-      : _newRun = run ?? phoneRoughRun,
+      : _testRun = run,
         super(const {});
 
   final Ref _ref;
-  final RoughRun Function() _newRun;
+  final RoughRun Function()? _testRun;
   final _runs = <String, RoughRun>{};
 
-  /// Writes [recordingId]'s summary on the phone and saves it.
+  /// Writes [recordingId]'s summary on the phone and saves it, with the
+  /// local summary pick [model] (the Summarize tray's pick), else the
+  /// Summaries pick's local model, else the default one.
   /// Returns when the run ends (finished, failed or cancelled); does
   /// nothing while one is already running for it.
-  Future<void> start(String recordingId) async {
+  Future<void> start(String recordingId, {String? model}) async {
     if (state[recordingId]?.isRunning ?? false) return;
     final task = RoughNotesTask(recordingId);
     state = {...state, recordingId: task};
@@ -131,15 +135,19 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     final db = _ref.read(databaseProvider);
     var title = '';
     try {
-      final run = _runs[recordingId] = _newRun();
+      final settings = await _ref.read(settingsProvider.future);
+      // The Summaries pick's local model (Qwen or LFM), else the default
+      // one: it writes, and the summary is saved under it.
+      final writer = localSummaryModelFor(model ?? settings.defaultSummaryModel);
+      final run = _runs[recordingId] = _testRun?.call() ?? phoneRoughRun(model: writer);
       title = (await db.getRecording(recordingId))?.title ?? '';
       final transcript = await db.getTranscriptForRecording(recordingId);
       if (transcript == null) throw StateError('No transcript for recording $recordingId');
       final segments = await db.getSegments(transcript.id);
-      final settings = await _ref.read(settingsProvider.future);
       final notes = await writeRoughNotes(
         segments,
         instruction: settings.roughNotesPrompt,
+        language: aiNotesLanguageFor(settings.summaryLanguage, model: writer),
         call: run.call,
         cancelled: () => task.cancelled,
         progress: (part, parts) {
@@ -155,11 +163,11 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
         transcript.id,
         summary: summary.toPlainText(),
         summaryJson: summary.toJsonString(),
-        model: AppConstants.roughNotesModelLocal,
+        model: writer,
       );
       final gist = notes.gist == null ? null : LibraryAsk.cleanGist(notes.gist!);
-      // A gist the tags already wrote stays: they read more of the talk.
-      if (gist != null && (transcript.gist ?? '').trim().isEmpty) await db.saveGist(transcript.id, gist);
+      // A gist the tags already wrote stays, as with cloud summaries.
+      if (gist != null) await db.saveGistIfEmpty(transcript.id, gist);
       _ref.invalidate(transcriptProvider(recordingId));
       unawaited(JobNotifications.summaryReady(recordingId, title));
     } on RoughNotesCancelled {

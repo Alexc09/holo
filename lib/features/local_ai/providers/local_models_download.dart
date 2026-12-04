@@ -96,6 +96,7 @@ mixin _LocalModelDownloads on StateNotifier<LocalModelsState> {
               job.client = c;
               if (job.cancelled || job.offWifi) c.close(force: true);
             },
+            allowCellular: state.useMobileData,
           );
           break;
         } on LocalDownloadCancelled {

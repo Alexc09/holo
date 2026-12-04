@@ -224,6 +224,7 @@ Map<String, Object?> _phoneAi(PhoneAiTuning t) {
       'partOutputTokens': n.partOutputTokens,
       'overviewInputTokens': n.overviewInputTokens,
       'overviewOutputTokens': n.overviewOutputTokens,
+      'overviewSpareTokens': n.overviewSpareTokens,
       'secondsPerPoint': n.secondsPerPoint,
       'minPoints': n.minPoints,
       'maxPoints': n.maxPoints,

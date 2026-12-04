@@ -687,7 +687,23 @@ class HomeSearchResults extends StatelessWidget {
       children.add(_AskRow(query: null, target: askTitle, scope: scope, onTap: () => onAskNew!(scope)));
     }
 
-    if (hits.isEmpty && !waiting) {
+    if (hits.isEmpty && !waiting && q.isNotEmpty && askTitle != null) {
+      // r11: the live Ask row above still answers the question, so no big
+      // "No matches" empty state under it; the count line says it instead.
+      // The filters' own Clear sits in the chip row.
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(HoloSpace.homeSide, HoloSpace.s2, HoloSpace.homeSide, HoloSpace.s1),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              filters.active ? 'No recordings in these filters contain “$q”' : 'No recordings contain “$q”',
+              style: type.caption.copyWith(fontWeight: FontWeight.w400),
+            ),
+          ),
+        ),
+      );
+    } else if (hits.isEmpty && !waiting) {
       children.add(
         SmallEmptyState(
           title: q.isNotEmpty ? 'No matches for “$q”' : 'Nothing matches these filters',
@@ -796,19 +812,19 @@ class HomeSearchResults extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(HoloSpace.homeSide, HoloSpace.s2, HoloSpace.homeSide, HoloSpace.s1),
+    // r11: a Wrap, not a sideways list, so no chip runs off the screen edge
+    // (Tag was cut off at 412 dp); narrow screens and large text get a
+    // second line.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(HoloSpace.homeSide, HoloSpace.s2, HoloSpace.homeSide, HoloSpace.s1),
+      child: Wrap(
+        spacing: HoloSpace.s2,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           chip(HoloIcons.folder, 'Folder', filters.folder, onPickFolder),
-          const SizedBox(width: HoloSpace.s2),
           chip(HoloIcons.users, 'Speaker', filters.speaker == null ? null : TranscriptContext.nameFor(filters.speaker!, filters.speaker!), onPickSpeaker),
-          const SizedBox(width: HoloSpace.s2),
           chip(HoloIcons.tag, 'Tag', filters.tag, onPickTag),
-          if (filters.active) ...[
-            const SizedBox(width: HoloSpace.s2),
+          if (filters.active)
             HoloPressable(
               semanticLabel: 'Clear filters',
               onTap: onClearFilters,
@@ -827,7 +843,6 @@ class HomeSearchResults extends StatelessWidget {
                 ),
               ),
             ),
-          ],
         ],
       ),
     );

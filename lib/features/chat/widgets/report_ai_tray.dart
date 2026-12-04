@@ -41,7 +41,7 @@ Future<void> showReportAiTray(
     reason: picked.$1,
     note: picked.$2,
     provider: reportProviderLabel(modelId),
-    model: modelName.isEmpty || modelName == modelId ? modelId : '$modelName ($modelId)',
+    model: reportModelLabel(modelId, modelName),
     text: text,
     appVersion: await AiReportSender.appVersion(),
     androidVersion: await AiReportSender.androidVersion(),
@@ -55,6 +55,15 @@ Future<void> showReportAiTray(
     kind: ToastKind.info,
     sub: 'The report is copied, ready to paste.',
   );
+}
+
+/// The model line of a report: "Mine on Groq (gpt-5.6-mini)". The ID is the
+/// one sent to the server, never a custom model's `<base URL>#<ID>` id; the
+/// provider line already names the address's host.
+String reportModelLabel(String modelId, String modelName) {
+  final sent = CustomModelStore.byId(modelId)?.modelId ?? CustomModel.shownModelId(modelId);
+  final name = CustomModel.shownModelId(modelName);
+  return name.isEmpty || name == sent ? sent : '$name ($sent)';
 }
 
 /// The provider line of a report: the model's real provider, or "Unknown

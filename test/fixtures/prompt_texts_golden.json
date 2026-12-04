@@ -113,7 +113,7 @@
       },
       {
         "role": "user",
-        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nWrite each tag you make up yourself in the same language as the text above."
       }
     ]
   ],
@@ -125,7 +125,7 @@
       },
       {
         "role": "user",
-        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nWrite each tag you make up yourself in the same language as the text above."
       }
     ]
   ],
@@ -149,7 +149,7 @@
       },
       {
         "role": "user",
-        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nWrite each tag you make up yourself in the same language as the text above. Copy tags from the list exactly as written, never translated."
       }
     ]
   ],
@@ -162,6 +162,66 @@
       {
         "role": "user",
         "content": "Summary:\nHannah and Marcus agreed the budget is due Friday.\n\nBased on the summary above, select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+      }
+    ]
+  ],
+  "tags/sent/suggest-language": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nWrite each tag you make up yourself in Korean. Copy tags from the list exactly as written, never translated."
+      }
+    ]
+  ],
+  "tags/sent/strict-language": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, select 0-5 tags from this list that best categorize the content: [meeting, budget, planning]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]"
+      }
+    ]
+  ],
+  "tags/sent/no-list-language": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nWrite each tag you make up yourself in Korean."
+      }
+    ]
+  ],
+  "tags/sent/suggest-chinese-hint": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Transcript:\nHannah: 我们需要在星期五之前拿到预算表。\nMarcus: 我星期四会把预算表发给大家，然后我们再一起看一下。\n\nBased on the transcript above, select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nThe transcript is mainly in Chinese; write new tags in that language. Copy tags from the list exactly as written, never translated."
+      }
+    ]
+  ],
+  "tags/sent/suggest-gist-language": [
+    [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant. Follow the user's instructions exactly."
+      },
+      {
+        "role": "user",
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nWrite each tag you make up yourself in Korean. Copy tags from the list exactly as written, never translated.\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in Korean. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
       }
     ]
   ],
@@ -185,7 +245,7 @@
       },
       {
         "role": "user",
-        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday."
+        "content": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [meeting, budget, planning], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nWrite each tag you make up yourself in the same language as the text above. Copy tags from the list exactly as written, never translated."
       }
     ]
   ],
@@ -209,7 +269,7 @@
       },
       {
         "role": "user",
-        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]"
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nWrite each tag you make up yourself in the same language as the text above."
       }
     ]
   ],
@@ -293,7 +353,7 @@
       },
       {
         "role": "user",
-        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
+        "content": "Transcript:\nHannah: We need the budget by Friday.\nMarcus: I will send it on Thursday.\n\nBased on the transcript above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]\n\nWrite each tag you make up yourself in the same language as the text above.\n\nAlso write a gist of this recording: one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes. Write it in the same language as the text above; if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist. Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}"
       }
     ]
   ],
@@ -440,7 +500,31 @@
   "phone/part/default": "Here is part 1 of 1 of a recorded conversation (0:00–0:04). Each line is \"[time] speaker: text\".\n\nTranscript part:\n[0:00] Hannah: We need the budget by Friday.\n[0:04] Marcus: I will send it on Thursday.\n\nList the key points of this part only, at most 1, as short bullets, one per line, each starting with \"- \". Keep the names, numbers, decisions and action items with the person responsible. If the part is short or says little, fewer is fine. Never pad or invent anything. Reply with the bullets only.",
   "phone/part/user-instruction": "Here is part 2 of 3 of a recorded conversation (0:00–0:04). Each line is \"[time] speaker: text\".\n\nTranscript part:\n[0:00] Hannah: We need the budget by Friday.\n[0:04] Marcus: I will send it on Thursday.\n\nOnly the dates, at most 1.",
   "phone/part/chinese-hint": "Here is part 1 of 1 of a recorded conversation (0:00–0:04). Each line is \"[time] speaker: text\".\n\nTranscript part:\n[0:00] Hannah: 我们需要在星期五之前拿到预算表。\n[0:04] Marcus: 我星期四会把预算表发给大家。\n\nList the key points of this part only, at most 1, as short bullets, one per line, each starting with \"- \". Keep the names, numbers, decisions and action items with the person responsible. If the part is short or says little, fewer is fine. Never pad or invent anything. Reply with the bullets only.\nThe transcript is mainly in Chinese; write the points in that language.",
+  "phone/part/chinese-in-korean": "Here is part 1 of 1 of a recorded conversation (0:00–0:04). Each line is \"[time] speaker: text\".\n\nTranscript part:\n[0:00] Hannah: 我们需要在星期五之前拿到预算表。\n[0:04] Marcus: 我星期四会把预算表发给大家。\n\nList the key points of this part only, at most 1, as short bullets, one per line, each starting with \"- \". Keep the names, numbers, decisions and action items with the person responsible. If the part is short or says little, fewer is fine. Never pad or invent anything. Reply with the bullets only.\nWrite the points in Korean.",
   "phone/overview/default": "You are summarizing a recorded conversation. It was too long to read at once, so here are its key points, taken part by part, in order.\n\nSpeakers: Hannah, Marcus\n\nKey points:\nPart 1 (0:00–0:04):\n- Hannah needs the budget by Friday\n- Marcus sends it on Thursday\n\nWrite a short overview of the whole conversation (at most three sentences; for a short recording one short sentence is fine) and a gist. Use the speakers' names. Do not invent facts. Reply with exactly two lines and nothing else, the gist on a line of its own:\nOverview: <at most three sentences>\nGist: <the gist>\nThe gist is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.",
   "phone/overview/no-speakers": "You are summarizing a recorded conversation. It was too long to read at once, so here are its key points, taken part by part, in order.\n\nSpeakers: unknown\n\nKey points:\nPart 1 (0:00–0:04):\n- Hannah needs the budget by Friday\n- Marcus sends it on Thursday\n\nWrite a short overview of the whole conversation (at most three sentences; for a short recording one short sentence is fine) and a gist. Use the speakers' names. Do not invent facts. Reply with exactly two lines and nothing else, the gist on a line of its own:\nOverview: <at most three sentences>\nGist: <the gist>\nThe gist is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.",
-  "phone/overview/chinese-hint": "You are summarizing a recorded conversation. It was too long to read at once, so here are its key points, taken part by part, in order.\n\nSpeakers: Hannah, Marcus\n\nKey points:\nPart 1:\n- 汉娜星期五之前需要预算表\n- 马库斯星期四发送预算表\n\nWrite a short overview of the whole conversation (at most three sentences; for a short recording one short sentence is fine) and a gist. Use the speakers' names. Do not invent facts. Reply with exactly two lines and nothing else, the gist on a line of its own:\nOverview: <at most three sentences>\nGist: <the gist>\nThe gist is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nThe transcript is mainly in Chinese; write both lines in that language."
+  "phone/overview/chinese-hint": "You are summarizing a recorded conversation. It was too long to read at once, so here are its key points, taken part by part, in order.\n\nSpeakers: Hannah, Marcus\n\nKey points:\nPart 1:\n- 汉娜星期五之前需要预算表\n- 马库斯星期四发送预算表\n\nWrite a short overview of the whole conversation (at most three sentences; for a short recording one short sentence is fine) and a gist. Use the speakers' names. Do not invent facts. Reply with exactly two lines and nothing else, the gist on a line of its own:\nOverview: <at most three sentences>\nGist: <the gist>\nThe gist is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nThe transcript is mainly in Chinese; write both lines in that language.",
+  "phone/overview/chinese-in-korean": "You are summarizing a recorded conversation. It was too long to read at once, so here are its key points, taken part by part, in order.\n\nSpeakers: Hannah, Marcus\n\nKey points:\nPart 1:\n- 汉娜星期五之前需要预算表\n- 马库斯星期四发送预算表\n\nWrite a short overview of the whole conversation (at most three sentences; for a short recording one short sentence is fine) and a gist. Use the speakers' names. Do not invent facts. Reply with exactly two lines and nothing else, the gist on a line of its own:\nOverview: <at most three sentences>\nGist: <the gist>\nThe gist is one plain sentence of at most 45 characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes.\nWrite both lines in Korean.",
+  "phone/tags/default": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags from this list that best categorize the content: [{{allowed_tags}}]. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+  "phone/tags/default_suggest": "Based on the following summary of a recording (or its transcript, if it has no summary), select 0-5 tags that best categorize the content. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]\n\n{{transcript}}",
+  "phone/tags/gist": "Also write a gist of this recording: {{gist_style}}. Write it in the same language as the text above; {{mixed_language}} {{reply}}",
+  "phone/tags/gist_in_language": "Also write a gist of this recording: {{gist_style}}. Write it in {{language}}. {{reply}}",
+  "phone/tags/gist_reply": "Reply with ONLY a JSON object instead of a bare array: {\"tags\": [the tags], \"gist\": \"the sentence\"}",
+  "phone/tags/gist_style": "one plain sentence of at most {{max_chars}} characters (about 22 Chinese, Japanese or Korean characters) with the concrete outcome or topic, naming the people when it matters (like “Sarah moves the beta launch to March”). Don’t start with “Discussion of”, “This recording” or the like, and use no quotes",
+  "phone/tags/list_tags_as_written": "Copy tags from the list exactly as written, never translated.",
+  "phone/tags/merge_gist": "Also write a gist of the whole recording: {{gist_style}}. Write it in the same language as the part notes above; {{mixed_language}} {{reply}}",
+  "phone/tags/merge_gist_in_language": "Also write a gist of the whole recording: {{gist_style}}. Write it in {{language}}. {{reply}}",
+  "phone/tags/merge_head": "Here are notes on each part of one long recording, in order. Each line has the tags and a one-line gist written for that part only.",
+  "phone/tags/merge_no_list": "Based on the part notes above, generate 0-5 short tags (1-3 words each) that categorize the whole recording. Include a tag for what kind of recording this is (like \"meeting\" or \"podcast\") when one fits, and prefer tags that fit several parts over tags that fit only one. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]",
+  "phone/tags/merge_no_tags": "none",
+  "phone/tags/merge_part_line": "Part {{number}} ({{start}}–{{end}}): tags: {{tags}}",
+  "phone/tags/merge_part_line_gist": "Part {{number}} ({{start}}–{{end}}): tags: {{tags}} | gist: {{gist}}",
+  "phone/tags/merge_pick_from_list": "Based on the part notes above, select 0-5 tags from this list that best categorize the whole recording: [{{allowed_tags}}]. Include a tag for what kind of recording this is (like \"meeting\" or \"podcast\") when one fits, and prefer tags that fit several parts over tags that fit only one. Return ONLY a JSON array of strings from the provided list, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]",
+  "phone/tags/merge_prefer_list": "Based on the part notes above, select 0-5 tags that best categorize the whole recording. Prefer tags from this list: [{{allowed_tags}}], but you may also suggest other relevant tags. Include a tag for what kind of recording this is (like \"meeting\" or \"podcast\") when one fits, and prefer tags that fit several parts over tags that fit only one. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\"]",
+  "phone/tags/mixed_language": "if it mixes languages, use the one most of the talking is in. Use ONE language for the whole gist.",
+  "phone/tags/new_tags_in_language": "Write each tag you make up yourself in {{language}}.",
+  "phone/tags/new_tags_same_language": "Write each tag you make up yourself in the same language as the text above.",
+  "phone/tags/no_list": "Based on the {{source}} above, generate 0-5 short tags (1-3 words each) that categorize this content. Return ONLY a JSON array of lowercase strings, or an empty array if none are relevant. Example: [\"meeting\", \"project update\", \"quarterly review\"]",
+  "phone/tags/system": "You are a helpful assistant. Follow the user's instructions exactly.",
+  "phone/tags/transcript_hint": "The transcript is mainly in {{language}}; write {{what}} in that language."
 }

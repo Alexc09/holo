@@ -216,6 +216,7 @@ Future<_FlashRun> _flash(
         ],
         inputTokens: j['inputTokens'] as int,
         outputTokens: j['outputTokens'] as int,
+        cacheReadTokens: (j['cacheReadTokens'] as num?)?.toInt() ?? 0,
       ),
       seconds: (j['seconds'] as num).toDouble(),
       fresh: false,
@@ -231,6 +232,7 @@ Future<_FlashRun> _flash(
         'seconds': seconds,
         'inputTokens': a.inputTokens,
         'outputTokens': a.outputTokens,
+        'cacheReadTokens': a.cacheReadTokens,
         'turns': [
           for (final t in a.turns) {'speaker': t.speaker, 'text': t.text},
         ],

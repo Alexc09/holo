@@ -13,8 +13,12 @@ a debug run.
 - `summary/`: the Settings › Prompts summary default, the Brief, Detailed
   and Meeting minutes presets, the output format holo appends to every
   summary, the language rules, and the language-repair call.
-- `tags/`: the Settings › Prompts tagging defaults, the built-in tagging
-  prompts, and the gist that the tagging call also asks for.
+- `tags/`: the Settings › Prompts Tagging prompt defaults (cloud models only), the built-in tagging
+  prompts, the gist that the tagging call also asks for, and the lines that
+  set the language of new tags (Settings › Language for AI notes, or the
+  text's own language; `new_tags_*.md`) and keep the user's list tags as
+  written (`list_tags_as_written.md`). holo adds them whenever the model may
+  make up tags, never in list-only mode.
 - `library/`: "Ask across recordings" (picking the recordings, answering),
   what a gist is, and "Prepare older recordings".
 - `chat/`: chatting about one recording, the "Test connection" / model
@@ -24,12 +28,46 @@ a debug run.
   long recording, and naming known voices (Gemini).
 - `phone/`: a summary written on this phone by the phone's own model (it
   was called "Rough notes"; the files keep that name): the Settings ›
-  Prompts "Phone summary prompt" default for each part (`rough_notes_part.md`, `{{max_points}}`),
+  Prompts "Local summary prompt" default for each part (`rough_notes_part.md`, `{{max_points}}`),
   the frame around it with the part's lines (`rough_notes_part_frame.md`),
   the overview and gist call (`rough_notes_overview.md`; holo reads the
-  reply's `Overview:` and `Gist:` lines, so keep those labels) and the
-  system line (`rough_notes_system.md`). The phone's model reads at most
+  reply's `Overview:` and `Gist:` lines, so keep those labels), the
+  language line (`language.md`, `{{what}}` and `{{language}}`: sent last in
+  each part and overview prompt when Settings › Language for AI notes names
+  a language the local model can write, instead of
+  `language/transcript_hint.md`) and the system line
+  (`rough_notes_system.md`). The local model reads at most
   4,096 tokens, so keep them short.
+  Also "Prepare older recordings" on a local model that wasn't fine-tuned
+  (LFM2.5): `gist.md` (`{{transcript}}`, `{{gist_style}}`,
+  `{{language_line}}`), `gist_style.md` (`{{max_chars}}`, `{{cjk_length}}`:
+  `gist_cjk_length.md` only when the gist may be in Chinese, Japanese or
+  Korean), and its last line: `language.md` with the language by name, or
+  `gist_same_language.md` when holo can't tell the language. A small model
+  wrote Chinese gists for English transcripts from the cloud wording,
+  which names Chinese for the length.
+
+- `phone/tags/`: tags and gists written on the phone by the local model
+  (a whole recording, each part of a long one, the merge of the parts, and
+  "Prepare older recordings"). **These files are frozen.** They are, byte
+  for byte, the text the fine-tuned local model (Qwen3.5 0.8B) was trained
+  on: copies of `tags/default.md`, `tags/default_suggest.md`,
+  `tags/no_list.md`, the `tags/gist*.md`, `tags/new_tags_*.md` and
+  `tags/list_tags_as_written.md` files, `library/gist_style.md`,
+  `library/mixed_language.md`, `language/transcript_hint.md` and
+  `chat/neutral.md` (as `system.md`), plus the merge files
+  (`merge_head.md`, `merge_part_line*.md`, `merge_no_tags.md`,
+  `merge_no_list.md`, `merge_prefer_list.md`, `merge_pick_from_list.md`,
+  `merge_gist*.md`). Changing any of them needs a retrain of the model
+  first, and the lock test fails until then
+  (`test/phone_prompt_lock_test.dart`, which rebuilds real training
+  requests from `test/fixtures/phone_prompt_lock.json`). The cloud files
+  in `tags/`, `library/` and `language/` are separate: edit them freely,
+  the phone does not read them for tags. `phone/tags/default.md` and
+  `phone/tags/default_suggest.md` are also the defaults of the Settings ›
+  Prompts "Local tagging prompt" box (which one follows the "Let AI suggest
+  new tags" switch). A user's edit there replaces only that instruction;
+  under the box holo warns that the fine-tuned model learned the default.
 
 `lib/core/config/prompt_texts.dart` lists every file, with the tokens it
 takes.
@@ -52,16 +90,18 @@ takes.
 
 ## The Settings › Prompts defaults
 
-`summary/default.md`, `tags/default.md`, `tags/default_suggest.md` and
+`summary/default.md`, `tags/default.md`, `tags/default_suggest.md`,
+`phone/tags/default.md`, `phone/tags/default_suggest.md` and
 `phone/rough_notes_part.md` are what a new install starts with and what the
 editor's Reset button restores. holo also saves the first three in the user's
 settings, and recognises a saved prompt as
 "not the user's own" only when it equals the default exactly. So after
 changing one of them, users who never edited their prompt keep the old
 text. To move them to the new one, the old text has to become a "v1" file
-like the ones below (a code change; ask a developer). The Phone summary
-default is saved only once the user edits it or taps Reset, so a change to
-`phone/rough_notes_part.md` reaches everyone who never did.
+like the ones below (a code change; ask a developer). The Local summary and
+Local tagging defaults are saved only once the user edits them or taps
+Reset, so a change to `phone/rough_notes_part.md` reaches everyone who
+never did (the `phone/tags/` files are frozen, see above).
 
 The `*_v1.md` files are old defaults that saved settings are upgraded from.
 They are history: never edit them.

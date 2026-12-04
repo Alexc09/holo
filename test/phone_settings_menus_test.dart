@@ -17,6 +17,7 @@ import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/local_ai/local_model_store.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
@@ -32,6 +33,8 @@ import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/settings/providers/ai_place_settings.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/models_page.dart';
+import 'package:holo/features/settings/screens/phone/models_phone_parts.dart'
+    show phoneMenuModels, phoneModelPickable, phoneSummaryMenuModels;
 import 'package:holo/features/settings/screens/settings_screen.dart';
 import 'package:holo/features/settings/widgets/data_use_disclosure.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -143,7 +146,7 @@ void main() {
   testWidgets('a phone without phone AI: no Where AI runs and no phone model in any menu', (tester) async {
     final f = await pump(tester, const ModelsPage(), phoneAi: false, place: AiPlace.cloud);
     expect(find.text('Where AI runs'), findsNothing);
-    for (final label in ['Transcription model', 'Tagging model']) {
+    for (final label in ['Transcription model', 'Tags and gists model']) {
       final items = menu(tester, label).items;
       expect(items.where((i) => i.group == 'This phone' || i.value.provider == 'local'), isEmpty, reason: label);
     }
@@ -193,6 +196,16 @@ void main() {
     await done(tester, f.c);
   });
 
+  testWidgets('Settings on iPhone: Local inference names no GPU', (tester) async {
+    final before = localAiOnIphone;
+    localAiOnIphone = () => true;
+    addTearDown(() => localAiOnIphone = before);
+    final f = await pump(tester, const SettingsScreen(), phoneAi: true);
+    expect(find.text(AppText.localInferenceRowIphone), findsOneWidget);
+    expect(find.text('Phone models, GPU and CPU'), findsNothing);
+    await done(tester, f.c);
+  });
+
   testWidgets('Settings in the cloud: Local inference says Off', (tester) async {
     final f = await pump(tester, const SettingsScreen(), phoneAi: true, place: AiPlace.cloud);
     expect(find.text('Local inference'), findsOneWidget);
@@ -208,6 +221,32 @@ void main() {
     expect(where.value, AiPlace.both);
     expect([for (final i in where.items) i.label], ['On this phone', 'In the cloud', 'Both']);
     expect(find.text('Phone models and their settings are in Settings › Local inference.'), findsOneWidget);
+    await done(tester, f.c);
+  });
+
+  testWidgets('Models & defaults: phone models can\'t be picked until holo has read which are on the phone',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true);
+    final m = f.models;
+    RichSelectItem<AIModel> phone(String label, String id) => menu(tester, label).items.firstWhere((i) => i.value.id == id);
+    const speech = 'this-phone#xasr', tags = AppConstants.tagModelLocal;
+    // Still reading the model folder: nothing on the phone counts as there.
+    m.put(m.state.copyWith(loaded: false));
+    await tester.pump();
+    expect(m.state.loaded, isFalse);
+    expect(phone('Transcription model', speech).enabled, isFalse);
+    expect(phone('Tags and gists model', tags).enabled, isFalse);
+    // Read, nothing downloaded: still greyed, now saying why.
+    m.put(m.state.copyWith(loaded: true));
+    await tester.pump();
+    expect(phone('Transcription model', speech).enabled, isFalse);
+    expect(phone('Transcription model', speech).sub, contains('Not downloaded'));
+    // Read, all there: pickable.
+    m.put(m.state.copyWith(
+        readyPacks: {_pack('vad').id, _pack('xasr').id, _pack('diar').id, _pack('campplus').id, _pack('lfm25_12b').id}));
+    await tester.pump();
+    expect(phone('Transcription model', speech).enabled, isTrue);
+    expect(phone('Tags and gists model', tags).enabled, isTrue);
     await done(tester, f.c);
   });
 
@@ -228,9 +267,9 @@ void main() {
     expect(phone('Transcription model', speech).group, 'This phone');
     expect(phone('Transcription model', speech).needsKey, isFalse);
     expect(menu(tester, 'Transcription model').items.first.group, 'This phone');
-    expect(phone('Tagging model', tags).enabled, isTrue);
-    expect(phone('Tagging model', tags).label, 'LFM2.5 1.2B');
-    expect(menu(tester, 'Tagging model').items.first.group, 'This phone');
+    expect(phone('Tags and gists model', tags).enabled, isTrue);
+    expect(phone('Tags and gists model', tags).label, 'LFM2.5 1.2B');
+    expect(menu(tester, 'Tags and gists model').items.first.group, 'This phone');
     // SenseVoice is listed too, greyed out until it's downloaded.
     expect(phone('Transcription model', sense).label, 'SenseVoice');
     expect(phone('Transcription model', sense).enabled, isFalse);
@@ -242,8 +281,8 @@ void main() {
     await tester.pump();
     expect(phone('Transcription model', speech).enabled, isFalse);
     expect(phone('Transcription model', speech).sub, contains('Not downloaded'));
-    expect(phone('Tagging model', tags).enabled, isFalse);
-    expect(phone('Tagging model', tags).sub, contains('Not downloaded'));
+    expect(phone('Tags and gists model', tags).enabled, isFalse);
+    expect(phone('Tags and gists model', tags).sub, contains('Not downloaded'));
     // Cloud models stay pickable.
     expect(
         menu(tester, 'Transcription model').items.where((i) => !i.value.id.startsWith('this-phone')).every((i) => i.enabled),
@@ -259,7 +298,7 @@ void main() {
     m.undoDelete(lfm);
     await tester.pump();
     expect(phone('Transcription model', speech).enabled, isTrue);
-    expect(phone('Tagging model', tags).enabled, isTrue);
+    expect(phone('Tags and gists model', tags).enabled, isTrue);
 
     // A speaker model deleted: the phone speech model can't be picked, and
     // says why (2026-11-22).
@@ -337,6 +376,132 @@ void main() {
     expect(find.text('Writes a summary with your default summary model.'), findsOneWidget);
     expect(find.textContaining('Only for cloud AI models. Long recordings are split'), findsOneWidget);
     await done(tester, f.c);
+  });
+
+  // QA8e (2026-11-25): the note under the Summaries phone pick named the tags model.
+  testWidgets('Models & defaults: the phone summary pick\'s note names the summary model, the tags pick\'s the tags model',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, place: AiPlace.phone, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
+      PrefKeys.defaultTagModel: AppConstants.tagModelLocal,
+    });
+    f.models.put(f.models.state.copyWith(loaded: true, readyPacks: {}));
+    await tester.pump();
+    expect(find.text('Summary model not downloaded yet'), findsOneWidget);
+    expect(find.text('Tags model not downloaded yet'), findsOneWidget);
+    await done(tester, f.c);
+  });
+
+  // Language for AI notes with a local model picked (2026-11-25): the
+  // languages LFM2.5 1.2B can't write (phone_models.json outputLanguages)
+  // are greyed out and say why; a saved one it can't write stays saved and
+  // a second note under the menu says the local jobs follow each recording.
+  RichSelectItem<String> language(WidgetTester tester, String value) => tester
+      .widget<RichSelect<String>>(find.byKey(const ValueKey('summary-language')))
+      .items
+      .firstWhere((i) => i.value == value);
+
+  testWidgets('Language for AI notes: with the phone summary pick, Hindi is greyed out and says why; Korean is not',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(),
+        phoneAi: true, prefs: {PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal});
+    final hindi = language(tester, 'Hindi');
+    expect((hindi.enabled, hindi.sub), (false, 'LFM2.5 1.2B can’t write it'));
+    expect((language(tester, 'Korean').enabled, language(tester, 'Korean').sub), (true, null));
+    expect(language(tester, '').enabled, isTrue);
+    expect(language(tester, '').sub, 'AI notes and new tags follow each recording');
+    await done(tester, f.c);
+  });
+
+  testWidgets('Language for AI notes: with cloud picks every language can be picked', (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: 'gpt-6-luna',
+      PrefKeys.defaultTagModel: 'gpt-6-luna',
+      PrefKeys.summaryLanguage: 'Hindi',
+    });
+    final items = tester.widget<RichSelect<String>>(find.byKey(const ValueKey('summary-language'))).items;
+    expect(items.every((i) => i.enabled), isTrue);
+    expect(find.textContaining('can’t write'), findsNothing);
+    await done(tester, f.c);
+  });
+
+  testWidgets('Language for AI notes: saved Hindi with the phone summary pick stays Hindi and the note says so',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
+      PrefKeys.summaryLanguage: 'Hindi',
+    });
+    expect(find.text('LFM2.5 1.2B can’t write Hindi, so local summaries, gists and tags follow each recording.'),
+        findsOneWidget);
+    expect(f.c.read(settingsProvider).requireValue.summaryLanguage, 'Hindi');
+    expect(tester.widget<RichSelect<String>>(find.byKey(const ValueKey('summary-language'))).value, 'Hindi');
+    await done(tester, f.c);
+  });
+
+  testWidgets('Language for AI notes: the phone tag pick says its new tags don’t follow; a cloud tag pick doesn’t',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultTagModel: AppConstants.tagModelLocal,
+      PrefKeys.summaryLanguage: 'Korean',
+    });
+    expect(find.text('LFM2.5 1.2B doesn’t follow this for new tags yet.'), findsOneWidget);
+    await done(tester, f.c);
+    final g = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
+      PrefKeys.defaultTagModel: 'gpt-6-luna',
+      PrefKeys.summaryLanguage: 'Korean',
+    });
+    expect(find.textContaining('doesn’t follow this for new tags'), findsNothing);
+    await done(tester, g.c);
+  });
+
+  // 1.1.9: two local text models. Each job's pick decides which languages
+  // are greyed (Qwen writes 6, LFM2.5 8), and only a tags pick whose model
+  // lacks newTagLanguage (LFM2.5) shows the new-tags note.
+  testWidgets('Language for AI notes follows each job\'s picked local model', (tester) async {
+    final qwen = phoneModelFacts.pack('qwen35_08b_ft')!.name;
+    // Qwen for both jobs: German greyed and names Qwen; no new-tags note.
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelQwen,
+      PrefKeys.defaultTagModel: AppConstants.tagModelQwen,
+      PrefKeys.summaryLanguage: 'Korean',
+    });
+    expect((language(tester, 'German').enabled, language(tester, 'German').sub), (false, '$qwen can’t write it'));
+    expect(language(tester, 'Korean').enabled, isTrue);
+    expect(find.textContaining('doesn’t follow this for new tags'), findsNothing);
+    await done(tester, f.c);
+    // LFM2.5 for summaries, a cloud tag model: German can be picked.
+    final g = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
+      PrefKeys.defaultTagModel: 'gpt-6-luna',
+    });
+    expect(language(tester, 'German').enabled, isTrue);
+    await done(tester, g.c);
+    // LFM2.5 summaries, Qwen tags: German greyed by Qwen (the tags job).
+    final h = await pump(tester, const ModelsPage(), phoneAi: true, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
+      PrefKeys.defaultTagModel: AppConstants.tagModelQwen,
+    });
+    expect((language(tester, 'German').enabled, language(tester, 'German').sub), (false, '$qwen can’t write it'));
+    await done(tester, h.c);
+  });
+
+  test('the Tags and gists and Summaries menus list Qwen first, then LFM2.5, each with its own pack', () {
+    final none = LocalModelsState(catalog: phoneModelFacts.packs, loaded: true);
+    final tags = phoneMenuModels(none, speech: false);
+    expect(tags.map((m) => m.id), [AppConstants.tagModelQwen, AppConstants.tagModelLocal]);
+    expect(tags.map((m) => m.displayName), ['Qwen3.5 0.8B (fine-tuned)', 'LFM2.5 1.2B']);
+    expect(tags.every((m) => m.strength == 'Not downloaded'), isTrue);
+    final summaries = phoneSummaryMenuModels(none);
+    expect(summaries.map((m) => m.id), [AppConstants.roughNotesModelQwen, AppConstants.roughNotesModelLocal]);
+    // Only Qwen on the phone: Qwen's picks are ready, LFM2.5's still say so.
+    final qwenOnly = LocalModelsState(catalog: phoneModelFacts.packs, loaded: true, readyPacks: {'qwen35_08b_ft'});
+    expect(phoneMenuModels(qwenOnly, speech: false).map((m) => m.strength),
+        ['Better tags and summaries · 6 languages', 'Not downloaded']);
+    expect(phoneModelPickable(qwenOnly, AppConstants.roughNotesModelQwen), isTrue);
+    expect(phoneModelPickable(qwenOnly, AppConstants.roughNotesModelLocal), isFalse);
+    expect(qwenOnly.textReady(AppConstants.tagModelQwen), isTrue);
+    expect(qwenOnly.textReady(AppConstants.tagModelLocal), isFalse);
   });
 
   testWidgets('Models & defaults: the Where AI runs field has no label of its own, but TalkBack names it',

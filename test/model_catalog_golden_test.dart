@@ -178,7 +178,14 @@ String _capture() {
     'promptCachePricing': _sorted(ApiPricing.promptCachePricing, _pair),
     'priceChanges': [
       for (final c in ApiPricing.priceChanges)
-        {'id': c.id, 'from': c.from.toIso8601String(), 'isUtc': c.from.isUtc, 'input': c.input, 'output': c.output},
+        {
+          'id': c.id,
+          'from': c.from.toIso8601String(),
+          'isUtc': c.from.isUtc,
+          'input': c.input,
+          'output': c.output,
+          if (c.cache != null) 'cache': _pair(c.cache!),
+        },
     ],
     'estimates': {
       'summaryPromptOverheadTokens': ApiPricing.summaryPromptOverheadTokens,

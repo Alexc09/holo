@@ -13,6 +13,7 @@ import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/providers/phone_text.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/provider_keys.dart';
@@ -60,7 +61,7 @@ class _FakeEngine implements LocalLlmEngine {
 
 LocalModelStore _store(Directory root, {bool ready = true}) {
   final s = LocalModelStore(Directory('${root.path}/models'));
-  if (ready) File('${s.dirOf(phoneModelFacts.tagsPack!).path}/.ok').createSync(recursive: true);
+  if (ready) File('${s.dirOf(phoneModelFacts.textPackForPick(_local)!).path}/.ok').createSync(recursive: true);
   return s;
 }
 
@@ -110,6 +111,35 @@ void main() {
   });
 
   group('LocalLlm', () {
+    test('each local pick loads its own model file; readiness is per pick (1.1.9)', () async {
+      final engine = _FakeEngine();
+      // Only LFM2.5 is on the phone (_store marks it).
+      final llm = llmWith(engine);
+      expect(await llm.isReady(model: AppConstants.tagModelLocal), isTrue);
+      expect(await llm.isReady(model: AppConstants.roughNotesModelLocal), isTrue);
+      expect(await llm.isReady(model: AppConstants.tagModelQwen), isFalse);
+      expect(await llm.isReady(model: AppConstants.roughNotesModelQwen), isFalse);
+      // No pick: the default local text model (Qwen), not on the phone.
+      expect(await llm.isReady(), isFalse);
+      await expectLater(
+        llm.complete('p', system: 's', model: AppConstants.tagModelQwen),
+        throwsA(isA<LocalLlmException>().having((e) => e.notDownloaded, 'notDownloaded', isTrue)),
+      );
+      expect(engine.calls, isEmpty);
+
+      final store = LocalModelStore(Directory('${root.path}/models'));
+      File('${store.dirOf(phoneModelFacts.pack('qwen35_08b_ft')!).path}/.ok').createSync(recursive: true);
+      for (final id in [AppConstants.tagModelQwen, AppConstants.roughNotesModelQwen]) {
+        await llm.complete('p', system: 's', model: id);
+        expect(engine.calls.last['modelPath'] as String,
+            endsWith('/qwen35_08b_ft/Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm'));
+      }
+      for (final id in [AppConstants.tagModelLocal, AppConstants.roughNotesModelLocal]) {
+        await llm.complete('p', system: 's', model: id);
+        expect(engine.calls.last['modelPath'] as String, endsWith('/lfm25_12b/LFM2.5-1.2B-Instruct_int4_gpu.litertlm'));
+      }
+    });
+
     test('not downloaded: says so, runs nothing', () async {
       final engine = _FakeEngine();
       await expectLater(
@@ -150,6 +180,8 @@ void main() {
       expect(await run(true, const GpuInfo(available: false, reason: GpuInfo.oldGpu)), 'cpu');
       expect(await run(true, const GpuInfo(available: false, reason: 'failed')), 'cpu');
       expect(await run(false, const GpuInfo(available: true)), 'cpu');
+      // iPhone: GPU not offered yet, so a saved GPU pick runs on the CPU.
+      expect(await run(true, const GpuInfo(available: false, reason: GpuInfo.iphoneNotTested)), 'cpu');
     });
 
     test('a native error becomes a plain sentence', () async {
@@ -158,6 +190,49 @@ void main() {
         llmWith(engine).complete('p', system: 's', model: _local),
         throwsA(isA<LocalLlmException>().having((e) => e.message, 'message', LocalLlmException.failedMessage)),
       );
+    });
+
+    test('greedy decoding refused: names the model and the real cause, not "Try again"', () async {
+      for (final model in [AppConstants.tagModelQwen, AppConstants.roughNotesModelLocal]) {
+        final engine = _FakeEngine()
+          ..error = PlatformException(code: 'greedy_refused', message: 'GreedyRefused: Greedy decoding refused: x');
+        final pack = phoneModelFacts.textPackForPick(model)!;
+        final name = pack.name;
+        final store = _store(root);
+        File('${store.dirOf(pack).path}/.ok').createSync(recursive: true);
+        final llm = LocalLlm(engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 1));
+        await expectLater(
+          llm.complete('p', system: 's', model: model),
+          throwsA(isA<LocalLlmException>()
+              .having((e) => e.message, 'message', AppText.localModelGreedyRefused(name))
+              .having((e) => e.message, 'names the model', startsWith(name))
+              .having((e) => e.message, 'no retry advice', isNot(contains('Try again')))),
+        );
+      }
+    });
+
+    test('iPhone low memory: names the model, the cause and a fix that works', () async {
+      final engine = _FakeEngine()
+        ..error = PlatformException(code: 'low_memory', message: 'Only 300 MB of memory free for holo; the model needs 1200 MB');
+      final name = phoneModelFacts.textPackForPickOrDefault(_local)!.name;
+      await expectLater(
+        llmWith(engine).complete('p', system: 's', model: _local),
+        throwsA(isA<LocalLlmException>()
+            .having((e) => e.message, 'message', AppText.localModelLowMemory(name))
+            .having((e) => e.message, 'names the model', contains(name))
+            .having((e) => e.message, 'names the cause', contains('memory'))
+            .having((e) => e.detail, 'keeps the native detail', contains('300 MB'))),
+      );
+    });
+
+    test('iPhone stopped job: the model file becomes its name, once; nothing or no channel says nothing', () async {
+      final pack = phoneModelFacts.textPackForPickOrDefault(_local)!;
+      expect(await takeStoppedLocalJob(take: () async => pack.files.single.name), pack.name);
+      expect(await takeStoppedLocalJob(take: () async => 'unknown.litertlm'), 'the local model');
+      expect(await takeStoppedLocalJob(take: () async => null), isNull);
+      expect(await takeStoppedLocalJob(take: () async => '  '), isNull);
+      expect(await takeStoppedLocalJob(take: () async => throw MissingPluginException()), isNull);
+      expect(await takeStoppedLocalJob(take: () async => throw PlatformException(code: 'x')), isNull);
     });
 
     test('the channel not attached: a plain sentence too', () async {
@@ -192,7 +267,8 @@ void main() {
       engine.result = {'text': '', 'cancelled': true, 'backend': null, 'fellBackToCpu': true, 'gpuError': 'boom'};
       await expectLater(llm.complete('p', system: 's', model: _local), throwsA(isA<LocalLlmCancelled>()));
       await pumpEventQueue();
-      expect(events, [(jobFinished: true, error: 'boom'), (jobFinished: false, error: 'boom')]);
+      final lfm = phoneModelFacts.textPackForPick(_local)!.name;
+      expect(events, [(jobFinished: true, error: 'boom', model: lfm), (jobFinished: false, error: 'boom', model: lfm)]);
     });
 
     test('runs in the lane it is given; onStart fires when its turn comes', () async {

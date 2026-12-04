@@ -28,7 +28,8 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../local_ai/providers/ai_place.dart';
 import '../../local_ai/providers/local_ai_settings_provider.dart';
-import '../../local_ai/services/local_ai.dart' show isLocalTagModel, isLocalTranscriptionModel;
+import '../../local_ai/services/local_ai.dart'
+    show isLocalSummaryModel, isLocalTagModel, isLocalTranscriptionModel, localTextPackOrDefault;
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 
@@ -61,7 +62,7 @@ bool isPhoneModelFor(ModelJob job, String modelId) {
   return switch (job) {
     ModelJob.speech => isLocalTranscriptionModel(id),
     ModelJob.tags => isLocalTagModel(id),
-    ModelJob.summary => id == AppConstants.roughNotesModelLocal,
+    ModelJob.summary => isLocalSummaryModel(id),
     ModelJob.chat => false,
   };
 }
@@ -209,7 +210,7 @@ class _Pick {
     final facts = phoneModelFacts;
     final name = (job == ModelJob.speech
             ? facts.speechModels.where((m) => m.id == (asr ?? LocalAsrModel.xasr).name).firstOrNull?.name
-            : facts.tagsPack?.name) ??
+            : localTextPackOrDefault(id, facts: facts)?.name) ??
         'On this phone';
     return (name: name, provider: null, line: '$name · on this phone · Free');
   }

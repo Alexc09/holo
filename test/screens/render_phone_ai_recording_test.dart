@@ -52,7 +52,7 @@ LocalModelsState _downloading() {
   return LocalModelsState(
     catalog: phoneModelFacts.packs,
     loaded: true,
-    readyPacks: {vadPackId, phoneModelFacts.tagsPack!.id},
+    readyPacks: {vadPackId, phoneModelFacts.defaultTextPack!.id},
     batch: {vadPackId, xasr.id},
     jobs: {
       xasr.id: LocalModelStatus(

@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -22,6 +23,7 @@ import '../../local_ai/providers/ai_place.dart' show resolveTagModel;
 import '../../local_ai/providers/local_notes.dart' show localNotesProvider;
 import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
 import '../../transcription/providers/tag_provider.dart';
+import '../../transcription/widgets/tag_chips.dart' show hasTagKey, tagWithoutKey;
 import '../providers/custom_models_provider.dart';
 import '../providers/retag_provider.dart';
 import '../providers/settings_provider.dart';
@@ -102,30 +104,41 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     if (!mounted) return;
     // Tags on the phone send nothing: no data-use disclosure. A phone pick
     // without LFM2.5 on the phone says so (Re-tag all), like auto-tag.
-    final tagModel = await resolveTagModel(s.defaultTagModel);
+    var tagModel = await resolveTagModel(s.defaultTagModel);
     if (!mounted) return;
-    final onPhone = isLocalTagModel(tagModel);
-    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
     if (tagRunScope(s) == null) {
       showHoloToast(context, noTagsAllowedMessage.$1, kind: ToastKind.error, sub: noTagsAllowedMessage.$2);
       return;
     }
-    // Re-tag all skips a phone transcript in a language the phone doesn't
-    // know (RetagNotifier), so the count does too.
+    // The same recordings the run tags (it skips a phone transcript in a
+    // language the phone doesn't know), so the number matches.
     final missed = await ref.read(localNotesProvider.notifier).missedSpeechIds();
-    final withText = await ref.read(databaseProvider).countTranscriptsWithText();
-    final count = (withText - missed.length).clamp(0, withText);
+    final db = ref.read(databaseProvider);
+    final targets = await retagTargets(db, missed);
+    final count = targets.length;
     if (!mounted) return;
     if (count == 0) {
       showHoloToast(context, 'Nothing to re-tag yet', kind: ToastKind.info, sub: 'Transcribe a recording first');
       return;
     }
+    // A cloud model without its key: say so before anything is asked or
+    // sent, with Add key; in Both the phone's ready model is offered too,
+    // for this run only (the pick stays). Same as Suggest tags.
+    if (!isLocalTagModel(tagModel) && !hasTagKey(s, tagModel)) {
+      final instead = await tagWithoutKey(context, ref, s, tagModel, many: true);
+      if (instead == null || !mounted) return;
+      tagModel = instead;
+    }
+    final onPhone = isLocalTagModel(tagModel);
+    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
+    // On a local model: each long recording's parts count (M7).
+    final seconds = onPhone ? await localRetagSeconds(db, targets, tagModel, firstPartOnly: s.localTagsFirstPartOnly) : 0;
+    if (!mounted) return;
     final model = resolveModel(
         [...ref.read(allModelsProvider), ...AppConstants.phoneModels], tagModel, AppConstants.defaultTagModel);
     final estimate = ApiPricing.estimateRetagCost(modelId: model.id, recordingCount: count);
     final costLine = onPhone
-        ? 'Runs on this phone, one recording at a time: ${localRetagDuration(count)} in all '
-            '(${localRetagDuration(1)} each). It’s free. '
+        ? '${AppText.retagLocalEstimate(localRetagDuration(seconds))} '
         : estimate.unknown
             ? 'Uses ${model.displayName}. Its cost is unknown: no prices were entered for it. '
             : 'Uses ${model.displayName} and costs about ${holoMoney(estimate.costUsd)}. ';
@@ -139,7 +152,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       icon: HoloIcons.tag,
     );
     if (!ok) return;
-    unawaited(ref.read(retagProvider.notifier).startRetag());
+    unawaited(ref.read(retagProvider.notifier).startRetag(phoneModel: onPhone ? tagModel : null));
   }
 
   @override
@@ -339,7 +352,7 @@ class RetagPanel extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Re-tagging recordings… ${r.completed} of ${r.total}',
+                r.line,
                 style: label.copyWith(fontFeatures: HoloFonts.tabular),
               ),
               const SizedBox(height: HoloSpace.s2),
@@ -349,6 +362,18 @@ class RetagPanel extends ConsumerWidget {
                 color: h.accentInk,
                 trackColor: h.raisedHigh,
                 semanticsLabel: 'Re-tag progress',
+              ),
+              const SizedBox(height: HoloSpace.s3),
+              // Every long job can be stopped where it shows; what is
+              // already re-tagged stays.
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: HoloButton(
+                  label: r.stopping ? AppText.stoppingTagging : AppText.stopRetag,
+                  icon: HoloIcons.stop,
+                  kind: HoloButtonKind.outline,
+                  onTap: r.stopping ? null : () => ref.read(retagProvider.notifier).stop(),
+                ),
               ),
             ],
           ),
@@ -383,7 +408,9 @@ class RetagPanel extends ConsumerWidget {
                   const SizedBox(width: HoloSpace.s2),
                   Expanded(
                     child: Text(
-                      failed
+                      r.stopped
+                          ? AppText.retagStopped(r.completed, r.total)
+                          : failed
                           ? 'Couldn’t re-tag'
                           : [
                               'Re-tagged ${plural(r.completed, 'recording')}',

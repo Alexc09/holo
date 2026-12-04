@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/utils/constants.dart';
 import '../../local_ai/providers/ai_place.dart' show alignPicksToAiPlace;
+import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTagModel;
 import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
 import 'backup_errors.dart';
 import 'backup_saver.dart';
@@ -52,7 +53,7 @@ class SettingsTransfer {
     // base URL, never a key).
     'voice_provider',
     'text_provider',
-    // Settings › Summary language (1.1.3); '' = same as the recording.
+    // Settings › Language for AI notes (1.1.3); '' = same as the recording.
     'summary_language',
     // Voice profiles (v9): ask who was in a recording when it stops.
     'ask_who_was_speaking',
@@ -67,6 +68,11 @@ class SettingsTransfer {
     // puts its speech and tag picks in line with this phone's Where AI runs
     // instead ([alignPicksToAiPlace]).
     'rough_notes_prompt',
+    // Settings › Prompts › Local tagging prompt (1.1.9); '' = the default.
+    'local_tag_prompt',
+    // Settings › Local inference › Long recordings (1.1.9): true = First 15
+    // minutes only.
+    'local_tags_first_part_only',
   ];
 
   static Map<String, Object> get _settingsDefaults => {
@@ -98,6 +104,8 @@ class SettingsTransfer {
         'recording_quality': RecordingQuality.fallback.id,
         'save_on_follow_ups': true,
         'rough_notes_prompt': '',
+        'local_tag_prompt': '',
+        'local_tags_first_part_only': false,
       };
 
   static const _settingsFileVersion = 1;
@@ -223,10 +231,13 @@ class SettingsTransfer {
       var value = data[key];
 
       // Files exported before a model-list upgrade carry retired ids. The
-      // phone's tag model is valid for the tag pick: it is put in line with
-      // this phone's Where AI runs below.
-      final isPhoneTagModel = key == 'default_tag_model' && value == AppConstants.tagModelLocal;
-      if (modelKeys.contains(key) && value is String && !validModelIds.contains(value) && !isPhoneTagModel) {
+      // local models (Qwen's, LFM's) are valid for the tag and summary picks:
+      // restored as saved, then put in line with this phone's Where AI runs
+      // below.
+      final isLocalPick = value is String &&
+          (key == 'default_tag_model' && isLocalTagModel(value) ||
+              key == 'default_summary_model' && isLocalSummaryModel(value));
+      if (modelKeys.contains(key) && value is String && !validModelIds.contains(value) && !isLocalPick) {
         value = AppConstants.replacementModelId(
           value,
           key == 'default_chat_model'
@@ -243,7 +254,7 @@ class SettingsTransfer {
       if (key == 'recording_quality' && !RecordingQuality.values.any((q) => q.id == value)) continue;
       // A switch: anything but true / false (a string would break the bool
       // read) keeps what this phone has.
-      if (key == 'save_on_follow_ups' && value is! bool) continue;
+      if ((key == 'save_on_follow_ups' || key == 'local_tags_first_part_only') && value is! bool) continue;
 
       if (value is bool) {
         await prefs.setBool(key, value);

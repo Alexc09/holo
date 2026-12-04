@@ -14,8 +14,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:holo/features/settings/widgets/data_use_disclosure.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/local_ai/local_model_store.dart' show formatModelSize, vadPackId;
@@ -30,7 +32,9 @@ import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPressable;
 import 'package:holo/features/home/providers/recordings_provider.dart' show databaseProvider;
 import 'package:holo/features/home/widgets/home_banners.dart';
 import 'package:holo/features/home/widgets/recording_list_tile.dart';
-import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlaceNotifier, cloudKeyReadyProvider, speechPickOnPhoneProvider;
+import 'package:holo/features/local_ai/providers/ai_place.dart'
+    show AiPlaceNotifier, cloudAiLockProvider, cloudKeyReadyProvider, speechPickOnPhoneProvider;
+import 'package:holo/features/settings/providers/settings_provider.dart' show settingsProvider;
 import 'package:holo/features/local_ai/providers/local_models_provider.dart';
 import 'package:holo/features/transcription/providers/phone_ai_view.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
@@ -61,7 +65,7 @@ class _FakeModels extends StateNotifier<LocalModelsState> implements LocalModels
 const _mb = 1000 * 1000;
 PhoneModelPack _pack(String id) => phoneModelFacts.pack(id)!;
 final _xasr = _pack('xasr');
-final _lfm = phoneModelFacts.tagsPack!;
+final _text = phoneModelFacts.defaultTextPack!;
 final _vad = _pack(vadPackId);
 
 LocalModelsState _state({
@@ -85,14 +89,14 @@ LocalModelsState _state({
       errors: errors,
     );
 
-/// Silero VAD done; X-ASR downloading (86 MB in); LFM2.5 1.2B waiting for
-/// Wi-Fi (HANDOFF 6.13's example).
+/// Silero VAD done; X-ASR downloading (86 MB in); the default local text
+/// model waiting for Wi-Fi (HANDOFF 6.13's example).
 LocalModelsState _downloading() => _state(
       ready: {_vad.id},
       batch: {_vad.id, _xasr.id},
       jobs: {
         _xasr.id: LocalModelStatus(phase: LocalModelPhase.downloading, doneBytes: 86 * _mb, totalBytes: _xasr.downloadBytes),
-        _lfm.id: LocalModelStatus(phase: LocalModelPhase.waitingForWifi, totalBytes: _lfm.downloadBytes),
+        _text.id: LocalModelStatus(phase: LocalModelPhase.waitingForWifi, totalBytes: _text.downloadBytes),
       },
     );
 
@@ -190,7 +194,7 @@ void main() {
       final percent = (round.fraction * 100).floor();
       // Silero VAD (done) + X-ASR this round: "2 models".
       final sub = '2 models · ${formatModelSize(round.doneBytes)} of ${formatModelSize(round.totalBytes)} · '
-          '${_lfm.name} waits for Wi-Fi';
+          '${_text.name} waits for Wi-Fi';
       expect(
           find.byWidgetPredicate(
               (w) => w is Semantics && w.properties.label == 'Downloading phone models, $percent%. $sub'),
@@ -387,13 +391,34 @@ void main() {
         // A key is saved, so never "needs a cloud key" (1.1.8 phone test).
         expect(find.text(CloudLockCard.askTitle), findsNothing);
         expect(find.text(CloudLockCard.phoneOnlyTitle), findsNWidgets(2), reason: 'the card and the composer’s hint');
-        expect(find.text(CloudLockCard.phoneOnlyBody), findsOneWidget);
+        expect(find.text(CloudLockCard.phoneOnlyChatBody), findsOneWidget);
         expect(find.text(CloudLockCard.switchToBothLabel), findsNWidgets(2));
         expect(find.text(CloudLockCard.changePlaceLabel), findsOneWidget);
         expect(find.text('Ask across your recordings'), findsNothing);
         expect(sendOffered(tester), isFalse);
         final field = tester.widget<TextField>(find.byType(TextField).last);
         expect(field.enabled, isFalse);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('Search’s Ask row, AI on this phone only, data use not agreed: the card, never the data-use question',
+        (tester) async {
+      // QA8e (2026-11-25): the question showed first, though nothing could be sent.
+      try {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
+          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.phone)),
+          cloudKeyReadyProvider.overrideWithValue(true),
+          phoneAiSupportProvider.overrideWith((ref) async => true),
+        ]);
+        await tester.runAsync(withdrawDataUseConsent);
+        h.router.push(HoloRoutes.askAcross(ask: 'What about the budget?', send: true));
+        await h.settle(1400);
+        expect(find.text('How holo uses your data'), findsNothing);
+        expect(find.text(CloudLockCard.phoneOnlyChatBody), findsOneWidget);
+        final field = tester.widget<TextField>(find.byType(TextField).last);
+        expect(field.controller?.text, 'What about the budget?', reason: 'the question waits in the box');
       } finally {
         await ScreenHarness.finish(tester);
       }
@@ -406,7 +431,7 @@ void main() {
         await open(tester, keySaved: false, route: HoloRoutes.askAcross());
         expect(find.text(CloudLockCard.askTitle), findsNothing);
         expect(find.text(CloudLockCard.phoneOnlyTitle), findsNWidgets(2), reason: 'the card and the composer’s hint');
-        expect(find.text(CloudLockCard.phoneOnlyBody), findsOneWidget);
+        expect(find.text(CloudLockCard.phoneOnlyChatBody), findsOneWidget);
         expect(find.text(CloudLockCard.switchToBothLabel), findsNWidgets(2));
         expect(find.text(CloudLockCard.addKeyLabel), findsNothing);
       } finally {
@@ -438,14 +463,113 @@ void main() {
       }
     });
 
-    testWidgets('Ask in Both with no cloud key: "Ask needs a cloud key", Add key on the card and in the composer',
+    // 1.1.9 phone test (2026-11-28): On this phone › Switch to Both showed a
+    // full-page "Ask needs a cloud key" for the saved AWS Bedrock chat pick,
+    // though OpenAI and Gemini keys were saved. Now Ask and Chat are always
+    // the normal screen: the pick stays, the composer says it has no key
+    // with Add key, and the menu greys keyless models with Add key.
+    Future<void> useKeys(ScreenHarness h, Map<String, String> keys) async {
+      FlutterSecureStorage.setMockInitialValues(keys);
+      h.container.invalidate(settingsProvider);
+      await h.settle(400);
+    }
+
+    const bedrockPick = 'Chat model: Claude Sonnet 5.5. Tap to change';
+
+    Future<void> openMenu(WidgetTester tester, ScreenHarness h) async {
+      await tester.tap(find.bySemanticsLabel(bedrockPick));
+      await h.settle(800);
+    }
+
+    testWidgets('On this phone › Switch to Both, keys for OpenAI and Gemini, a Bedrock pick: the normal Ask screen',
         (tester) async {
       try {
-        await open(tester, keySaved: false, route: HoloRoutes.askAcross(), place: AiPlace.both);
-        expect(find.text(CloudLockCard.askTitle), findsWidgets);
-        expect(find.text(CloudLockCard.body), findsOneWidget);
-        expect(find.text(CloudLockCard.addKeyLabel), findsNWidgets(2));
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
+          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.phone)),
+          cloudKeyReadyProvider.overrideWithValue(false), // the Bedrock pick has no key
+          phoneAiSupportProvider.overrideWith((ref) async => true),
+          speechPickOnPhoneProvider.overrideWithValue(true),
+          localModelsProvider.overrideWith((ref) => _FakeModels(LocalModelsState(catalog: phoneModelFacts.packs))),
+        ]);
+        await useKeys(h, {'openai_api_key': 'sk-test-openai', 'gemini_api_key': 'test-gemini'});
+        h.router.push(HoloRoutes.askAcross());
+        await h.settle(1400);
+        expect(find.text(CloudLockCard.phoneOnlyChatBody), findsOneWidget, reason: 'On this phone: the lock, as before');
+        await tester.tap(find.text(CloudLockCard.switchToBothLabel).first);
+        await h.settle(1400);
+        expect(h.container.read(aiPlaceProvider), AiPlace.both);
+        expect(h.container.read(cloudAiLockProvider), CloudAiLock.needsKey, reason: 'the state the bug showed in');
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text(CloudLockCard.body), findsNothing);
         expect(find.text(CloudLockCard.phoneOnlyTitle), findsNothing);
+        expect(find.text('Ask across your recordings'), findsOneWidget);
+        expect(tester.widget<TextField>(find.byType(TextField).last).enabled, isTrue);
+        // The saved pick stays; the composer names its missing key.
+        expect(find.bySemanticsLabel(bedrockPick), findsOneWidget);
+        expect(find.text('No AWS Bedrock key yet'), findsOneWidget);
+        expect(find.text(CloudLockCard.addKeyLabel), findsOneWidget);
+        await openMenu(tester, h);
+        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.5'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'^Add an OpenAI key for ')), findsNothing, reason: 'OpenAI has a key');
+        expect(find.bySemanticsLabel(RegExp(r'^Add a Google Gemini key for ')), findsNothing, reason: 'Gemini has a key');
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('Both with no keys at all: the normal Ask screen, every cloud model greyed with Add key', (tester) async {
+      try {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
+          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.both)),
+          cloudKeyReadyProvider.overrideWithValue(false),
+          phoneAiSupportProvider.overrideWith((ref) async => true),
+          speechPickOnPhoneProvider.overrideWithValue(true),
+          localModelsProvider.overrideWith((ref) => _FakeModels(LocalModelsState(catalog: phoneModelFacts.packs))),
+        ]);
+        await useKeys(h, {});
+        h.router.push(HoloRoutes.askAcross());
+        await h.settle(1400);
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text('Ask across your recordings'), findsOneWidget);
+        expect(find.text('No AWS Bedrock key yet'), findsOneWidget);
+        await openMenu(tester, h);
+        expect(find.bySemanticsLabel(RegExp(r'^Add an? .+ key for ')), findsWidgets);
+        expect(find.bySemanticsLabel(RegExp(r'^Add an OpenAI key for ')), findsWidgets);
+        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.5'), findsOneWidget);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('Both with a key for the pick: the normal Ask screen, no key line', (tester) async {
+      try {
+        await open(tester, keySaved: true, route: HoloRoutes.askAcross(), place: AiPlace.both);
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text('Ask across your recordings'), findsOneWidget);
+        expect(find.bySemanticsLabel(bedrockPick), findsOneWidget);
+        expect(find.text('No AWS Bedrock key yet'), findsNothing);
+        expect(find.text(CloudLockCard.addKeyLabel), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('recording Chat in Both with a keyless pick: the suggestions and the key line, no lock card',
+        (tester) async {
+      try {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, overrides: [
+          aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(AiPlace.both)),
+          cloudKeyReadyProvider.overrideWithValue(false),
+          phoneAiSupportProvider.overrideWith((ref) async => true),
+          speechPickOnPhoneProvider.overrideWithValue(true),
+          localModelsProvider.overrideWith((ref) => _FakeModels(LocalModelsState(catalog: phoneModelFacts.packs))),
+        ]);
+        await useKeys(h, {'openai_api_key': 'sk-test-openai'});
+        h.router.push(HoloRoutes.transcript('r-emptychat', tab: RecordingTab.chat));
+        await h.settle(1400);
+        expect(find.byKey(const ValueKey('cloud-lock')), findsNothing);
+        expect(find.text(CloudLockCard.askTitle), findsNothing);
+        expect(find.text('No AWS Bedrock key yet'), findsOneWidget);
       } finally {
         await ScreenHarness.finish(tester);
       }

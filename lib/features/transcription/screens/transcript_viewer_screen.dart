@@ -1069,6 +1069,16 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                     child: AnimatedOpacity(
                       opacity: _deleting ? 0 : 1,
                       duration: HoloMotion.xs,
+                      // The header can grow without this screen rebuilding
+                      // (tag chips, Stop tagging on their own providers):
+                      // measure again, or the tabs cover its last row (QA4
+                      // 1.1.9: Stop tagging under the tab bar).
+                      child: NotificationListener<SizeChangedLayoutNotification>(
+                        onNotification: (_) {
+                          _measureHeader();
+                          return true;
+                        },
+                        child: SizeChangedLayoutNotifier(
                       child: RecordingHeader(
                         key: _headerKey,
                         recording: recording,
@@ -1085,6 +1095,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                         onRename: recording == null ? null : (ctx) => _rename(recording, origin: ctx),
                         onCost: (ctx) =>
                             showCostTray(context, byOperation: cost, unknown: costUnknown, phone: _phone.costRows, origin: ctx),
+                      ),
+                        ),
                       ),
                     ),
                   ),

@@ -284,9 +284,10 @@ void main() {
   group('pricing', () {
     test('cache rates: writes 1.25x input on every model; reads per Anthropic’s table', () {
       for (final MapEntry(key: id, value: (write, _)) in ApiPricing.promptCachePricing.entries) {
-        // Meta bills no cache write (dev.meta.ai/docs/prompt-caching): its
-        // write rate is the input rate.
-        final writeShare = ApiPricing.knownProvider(id) == 'meta' ? 1.0 : 1.25;
+        // Meta (dev.meta.ai/docs/prompt-caching) and Gemini's implicit cache
+        // (aistudio.google.com/docs/caching) bill no cache write: their write
+        // rate is the input rate.
+        final writeShare = {'meta', 'gemini'}.contains(ApiPricing.knownProvider(id)) ? 1.0 : 1.25;
         expect(write, closeTo(ApiPricing.chatRates(id)!.$1 * writeShare, 1e-9), reason: id);
       }
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicFable), closeTo(0.025, 1e-9));
@@ -318,7 +319,7 @@ void main() {
           closeTo((1000 * 2 + 200 * 10 + 10000 * 0.1) / 1e6, 1e-12));
       expect(ApiPricing.calculateCacheCost(AppConstants.anthropicFable, 1000000, 1000000), closeTo(10.20, 1e-9));
       // A model without cache rates bills reported cache tokens at its input rate.
-      expect(ApiPricing.calculateCacheCost(AppConstants.geminiHydrogen, 1000, 1000), closeTo(2000 * 1.5 / 1e6, 1e-12));
+      expect(ApiPricing.calculateCacheCost('mistralai/mistral-large-4-0', 1000, 1000), closeTo(2000 * 0.70 / 1e6, 1e-12));
     });
 
     test('a usage row: all input tokens, the cache-priced cost', () async {

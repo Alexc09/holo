@@ -96,7 +96,7 @@ void main() {
     expect(settings.last, {
       'voice': ApiProvider.local.id,
       'transcription': AppConstants.transcriptionModelLocal,
-      'tag': AppConstants.tagModelLocal,
+      'tag': AppConstants.tagModelQwen,
     }, reason: 'set() moved the speech and tag picks through Settings');
 
     n.next(from: OnboardingStep.download);
@@ -111,7 +111,7 @@ void main() {
     expect(settings.last, {
       'voice': ApiProvider.local.id,
       'transcription': AppConstants.transcriptionModelLocal,
-      'tag': AppConstants.tagModelLocal,
+      'tag': AppConstants.tagModelQwen,
       'text': 'anthropic',
       PrefKeys.defaultChatModel: chat,
       PrefKeys.defaultSummaryModel: chat,

@@ -17,6 +17,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/local_ai/phone_ai_support.dart';
@@ -29,6 +30,7 @@ import 'package:holo/features/onboarding/data_use_copy.dart';
 import 'package:holo/features/onboarding/providers/onboarding_provider.dart';
 import 'package:holo/features/onboarding/providers/phone_setup.dart';
 import 'package:holo/features/onboarding/screens/onboarding_screen.dart';
+import 'package:holo/features/onboarding/widgets/onboarding_data_use_page.dart';
 import 'package:holo/features/onboarding/widgets/onboarding_download_page.dart';
 import 'package:holo/features/onboarding/widgets/onboarding_kit.dart';
 import 'package:holo/features/onboarding/widgets/onboarding_where_page.dart';
@@ -37,10 +39,12 @@ import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'support/app_harness.dart';
 
 class _FakeSettings extends SettingsNotifier {
+  _FakeSettings([this.start = const SettingsState()]);
+  final SettingsState start;
   final saved = <String, String>{};
 
   @override
-  Future<SettingsState> build() async => const SettingsState();
+  Future<SettingsState> build() async => start;
   @override
   Future<void> saveApiKey(String key, String value) async => saved[key] = value;
   @override
@@ -79,6 +83,8 @@ class _FakeSetup implements PhoneSetup {
   AiPlace stored;
   final SetupGpu gpuAnswer;
   final saves = <AiPlace>[];
+  /// Whether each save in [saves] moved the speech and tag picks.
+  final moves = <bool>[];
   final downloads = <List<String>>[];
   final statuses = <String, LocalModelStatus>{};
   SetupGpu gpu = PhoneSetupView.noGpuCheck;
@@ -99,9 +105,10 @@ class _FakeSetup implements PhoneSetup {
   @override
   Future<AiPlace> loadPlace() async => stored;
   @override
-  Future<void> savePlace(AiPlace place) async {
+  Future<void> savePlace(AiPlace place, {bool movePicks = true}) async {
     stored = place;
     saves.add(place);
+    moves.add(movePicks);
   }
 
   @override
@@ -155,8 +162,8 @@ void main() {
     NotificationAccess.sdkInt = () async => 34;
   });
 
-  (ProviderContainer, _FakeSettings, _FakeSetup) make({bool phoneAi = true, _FakeSetup? setup}) {
-    final settings = _FakeSettings();
+  (ProviderContainer, _FakeSettings, _FakeSetup) make({bool phoneAi = true, _FakeSetup? setup, SettingsState? start}) {
+    final settings = _FakeSettings(start ?? const SettingsState());
     final fake = setup ?? _FakeSetup();
     final c = ProviderContainer(overrides: [
       settingsProvider.overrideWith(() => settings),
@@ -202,8 +209,11 @@ void main() {
     n.togglePhoneModel(_pack('xasr'));
     n.togglePhoneModel(_pack('campplus'));
     expect(c.read(onboardingProvider).phoneModels, _defaults);
-    n.togglePhoneModel(_pack('lfm25_12b'));
-    expect(c.read(onboardingProvider).phoneModels, [for (final p in _defaults) if (p.id != 'lfm25_12b') p]);
+    // Qwen (the default text model) is ticked; LFM2.5 is optional (1.1.9).
+    expect(s.phoneModels.map((p) => p.id), contains('qwen35_08b_ft'));
+    expect(s.phoneModels.map((p) => p.id), isNot(contains('lfm25_12b')));
+    n.togglePhoneModel(_pack('qwen35_08b_ft'));
+    expect(c.read(onboardingProvider).phoneModels, [for (final p in _defaults) if (p.id != 'qwen35_08b_ft') p]);
     n.pickAllPhoneModels();
     expect(c.read(onboardingProvider).phoneModels, _all);
 
@@ -329,6 +339,88 @@ void main() {
     expect(settings.saved['tag'], AppConstants.defaultTagModelFor(ApiProvider.gemini));
   });
 
+  test('Both keeps the picks you have on a replay; a first setup into Both starts speech and tags on the phone',
+      () async {
+    final (c, _, fake) = make(setup: _FakeSetup(stored: AiPlace.cloud));
+    final n = c.read(onboardingProvider.notifier);
+    await n.init(replay: true);
+    n.next();
+    n.pickPlace(AiPlace.both);
+    n.next(from: OnboardingStep.where);
+    await _flush();
+    expect(fake.saves.last, AiPlace.both);
+    expect(fake.moves.last, isFalse, reason: 'a replay into Both changes no pick');
+
+    final (c2, _, first) = make();
+    final n2 = c2.read(onboardingProvider.notifier);
+    await n2.init(replay: false);
+    n2.next();
+    n2.pickPlace(AiPlace.both);
+    n2.next(from: OnboardingStep.where);
+    await _flush();
+    expect(first.saves.last, AiPlace.both);
+    expect(first.moves.last, isTrue, reason: 'a first setup has no picks of yours yet');
+  });
+
+  // QA7 (2026-11-25): a replay into Both keeps cloud picks, so after Decline
+  // setup must not say speech and tags still run on the phone.
+  testWidgets('Decline in Both says only what really runs on the phone', (tester) async {
+    Future<String> declinedText({required bool replay, String? speech, String? tags, String? summary}) async {
+      final (c, _, _) = make(
+        setup: _FakeSetup(stored: AiPlace.cloud),
+        start: SettingsState(
+          defaultTranscriptionModel: speech ?? AppConstants.defaultTranscriptionModel,
+          defaultTagModel: tags ?? AppConstants.defaultTagModel,
+          defaultSummaryModel: summary ?? AppConstants.defaultSummaryModel,
+        ),
+      );
+      final n = c.read(onboardingProvider.notifier);
+      await tester.runAsync(() => n.init(replay: replay));
+      await tester.runAsync(() => c.read(settingsProvider.future));
+      n.pickPlace(AiPlace.both);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.fromMode(HoloThemeId.pastel),
+          home: const Scaffold(body: OnboardingDataUsePage(declined: true)),
+        ),
+      ));
+      await tester.pump();
+      final lead = tester.widget<ObLead>(find.byType(ObLead));
+      await tester.pumpWidget(const SizedBox());
+      return lead.text;
+    }
+
+    const cloudLead = 'holo will record and keep everything on this phone.';
+    // A first setup into Both moves speech and tags to the phone.
+    expect(await declinedText(replay: false), AppText.declinedPhoneSpeechTags);
+    // A replay reads the picks the user has.
+    expect(await declinedText(replay: true), startsWith(cloudLead), reason: 'cloud speech pick');
+    expect(
+      await declinedText(
+          replay: true, speech: AppConstants.transcriptionModelLocal, tags: AppConstants.tagModelLocal),
+      AppText.declinedPhoneSpeechTags,
+    );
+    expect(await declinedText(replay: true, speech: AppConstants.transcriptionModelLocal),
+        AppText.declinedPhoneSpeech, reason: 'phone speech, cloud tags');
+    // A summary written on the phone needs no data-use OK either (QA8).
+    const phoneSummary = AppConstants.roughNotesModelLocal;
+    expect(
+      await declinedText(
+          replay: true,
+          speech: AppConstants.transcriptionModelLocal,
+          tags: AppConstants.tagModelLocal,
+          summary: phoneSummary),
+      AppText.declinedPhoneSpeechTagsSummary,
+    );
+    expect(
+      await declinedText(replay: true, speech: AppConstants.transcriptionModelLocal, summary: phoneSummary),
+      AppText.declinedPhoneSpeechSummary,
+    );
+    expect(await declinedText(replay: true, summary: phoneSummary), startsWith(cloudLead),
+        reason: 'no transcript on the phone, so no phone summary either');
+  });
+
   test('Download step lines: models downloading at once read as one %', () {
     LocalModelStatus at(PhoneModelPack p, double f) => LocalModelStatus(
           phase: LocalModelPhase.downloading,
@@ -339,13 +431,13 @@ void main() {
         LocalModelStatus(phase: LocalModelPhase.ready, doneBytes: p.downloadBytes, totalBytes: p.downloadBytes);
     int pct(Iterable<LocalModelStatus> m) =>
         m.fold(0, (a, s) => a + s.doneBytes) * 100 ~/ m.fold(0, (a, s) => a + s.totalBytes);
-    final vad = _pack('vad'), xasr = _pack('xasr'), seg = _pack('diar'), cam = _pack('campplus'), lfm = _pack('lfm25_12b');
+    final vad = _pack('vad'), xasr = _pack('xasr'), seg = _pack('diar'), cam = _pack('campplus'), qwen = _pack('qwen35_08b_ft');
 
-    final all = {vad: ready(vad), xasr: at(xasr, .5), seg: at(seg, .5), cam: at(cam, .2), lfm: at(lfm, .1)};
+    final all = {vad: ready(vad), xasr: at(xasr, .5), seg: at(seg, .5), cam: at(cam, .2), qwen: at(qwen, .1)};
     expect(phoneModelsOverall(_defaults, (p) => all[p]!), 'Downloading phone models · ${pct(all.values)}%');
     expect(phoneModelLine(xasr, all[xasr]!), '${formatModelSize(xasr.installedBytes)} · Downloading 50%');
 
-    final speech = {vad: ready(vad), xasr: at(xasr, .5), seg: ready(seg), cam: ready(cam), lfm: ready(lfm)};
+    final speech = {vad: ready(vad), xasr: at(xasr, .5), seg: ready(seg), cam: ready(cam), qwen: ready(qwen)};
     expect(phoneModelsOverall(_defaults, (p) => speech[p]!),
         'Downloading speech models · ${pct([speech[vad]!, speech[xasr]!])}%');
 
@@ -469,7 +561,7 @@ void main() {
       await pumpPage(tester, c, const OnboardingDownloadPage());
 
       expect(find.text('Download the phone models'), findsOneWidget);
-      for (final label in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GIST']) {
+      for (final label in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GISTS']) {
         expect(find.text(label), findsOneWidget);
       }
       for (final p in _all) {
@@ -478,7 +570,7 @@ void main() {
         expect(find.text(formatModelSize(p.installedBytes)), findsOneWidget);
       }
       expect(find.text('Needed'), findsNWidgets(_all.where((p) => p.needed).length));
-      expect(find.text('Optional'), findsOneWidget);
+      expect(find.text('Optional'), findsNWidgets(2)); // SenseVoice and LFM2.5 1.2B
       final def = _mb(_defaults), all = _mb(_all);
       expect(find.textContaining('Total $def · Wi-Fi only', findRichText: true), findsOneWidget);
       expect(find.text('Download $def'), findsOneWidget);
@@ -594,7 +686,7 @@ void main() {
       expect(find.text('Download ${_mb(left)}'), findsOneWidget);
 
       // Everything ticked on the phone already: just Continue (and Download
-      // all for SenseVoice).
+      // all for the optional ones: SenseVoice and LFM2.5 1.2B).
       for (final p in _defaults) {
         setup.statuses[p.id] = const LocalModelStatus(phase: LocalModelPhase.ready);
       }
@@ -602,7 +694,7 @@ void main() {
       await settle(tester);
       expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Not now'), findsNothing);
-      expect(find.text('Download all · ${_mb([_pack('sensevoice_2024')])}'), findsOneWidget);
+      expect(find.text('Download all · ${_mb([_pack('sensevoice_2024'), _pack('lfm25_12b')])}'), findsOneWidget);
       expect(setup.downloads, isEmpty);
       expect(tester.takeException(), isNull);
     });

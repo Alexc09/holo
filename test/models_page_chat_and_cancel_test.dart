@@ -8,6 +8,10 @@
 //   under it with Add key for its own provider.
 // - N1: On this phone only, chat and Ask can't run: the Chat menu gives way
 //   to "AI runs on this phone only" with Switch to Both.
+// - Ask for known speakers (iPhone test, 2026-12-02): it showed off while
+//   Auto-transcribe was off, then on as soon as Auto-transcribe was turned
+//   on (its saved default), so one switch seemed to turn on another. Now it
+//   is greyed but shows its saved value, and nothing flips.
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
@@ -15,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
@@ -25,6 +30,7 @@ import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/widgets/glass_switch.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/core/widgets/toast_host.dart' show ToastHost;
@@ -130,11 +136,11 @@ void main() {
       PrefKeys.defaultTagModel: AppConstants.tagModelLocal,
       PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelLocal,
     });
-    expect(fieldShows('Tagging model', 'LFM2.5 1.2B'), isTrue);
+    expect(fieldShows('Tags and gists model', 'LFM2.5 1.2B'), isTrue);
 
     for (final close in ['Cancel', 'scrim']) {
-      await tester.ensureVisible(field('Tagging model'));
-      await tester.tap(field('Tagging model'));
+      await tester.ensureVisible(field('Tags and gists model'));
+      await tester.tap(field('Tags and gists model'));
       await settle(tester);
       await tester.ensureVisible(find.text('GPT-6 Luna').last);
       await tester.tap(find.text('GPT-6 Luna').last);
@@ -150,8 +156,8 @@ void main() {
 
       expect(c.read(settingsProvider).requireValue.defaultTagModel, AppConstants.tagModelLocal);
       expect(c.read(aiPlaceProvider), AiPlace.phone);
-      expect(fieldShows('Tagging model', 'GPT-6 Luna'), isFalse, reason: '$close: the cancelled pick must not show');
-      expect(fieldShows('Tagging model', 'LFM2.5 1.2B'), isTrue, reason: '$close: the saved pick shows');
+      expect(fieldShows('Tags and gists model', 'GPT-6 Luna'), isFalse, reason: '$close: the cancelled pick must not show');
+      expect(fieldShows('Tags and gists model', 'LFM2.5 1.2B'), isTrue, reason: '$close: the saved pick shows');
     }
     await done(tester, c);
   });
@@ -185,7 +191,7 @@ void main() {
     await done(tester, c);
   });
 
-  testWidgets('N1: On this phone, the Chat menu gives way to "AI runs on this phone only" with Switch to Both',
+  testWidgets('N1: On this phone, the Chat menu gives way to "Local models don’t support chat." with Switch to Both',
       (tester) async {
     final c = await pump(tester, place: AiPlace.phone, prefs: {
       PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal,
@@ -195,7 +201,11 @@ void main() {
     expect(field('Chat model'), findsNothing, reason: 'chat can\'t run on this phone only, key or not');
     final row = find.byKey(const ValueKey('chat-phone-only'));
     expect(find.descendant(of: row, matching: find.text('Chat and Ask')), findsOneWidget);
-    expect(find.descendant(of: row, matching: find.text(AppText.phoneOnlyLockTitle)), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text(AppText.phoneOnlyChatNote)), findsOneWidget);
+    // In the notes' font, not the bigger body text (user, 2026-11-25).
+    final note = tester.widget<Text>(find.descendant(of: row, matching: find.text(AppText.phoneOnlyChatNote)));
+    final ctx = tester.element(row);
+    expect(note.style?.fontSize, ctx.holo.textStyles.caption.fontSize);
     await tester.ensureVisible(find.descendant(of: row, matching: find.text(AppText.switchToBoth)));
     await tester.tap(find.descendant(of: row, matching: find.text(AppText.switchToBoth)));
     await settle(tester);
@@ -203,4 +213,32 @@ void main() {
     expect(field('Chat model'), findsOneWidget, reason: 'Both: the Chat menu is back');
     await done(tester, c);
   });
+
+  GlassSwitch switchOf(String label) =>
+      find.byWidgetPredicate((w) => w is GlassSwitch && w.semanticLabel == label).evaluate().single.widget as GlassSwitch;
+
+  for (final saved in [true, false]) {
+    testWidgets('Ask for known speakers ${saved ? 'on' : 'off'}: greyed with its saved value, unchanged by Auto-transcribe',
+        (tester) async {
+      final c = await pump(tester, place: AiPlace.phone, prefs: {
+        PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal,
+        PrefKeys.autoTranscribe: false,
+        PrefKeys.askWhoWasSpeaking: saved,
+      });
+      const ask = 'Ask for known speakers';
+      expect(switchOf(ask).value, saved, reason: 'greyed, but shows what is saved');
+      expect(switchOf(ask).onChanged, isNull, reason: 'greyed while Auto-transcribe is off');
+      expect(find.text('Only works with Auto-transcribe on. Turn it on above first.'), findsOneWidget);
+
+      final auto = find.byWidgetPredicate((w) => w is GlassSwitch && w.semanticLabel == 'Auto-transcribe after recording');
+      await tester.ensureVisible(auto);
+      await tester.tap(auto);
+      await settle(tester);
+      expect(c.read(settingsProvider).requireValue.autoTranscribe, isTrue);
+      expect(switchOf(ask).value, saved, reason: 'turning Auto-transcribe on must not seem to flip it');
+      expect(switchOf(ask).onChanged, isNotNull);
+      expect(c.read(settingsProvider).requireValue.askWhoWasSpeaking, saved);
+      await done(tester, c);
+    });
+  }
 }

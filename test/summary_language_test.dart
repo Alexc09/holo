@@ -1,4 +1,4 @@
-// Settings › Models & defaults › Summary language (1.1.3, user-approved):
+// Settings › Models & defaults › Language for AI notes (1.1.3, user-approved):
 // summaries and gists in one picked language; "Same as the recording" (the
 // default) keeps the same-language rule and the script hint. Chat and Ask
 // across recordings are untouched; tags are untouched.
@@ -81,7 +81,7 @@ void main() {
       final svc = TagService(chatService: ChatService());
       String sent() => ((http.requests.last.json['messages'] as List).last as Map)['content'] as String;
       await svc.generateTags(_zh,
-          model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'), withGist: true, gistLanguage: 'English');
+          model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'), withGist: true, language: 'English');
       expect(sent(), endsWith(TagService.gistInstructionIn('English')));
       expect(sent(), contains('Write it in English.'));
       expect(sent(), isNot(contains('mainly in')));
@@ -160,7 +160,7 @@ void main() {
     });
   });
 
-  testWidgets('Models & defaults: "Summary language" under the summary model; the tray picks and saves', (tester) async {
+  testWidgets('Models & defaults: "Language for AI notes" under the summary model; the tray picks and saves', (tester) async {
     mockStorage(prefs: {PrefKeys.dataUseConsent: true}, keys: {'openai_api_key': 'sk-t1'});
     installChannelMocks();
     final db = memoryDb();
@@ -178,7 +178,7 @@ void main() {
     }
 
     await settle();
-    expect(find.text('Summary language'), findsOneWidget);
+    expect(find.text('Language for AI notes'), findsOneWidget);
     expect(find.text(kSameAsRecording), findsOneWidget);
     final summaries = tester.getTopLeft(find.byWidgetPredicate((w) => w is RichSelect<AIModel> && w.semanticLabel == 'Summaries model'));
     final chat = tester.getTopLeft(find.byWidgetPredicate((w) => w is RichSelect<AIModel> && w.semanticLabel == 'Chat model'));

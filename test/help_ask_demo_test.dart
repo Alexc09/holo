@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Ask holo'), findsOneWidget);
     expect(find.text('Across all recordings, with sources'), findsOneWidget);
     expect(find.text('Your questions across recordings'), findsOneWidget);
-    expect(find.text('3 questions'), findsOneWidget);
+    expect(find.text('2 questions'), findsOneWidget);
     expect(find.text('RECENT SEARCHES'), findsOneWidget);
     expect(tester.getRect(find.text('Ask holo')).bottom, lessThan(tester.getRect(find.text('Your questions across recordings')).top));
 
@@ -96,7 +96,7 @@ void main() {
       expect(find.text(chip), findsOneWidget);
     }
     expect(find.text('Just “Budget review'), findsOneWidget);
-    expect(find.text('No matches for “${AskDemo.question}”'), findsOneWidget);
+    expect(find.text('No recordings in these filters contain “${AskDemo.question}”'), findsOneWidget);
 
     await _to(tester, 6000); // one tap: the Ask page, already asking (no Send)
     expect(find.text('Ask holo: '), findsNothing);
@@ -121,7 +121,7 @@ void main() {
 
     await _to(tester, 10800); // Past questions
     expect(find.text('Past questions'), findsOneWidget);
-    expect(find.textContaining('4 questions · '), findsOneWidget);
+    expect(find.textContaining('3 questions · '), findsOneWidget);
     for (final q in [AskDemo.question, 'Who is joining the design team?', 'What did clients ask for this month?']) {
       expect(find.text(q), findsOneWidget);
     }

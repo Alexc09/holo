@@ -339,6 +339,22 @@ void main() {
     expect(prefs.getString('ai_place'), isNull);
   });
 
+  test('the Local tagging prompt (1.1.9) goes out and back in, apart from the cloud Tagging prompt', () async {
+    SharedPreferences.setMockInitialValues({'local_tag_prompt': 'Two tags only.', 'tag_prompt': 'Cloud tags.'});
+    await seed();
+    final zip = await service.exportBackup(db);
+    final settings = jsonDecode(text(unzip(zip), 'settings.json')) as Map<String, dynamic>;
+    expect(settings['local_tag_prompt'], 'Two tags only.');
+    expect(settings['tag_prompt'], 'Cloud tags.');
+
+    SharedPreferences.setMockInitialValues({});
+    expect((await service.importBackup(zip, db: db)).isComplete, isTrue);
+    db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('local_tag_prompt'), 'Two tags only.');
+    expect(prefs.getString('tag_prompt'), 'Cloud tags.');
+  });
+
   test('an old backup without the Rough notes prompt restores as before: this phone keeps its own', () async {
     await seed();
     final zip = await service.exportBackup(db);

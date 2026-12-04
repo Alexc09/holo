@@ -23,6 +23,7 @@ import '../../../core/api/openai_compatible_client.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/constants.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../../core/widgets/segmented_control.dart';
@@ -48,8 +49,9 @@ typedef SaveKey = Future<void> Function(String baseUrl, String apiKey);
 /// The key already saved for [baseUrl], or null.
 typedef SavedKey = String? Function(String baseUrl);
 
-/// Opens the tray. [existingIds] = every model id already in the pickers
-/// (built-in + custom); [builtInIds] tells the two apart for the message.
+/// Opens the tray. [customIds] and [builtInIds] are the ids already in the
+/// pickers; [customModels] (the saved custom models) tells whether an
+/// OpenAI-compatible model ID is already saved at the same address.
 /// [check] runs on Save (skipped when null, or when editing a model whose ID
 /// and provider are unchanged); [lookupPrices] fills an OpenRouter model's
 /// empty price fields (skipped when null). For OpenAI-compatible models,
@@ -63,6 +65,7 @@ Future<CustomModel?> openCustomModelTray(
   CustomModel? initial,
   required Set<String> customIds,
   required Set<String> builtInIds,
+  List<CustomModel> customModels = const [],
   BuildContext? origin,
   ModelCheck? check,
   Duration checkTimeout = const Duration(seconds: 20),
@@ -75,12 +78,16 @@ Future<CustomModel?> openCustomModelTray(
   final unpriced = initial != null && !initial.priced;
   final draft = _Draft(
     originalId: initial?.id,
+    originalModelId: initial?.modelId,
     originalProvider: initial?.provider,
     originalBaseUrl: initial?.baseUrl,
+    // Retired, speech and phone ids count as taken too (never a picker's,
+    // but priced and routed by holo).
+    taken: {...builtInIds, ...AppConstants.builtInModelIds, ...customIds}..remove(initial?.id),
     provider: initial?.provider ?? CustomModel.providerBedrock,
-    id: initial?.id ?? '',
-    // A stored name equal to the id means it was left blank.
-    name: initial == null || initial.displayName == initial.id ? '' : initial.displayName,
+    id: initial?.modelId ?? '',
+    // A stored name equal to the model ID means it was left blank.
+    name: initial == null || initial.displayName == initial.modelId ? '' : initial.displayName,
     baseUrl: initial?.baseUrl ?? '',
     input: initial == null || unpriced ? '' : formatPrice(initial.inputPricePerMillion),
     output: initial == null || unpriced ? '' : formatPrice(initial.outputPricePerMillion),
@@ -97,7 +104,7 @@ Future<CustomModel?> openCustomModelTray(
     origin: origin,
     step: TrayStep(
       title: initial == null ? 'Add custom model' : 'Edit custom model',
-      builder: (_) => _IdStep(draft: draft, customIds: customIds, builtInIds: builtInIds),
+      builder: (_) => _IdStep(draft: draft, customIds: customIds, builtInIds: builtInIds, customModels: customModels),
     ),
   );
 }
@@ -168,17 +175,27 @@ String customProviderLabel(String provider) => switch (provider) {
 String connectedText(String name) => 'Connected · $name replied';
 
 /// ID check for step 1; null when fine. Format rules per provider come from
-/// [CustomModel.idError]; any whitespace counts as a space.
+/// [CustomModel.idError]; any whitespace counts as a space. An
+/// OpenAI-compatible model may use a built-in or another custom model's ID
+/// (it is saved under [CustomModel.compatibleId]); only the same ID at the
+/// same [baseUrl] is refused.
 String? validateModelId(
   String raw, {
   String provider = CustomModel.providerBedrock,
   String? originalId,
   required Set<String> customIds,
   required Set<String> builtInIds,
+  String? baseUrl,
+  Iterable<CustomModel> customModels = const [],
 }) {
   final id = raw.trim();
   final formatError = CustomModel.idError(provider, id.replaceAll(RegExp(r'\s'), ' '));
   if (formatError != null) return formatError;
+  if (provider == CustomModel.providerOpenAiCompatible) {
+    final saved = baseUrl != null &&
+        customModels.any((m) => m.isOpenAiCompatible && m.id != originalId && m.modelId == id && m.baseUrl == baseUrl);
+    return saved ? 'You’ve already added this model. Edit it in the list instead.' : null;
+  }
   if (id == originalId) return null;
   if (builtInIds.contains(id)) return 'holo already has this model. Pick it in any model picker.';
   if (customIds.contains(id)) return 'You’ve already added this model. Edit it in the list instead.';
@@ -197,8 +214,10 @@ String checkFailureText(Object error, Duration timeout) => switch (error) {
 class _Draft {
   _Draft({
     required this.originalId,
+    required this.originalModelId,
     required this.originalProvider,
     required this.originalBaseUrl,
+    required this.taken,
     required this.provider,
     required this.id,
     required this.name,
@@ -214,8 +233,12 @@ class _Draft {
     required this.savedKey,
   });
   final String? originalId;
+  final String? originalModelId;
   final String? originalProvider;
   final String? originalBaseUrl;
+
+  /// Every id in the pickers but this model's own.
+  final Set<String> taken;
   String provider;
   String id;
   String name;
@@ -254,10 +277,11 @@ class _Draft {
 }
 
 class _IdStep extends StatefulWidget {
-  const _IdStep({required this.draft, required this.customIds, required this.builtInIds});
+  const _IdStep({required this.draft, required this.customIds, required this.builtInIds, required this.customModels});
   final _Draft draft;
   final Set<String> customIds;
   final Set<String> builtInIds;
+  final List<CustomModel> customModels;
 
   @override
   State<_IdStep> createState() => _IdStepState();
@@ -408,6 +432,8 @@ class _IdStepState extends State<_IdStep> {
         originalId: widget.draft.originalId,
         customIds: widget.customIds,
         builtInIds: widget.builtInIds,
+        baseUrl: widget.draft.url,
+        customModels: widget.customModels,
       );
 
   // Switching provider keeps the typed text; a shown ID error is re-checked.
@@ -709,13 +735,22 @@ class _PriceStepState extends State<_PriceStep> {
     // OpenAI-compatible: both prices blank = no price, so costs show as
     // unknown rather than $0.
     final priced = !d.compatible || _in.text.trim().isNotEmpty || _out.text.trim().isNotEmpty;
+    final modelId = d.id.trim();
+    final url = d.compatible ? d.url : null;
+    // Same ID at the same address as before: keep its id (defaults, usage).
+    final id = url == null
+        ? modelId
+        : d.originalId != null && modelId == d.originalModelId && url == d.originalBaseUrl
+            ? d.originalId!
+            : CustomModel.compatibleId(url, modelId, d.taken);
     return CustomModel(
-      id: d.id.trim(),
-      displayName: name.isEmpty ? d.id.trim() : name,
+      id: id,
+      modelId: modelId,
+      displayName: name.isEmpty ? modelId : name,
       inputPricePerMillion: input,
       outputPricePerMillion: output,
       provider: d.provider,
-      baseUrl: d.compatible ? d.url : null,
+      baseUrl: url,
       priced: priced,
     );
   }
@@ -776,14 +811,14 @@ class _PriceStepState extends State<_PriceStep> {
         d.originalProvider == model.provider &&
         d.originalBaseUrl == model.baseUrl &&
         d.apiKey.trim().isEmpty;
-    final tested = key != null && d.testedOk == (model.baseUrl!, key, model.id);
+    final tested = key != null && d.testedOk == (model.baseUrl!, key, model.modelId);
     if (test == null || key == null || unchanged || tested) return _close(model);
     setState(() {
       _checking = true;
       _checkError = null;
     });
     try {
-      await test(model.baseUrl!, key, model.id).timeout(d.checkTimeout);
+      await test(model.baseUrl!, key, model.modelId).timeout(d.checkTimeout);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -793,7 +828,7 @@ class _PriceStepState extends State<_PriceStep> {
       }
       return;
     }
-    d.testedOk = (model.baseUrl!, key, model.id);
+    d.testedOk = (model.baseUrl!, key, model.modelId);
     await _close(model);
   }
 

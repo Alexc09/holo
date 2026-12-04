@@ -9,6 +9,7 @@ import 'package:holo/core/config/prompt_texts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 
 import '../../../core/utils/constants.dart';
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, localTextPackOrDefault;
 import '../../recording/services/audio_recorder_service.dart';
 
 class SettingsState {
@@ -49,7 +50,15 @@ class SettingsState {
   String get roughNotesPrompt => _roughNotesPrompt ?? defaultRoughNotesPrompt;
   final String? _roughNotesPrompt;
 
-  /// Settings › Summary language: a `kSummaryLanguages` label for summaries
+  /// Settings › Prompts › Local tagging prompt: what the local text models
+  /// are asked when they tag a whole recording or each part of a long one.
+  /// The user's saved text, else '' (the default for the switch; see
+  /// [effectiveLocalTagPrompt]). Separate from [tagPrompt], which only cloud
+  /// models use.
+  String get localTagPrompt => _localTagPrompt ?? '';
+  final String? _localTagPrompt;
+
+  /// Settings › Language for AI notes: a `kSummaryLanguages` label for summaries
   /// and gists, or '' for "Same as the recording" (see summary_language.dart).
   final String summaryLanguage;
 
@@ -65,6 +74,12 @@ class SettingsState {
   /// model, the transcript is cached for follow-up questions (Anthropic
   /// and Bedrock prompt caching). Default on.
   final bool saveOnFollowUps;
+
+  /// Settings › Local inference › Long recordings: true = "First 15
+  /// minutes only" (a local tag model tags a recording too long for one
+  /// request from its first excerpt alone, one request); false = "Whole
+  /// recording" (every part, then the merge or vote). Default false.
+  final bool localTagsFirstPartOnly;
 
   /// Structured default (D-R1): the Summary tab renders overview / key points /
   /// decisions / action items. The app appends its JSON output contract after
@@ -94,6 +109,41 @@ class SettingsState {
 
   /// assets/config/prompts/tags/default_suggest.md.
   static String get defaultTagPromptWithSuggestions => Prompts.tagsDefaultSuggest.text;
+
+  /// The local tagging defaults: the frozen copies the fine-tuned local model
+  /// was trained on (assets/config/prompts/phone/tags/default.md and
+  /// default_suggest.md), never the cloud files.
+  static String get defaultLocalTagPrompt => Prompts.phoneTagsDefault.text;
+
+  static String get defaultLocalTagPromptWithSuggestions => Prompts.phoneTagsDefaultSuggest.text;
+
+  /// True for a local tag prompt that is not the user's own text: blank,
+  /// either local default, or a cloud default (TagService sends the local
+  /// default for all of these).
+  static bool isDefaultLocalTagPrompt(String prompt) =>
+      prompt.trim().isEmpty ||
+      prompt == defaultLocalTagPrompt ||
+      prompt == defaultLocalTagPromptWithSuggestions ||
+      isDefaultTagPrompt(prompt);
+
+  /// The local default a local tag request really sends (TagService.
+  /// localTagRequest): the strict one only when "Let AI suggest new tags" is
+  /// off and the local model the Tags and gists pick runs (the default local
+  /// model for a cloud pick) learned it (`strictListPrompt`, Qwen's); else
+  /// the suggestions one (LFM2.5 1.2B always gets it).
+  String get defaultLocalTagPromptForSwitch =>
+      !allowAiSuggestedTags && (localTextPackOrDefault(defaultTagModel)?.strictListPrompt ?? false)
+          ? defaultLocalTagPrompt
+          : defaultLocalTagPromptWithSuggestions;
+
+  /// The tag instruction every local tag request sends (whole recordings and
+  /// each part): the user's own text, else the switch's local default.
+  String get effectiveLocalTagPrompt =>
+      isDefaultLocalTagPrompt(localTagPrompt) ? defaultLocalTagPromptForSwitch : localTagPrompt;
+
+  /// The tag instruction for a tag request to [modelId]: the Local tagging
+  /// prompt for a local tags pick, else the cloud Tagging prompt.
+  String tagPromptFor(String modelId) => isLocalTagModel(modelId) ? effectiveLocalTagPrompt : effectiveTagPrompt;
 
   /// The tested instruction (holo v2's summary lab, "J24"); `{{max_points}}`
   /// is filled in per part. assets/config/prompts/phone/rough_notes_part.md.
@@ -145,6 +195,8 @@ class SettingsState {
     this.recordingQuality = RecordingQuality.fallback,
     this.saveOnFollowUps = true,
     this._roughNotesPrompt,
+    this._localTagPrompt,
+    this.localTagsFirstPartOnly = false,
   });
 
   /// The saved key for [p], '' when none.
@@ -182,6 +234,8 @@ class SettingsState {
     RecordingQuality? recordingQuality,
     bool? saveOnFollowUps,
     String? roughNotesPrompt,
+    String? localTagPrompt,
+    bool? localTagsFirstPartOnly,
   }) {
     return SettingsState(
       apiKeys: apiKeys ?? this.apiKeys,
@@ -206,6 +260,8 @@ class SettingsState {
       recordingQuality: recordingQuality ?? this.recordingQuality,
       saveOnFollowUps: saveOnFollowUps ?? this.saveOnFollowUps,
       roughNotesPrompt: roughNotesPrompt ?? _roughNotesPrompt,
+      localTagPrompt: localTagPrompt ?? _localTagPrompt,
+      localTagsFirstPartOnly: localTagsFirstPartOnly ?? this.localTagsFirstPartOnly,
     );
   }
 }

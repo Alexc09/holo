@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 23 November 2026';
+const privacyPolicyUpdated = 'Last updated: 3 December 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -168,7 +168,8 @@ final privacyPolicySections = <PolicySection>[
     PolicyLine.bullet(' (audio, api.deepgram.com): https://deepgram.com/privacy', lead: 'Deepgram'),
     PolicyLine.bullet(' (text, api.anthropic.com): https://www.anthropic.com/legal/privacy', lead: 'Anthropic'),
     PolicyLine.bullet(' (text, openrouter.ai): https://openrouter.ai/privacy', lead: 'OpenRouter'),
-    PolicyLine.bullet(' (text, in the AWS region you choose): https://aws.amazon.com/privacy/', lead: 'AWS Bedrock'),
+    PolicyLine.bullet(' (text, sent to the AWS region you choose. For the Claude models, AWS may process a request in another AWS region (AWS global cross-Region inference)): '
+        'https://aws.amazon.com/privacy/', lead: 'AWS Bedrock'),
     PolicyLine.bullet(' (text, the https:// address you entered): the policy of the service that runs it.',
         lead: 'OpenAI-compatible custom models'),
   ]),

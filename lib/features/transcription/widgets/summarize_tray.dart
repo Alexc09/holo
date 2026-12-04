@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/custom_models.dart';
-import '../../../core/config/phone_model_facts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/router/holo_routes.dart';
@@ -23,11 +22,12 @@ import '../../../core/widgets/morphing_tray.dart';
 import '../../../core/widgets/prompt_editor.dart';
 import '../../../core/widgets/rich_select.dart';
 import '../../local_ai/providers/local_models_provider.dart';
+import '../../local_ai/services/local_ai.dart' show localTextPackFor;
 import '../../local_ai/services/rough_notes.dart' show isRoughNotesModel;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels;
-import '../../settings/screens/phone/models_phone_parts.dart' show phoneModelMissing, phoneSummaryMenuModel;
+import '../../settings/screens/phone/models_phone_parts.dart' show phoneModelMissing, phoneSummaryMenuModels;
 import '../../settings/services/model_pick.dart' show ModelJob, allowRunWith;
 import '../../settings/widgets/add_key.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
@@ -40,9 +40,10 @@ import 'transcript_states.dart';
 /// The Summarize tray: model (creatures, hold for price) →
 /// style preset + prompt → cost estimate → Write summary. The tray hands back
 /// and the Summary tab's button becomes the progress. On a phone that can
-/// run phone AI the list ends with the phone's model (LFM2.5 1.2B): picked,
+/// run phone AI the list ends with the local text models (Qwen3.5 0.8B
+/// fine-tuned, then LFM2.5 1.2B): picked,
 /// step 1's button writes the summary on the phone at once (free, its own
-/// Settings › Prompts › Phone summary prompt, so no style or cost step), or
+/// Settings › Prompts › Local summary prompt, so no style or cost step), or
 /// downloads the model first.
 Future<void> showSummarizeTray(
   BuildContext context,
@@ -56,8 +57,8 @@ Future<void> showSummarizeTray(
   // Awaited: nothing may be watching it yet (§4).
   final phoneAi = await ref.read(phoneAiSupportProvider.future);
   if (!context.mounted) return;
-  final phone = phoneAi ? phoneSummaryMenuModel(ref.read(localModelsProvider)) : null;
-  final models = [...ref.read(allModelsProvider), ?phone];
+  final phone = phoneAi ? phoneSummaryMenuModels(ref.read(localModelsProvider)) : const <AIModel>[];
+  final models = [...ref.read(allModelsProvider), ...phone];
   final flow = _SummarizeFlow(
     recordingId: recordingId,
     transcriptChars: data.transcript.fullText.length,
@@ -116,7 +117,7 @@ Future<void> showSummarizeTray(
 Widget _phoneButton(BuildContext context, WidgetRef ref, _SummarizeFlow flow) {
   // Only whether it's missing: the whole state changes on every download tick.
   final missing = ref.watch(localModelsProvider.select((m) => phoneModelMissing(m, flow.model!.id)));
-  final pack = phoneModelFacts.tagsPack;
+  final pack = localTextPackFor(flow.model!.id);
   if (missing != null) {
     return HoloPrimaryButton(
       key: const ValueKey('summarize-phone-download'),

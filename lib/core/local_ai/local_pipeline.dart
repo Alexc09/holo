@@ -97,20 +97,39 @@ String joinText(String a, String b) {
   return '$a $b';
 }
 
-String joinAll(Iterable<String> parts) => parts.fold('', joinText);
+/// [joinText] over every piece, left to right, in linear time: each piece
+/// is compared with the text so far only at its ends (the last non-empty
+/// piece), never copied again.
+String joinAll(Iterable<String> parts) {
+  final out = StringBuffer();
+  var last = '';
+  for (final b in parts) {
+    if (b.isEmpty) continue;
+    if (last.isNotEmpty && !(_isPunct(b) || (_endsCjk(last) && _startsCjk(b)))) out.write(' ');
+    out.write(b);
+    last = b;
+  }
+  return out.toString();
+}
 
 /// Strips SenseVoice's tags (`<|zh|><|NEUTRAL|><|Speech|>`) from a text.
 String cleanAsrText(String text) => text.replaceAll(RegExp(r'<\|[^|]*\|>'), '').trim();
 
 /// Builds words from sub-word tokens. A token starting with "▁"
 /// (SentencePiece) begins a new word; every CJK character is its own word.
-/// Special tokens like `<|en|>` are dropped. Word end = next token's start
-/// (or the segment end).
+/// Special tokens like `<|en|>` are dropped. Word end = the start of the
+/// token after its last spoken token: punctuation after a word ends it there,
+/// so the pause before the next word (often the next speaker's) is not
+/// counted as the word's (else a sentence's last word went to the next
+/// speaker). Without punctuation: the next word's start (or the segment end).
 List<Word> wordsFromTokens(AsrSeg seg) {
   final n = math.min(seg.tokens.length, seg.timestamps.length);
   final words = <Word>[];
   String cur = '';
   double curStart = 0;
+  // Where the current word's speech ended: the first punctuation token after
+  // its letters; null while its letters go on.
+  double? curEnd;
   bool prevCjk = false;
   for (var i = 0; i < n; i++) {
     final raw = seg.tokens[i];
@@ -120,8 +139,9 @@ List<Word> wordsFromTokens(AsrSeg seg) {
     final piece = raw.replaceAll('▁', ' ').trim();
     if (piece.isEmpty) {
       if (cur.isNotEmpty) {
-        words.add(Word(curStart, t0, cur));
+        words.add(Word(curStart, curEnd ?? t0, cur));
         cur = '';
+        curEnd = null;
       }
       continue;
     }
@@ -132,16 +152,19 @@ List<Word> wordsFromTokens(AsrSeg seg) {
       curStart = t0;
     } else if (punct) {
       cur = '$cur$piece';
+      curEnd ??= t0;
     } else if (startsWord || cjk || prevCjk) {
-      words.add(Word(curStart, t0, cur));
+      words.add(Word(curStart, curEnd ?? t0, cur));
       cur = piece;
       curStart = t0;
+      curEnd = null;
     } else {
       cur = '$cur$piece';
+      curEnd = null;
     }
     prevCjk = cjk;
   }
-  if (cur.isNotEmpty) words.add(Word(curStart, math.max(curStart, seg.end), cur));
+  if (cur.isNotEmpty) words.add(Word(curStart, math.max(curStart, curEnd ?? seg.end), cur));
   return words;
 }
 
@@ -173,11 +196,43 @@ int speakerFor(List<DiarSeg> diar, double start, double end) {
   return who;
 }
 
+/// The speaker who covers at least [share] of the speech overlapped inside
+/// [start, end]; null when nobody does or nobody overlaps it.
+int? _dominantSpeaker(List<DiarSeg> diar, double start, double end, double share) {
+  final o = overlapBySpeaker(diar, start, end);
+  if (o.isEmpty) return null;
+  final total = o.values.fold(0.0, (a, b) => a + b);
+  final top = o.entries.reduce((a, b) => b.value > a.value ? b : a);
+  return top.value >= share * total ? top.key : null;
+}
+
+/// A word that ends a sentence (the ASR's own punctuation).
+final _sentenceEnd = RegExp(r'[.?!…。？！]$');
+
+/// The words split into sentences at [_sentenceEnd]; the last one may be
+/// unfinished.
+List<List<Word>> _sentences(List<Word> words) {
+  final out = <List<Word>>[];
+  var cur = <Word>[];
+  for (final w in words) {
+    cur.add(w);
+    if (_sentenceEnd.hasMatch(w.text)) {
+      out.add(cur);
+      cur = <Word>[];
+    }
+  }
+  if (cur.isNotEmpty) out.add(cur);
+  return out;
+}
+
 /// Speaker-labelled pieces of the ASR output, in order. A VAD segment that
 /// one speaker covers (≥ [dominance] of its overlapped speech; default
 /// `phoneAi.speakers.pieceDominance`) stays whole (keeps its punctuation and
-/// numbers); otherwise it is split word by word on token times. With no
-/// [diar] every piece is speaker -1.
+/// numbers). Otherwise it is split into sentences on token times, and a
+/// sentence one speaker covers the same way stays whole: the diarizer's
+/// turn change is often a few tenths of a second off, which put a
+/// sentence's last word into the next speaker's turn. A sentence no speaker
+/// covers is split word by word. With no [diar] every piece is speaker -1.
 List<Piece> speakerPieces(List<AsrSeg> asr, List<DiarSeg> diar, {double? dominance}) {
   final share = dominance ?? appTuning.phoneAi.speakers.pieceDominance;
   final pieces = <Piece>[];
@@ -185,15 +240,24 @@ List<Piece> speakerPieces(List<AsrSeg> asr, List<DiarSeg> diar, {double? dominan
     final text = cleanAsrText(seg.text);
     if (text.isEmpty) continue;
     final o = overlapBySpeaker(diar, seg.start, seg.end);
-    final total = o.values.fold(0.0, (a, b) => a + b);
-    final top = o.isEmpty ? null : o.entries.reduce((a, b) => b.value > a.value ? b : a);
-    final words = (o.length > 1 && top!.value < share * total) ? wordsFromTokens(seg) : const <Word>[];
+    final whole = _dominantSpeaker(diar, seg.start, seg.end, share);
+    final words = (o.length > 1 && whole == null) ? wordsFromTokens(seg) : const <Word>[];
     if (words.isEmpty) {
+      final top = o.isEmpty ? null : o.entries.reduce((a, b) => b.value > a.value ? b : a);
       pieces.add(Piece(top?.key ?? speakerFor(diar, seg.start, seg.end), seg.start, seg.end, text));
       continue;
     }
-    for (final w in words) {
-      pieces.add(Piece(speakerFor(diar, w.start, w.end), w.start, w.end, w.text));
+    for (final sentence in _sentences(words)) {
+      final start = sentence.first.start;
+      final end = sentence.last.end;
+      final owner = _dominantSpeaker(diar, start, end, share);
+      if (owner != null) {
+        pieces.add(Piece(owner, start, end, joinAll(sentence.map((w) => w.text))));
+        continue;
+      }
+      for (final w in sentence) {
+        pieces.add(Piece(speakerFor(diar, w.start, w.end), w.start, w.end, w.text));
+      }
     }
   }
   return pieces;

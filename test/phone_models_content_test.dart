@@ -1,8 +1,8 @@
 // assets/config/phone_models.json: the shipped file reads with no problem,
 // keeps the pack ids a phone may already hold files under, and a bad edit is
 // named and left out instead of stopping holo (an unknown key, a bad
-// address or SHA-256, a duplicate id, a speech model or tags pack that names
-// no pack of its group).
+// address or SHA-256, a duplicate id, a speech or text model that names no
+// pack of its group, a bad longRecordings).
 
 import 'dart:convert';
 import 'dart:io';
@@ -50,18 +50,40 @@ void main() {
       }
     });
 
-    test('X-ASR is the default speech model, SenseVoice is optional, LFM2.5 does tags', () {
+    test('X-ASR is the default speech model, SenseVoice is optional; Qwen is the default text model, LFM2.5 the optional second', () {
       final facts = parsePhoneModelFacts(_text);
       expect(facts.speechModels.first.id, 'xasr');
       expect(facts.speechModels.map((m) => m.packId), ['xasr', 'sensevoice_2024']);
       expect(facts.pack('sensevoice_2024')!.optional, isTrue);
-      expect(facts.tagsPack!.id, 'lfm25_12b');
+      expect([for (final m in facts.textModels) (m.id, m.packId)], [('qwen', 'qwen35_08b_ft'), ('lfm', 'lfm25_12b')]);
+      expect(facts.defaultTextModel!.id, 'qwen');
+      expect(facts.defaultTextPack!.id, 'qwen35_08b_ft');
+      expect(facts.pack('lfm25_12b')!.optional, isTrue);
       expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr', 'diar', 'campplus']);
     });
 
-    test('the default set downloads about 903 MB', () {
+    test('both local text packs parse with their own behaviour', () {
       final facts = parsePhoneModelFacts(_text);
-      expect(facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes), 903083031);
+      final qwen = facts.pack('qwen35_08b_ft')!;
+      expect(qwen.name, 'Qwen3.5 0.8B (fine-tuned)');
+      expect(qwen.group, PhoneModelGroup.tags);
+      expect(qwen.outputLanguages, ['English', 'Chinese (Simplified)', 'Korean', 'Japanese', 'Spanish', 'French']);
+      expect(qwen.newTagLanguage, isTrue);
+      expect(qwen.strictListPrompt, isTrue);
+      expect(qwen.longRecordings, LongRecordingMerge.learned);
+      expect(qwen.licence.name, 'Apache-2.0');
+      expect(qwen.files.single.bytes, 881710304);
+      expect(qwen.files.single.sha256, '00d26ea785299f97a63289495f8e8cda85a47d36f1640521ab29fb722285ade8');
+      final lfm = facts.pack('lfm25_12b')!;
+      expect(lfm.outputLanguages, hasLength(8));
+      expect(lfm.newTagLanguage, isFalse);
+      expect(lfm.strictListPrompt, isFalse);
+      expect(lfm.longRecordings, LongRecordingMerge.vote);
+    });
+
+    test('the default set downloads about 1.05 GB (Qwen, not LFM2.5)', () {
+      final facts = parsePhoneModelFacts(_text);
+      expect(facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes), 1048572567);
     });
 
     test('names the Galaxy S23 chip', () {
@@ -72,7 +94,17 @@ void main() {
 
     test('the README explains every key', () {
       final readme = File('assets/config/README.md').readAsStringSync();
-      for (final key in ['phone_models.json', 'packs', 'speechModels', 'tagsPack', 'socNames', 'archiveMember', 'sha256']) {
+      for (final key in [
+        'phone_models.json',
+        'packs',
+        'speechModels',
+        'textModels',
+        'socNames',
+        'archiveMember',
+        'sha256',
+        'strictListPrompt',
+        'longRecordings',
+      ]) {
         expect(readme, contains(key), reason: key);
       }
     });
@@ -104,22 +136,38 @@ void main() {
 
     test('a duplicate id', () {
       final json = _edited((r) => (r['packs'] as List).add(_pack(r, 'vad')));
-      expect(_problems(json), ['phone_models.json.packs[6]: the id "vad" is already used; left out']);
-      expect(parsePhoneModelFacts(json).packs, hasLength(6));
+      expect(_problems(json), ['phone_models.json.packs[7]: the id "vad" is already used; left out']);
+      expect(parsePhoneModelFacts(json).packs, hasLength(7));
     });
 
-    test('a speech model or tags pack that names no pack of its group', () {
+    test('a speech or text model that names no pack of its group', () {
       final json = _edited((r) {
         ((r['speechModels'] as List)[1] as Map)['pack'] = 'diar';
-        r['tagsPack'] = 'xasr';
+        ((r['textModels'] as List)[0] as Map)['pack'] = 'xasr';
       });
       expect(_problems(json), [
         'phone_models.json.speechModels[1]: "pack" must name a speech pack, not "diar"; left out',
-        'phone_models.json: "tagsPack" must name a tags pack, not "xasr"',
+        'phone_models.json.textModels[0]: "pack" must name a tags pack, not "xasr"; left out',
       ]);
       final facts = parsePhoneModelFacts(json);
       expect(facts.speechModels.map((m) => m.id), ['xasr']);
-      expect(facts.tagsPack, isNull);
+      // The first text model left: it becomes the default.
+      expect(facts.textModels.map((m) => m.id), ['lfm']);
+      expect(facts.defaultTextPack!.id, 'lfm25_12b');
+    });
+
+    test('no text models, a duplicate text model id, or a bad longRecordings', () {
+      expect(
+        _problems(_edited((r) => r['textModels'] = [])),
+        ['phone_models.json: "textModels" needs at least one model'],
+      );
+      expect(
+        _problems(_edited((r) => (r['textModels'] as List).add((r['textModels'] as List).first))),
+        ['phone_models.json.textModels[2]: the id "qwen" is already used; left out'],
+      );
+      final json = _edited((r) => _pack(r, 'qwen35_08b_ft')['longRecordings'] = 'learned');
+      expect(_problems(json), ['phone_models.json.packs[5]: "longRecordings" must be "merge" or "vote", not "learned"; vote used']);
+      expect(parsePhoneModelFacts(json).pack('qwen35_08b_ft')!.longRecordings, LongRecordingMerge.vote);
     });
 
     test('an unknown group, or both a creature and a glyph', () {

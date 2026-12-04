@@ -490,19 +490,25 @@ class AppDatabase extends _$AppDatabase {
 
   /// Removes the recording and everything that belongs to it, except its
   /// `usage_logs` rows: past costs stay in API usage as "Deleted recording"
-  /// (D-S6). The audio file is the caller's job, as before.
+  /// (D-S6). The audio file is the caller's job, as before. All rows go in
+  /// one transaction (a failure leaves none half-deleted), in this order:
+  /// TaggingAction's save relies on the transcript going before the tags
+  /// and the recording last.
   Future<void> deleteRecording(String id) async {
-    final transcript = await getTranscriptForRecording(id);
-    if (transcript != null) {
-      await (delete(transcriptSegments)..where((t) => t.transcriptId.equals(transcript.id))).go();
-      await (delete(transcripts)..where((t) => t.id.equals(transcript.id))).go();
-    }
-    await (delete(chatMessages)..where((t) => t.recordingId.equals(id))).go();
-    await (delete(recordingTags)..where((t) => t.recordingId.equals(id))).go();
-    await (delete(heldTranscripts)..where((t) => t.recordingId.equals(id))).go();
+    await transaction(() async {
+      final transcript = await getTranscriptForRecording(id);
+      if (transcript != null) {
+        await (delete(transcriptSegments)..where((t) => t.transcriptId.equals(transcript.id))).go();
+        await (delete(transcripts)..where((t) => t.id.equals(transcript.id))).go();
+      }
+      await (delete(chatMessages)..where((t) => t.recordingId.equals(id))).go();
+      await (delete(recordingTags)..where((t) => t.recordingId.equals(id))).go();
+      await (delete(heldTranscripts)..where((t) => t.recordingId.equals(id))).go();
+      await _dropFromLibraryThreads(id);
+      await (delete(recordings)..where((t) => t.id.equals(id))).go();
+    });
+    // After the commit, so listeners never see an id whose rows came back.
     heldThisRun.remove(id);
-    await _dropFromLibraryThreads(id);
-    await (delete(recordings)..where((t) => t.id.equals(id))).go();
     _deleted.add(id);
   }
 

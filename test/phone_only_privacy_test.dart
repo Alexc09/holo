@@ -44,7 +44,7 @@ void main() {
         PrefKeys.dataUseConsent: true,
       });
       expect(await transcribesOnPhone(), isTrue);
-      expect(await resolveTagModel(_cloudTag), AppConstants.tagModelLocal);
+      expect(await resolveTagModel(_cloudTag), AppConstants.tagModelQwen);
       expect(await cloudAiOff(), isTrue);
     });
 
@@ -77,7 +77,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(PrefKeys.aiPlace), 'phone', reason: 'a restore never moves Where AI runs');
       expect(prefs.getString(PrefKeys.defaultTranscriptionModel), _local);
-      expect(prefs.getString(PrefKeys.defaultTagModel), AppConstants.tagModelLocal);
+      expect(prefs.getString(PrefKeys.defaultTagModel), AppConstants.tagModelQwen);
       expect(prefs.getString(PrefKeys.voiceProvider), 'local');
       expect(prefs.getString(PrefKeys.cloudTranscriptionModel), _gemini);
       expect(prefs.getString(PrefKeys.cloudTagModel), _cloudTag);
@@ -135,7 +135,8 @@ void main() {
     mockStorage(prefs: {PrefKeys.aiPlace: 'phone', PrefKeys.defaultTagModel: _cloudTag},
         keys: {'gemini_api_key': 'AIza-test-key-0123456789012345678901'});
     ai.ready(tagsPackIds);
-    final llm = ai.llmAnswers('Planning the team budget.');
+    // Qwen gets the trained tags + gist request (R8); only the gist is kept.
+    final llm = ai.llmAnswers('{"tags": ["budget"], "gist": "Planning the team budget."}');
     final db = memoryDb();
     final c = dbContainer(db);
     addTearDown(() async {
@@ -146,7 +147,7 @@ void main() {
     await db.insertTranscript(TranscriptsCompanion.insert(id: 't1', recordingId: 'r1', fullText: 'We need a budget.'));
 
     final info = await c.read(gistBackfillInfoProvider.future);
-    expect(info.model, AppConstants.tagModelLocal);
+    expect(info.model, AppConstants.tagModelQwen);
     expect(info.cost, 0);
     await c.read(gistBackfillProvider.notifier).start();
     final s = c.read(gistBackfillProvider);

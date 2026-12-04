@@ -20,6 +20,11 @@ class OpenAiText implements TextModelClient {
   @override
   ApiProvider get provider => client.provider;
 
+  /// The model name sent for [r]: its id, except where the server knows the
+  /// model by another name ([OpenAiCompatibleText]). Costs and usage rows
+  /// stay under [TextRequest.model].
+  String sentModel(TextRequest r) => r.model;
+
   /// The fields that keep [r] out of the prompt cache: only for a one-off
   /// request to a model that caches by itself and bills the write
   /// (models.json `"automatic": true`, named with the provider's
@@ -40,7 +45,7 @@ class OpenAiText implements TextModelClient {
   @override
   Future<TextReply> complete(TextRequest r) async {
     final reply = await client.chatCompletion(r.messages,
-        model: r.model, systemPrompt: r.system, maxTokens: r.maxTokens, extraFields: noCacheFieldsFor(r));
+        model: sentModel(r), systemPrompt: r.system, maxTokens: r.maxTokens, extraFields: noCacheFieldsFor(r));
     return (
       text: reply.text,
       inputTokens: reply.inputTokens,
@@ -58,7 +63,7 @@ class OpenAiText implements TextModelClient {
     var read = 0;
     return client.chatCompletionStream(
       r.messages,
-      model: r.model,
+      model: sentModel(r),
       systemPrompt: r.system,
       extraFields: noCacheFieldsFor(r),
       onCacheTokens: (w, rd) {

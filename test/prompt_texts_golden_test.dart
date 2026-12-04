@@ -284,7 +284,7 @@ void main() {
       bool suggest = false,
       String? summary,
       bool withGist = false,
-      String? gistLanguage,
+      String? language,
     }) =>
         sent(() => TagService().generateTags(transcript,
             model: _compat.id,
@@ -294,7 +294,7 @@ void main() {
             allowAiSuggestedTags: suggest,
             summary: summary,
             withGist: withGist,
-            gistLanguage: gistLanguage));
+            language: language));
 
     test('gist instructions', () {
       check('tags/gistInstruction', TagService.gistInstruction);
@@ -307,6 +307,17 @@ void main() {
       check('tags/sent/strict', await tags());
       check('tags/sent/suggest', await tags(suggest: true));
       check('tags/sent/strict-from-summary', await tags(summary: _summaryText));
+    });
+
+    // New tags follow Settings › Language for AI notes; list tags stay as
+    // written; list-only mode is unchanged (user, 2026-11-25).
+    test('the language of new tags', () async {
+      check('tags/sent/suggest-language', await tags(suggest: true, language: 'Korean'));
+      check('tags/sent/strict-language', await tags(language: 'Korean'));
+      check('tags/sent/no-list-language', await tags(allowed: null, language: 'Korean'));
+      check('tags/sent/suggest-chinese-hint', await tags(suggest: true, transcript: _chineseTranscript));
+      check('tags/sent/suggest-gist-language',
+          await tags(customPrompt: SettingsState.defaultTagPromptWithSuggestions, suggest: true, withGist: true, language: 'Korean'));
     });
 
     test('custom prompts', () async {
@@ -327,7 +338,7 @@ void main() {
       check('tags/sent/gist-chinese-hint',
           await tags(customPrompt: SettingsState.defaultTagPrompt, transcript: _chineseTranscript, withGist: true));
       check('tags/sent/gist-language',
-          await tags(customPrompt: SettingsState.defaultTagPrompt, withGist: true, gistLanguage: 'Japanese'));
+          await tags(customPrompt: SettingsState.defaultTagPrompt, withGist: true, language: 'Japanese'));
       check('tags/sent/gist-no-list', await tags(allowed: null, withGist: true));
     });
   });
@@ -524,6 +535,9 @@ void main() {
       check('phone/part/default', roughPartPrompt(part, 1, 1));
       check('phone/part/user-instruction', roughPartPrompt(part, 2, 3, instruction: 'Only the dates, at most {{max_points}}.'));
       check('phone/part/chinese-hint', roughPartPrompt(roughNotesParts(roughNotesLines(chinese)).single, 1, 1));
+      // Language for AI notes = Korean, which the phone's model writes: the
+      // language line instead of the transcript hint.
+      check('phone/part/chinese-in-korean', roughPartPrompt(roughNotesParts(roughNotesLines(chinese)).single, 1, 1, language: 'Korean'));
     });
 
     test('overview prompts', () {
@@ -535,6 +549,20 @@ void main() {
       check('phone/overview/chinese-hint', roughOverviewPrompt(const [
         (label: 'Part 1', points: ['汉娜星期五之前需要预算表', '马库斯星期四发送预算表']),
       ], _speakers));
+      check('phone/overview/chinese-in-korean', roughOverviewPrompt(const [
+        (label: 'Part 1', points: ['汉娜星期五之前需要预算表', '马库斯星期四发送预算表']),
+      ], _speakers, language: 'Korean'));
+    });
+  });
+
+  // Added with 1.1.9: the frozen phone tag, merge and gist files
+  // (assets/config/prompts/phone/tags/), the text the fine-tuned local model
+  // was trained on. A wanted change here needs a retrain first.
+  group('Phone tags (frozen)', () {
+    test('every frozen file, as read', () {
+      for (final p in Prompts.all.where((p) => p.name.startsWith('phone/tags/'))) {
+        check(p.name, p.text);
+      }
     });
   });
 

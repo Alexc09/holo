@@ -14,7 +14,7 @@ import '../../../core/config/pref_keys.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/utils/constants.dart';
 import '../../local_ai/providers/ai_place.dart';
-import '../../local_ai/services/local_ai.dart' show isLocalTranscriptionModel;
+import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTranscriptionModel;
 import 'custom_models_provider.dart';
 import 'settings_provider.dart';
 
@@ -65,7 +65,7 @@ bool? _chatKeyReady(Ref ref) => _hasKeyFor(ref, (s) => s.defaultChatModel, AppCo
 /// none.
 bool? _summaryKeyReady(Ref ref) {
   final pick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultSummaryModel));
-  if (pick == AppConstants.roughNotesModelLocal) return true;
+  if (isLocalSummaryModel(pick)) return true;
   return _hasKeyFor(ref, (s) => s.defaultSummaryModel, AppConstants.defaultSummaryModel);
 }
 
@@ -76,8 +76,9 @@ bool? _speechPickOnPhone(Ref ref) {
 }
 
 bool _summaryOnPhone(Ref ref) =>
-    ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultSummaryModel)) ==
-    AppConstants.roughNotesModelLocal;
+    isLocalSummaryModel(ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultSummaryModel)));
+
+String? _tagModelPick(Ref ref) => ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));
 
 /// Settings' answers for Where AI runs (main.dart's ProviderScope).
 final List<Override> aiPlaceSettingsOverrides = [
@@ -85,5 +86,6 @@ final List<Override> aiPlaceSettingsOverrides = [
   cloudKeyReadyProvider.overrideWith(_chatKeyReady),
   summaryKeyReadyProvider.overrideWith(_summaryKeyReady),
   summaryOnPhoneProvider.overrideWith(_summaryOnPhone),
+  tagModelPickProvider.overrideWith(_tagModelPick),
   speechPickOnPhoneProvider.overrideWith(_speechPickOnPhone),
 ];

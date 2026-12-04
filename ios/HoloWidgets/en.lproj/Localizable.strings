@@ -1,0 +1,7 @@
+/* Widget gallery wording (same as Android's res/values/strings.xml). The
+   gallery shows it before holo has ever run, so it can't come from Dart. */
+"app_widget_title" = "holo";
+"widget_record_name" = "holo · Record";
+"widget_record_description" = "Start or stop recording with one tap";
+"widget_recent_name" = "holo · Recent recordings";
+"widget_recent_description" = "View your recent recordings";

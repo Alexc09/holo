@@ -11,9 +11,9 @@
 // smaller) and glides (500 ms) between the top of the phone (bars, chips,
 // lists) and the bottom (composer, toast).
 // - Search with an empty box: the filter chips, the "Ask holo / Across all
-//   recordings, with sources" card, "Your questions across recordings · 3
-//   questions" and recent searches. When Tag is cut off at the edge (large
-//   text) the finger first drags the chips along to show it.
+//   recordings, with sources" card, "Your questions across recordings · 2
+//   questions" (conversations, as Past questions counts them) and recent
+//   searches. The filter chips wrap (r11), so Tag is never off the edge.
 // - Tag ▾: the Tag list rises from the bottom edge (showHoloContextSheet:
 //   260 ms on the drawer curve, the strong scrim with it): Any tag ✓, then
 //   each tag with its count (budget · 3 recordings, clients, hiring, …; the
@@ -24,8 +24,8 @@
 //   has no room for it). The Ask row follows: "Ask holo: “What did we…”" /
 //   "Across recordings tagged #budget, with sources", the scope chips under
 //   it with budget picked, then Just “Budget review”; under them
-//   "Searching…" until the typing settles, then "No matches for “…”" (no
-//   line holds the whole question).
+//   "Searching…" until the typing settles, then the quiet line "No recordings
+//   in these filters contain “…”" (no big empty state under the live Ask row).
 // - A tap on the Ask row pushes the Ask page (the app's page change: search
 //   fades out in the first 40 %, the page fades in from t .2, rising 8 dp
 //   from .985, 260 ms), and it sends at once (no Send tap): the question
@@ -38,7 +38,7 @@
 //   recordings and the model · cost line.
 // - New question: the clean page, budget still picked ("Searches 3
 //   recordings tagged #budget"), with "Past questions (3)". A tap opens Past
-//   questions (the app swaps the page in place): "4 questions · $… so far"
+//   questions (the app swaps the page in place): "3 questions · $… so far"
 //   and the three conversations, newest first.
 // - Holding one (500 ms, the row pressed to .98) starts selecting: the
 //   checkboxes slide in (300 ms), the row tints (160 ms), the chevrons go
@@ -223,7 +223,7 @@ List<({String question, String sub})> _pastRows({required bool asked}) {
   String sub(String scope, int daysAgo, int questions) => [
     scope,
     formatDay(DateTime(now.year, now.month, now.day - daysAgo, 10), now: now),
-    if (questions > 1) '$questions questions',
+    if (questions > 1) plural(questions - 1, 'follow\u2011up'),
   ].join(' · ');
   return [
     if (asked) (question: AskDemo.question, sub: sub(_budget.label, 0, 1)),
@@ -553,7 +553,7 @@ class _Search extends StatelessWidget {
                   askScopes: libraryScopeOptions(filters: picked ? _budget : null),
                   onAskScope: (_) {},
                   onAskJust: () {},
-                  askedAcross: _earlier.fold<int>(0, (n, e) => n + e.questions),
+                  askedAcross: _earlier.length,
                   onOpenAskHistory: () {},
                   onAskNew: (_) {},
                   onPickFolder: () {},
@@ -967,7 +967,7 @@ class _Clean extends StatelessWidget {
                 title: 'Ask across your recordings',
                 body:
                     'A new question searches again, so new recordings are included. '
-                    'Follow-ups stick to the recordings the first answer read.',
+                    'Follow\u2011ups stick to the recordings the first answer read.',
               ),
             ],
           ),
@@ -977,8 +977,8 @@ class _Clean extends StatelessWidget {
   }
 }
 
-/// Past questions (library_chat_screen `_pastBody`): "4 questions · $… so
-/// far", then each conversation, newest first. Row 1 is held (selecting
+/// Past questions (library_chat_screen `_pastBody`): "3 questions · $… so
+/// far" (conversations; a row adds its follow-ups), then each conversation, newest first. Row 1 is held (selecting
 /// starts with it), row 2 tapped; Delete takes both.
 class _Past extends StatelessWidget {
   const _Past({
@@ -999,7 +999,7 @@ class _Past extends StatelessWidget {
     final t = clock;
     final type = context.holo.textStyles;
     final rows = _pastRows(asked: true);
-    final questions = 1 + (deleted ? 0 : _earlier.fold<int>(0, (n, e) => n + e.questions));
+    final questions = 1 + (deleted ? 0 : _earlier.length);
     final cost = _cost + (deleted ? 0 : _earlier.fold<double>(0, (n, e) => n + e.cost));
     final header = '${plural(questions, 'question')} · ${ApiPricing.formatCost(cost)} so far';
     // The checkboxes slide in (300 ms) once the hold starts selecting.

@@ -328,7 +328,7 @@ void main() {
       expect(find.text('Any tag'), findsOneWidget);
       expect(find.text('budget'), findsOneWidget);
       expect(find.text('1 recording'), findsOneWidget, reason: 'budget within Work: what the line will say');
-      expect(find.text('0 recordings'), findsOneWidget, reason: 'travel has none in Work');
+      expect(find.text('travel'), findsNothing, reason: 'r11: travel has none in Work, so it isn\'t offered');
       await tapAndSettle(tester, find.text('budget'));
       expect(find.text('Ask across Work · budget'), findsOneWidget);
       expect(label('Look in tag: budget. Change tag'), findsOneWidget);
@@ -442,7 +442,7 @@ void main() {
       expect(find.text('Past questions'), findsOneWidget);
       expect(find.byType(TextField), findsNothing, reason: 'a list, no composer');
       final newest = label('Newest question?. Work · Today');
-      final older = label('Old question?. All recordings · Nov 10 · 2 questions');
+      final older = label('Old question?. All recordings · Nov 10 · 1 follow\u2011up');
       expect(newest, findsOneWidget);
       expect(older, findsOneWidget);
       expect(tester.getTopLeft(newest).dy, lessThan(tester.getTopLeft(older).dy), reason: 'newest first');
@@ -494,8 +494,12 @@ void main() {
       await tapAndSettle(tester, label('Look in: pick a tag'));
       await tapAndSettle(tester, find.text('budget'));
       expect(coverage(tester), 'Searches 1 recording in Work tagged #budget');
+      // r11: Tag ▾ inside Work offers only budget; travel first, then Work.
+      await tapAndSettle(tester, label('Remove folder Work'));
       await tapAndSettle(tester, label('Look in tag: budget. Change tag'));
       await tapAndSettle(tester, find.text('travel'));
+      await tapAndSettle(tester, label('Look in: pick a folder'));
+      await tapAndSettle(tester, find.text('Work'));
       expect(coverage(tester), 'No recordings in Work are tagged #travel. Remove a filter.');
 
       await tester.enterText(find.byType(TextField), 'Any plans?');
@@ -639,8 +643,11 @@ void main() {
       expect(tester.getSize(label('Remove tag budget')).height, tester.getSize(label('Look in tag: budget. Change tag')).height);
       expect(tester.renderObject<RenderParagraph>(find.text('Work')).didExceedMaxLines, isFalse);
       expect(find.text('Searches 1 recording in Work tagged #budget', findRichText: true), findsOneWidget);
+      await tapAndSettle(tester, label('Remove folder Work'));
       await tapAndSettle(tester, label('Look in tag: budget. Change tag'));
       await tapAndSettle(tester, find.text('travel'));
+      await tapAndSettle(tester, label('Look in: pick a folder'));
+      await tapAndSettle(tester, find.text('Work'));
       final hint = find.text('No recordings in Work are tagged #travel. Remove a filter.', findRichText: true);
       expect(tester.renderObject<RenderParagraph>(hint).didExceedMaxLines, isFalse, reason: 'wraps at font 2.0');
       expect(tester.getSize(hint).width, lessThanOrEqualTo(1080 / 2.6));

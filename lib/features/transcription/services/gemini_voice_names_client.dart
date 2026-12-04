@@ -9,6 +9,7 @@ import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/prompt_texts.dart';
+import 'package:holo/core/services/usage_logger.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
 import 'package:holo/features/voices/services/voice_labels.dart';
@@ -27,8 +28,9 @@ typedef VoiceNamesPerson = ({String profileId, String name, List<String> clipPat
 /// seconds off in the live test.
 typedef NamedTurn = ({String speaker, String text});
 
-/// The general model's answer for one piece, with its token counts.
-typedef NamedTurns = ({List<NamedTurn> turns, int inputTokens, int outputTokens});
+/// The general model's answer for one piece, with its token counts
+/// ([inputTokens] uncached, [cacheReadTokens] Gemini's implicit cache hit).
+typedef NamedTurns = ({List<NamedTurn> turns, int inputTokens, int outputTokens, int cacheReadTokens});
 
 /// [VoiceStrategy.namesFromGeneralModel] (Gemini). Two requests per piece:
 /// 1. [inner] (gemini-3.5-transcribe) transcribes the plain piece: text,
@@ -75,12 +77,13 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   final String namesModel;
 
   /// The general model's usage across the pieces it answered.
-  int namesInputTokens = 0, namesOutputTokens = 0, namesRequests = 0;
+  int namesInputTokens = 0, namesOutputTokens = 0, namesCacheReadTokens = 0, namesRequests = 0;
 
   /// Pieces whose general-model request failed (they came back unnamed).
   int namesFailures = 0;
 
-  double get namesCostUsd => ApiPricing.calculateChatCost(namesModel, namesInputTokens, namesOutputTokens);
+  double get namesCostUsd =>
+      UsageLogger.textCost(namesModel, namesInputTokens, namesOutputTokens, cacheReadTokens: namesCacheReadTokens);
 
   /// The general-model answer per piece, kept until the piece is done so a
   /// retried speech request doesn't send (and bill) it again.
@@ -134,6 +137,7 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
       final r = await askNames(piece);
       namesInputTokens += r.inputTokens;
       namesOutputTokens += r.outputTokens;
+      namesCacheReadTokens += r.cacheReadTokens;
       namesRequests++;
       return r;
     } catch (e) {
@@ -256,7 +260,7 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
       generationConfig: {'temperature': 0, 'responseMimeType': 'application/json', 'responseSchema': _schema},
       receiveTimeout: ApiConfig.geminiTranscribeReceiveTimeout,
     );
-    return (turns: parseTurns(r.text), inputTokens: r.inputTokens, outputTokens: r.outputTokens);
+    return (turns: parseTurns(r.text), inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheReadTokens: r.cacheReadTokens);
   });
 }
 

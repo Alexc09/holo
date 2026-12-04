@@ -76,6 +76,30 @@
   "@passageStop": {
     "description": "The same button while its passage plays (it shows ■ and stops it)."
   },
+  "restoreConfirmIphone": "Everything on this phone, every voice profile included, will be replaced with the backup. holo reloads afterwards so it can show it.",
+  "@restoreConfirmIphone": {
+    "description": "iPhone only. Settings › Storage & backup › Restore from backup: the confirm before picking the file. An iPhone app can’t restart itself, so holo reloads in place instead (Android says “restarts”)."
+  },
+  "restoreDoneIphone": "holo reloads to show your backup.",
+  "@restoreDoneIphone": {
+    "description": "iPhone only. The line under “Restore complete”, above the Reload holo button."
+  },
+  "reloadHolo": "Reload holo",
+  "@reloadHolo": {
+    "description": "iPhone only. The one button on “Restore complete”: holo loads the restored data and opens Home."
+  },
+  "reloadBlockedTitle": "Can’t reload while recording",
+  "@reloadBlockedTitle": {
+    "description": "iPhone only. The toast when Reload holo is tapped while a recording runs (reloading would cut it off)."
+  },
+  "reloadBlockedSub": "Stop the recording first",
+  "@reloadBlockedSub": {
+    "description": "The line under it."
+  },
+  "recordingsFolderIphone": "Inside holo’s own storage. On iPhone, holo always keeps recordings here.",
+  "@recordingsFolderIphone": {
+    "description": "iPhone only. Settings › Storage & backup, under “Recordings folder”, in place of the folder and its Change button. iOS lets holo into a folder picked in Files only until holo closes, so recordings always stay in holo’s own storage on iPhone."
+  },
   "voiceProfilesPickHint": "Before transcribing, tick the saved people who speak in it. holo uses their voices to match audio.",
   "@voiceProfilesPickHint": {
     "description": "Voice profiles: the line above the list of saved people, saying what ticking them before a transcription does."
@@ -95,6 +119,33 @@
   "awsReviewNeededDetail": "This model runs only when your AWS account has AWS review data retention turned on in the selected region. Turn it on with AWS’s Data Retention API, then tap Retry, or pick another model.",
   "@awsReviewNeededDetail": {
     "description": "Chat: the text under that title. The card has a Retry button."
+  },
+  "localModelGreedyRefused": "{model} can’t run on this phone with the settings it was tested with, so holo didn’t run it. Trying again won’t help: pick a cloud model for this job in Settings › Models & defaults.",
+  "@localModelGreedyRefused": {
+    "description": "A local tags, gist or summary job failed because the phone’s AI runtime refused greedy decoding, the only way the local model was trained and tested (a GPU refusal already moved the job to the CPU, so this means the CPU refused too). Shown where the job’s failure shows (a toast, the Tags page, the Summary tab).",
+    "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B."}}
+  },
+  "localModelLowMemory": "Not enough free memory on this iPhone for {model}. Close other apps and try again, or use a cloud model.",
+  "@localModelLowMemory": {
+    "description": "iPhone only. A local tags, gist or summary job didn’t start because iOS left holo less free memory than app.json phoneAi.iosMinFreeMemoryMB (past its limit iOS ends the app). Shown where the job’s failure shows (a toast, the Tags page, the Summary tab).",
+    "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B."}}
+  },
+  "localJobStoppedTitle": "Last local AI job didn’t finish",
+  "@localJobStoppedTitle": {
+    "description": "iPhone only. A toast at app start when the last run ended while a local text model was working (a crash, iOS ending holo for memory, or a swipe-away: iOS doesn’t say which)."
+  },
+  "localJobStoppedSub": "holo closed while {model} was running. Try again, or use a cloud model.",
+  "@localJobStoppedSub": {
+    "description": "iPhone only. The line under that toast’s title.",
+    "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B, or “the local model” when the file isn’t one holo knows."}}
+  },
+  "gpuNotOnIphone": "Not available on iPhone yet. Tags run on the CPU.",
+  "@gpuNotOnIphone": {
+    "description": "iPhone only. Settings › Local inference › Tags run on: the line under the greyed-out GPU choice (the GPU waits for a test on a real iPhone)."
+  },
+  "localInferenceRowIphone": "Phone models and CPU",
+  "@localInferenceRowIphone": {
+    "description": "iPhone only. Settings: the line under “Local inference” (Android’s line names the GPU too)."
   },
   "phoneSpeakersFirst": "Download speaker detection first",
   "@phoneSpeakersFirst": {
@@ -144,7 +195,15 @@
   },
   "phoneOnlyLockBody": "Nothing leaves this phone, so cloud summaries, chat and Ask are off. Switch to Both to use cloud models.",
   "@phoneOnlyLockBody": {
-    "description": "The text under that title."
+    "description": "The text under that title on the Summary tab."
+  },
+  "phoneOnlyChatLockBody": "Local models don’t support chat. Nothing leaves this phone, so chat and Ask are off. Switch to Both to use a cloud model.",
+  "@phoneOnlyChatLockBody": {
+    "description": "The text under that title in a recording's chat and on Ask across recordings (user's wording, 2026-11-25)."
+  },
+  "phoneOnlyChatNote": "Local models don’t support chat.",
+  "@phoneOnlyChatNote": {
+    "description": "Settings › Models & defaults: in place of the Chat menu while Where AI runs is On this phone, next to Switch to Both (user's wording, 2026-11-25)."
   },
   "switchToBoth": "Switch to Both",
   "@switchToBoth": {
@@ -219,7 +278,7 @@
     "description": "Summary tab: the one small grey line under the “Summary” heading of a summary written on the phone.",
     "placeholders": {
       "model": {
-        "description": "The phone model’s name from phone_models.json, e.g. “LFM2.5 1.2B”."
+        "description": "The local model’s name from phone_models.json, e.g. “Qwen3.5 0.8B (fine-tuned)”."
       }
     }
   },
@@ -227,14 +286,57 @@
   "@phoneSummaryOfferTitle": {
     "description": "Summary tab: the title of the card offering a summary from the phone while no cloud summary can run."
   },
-  "phoneSummaryOfferNoKey": "No cloud key, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.",
+  "phoneSummaryOfferNoKey": "No {key} yet, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.",
   "@phoneSummaryOfferNoKey": {
-    "description": "The text on that card when no cloud key is saved.",
+    "description": "The text on that card when the Summaries model has no key (Where AI runs = Both).",
     "placeholders": {
+      "key": {
+        "description": "The missing key, from providerKeyName or customModelKeyName, e.g. “Gemini key”."
+      },
       "minutes": {
         "description": "How long it takes, e.g. “3 minutes”."
       }
     }
+  },
+  "providerKeyName": "{provider} key",
+  "@providerKeyName": {
+    "description": "A provider’s key, put into missingKeyTitle and phoneSummaryOfferNoKey.",
+    "placeholders": {"provider": {"description": "The provider’s name, e.g. “Gemini”."}}
+  },
+  "customModelKeyName": "key for {model}",
+  "@customModelKeyName": {
+    "description": "The key of an OpenAI-compatible custom model (Settings › Custom models), put into the same lines.",
+    "placeholders": {"model": {"description": "The custom model’s name, e.g. “Groq Llama”."}}
+  },
+  "missingKeyTitle": "No {key} yet",
+  "@missingKeyTitle": {
+    "description": "Suggest tags while the Tags and gists model has no key: the title of the toast or dialog.",
+    "placeholders": {"key": {"description": "From providerKeyName or customModelKeyName, e.g. “Gemini key”."}}
+  },
+  "tagsNoKey": "Tags and gists use {model}, which needs this key.",
+  "@tagsNoKey": {
+    "description": "The line under missingKeyTitle (with Add key) when no local text model is ready on the phone.",
+    "placeholders": {"model": {"description": "The Tags and gists model, e.g. “Gemini 3 Flash”."}}
+  },
+  "tagsNoKeyPhone": "Tags and gists use {model}, which needs this key. Or the phone can suggest tags for this recording with {phoneModel}: free, and nothing leaves the phone. Your Tags and gists model stays {model}.",
+  "@tagsNoKeyPhone": {
+    "description": "The dialog’s text when Where AI runs is Both and a local text model is ready: Add key, or tag this once on the phone.",
+    "placeholders": {
+      "model": {"description": "The Tags and gists model, e.g. “Gemini 3 Flash”."},
+      "phoneModel": {"description": "The local text model, e.g. “Qwen3.5 0.8B (fine-tuned)”."}
+    }
+  },
+  "tagsNoKeyPhoneAll": "Tags and gists use {model}, which needs this key. Or the phone can suggest tags for these recordings with {phoneModel}: free, and nothing leaves the phone. Your Tags and gists model stays {model}.",
+  "@tagsNoKeyPhoneAll": {
+    "description": "The same dialog from Settings › Tags › Re-tag all recordings: Add key, or re-tag this batch on the phone.",
+    "placeholders": {
+      "model": {"description": "The Tags and gists model, e.g. “Gemini 3 Flash”."},
+      "phoneModel": {"description": "The local text model, e.g. “Qwen3.5 0.8B (fine-tuned)”."}
+    }
+  },
+  "tagOnThisPhone": "Tag on this phone",
+  "@tagOnThisPhone": {
+    "description": "That dialog’s button: suggests tags for this recording (or, from Re-tag all, these recordings) with the local text model, once (the pick doesn’t change)."
   },
   "phoneSummaryOfferPhoneOnly": "AI runs on this phone only, so the phone can write the summary: an overview and key points, no decisions or action items. About {minutes}; it may have mistakes.",
   "@phoneSummaryOfferPhoneOnly": {
@@ -254,7 +356,7 @@
     "description": "Why the phone can’t write a summary: its model isn’t downloaded.",
     "placeholders": {
       "model": {
-        "description": "The model’s name, e.g. “LFM2.5 1.2B”."
+        "description": "The model’s name, e.g. “Qwen3.5 0.8B (fine-tuned)”."
       }
     }
   },
@@ -341,8 +443,285 @@
       }
     }
   },
+  "savedInFolder": "In {folder}",
+  "@savedInFolder": {
+    "description": "Second line of the 'Saved <file name>' toast after Save to phone: the folder the file went to.",
+    "placeholders": {
+      "folder": {
+        "description": "The folder’s name (“Documents”), never its full path."
+      }
+    }
+  },
+  "saveFolderUnreachable": "holo can’t open that folder any more. Pick another folder, or use Share.",
+  "@saveFolderUnreachable": {
+    "description": "iPhone only: the reason under 'Couldn’t save to {folder}' (or on Backup ready) when iOS no longer lets holo into the folder picked earlier (moved, deleted, access lost)."
+  },
+  "shareFailed": "Couldn’t open the share sheet",
+  "@shareFailed": {
+    "description": "Error toast when a Share button (backup, audio, transcript, text, voice file) can’t open the system share sheet. The reason goes under it."
+  },
+  "setupDoneFoldersSpoken": "New recordings are saved to Default. Change it in Settings, or manage folders with the Open library button on Home.",
+  "@setupDoneFoldersSpoken": {
+    "description": "What a screen reader says for the folder note on setup’s last page (You’re all set) when only phone models are used. The screen shows the menu icon where this says Open library button (the button’s own spoken name)."
+  },
+  "setupDoneFoldersStyleSpoken": "New recordings are saved to Default with the standard summary style. Change either in Settings, or manage folders with the Open library button on Home.",
+  "@setupDoneFoldersStyleSpoken": {
+    "description": "The same note when cloud summaries are used, so it also names the summary style."
+  },
   "importSettingsMessage": "Your models, tags, prompts, theme and folders are replaced with the ones in the file. API keys and the Recordings folder are not changed.",
   "@importSettingsMessage": {
     "description": "Settings › Storage & backup › Import settings: the text of the confirmation before the file is picked. Import settings never changes the Recordings folder."
+  },
+  "declinedPhoneSpeechTags": "holo will still transcribe and tag on this phone. Summaries and Ask stay off, because they need to send data to an AI provider.",
+  "@declinedPhoneSpeechTags": {
+    "description": "Setup, after Decline on the data-use step, with Where AI runs = Both, when speech to text and tags both use phone models (always on a first setup into Both)."
+  },
+  "declinedPhoneSpeech": "holo will still transcribe on this phone. Tags, summaries and Ask stay off, because they need to send data to an AI provider.",
+  "@declinedPhoneSpeech": {
+    "description": "Setup, after Decline on the data-use step, with Where AI runs = Both, when speech to text uses a phone model but tags use a cloud model (possible when setup is run again: Both keeps your picks)."
+  },
+  "declinedPhoneSpeechTagsSummary": "holo will still transcribe, tag and summarize on this phone. Ask stays off, because it needs to send data to an AI provider.",
+  "@declinedPhoneSpeechTagsSummary": {
+    "description": "Setup, after Decline on the data-use step, with Where AI runs = Both, when speech to text, tags and summaries all use phone models (possible when setup is run again)."
+  },
+  "declinedPhoneSpeechSummary": "holo will still transcribe and summarize on this phone. Tags and Ask stay off, because they need to send data to an AI provider.",
+  "@declinedPhoneSpeechSummary": {
+    "description": "Setup, after Decline on the data-use step, with Where AI runs = Both, when speech to text and summaries use phone models but tags use a cloud model (possible when setup is run again)."
+  },
+  "aiNotesLanguage": "Language for AI notes",
+  "@aiNotesLanguage": {
+    "description": "Settings › Models & defaults: the label (and menu title) of the menu that sets the language of new summaries, gists (the line under each recording's title) and new tags. Tags from the user's list stay as written. Local models offer only the languages they can write."
+  },
+  "aiNotesLanguageHelp": "Summaries, gists and new tags are written in this language. Tags from your list stay as you wrote them.",
+  "@aiNotesLanguageHelp": {
+    "description": "The line under the Language for AI notes menu (user's wording, 2026-11-25)."
+  },
+  "aiNotesLanguageSame": "AI notes and new tags follow each recording",
+  "@aiNotesLanguageSame": {
+    "description": "In the Language for AI notes menu: the line under its first item, Same as the recording."
+  },
+  "aiNotesLanguageLocalCant": "{model} can’t write it",
+  "@aiNotesLanguageLocalCant": {
+    "description": "In the Language for AI notes menu: the line under a greyed-out language while the Summaries or Tags and gists pick is a local (phone) model that can't write it (phone_models.json outputLanguages).",
+    "placeholders": {"model": {"description": "The local model's name, e.g. Qwen3.5 0.8B (fine-tuned)."}}
+  },
+  "aiNotesLanguageLocalFallback": "{model} can’t write {language}, so local summaries, gists and tags follow each recording.",
+  "@aiNotesLanguageLocalFallback": {
+    "description": "A second line under the Language for AI notes menu when the saved language is one the local (phone) model can't write and a local model is picked for Summaries or Tags and gists. The setting stays; cloud jobs still use it. The user's word is local, not phone.",
+    "placeholders": {"model": {"description": "The local model's name, e.g. Qwen3.5 0.8B (fine-tuned)."}, "language": {"description": "The saved language, e.g. Hindi."}}
+  },
+  "aiNotesLanguageLocalTags": "{model} doesn’t follow this for new tags yet.",
+  "@aiNotesLanguageLocalTags": {
+    "description": "Under the Language for AI notes menu while a phone tag model whose pack has no newTagLanguage is picked: its new tags get no language line.",
+    "placeholders": {"model": {"description": "The local model's name, e.g. LFM2.5 1.2B."}}
+  },
+  "aiNotesLanguageSaved": "Language for AI notes saved",
+  "@aiNotesLanguageSaved": {
+    "description": "Toast after a pick in the Language for AI notes menu; the language shows under it."
+  },
+  "tagsAndGists": "Tags and gists",
+  "@tagsAndGists": {
+    "description": "Settings › Models & defaults: the label of the model menu for tags and each recording's one-line gist (one request writes both). Summaries only fill a missing gist."
+  },
+  "autoTagHelp": "Adds up to 5 tags and a gist using your Tags and gists model.",
+  "@autoTagHelp": {
+    "description": "Settings › Models & defaults › Auto-tag after transcription: the line under the switch when the Tags and gists model is a cloud one."
+  },
+  "autoTagHelpPhone": "Adds up to 5 tags and a gist on this phone.",
+  "@autoTagHelpPhone": {
+    "description": "The same line when the Tags and gists model runs on the phone."
+  },
+  "tagPromptCloudNote": "Used by cloud models only.",
+  "@tagPromptCloudNote": {
+    "description": "Settings › Prompts: the line under the Tagging prompt on a phone that can’t run local AI."
+  },
+  "tagPromptCloudNoteLocal": "Used by cloud models only. Local models use the Local tagging prompt below.",
+  "@tagPromptCloudNoteLocal": {
+    "description": "The same line on a phone that can run local AI, where the Local tagging prompt box shows."
+  },
+  "localLongRecordingsLabel": "Long recordings",
+  "@localLongRecordingsLabel": {
+    "description": "Settings › Local inference › Tags and gists: the menu for how a local model tags a recording too long for one request (over one ~15-minute part)."
+  },
+  "localLongWhole": "Whole recording",
+  "@localLongWhole": {
+    "description": "That menu’s default choice: every ~15-minute part is tagged, then they are combined."
+  },
+  "localLongWholeSub": "The default · tags every 15 minutes, then combines them",
+  "@localLongWholeSub": {
+    "description": "The line under Whole recording in the menu."
+  },
+  "localLongFirst": "First 15 minutes only",
+  "@localLongFirst": {
+    "description": "That menu’s other choice: one request on the first ~15 minutes, like a short recording."
+  },
+  "localLongFirstSub": "Faster · reads only the first 15 minutes",
+  "@localLongFirstSub": {
+    "description": "The line under First 15 minutes only in the menu."
+  },
+  "localLongRecordingsNote": "First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, most on recordings of 3 hours or more and in Chinese.",
+  "@localLongRecordingsNote": {
+    "description": "The line under the Long recordings menu."
+  },
+  "localTagPromptLabel": "Local tagging prompt · Local model",
+  "@localTagPromptLabel": {
+    "description": "Settings › Prompts: the label over the local models’ tagging prompt box (like the Local summary prompt’s)."
+  },
+  "localTagPromptTitle": "Local tagging prompt",
+  "@localTagPromptTitle": {
+    "description": "That box’s editor title; the reset toast adds “reset to default”."
+  },
+  "localTagPromptNote": "What the local model is asked when it tags a recording on this phone, and each part of a long one. Its default follows Let AI suggest new tags. Cloud models use the Tagging prompt above.",
+  "@localTagPromptNote": {
+    "description": "The line under the Local tagging prompt box."
+  },
+  "localTagPromptWarning": "{model} learned the default prompt. Changing it can make local tags and gists worse. Reset to default anytime.",
+  "@localTagPromptWarning": {
+    "description": "Warning under the Local tagging prompt when its text isn’t the default and the Tags and gists local model was trained on the default.",
+    "placeholders": {"model": {"description": "The local model’s name, e.g. Qwen3.5 0.8B (fine-tuned)."}}
+  },
+  "localSummaryPromptLabel": "Local summary prompt · Local model",
+  "@localSummaryPromptLabel": {
+    "description": "Settings › Prompts: the label over the local model’s summary prompt box (was “Phone summary prompt”)."
+  },
+  "localSummaryPromptTitle": "Local summary prompt",
+  "@localSummaryPromptTitle": {
+    "description": "That box’s editor title; the reset toast adds “reset to default”."
+  },
+  "localSummaryPromptWarning": "{model} learned the default prompt. Changing it can make local summaries worse. Reset to default anytime.",
+  "@localSummaryPromptWarning": {
+    "description": "Warning under the Local summary prompt when its text isn’t the default and the Summaries local model was trained on the default.",
+    "placeholders": {"model": {"description": "The local model’s name, e.g. Qwen3.5 0.8B (fine-tuned)."}}
+  },
+  "taggingPart": "Tagging part {part} of {parts}",
+  "@taggingPart": {
+    "description": "The recording page: the Suggest tags / Retag chip while a local model tags a long recording in parts (parts only; then taggingMerging). A recording tagged in one request keeps “Tagging…”.",
+    "placeholders": {"part": {"description": "The request running now, from 1."}, "parts": {"description": "All requests of the job."}}
+  },
+  "taggingPartNotice": "Tagging {title} · part {part} of {parts}",
+  "@taggingPartNotice": {
+    "description": "The background-work notification while a local model tags a long recording in parts.",
+    "placeholders": {"title": {"description": "The recording’s title in quotes."}, "part": {"description": "The request running now."}, "parts": {"description": "All requests."}}
+  },
+  "taggingMerging": "Combining the parts",
+  "@taggingMerging": {
+    "description": "The same chip once every part is tagged, while the local model combines the parts' tags and gists into the recording's in a merge request (Qwen's learned merge only; LFM's vote runs no request, so it keeps the last part line)."
+  },
+  "taggingMergingNotice": "Tagging {title} · combining the parts",
+  "@taggingMergingNotice": {
+    "description": "The background-work notification then.",
+    "placeholders": {"title": {"description": "The recording’s title in quotes."}}
+  },
+  "stopTagging": "Stop tagging",
+  "@stopTagging": {
+    "description": "The recording page’s chip next to “Tagging part 3 of 20”, and the notification’s button then. Stops the job; the recording keeps its tags and gist."
+  },
+  "stoppingTagging": "Stopping…",
+  "@stoppingTagging": {
+    "description": "That chip after a tap, until the local model has let go."
+  },
+  "taggingStoppingParts": "Stopping… the model finishes reading this part first",
+  "@taggingStoppingParts": {
+    "description": "After Stop on a local tag job in parts (Whole recording on a long recording, the combining step too): the recording page's progress chip, holo's notification (its Stop button goes) and Settings › Tags › Re-tag all's progress line and notification. The local model can't stop while it reads a request."
+  },
+  "taggingStoppingWhole": "Stopping… the model finishes reading first",
+  "@taggingStoppingWhole": {
+    "description": "The same for a local tag job of one request (a short recording, or Long recordings › First 15 minutes only)."
+  },
+  "taggingStopped": "Tagging stopped",
+  "@taggingStopped": {
+    "description": "The toast after Stop tagging."
+  },
+  "taggingStoppedKept": "The recording keeps its tags.",
+  "@taggingStoppedKept": {
+    "description": "That toast’s second line: nothing was saved."
+  },
+  "retagProgress": "Re-tagging recordings… {done} of {total}",
+  "@retagProgress": {
+    "description": "Settings › Tags › Re-tag all while it runs, and the notification during a local run.",
+    "placeholders": {"done": {"description": "On a local run (one at a time): the recording being tagged now, from 1 (finished ones + 1, never above total). On a cloud run (parallel batches): recordings finished."}, "total": {"description": "Recordings in the run."}}
+  },
+  "retagPartProgress": "Re-tagging recordings… {recording} of {total} · part {part} of {parts}",
+  "@retagPartProgress": {
+    "description": "The same while a local model tags a long recording in parts.",
+    "placeholders": {"recording": {"description": "The recording being tagged now, from 1 (finished ones + 1)."}, "total": {"description": "Recordings in the run."}, "part": {"description": "The part running now on this recording."}, "parts": {"description": "Its parts."}}
+  },
+  "retagMergeProgress": "Re-tagging recordings… {recording} of {total} · combining the parts",
+  "@retagMergeProgress": {
+    "description": "The same once every part of that recording is tagged, while the local model combines them.",
+    "placeholders": {"recording": {"description": "The recording being tagged now, from 1 (finished ones + 1)."}, "total": {"description": "Recordings in the run."}}
+  },
+  "stopRetag": "Stop re-tagging",
+  "@stopRetag": {
+    "description": "Settings › Tags: the button under Re-tag all’s progress, and the notification’s button during a local run. Recordings already re-tagged keep their new tags; the rest keep their old ones."
+  },
+  "retagStopped": "Stopped. {done} of {total} re-tagged; the rest keep their tags.",
+  "@retagStopped": {
+    "description": "The toast and the panel after Stop re-tagging.",
+    "placeholders": {"done": {"description": "Recordings re-tagged before the Stop."}, "total": {"description": "Recordings in the run."}}
+  },
+  "retagLocalEstimate": "Runs locally, one recording at a time: {duration} in all. It’s free.",
+  "@retagLocalEstimate": {
+    "description": "Re-tag all’s confirm with a local tag model. The time counts each long recording’s parts, from the model’s measured times (phone_models.json).",
+    "placeholders": {"duration": {"description": "“about 12 minutes”, “about 1 hour 5 minutes”."}}
+  },
+  "stopPreparing": "Stop preparing",
+  "@stopPreparing": {
+    "description": "Ask across recordings: the button on the Preparing older recordings card while it runs. No recording starts after it; recordings already prepared keep their gists, the rest can be prepared later."
+  },
+  "stoppingPreparing": "Stopping…",
+  "@stoppingPreparing": {
+    "description": "That button after a tap, until the run has ended."
+  },
+  "preparingStoppingPhone": "Stopping… the model finishes reading this recording first",
+  "@preparingStoppingPhone": {
+    "description": "After Stop preparing on a local model, until the run ends: the card’s line and holo’s notification. The local model can’t stop while it reads a request."
+  },
+  "preparingStoppingCloud": "Stopping… recordings already sent finish first",
+  "@preparingStoppingCloud": {
+    "description": "The same on a cloud model: the requests already sent finish and are saved; no more start."
+  },
+  "prepareConfirmPhone": "{model} reads each transcript on this phone once and saves a one-line gist, so holo can pick the right recordings when you ask. Nothing is sent, and it’s free. It runs in the background.",
+  "@prepareConfirmPhone": {
+    "description": "Ask › Prepare older recordings’ confirm when the Tags and gists model runs on this phone.",
+    "placeholders": {"model": {"description": "The phone model’s name, like “LFM2.5 1.2B”."}}
+  },
+  "prepareConfirmPhoneTime": "{model} reads each transcript on this phone once and saves a one-line gist, so holo can pick the right recordings when you ask. Nothing is sent, and it’s free. It takes {duration} in all and runs in the background.",
+  "@prepareConfirmPhoneTime": {
+    "description": "The same with the time estimate (one request per recording, from the model’s measured times in phone_models.json).",
+    "placeholders": {
+      "model": {"description": "The phone model’s name."},
+      "duration": {"description": "“about 40 seconds”, “about 3 minutes”."}
+    }
+  },
+  "preparingStopped": "Stopped. {done} of {total} prepared; the rest can be prepared later.",
+  "@preparingStopped": {
+    "description": "The toast after Stop preparing.",
+    "placeholders": {"done": {"description": "Recordings prepared before the Stop."}, "total": {"description": "Recordings in the run."}}
+  },
+  "recordingActivityTitle": "Taking notes...",
+  "@recordingActivityTitle": {
+    "description": "iPhone only: the title of the Live Activity (lock screen and Dynamic Island) while holo records. Same wording as Android's recording notification."
+  },
+  "recordingActivityPause": "Pause",
+  "@recordingActivityPause": {
+    "description": "iPhone only: the Live Activity's button that pauses the recording."
+  },
+  "recordingActivityResume": "Resume",
+  "@recordingActivityResume": {
+    "description": "iPhone only: the same button while the recording is paused."
+  },
+  "recordingActivityStop": "Stop",
+  "@recordingActivityStop": {
+    "description": "iPhone only: the Live Activity's button that stops and saves the recording (and transcribes it at once, like the notification's Stop on Android)."
+  },
+  "recordingActivityDelete": "Delete",
+  "@recordingActivityDelete": {
+    "description": "iPhone only: the Live Activity's button that stops the recording and throws it away."
+  },
+  "recordingActivityPaused": "Paused  {time}",
+  "@recordingActivityPaused": {
+    "description": "iPhone only: shown in the Live Activity instead of the running timer while paused (two spaces, as on Android).",
+    "placeholders": {"time": {"description": "The time recorded so far, “01:23”, “1:02:03”."}}
   }
 }

@@ -26,9 +26,10 @@ extension LibraryQueries on AppDatabase {
           .get();
 
   /// How many questions were asked across recordings, live (search's "Your
-  /// questions across recordings" row).
+  /// questions across recordings" row): conversations with a question, as
+  /// Past questions counts them (its follow-ups don't add to it).
   Stream<int> watchLibraryQuestionCount() {
-    final n = libraryMessages.id.count();
+    final n = libraryMessages.threadId.count(distinct: true);
     return (selectOnly(libraryMessages)
           ..addColumns([n])
           ..where(libraryMessages.role.equals('user')))
@@ -121,17 +122,5 @@ extension LibraryQueries on AppDatabase {
       ..where(FunctionCallExpression<String>('TRIM', [transcripts.fullText, const Variable(_whitespace)]).equals('').not())
       ..orderBy([OrderingTerm.desc(recordings.createdAt)]);
     return [for (final row in await query.get()) (recording: row.readTable(recordings), chars: row.read(chars) ?? 0)];
-  }
-
-  /// How many recordings have a transcript with any text (spaces count):
-  /// Re-tag all's count.
-  Future<int> countTranscriptsWithText() async {
-    final n = transcripts.id.count();
-    final query = selectOnly(transcripts).join([
-      innerJoin(recordings, recordings.id.equalsExp(transcripts.recordingId), useColumns: false),
-    ])
-      ..addColumns([n])
-      ..where(transcripts.fullText.equals('').not());
-    return (await query.getSingle()).read(n) ?? 0;
   }
 }

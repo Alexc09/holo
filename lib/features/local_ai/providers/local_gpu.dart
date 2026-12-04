@@ -201,7 +201,8 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
   Future<GpuCheckOutcome> _apply(GpuInfo info) async {
     final at = _now();
     await _save(info, at);
-    final moved = !info.available && await _moveTagsToCpu();
+    // iPhone's "not tested yet" isn't a failure: Tags run on stays as it is.
+    final moved = !info.available && !info.notOnIphoneYet && await _moveTagsToCpu();
     if (mounted) {
       state = GpuCheckState(
         loaded: true,

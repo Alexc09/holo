@@ -96,8 +96,9 @@
       "creature": "owl",
       "maxInputTokens": 1048576,
       "price": {"input": 2.00, "output": 10.00},
-      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00}],
-      "note": "Prices checked 2026-11-13 on aistudio.google.com/docs/pricing (paid tier, output includes thinking). Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-carbon."
+      "cache": {"write": 2.00, "read": 0.10, "automatic": true},
+      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}}],
+      "note": "Prices checked 2026-11-13 on aistudio.google.com/docs/pricing (paid tier, output includes thinking). Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-carbon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-4-argon",
@@ -107,8 +108,9 @@
       "creature": "wolf",
       "maxInputTokens": 1048576,
       "price": {"input": 2.00, "output": 10.00},
-      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00}],
-      "note": "Prices checked 2026-11-07 on aistudio.google.com/docs/pricing. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-argon."
+      "cache": {"write": 2.00, "read": 0.10, "automatic": true},
+      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}}],
+      "note": "Prices checked 2026-11-07 on aistudio.google.com/docs/pricing. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-argon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-4-neon",
@@ -118,7 +120,8 @@
       "creature": "wolf",
       "maxInputTokens": 1048576,
       "price": {"input": 3.00, "output": 15.00},
-      "note": "Added 2026-11-21; checked that day on aistudio.google.com/docs/pricing (paid tier, output includes thinking, no prompt-length tier). Google caches implicitly at $0.15 per 1M (no write charge); holo doesn't read Gemini's cached tokens yet, so it prices them at the input rate. Answered generateContent (HTTP 200) on 2026-11-21. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-neon."
+      "cache": {"write": 3.00, "read": 0.15, "automatic": true},
+      "note": "Added 2026-11-21; checked that day on aistudio.google.com/docs/pricing (paid tier, output includes thinking, no prompt-length tier). Google caches implicitly at $0.15 per 1M (no write charge); holo doesn't read Gemini's cached tokens yet, so it prices them at the input rate. Answered generateContent (HTTP 200) on 2026-11-21. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-neon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-4-hydrogen",
@@ -128,7 +131,8 @@
       "creature": "fox",
       "maxInputTokens": 1048576,
       "price": {"input": 1.50, "output": 7.50},
-      "note": "Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-hydrogen."
+      "cache": {"write": 1.50, "read": 0.075, "automatic": true},
+      "note": "Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-hydrogen. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-3.8-flash",
@@ -138,8 +142,9 @@
       "creature": "fox",
       "maxInputTokens": 1048576,
       "price": {"input": 0.75, "output": 3.75},
-      "priceChanges": [{"from": "2027-01-01", "input": 1.50, "output": 7.50}],
-      "note": "Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.8-flash."
+      "cache": {"write": 0.75, "read": 0.075, "automatic": true},
+      "priceChanges": [{"from": "2027-01-01", "input": 1.50, "output": 7.50, "cache": {"write": 1.50, "read": 0.15}}],
+      "note": "Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.8-flash. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-3.5-flash-lite",
@@ -149,7 +154,8 @@
       "creature": "hummingbird",
       "maxInputTokens": 1048576,
       "price": {"input": 0.30, "output": 2.50},
-      "note": "Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.5-flash-lite."
+      "cache": {"write": 0.30, "read": 0.03, "automatic": true},
+      "note": "Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.5-flash-lite. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "gemini-3.1-flash-lite",
@@ -160,7 +166,8 @@
       "notice": "Ends May 2027",
       "maxInputTokens": 1048576,
       "price": {"input": 0.25, "output": 1.50},
-      "note": "Added 2026-11-16. Text rate (audio input is $0.50; holo sends text only). Google shuts it down 2027-05-07 at the earliest; then retire it with a replacement to gemini-3.5-flash-lite. Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.1-flash-lite."
+      "cache": {"write": 0.25, "read": 0.025, "automatic": true},
+      "note": "Added 2026-11-16. Text rate (audio input is $0.50; holo sends text only). Google shuts it down 2027-05-07 at the earliest; then retire it with a replacement to gemini-3.5-flash-lite. Input token limit 1,048,576 (output 65,536), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-3.1-flash-lite. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
     },
     {
       "id": "mistralai/mistral-large-4-0",
@@ -386,13 +393,31 @@
       "note": "Speech to text on the phone (X-ASR or SenseVoice, phone_models.json). holo's own id, stored in settings and usage rows: never change it. Nothing is billed."
     },
     {
+      "id": "this-phone-qwen",
+      "name": "On this phone",
+      "provider": "local",
+      "description": "Free · offline · Qwen3.5 0.8B (fine-tuned), the better local model",
+      "creature": "parrot",
+      "price": {"input": 0, "output": 0},
+      "note": "Tags and gists on the phone with Qwen3.5 0.8B (fine-tuned), the default local text model (phone_models.json textModels). holo's own id: never change it. Nothing is billed."
+    },
+    {
+      "id": "this-phone-qwen-notes",
+      "name": "On this phone",
+      "provider": "local",
+      "description": "Free · offline · a summary written on this phone by Qwen3.5 0.8B (fine-tuned)",
+      "creature": "parrot",
+      "price": {"input": 0, "output": 0},
+      "note": "A summary written on the phone with Qwen3.5 0.8B (fine-tuned). holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
+    },
+    {
       "id": "this-phone-lfm",
       "name": "On this phone",
       "provider": "local",
-      "description": "Free · offline · LFM2.5 1.2B",
+      "description": "Free · offline · LFM2.5 1.2B, the second local model",
       "creature": "parrot",
       "price": {"input": 0, "output": 0},
-      "note": "Tags and gists on the phone (LFM2.5 1.2B, phone_models.json). holo's own id: never change it. Nothing is billed."
+      "note": "Tags and gists on the phone with LFM2.5 1.2B, the second local text model (phone_models.json textModels). holo's own id: never change it. Nothing is billed."
     },
     {
       "id": "this-phone-notes",
@@ -401,7 +426,7 @@
       "description": "Free · offline · a summary written on this phone by LFM2.5 1.2B",
       "creature": "parrot",
       "price": {"input": 0, "output": 0},
-      "note": "A summary written on the phone (once called Rough notes). holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
+      "note": "A summary written on the phone with LFM2.5 1.2B (once called Rough notes). holo's own id, stored on summaries and usage rows: never change it. Nothing is billed."
     }
   ],
   "unlistedModels": [

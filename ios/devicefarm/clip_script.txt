@@ -1,0 +1,18 @@
+Samantha|Hi Mike, thanks for joining. I want to plan the product launch for the new recorder app before the end of the month.
+Daniel|Sure, Sarah. I looked at the calendar this morning. The store review usually takes about three days, so we should submit by the twentieth.
+Samantha|That works. What is still open on the engineering side?
+Daniel|Two things. The battery test on older phones, and the progress bar for long transcriptions. Emily is finishing the battery test today.
+Samantha|Good. And the progress bar?
+Daniel|Jake built it last week. It shows the percent done and keeps going when you leave the app. We still need to check it on a real iPhone.
+Samantha|Let us book a test on real devices tomorrow. Can you write the checklist?
+Daniel|Yes. I will list each screen, the expected time, and who signs off.
+Samantha|Great. Next topic is the budget. We have about two thousand dollars left for this quarter.
+Daniel|Most of that should go to the store screenshots and a short demo video. Megan offered to record the voice over.
+Samantha|Perfect. I would also like a small amount for user interviews after launch, maybe five calls in the first two weeks.
+Daniel|Agreed. I can set up the calls with the beta testers who sent the most feedback.
+Samantha|One more thing. The support email should answer within one business day. Who covers that during launch week?
+Daniel|I will cover Monday to Wednesday, and Emily takes Thursday and Friday.
+Samantha|Sounds good. So, to sum up. Submit by the twentieth, battery test done today, real device test tomorrow, and the budget goes to screenshots, the demo video and interviews.
+Daniel|Right. I will send the notes and the checklist to the team this afternoon.
+Samantha|Thanks Mike. Let us meet again on Friday to review the test results.
+Daniel|See you Friday, Sarah.

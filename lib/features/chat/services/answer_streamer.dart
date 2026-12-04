@@ -259,7 +259,7 @@ class AnswerStreamer {
     _flushTimer = null;
   }
 
-  static final _danglingCitation = RegExp(r'[\[(]\s*#?[\d\s,:#]{0,14}$');
+  static final _danglingCitation = RegExp(r'[\[(]\s*[*_]{0,2}#?[\d\s,:#*_]{0,20}$');
 
   /// The streamed answer for display: finished citations removed, and a
   /// citation that is still arriving (an unclosed `[#1`) hidden.

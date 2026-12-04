@@ -51,6 +51,8 @@ import 'demo_kit.dart';
 import 'recording_page_demo.dart' show DemoTranscriptPanel, demoChip, demoLine;
 import 'recording_top_demo.dart';
 
+part 'background_demo_iphone.dart';
+
 class BackgroundDemo extends StatelessWidget {
   const BackgroundDemo({super.key, this.active = true});
   final bool active;

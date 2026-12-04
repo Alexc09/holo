@@ -571,7 +571,7 @@ class LibraryAsk {
   static String get gistStyle => kGistStyle;
 
   /// The backfill's one call per recording (neutral system prompt).
-  /// [language]: Settings › Summary language (`summaryLanguageForPrompt`),
+  /// [language]: Settings › Language for AI notes (`summaryLanguageForPrompt`),
   /// which replaces the transcript's own language and the script hint.
   static String gistPrompt(String transcript, {String? language}) {
     if (language != null) {
@@ -581,6 +581,36 @@ class LibraryAsk {
     final prompt =
         Prompts.libraryGist.fill({'transcript': transcript, 'gist_style': gistStyle, 'mixed_language': gistMixedClause});
     return hint == null ? prompt : '$prompt\n$hint';
+  }
+
+  /// The backfill's request on a local model that wasn't fine-tuned
+  /// (LFM2.5; the fine-tuned one gets the trained tag request instead). A
+  /// small model follows the last line and the words it sees: QA4 1.1.9,
+  /// [gistPrompt]'s length note "(about 22 Chinese, Japanese or Korean
+  /// characters)" got 22-character Chinese gists for English transcripts. So
+  /// the last line names the language: [language] (Settings › Language for
+  /// AI notes), else the transcript's main language; only with none of them
+  /// does it say "the same language as the transcript". The length note in
+  /// Chinese, Japanese or Korean characters is there only when the gist may
+  /// be in one of them. Cloud models keep [gistPrompt].
+  static String localGistPrompt(String transcript, {String? language}) {
+    final lang = language ?? mainLanguage(transcript);
+    final cjk = lang == null || RegExp('Chinese|Japanese|Korean|Cantonese').hasMatch(lang);
+    final style = Prompts.phoneGistLocalStyle.fill({
+      'max_chars': '$gistMaxChars',
+      'cjk_length': cjk ? ' ${Prompts.phoneGistCjkLength.text}' : '',
+    });
+    final String line;
+    if (lang == null) {
+      line = Prompts.phoneGistSameLanguage.text;
+    } else if (language == null && lang.contains(' or another ')) {
+      // A script family ("Russian or another Cyrillic-script language")
+      // can't be written in by name.
+      line = Prompts.phoneTranscriptLanguageHint.fill({'language': lang, 'what': 'the gist'});
+    } else {
+      line = Prompts.phoneLanguage.fill({'what': 'the gist', 'language': lang});
+    }
+    return Prompts.phoneGist.fill({'transcript': transcript, 'gist_style': style, 'language_line': line});
   }
 
   /// After "the same language as …;" in every gist instruction (QA-113 r3:

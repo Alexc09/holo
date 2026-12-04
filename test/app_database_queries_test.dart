@@ -84,6 +84,31 @@ void main() {
     expect(activity.single.recordingDeleted, isTrue);
   });
 
+  test('deleteRecording that fails part-way leaves every row in place and announces nothing', () async {
+    await db.insertRecording(rec('a', transcribed: true));
+    await db.insertTranscript(const TranscriptsCompanion(id: Value('t'), recordingId: Value('a'), fullText: Value('hi')));
+    await db.insertSegments([
+      TranscriptSegmentsCompanion.insert(transcriptId: 't', speakerId: 's0', speakerLabel: 'Emma', startMs: 0, endMs: 1, segmentText: 'hi', orderIndex: 0),
+    ]);
+    await db.insertChatMessage(const ChatMessagesCompanion(id: Value('m'), recordingId: Value('a'), role: Value('user'), content: Value('q'), model: Value('x')));
+    await db.insertTagsForRecording('a', ['meeting']);
+    // The last delete (the recording row) fails, after the others ran.
+    await db.customStatement(
+        "CREATE TRIGGER no_delete BEFORE DELETE ON recordings BEGIN SELECT RAISE(ABORT, 'forced'); END");
+    final announced = <String>[];
+    final sub = db.deletedRecordings.listen(announced.add);
+
+    await expectLater(db.deleteRecording('a'), throwsA(anything));
+
+    expect(await db.getRecording('a'), isNotNull);
+    expect(await db.getTranscriptForRecording('a'), isNotNull);
+    expect(await db.getSegments('t'), hasLength(1));
+    expect(await db.getChatMessages('a'), hasLength(1));
+    expect(await db.getTagsForRecording('a'), hasLength(1));
+    expect(announced, isEmpty);
+    await sub.cancel();
+  });
+
   test('resetTranscription drops transcript and auto tags; keeps the chat (pinned to the old transcript) and manual tags', () async {
     await db.insertRecording(rec('a', transcribed: true));
     await db.markJobFailed('a', 'x');

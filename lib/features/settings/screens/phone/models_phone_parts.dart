@@ -23,7 +23,8 @@ import '../../../../core/widgets/rich_select.dart';
 import '../../../local_ai/providers/ai_place.dart';
 import '../../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../../local_ai/providers/local_models_provider.dart';
-import '../../../local_ai/services/local_ai.dart' show isLocalTagModel;
+import '../../../local_ai/services/local_ai.dart'
+    show isLocalTextModel, localSummaryModelOf, localTagModelOf, localTextPackFor, localTextPackOrDefault;
 import '../../services/model_pick.dart' show phoneSpeechMenuId, switchToBoth;
 import '../../widgets/settings_kit.dart';
 import 'local_model_lines.dart';
@@ -31,9 +32,11 @@ import 'local_model_lines.dart';
 export '../../services/model_pick.dart' show phoneSpeechMenuId, phoneSpeechOfMenuId;
 
 /// The phone's models for a menu, by their names: Transcription lists each
-/// phone speech model ("X-ASR", "SenseVoice"), Tagging the tags model
-/// ("LFM2.5 1.2B"). Each line says what it's for, or why it can't be picked
-/// yet ("Not downloaded", "Downloading 42%"; [phoneModelMissing]).
+/// phone speech model ("X-ASR", "SenseVoice"), Tagging each local text model
+/// (phone_models.json `textModels`: "Qwen3.5 0.8B (fine-tuned)", the
+/// default, then "LFM2.5 1.2B"). Each line says what it's for, or why it
+/// can't be picked yet ("Not downloaded", "Downloading 42%";
+/// [phoneModelMissing]).
 List<AIModel> phoneMenuModels(LocalModelsState state, {required bool speech}) {
   final facts = phoneModelFacts;
   if (speech) {
@@ -52,44 +55,49 @@ List<AIModel> phoneMenuModels(LocalModelsState state, {required bool speech}) {
             ),
     ];
   }
-  final tags = facts.tagsPack;
-  if (tags == null) return const [];
   return [
-    AIModel(
-      id: AppConstants.tagModelLocal,
-      displayName: tags.name,
-      provider: ApiProvider.local.id,
-      creature: tags.creature ?? ModelCreature.hummingbird,
-      strength: phoneModelMissing(state, AppConstants.tagModelLocal) ?? tags.purpose,
-    ),
+    for (final tm in facts.textModels)
+      if (localTagModelOf(tm.id) case final id?) _textMenuModel(state, tm, id, tm.name),
   ];
 }
 
-/// The Summaries menu's phone model ("LFM2.5 1.2B · on this phone",
-/// AppConstants.roughNotesModelLocal): it writes a summary with the tags
-/// model, so it can be picked once the tags pack is on the phone. Null
-/// without a tags pack in phone_models.json.
-AIModel? phoneSummaryMenuModel(LocalModelsState state) {
-  final tags = phoneModelFacts.tagsPack;
-  if (tags == null) return null;
+AIModel _textMenuModel(LocalModelsState state, PhoneTextModel tm, String id, String name) {
+  final pack = phoneModelFacts.pack(tm.packId);
   return AIModel(
-    id: AppConstants.roughNotesModelLocal,
-    displayName: '${tags.name} · on this phone',
+    id: id,
+    displayName: name,
     provider: ApiProvider.local.id,
-    creature: tags.creature ?? ModelCreature.hummingbird,
-    strength: phoneModelMissing(state, AppConstants.roughNotesModelLocal) ?? 'Free · offline',
+    creature: pack?.creature ?? ModelCreature.hummingbird,
+    strength: phoneModelMissing(state, id) ?? (tm.description.isEmpty ? pack?.purpose : tm.description),
   );
 }
 
+/// The Summaries menu's local models, one per local text model ("Qwen3.5
+/// 0.8B (fine-tuned) · on this phone", AppConstants.roughNotesModelQwen;
+/// then LFM2.5 1.2B's): each can be picked once its pack is on the phone.
+List<AIModel> phoneSummaryMenuModels(LocalModelsState state) => [
+      for (final tm in phoneModelFacts.textModels)
+        if (localSummaryModelOf(tm.id) case final id?) _textMenuModel(state, tm, id, '${tm.name} · on this phone'),
+    ];
+
+/// The default local text model's line in the Summaries menu
+/// ([phoneSummaryMenuModels]' first); null without a text model.
+AIModel? phoneSummaryMenuModel(LocalModelsState state) => phoneSummaryMenuModels(state).firstOrNull;
+
 /// Why a phone menu model can't be picked ([localPickMissing]), or null.
-/// [asr]: the speech model behind "On this phone". The phone summary model
-/// needs the tags pack.
+/// [asr]: the speech model behind "On this phone". A local tags or summary
+/// pick needs its own local text model's pack.
 String? phoneModelMissing(LocalModelsState state, String modelId, {LocalAsrModel? asr}) {
-  if (isLocalTagModel(modelId) || modelId == AppConstants.roughNotesModelLocal) {
-    return localPickMissing(state, [?phoneModelFacts.tagsPack]);
-  }
+  if (isLocalTextModel(modelId)) return localPickMissing(state, [?localTextPackFor(modelId)]);
   return localPickMissing(state, localSpeechPacks(asr ?? LocalAsrModel.xasr));
 }
+
+/// Whether a model menu may pick the phone model [modelId]: only once holo
+/// has read which models are on the phone and all it needs are there.
+/// [phoneModelMissing] says nothing while that read runs (no flash of "Not
+/// downloaded"), but a pick then would take a model that may not be there.
+bool phoneModelPickable(LocalModelsState state, String modelId, {LocalAsrModel? asr}) =>
+    state.loaded && phoneModelMissing(state, modelId, asr: asr) == null;
 
 /// Where AI runs: On this phone / In the cloud / Both. On this phone and In
 /// the cloud move the speech and tag picks with them; Both keeps every pick
@@ -144,24 +152,34 @@ class WhereAiRunsField extends ConsumerWidget {
 }
 
 /// Under a phone model in Models & defaults until it's on the phone:
-/// "Speech models not downloaded yet" / "Tags model not downloaded yet"
-/// [Download], or the download's progress [Show].
+/// "Speech models not downloaded yet" / "Tags model not downloaded yet" /
+/// "Summary model not downloaded yet" [Download], or the download's
+/// progress [Show].
 class LocalModelsNote extends ConsumerWidget {
-  const LocalModelsNote({super.key, this.tags = false});
+  const LocalModelsNote({super.key, this.tags = false, this.summary = false, this.model});
 
-  /// LFM2.5 1.2B (Tagging) instead of the speech models (Transcription).
+  /// A local text model (Tags and gists) instead of the speech models
+  /// (Transcription).
   final bool tags;
+
+  /// With [tags]: the pick whose local text model this is about (a tags or
+  /// summary id); null: the default one.
+  final String? model;
+
+  /// With [tags]: the same model under the Summaries menu, named as the
+  /// summary model there (QA8e, 2026-11-25).
+  final bool summary;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(localModelsProvider);
     final asr = ref.watch(localAiSettingsProvider.select((s) => s?.asrModel ?? LocalAsrModel.xasr));
-    final packs = tags ? [?phoneModelFacts.tagsPack] : localSpeechPacks(asr);
+    final packs = tags ? [?localTextPackOrDefault(model)] : localSpeechPacks(asr);
     if (!state.loaded || packs.every(state.isReady)) return const SizedBox.shrink();
     final h = context.holo;
     final p = state.progress(packs);
-    final what = tags ? 'tags model' : 'speech models';
-    final title = tags ? 'Tags model' : 'Speech models';
+    final what = summary ? 'summary model' : (tags ? 'tags model' : 'speech models');
+    final title = summary ? 'Summary model' : (tags ? 'Tags model' : 'Speech models');
     final active = p.phase == LocalProgressPhase.downloading || p.phase == LocalProgressPhase.waitingForWifi;
     final line = switch (p.phase) {
       LocalProgressPhase.waitingForWifi => '$title: waiting for Wi-Fi',
@@ -187,8 +205,8 @@ class LocalModelsNote extends ConsumerWidget {
 }
 
 /// In place of the Chat menu while AI runs on this phone only (chat and Ask
-/// can't run there, key or no key: QA 1.1.8 N1 / B1): "Chat and Ask" · "AI
-/// runs on this phone only" [Switch to Both].
+/// can't run there, key or no key: QA 1.1.8 N1 / B1): "Chat and Ask" ·
+/// "Local models don't support chat." in the notes' font [Switch to Both].
 class ChatPhoneOnlyField extends StatelessWidget {
   const ChatPhoneOnlyField({super.key});
 
@@ -203,7 +221,9 @@ class ChatPhoneOnlyField extends StatelessWidget {
         const FieldLabel('Chat and Ask'),
         Row(
           children: [
-            Expanded(child: Text(AppText.phoneOnlyLockTitle, style: h.textStyles.body.copyWith(color: h.textMuted))),
+            Expanded(
+              child: Text(AppText.phoneOnlyChatNote, style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400)),
+            ),
             HoloButton(
               label: AppText.switchToBoth,
               kind: HoloButtonKind.tonal,

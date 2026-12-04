@@ -592,7 +592,7 @@ void main() {
       engine = _PhoneEngine();
       models = Directory.systemTemp.createTempSync('golden_phone');
       final store = LocalModelStore(models);
-      File('${store.dirOf(phoneModelFacts.tagsPack!).path}/.ok').createSync(recursive: true);
+      File('${store.dirOf(phoneModelFacts.textPackForPick(AppConstants.tagModelLocal)!).path}/.ok').createSync(recursive: true);
       before = LocalLlm.instance;
       LocalLlm.instance =
           LocalLlm(engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 4));

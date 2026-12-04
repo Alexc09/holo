@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../config/app_text.dart';
 import 'android_sdk.dart';
+import 'ios_background_work.dart';
 import 'recording_host.dart';
 
 /// Keeps the Android foreground service alive while long-running jobs
@@ -47,9 +49,11 @@ class BackgroundWorkKeeper {
   static const notificationIcon =
       NotificationIcon(metaDataName: 'com.holo.assistant.NOTIFICATION_ICON');
 
-  /// Platform calls; replaced in tests.
+  /// Platform calls; replaced in tests. On iPhone, iOS's own background task
+  /// with its progress and stop button ([IosBackgroundWorkBackend]).
   @visibleForTesting
-  static ForegroundServiceBackend backend = const PluginForegroundServiceBackend();
+  static ForegroundServiceBackend backend =
+      Platform.isIOS ? IosBackgroundWorkBackend() : const PluginForegroundServiceBackend();
 
   @visibleForTesting
   static Duration minUpdateInterval = const Duration(seconds: 1);
@@ -87,11 +91,11 @@ class BackgroundWorkKeeper {
   /// [queued] marks a job that is only waiting its turn; [onDevice] a job
   /// that runs on the phone itself (phone AI, 1.1.8; see [hasOnDeviceJobs]).
   /// [onStop]: the job can be stopped: while the notification shows its
-  /// text, it carries a "Stop transcribing" button that calls it (until
-  /// [clearStop]).
+  /// text, it carries a "Stop transcribing" button ([stopLabel] names
+  /// another job's: "Stop tagging") that calls it (until [clearStop]).
   static Future<void> begin(String jobId, String text,
-      {String? recordingId, bool queued = false, bool onDevice = false, VoidCallback? onStop}) {
-    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice, onStop: onStop);
+      {String? recordingId, bool queued = false, bool onDevice = false, VoidCallback? onStop, String? stopLabel}) {
+    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice, onStop: onStop, stopLabel: stopLabel);
     if (onStop != null) _listenForButtons();
     _tellActivity();
     return _request();
@@ -106,6 +110,17 @@ class BackgroundWorkKeeper {
     return _request();
   }
 
+  /// The job can be stopped now (a long local tag job under a transcription
+  /// whose Stop has gone): its notification gets a [label] button that
+  /// calls [onStop], until [clearStop].
+  static Future<void> setStop(String jobId, VoidCallback onStop, {required String label}) {
+    final job = _jobs[jobId];
+    if (job == null) return Future.value();
+    _jobs[jobId] = _Job(job.text, job.recordingId, job.queued, onDevice: job.isOnDevice, onStop: onStop, stopLabel: label);
+    _listenForButtons();
+    return _request();
+  }
+
   /// The notification button id that stops job [jobId].
   static String stopButtonId(String jobId) => '$stopButtonPrefix$jobId';
 
@@ -116,6 +131,16 @@ class BackgroundWorkKeeper {
   static void handleTaskData(Object data) {
     if (data is! String || !data.startsWith(stopButtonPrefix)) return;
     _jobs[data.substring(stopButtonPrefix.length)]?.onStop?.call();
+  }
+
+  /// iOS stopped holo's background task (the user tapped its stop button,
+  /// or iOS ended it): every job that can be stopped stops through its
+  /// [begin] `onStop`, as the notification's Stop does on Android, so each
+  /// keeps what was there. iOS shows one task for all jobs, so all stop.
+  static void handleSystemStop() {
+    for (final job in _jobs.values.toList()) {
+      job.onStop?.call();
+    }
   }
 
   static void _listenForButtons() {
@@ -133,7 +158,8 @@ class BackgroundWorkKeeper {
   static Future<void> update(String jobId, String text, {bool? queued}) {
     final job = _jobs[jobId];
     if (job == null) return Future.value();
-    final next = _Job(text, job.recordingId, queued ?? job.queued, onDevice: job.isOnDevice, onStop: job.onStop);
+    final next = _Job(text, job.recordingId, queued ?? job.queued,
+        onDevice: job.isOnDevice, onStop: job.onStop, stopLabel: job.stopLabel);
     if (next == job) return Future.value();
     _jobs[jobId] = next;
     return _request();
@@ -198,12 +224,14 @@ class BackgroundWorkKeeper {
     return null;
   }
 
-  /// The notification's buttons: "Stop transcribing" when the job it names
-  /// can be stopped ([begin] `onStop`), else none. It stops only that job.
+  /// The notification's buttons: "Stop transcribing" (or the job's own
+  /// stop label) when the job it names can be stopped ([begin] `onStop`),
+  /// else none. It stops only that job.
   static List<NotificationButton> composeButtons() {
     final id = _shownJobId();
-    if (id == null || _jobs[id]?.onStop == null) return const [];
-    return [NotificationButton(id: stopButtonId(id), text: AppText.stopTranscribing)];
+    final job = id == null ? null : _jobs[id];
+    if (job?.onStop == null) return const [];
+    return [NotificationButton(id: stopButtonId(id!), text: job!.stopLabel ?? AppText.stopTranscribing)];
   }
 
   /// Where a tap goes: the recording when every job is about the same one,
@@ -278,7 +306,8 @@ class BackgroundWorkKeeper {
     if (_recordingActive || _jobs.isEmpty) return;
     final text = composeText();
     final route = composeRoute();
-    final stop = composeButtons().firstOrNull?.id;
+    final button = composeButtons().firstOrNull;
+    final stop = button == null ? null : '${button.id}|${button.text}';
     if (text == _shownText && route == _shownRoute && stop == _shownStop) return;
     _lastPush = clock();
     if (await backend.isRunning) {
@@ -320,7 +349,11 @@ class _Job {
 
   /// The notification's Stop for this job ([BackgroundWorkKeeper.begin]).
   final VoidCallback? onStop;
-  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false, this.onStop}) : isOnDevice = onDevice;
+
+  /// Its Stop button's text; null: "Stop transcribing".
+  final String? stopLabel;
+  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false, this.onStop, this.stopLabel})
+      : isOnDevice = onDevice;
 
   @override
   bool operator ==(Object other) =>
@@ -329,10 +362,11 @@ class _Job {
       other.recordingId == recordingId &&
       other.queued == queued &&
       other.isOnDevice == isOnDevice &&
-      other.onStop == onStop;
+      other.onStop == onStop &&
+      other.stopLabel == stopLabel;
 
   @override
-  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop);
+  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop, stopLabel);
 }
 
 /// The foreground-service calls [BackgroundWorkKeeper] makes.

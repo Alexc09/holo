@@ -239,7 +239,12 @@ class _DemoHomeState extends State<DemoHome> {
   }
 
   Widget _row(int i, Recording r, Transcript? tr) {
-    Widget row = RecordingListTile(recording: r, transcript: tr, frozen: true, showDivider: i > 0);
+    Widget row = RecordingListTile(
+      recording: r,
+      brief: tr == null ? null : TranscriptBrief.of(tr),
+      frozen: true,
+      showDivider: i > 0,
+    );
     final key = widget.rowKeys[r.id];
     if (key != null) row = KeyedSubtree(key: key, child: row);
     final wrap = widget.rowWrap;

@@ -435,6 +435,41 @@ void main() {
       });
     });
 
+    testWidgets(
+        'pending deletes: a second keeps the first and its Undo; a fourth settles the first (3 Undo toasts at most)',
+        (tester) async {
+      await run(tester, () async {
+        final h = await pumpHome(tester);
+        final titles = [for (var i = 0; i < 4; i++) titleOf(tester, i)];
+        final before = (await tester.runAsync(() => h.db.getAllRecordings()))!;
+        Future<List<String>> inDb() async => [for (final r in (await tester.runAsync(() => h.db.getAllRecordings()))!) r.title];
+        Future<void> delete(String title) async {
+          final n = find.byType(RowSwipe, skipOffstage: false).evaluate().length;
+          final i = [for (var i = 0; i < n; i++) i].firstWhere((i) => titleOf(tester, i) == title);
+          final g = await drag(tester, i, -rowWidth(tester) * .55);
+          await g.up();
+          await h.settle(1200);
+        }
+
+        await delete(titles[0]);
+        await delete(titles[1]);
+        expect(await inDb(), containsAll(titles.take(2)), reason: 'both still pending');
+
+        await delete(titles[2]);
+        await delete(titles[3]);
+        final mid = await inDb();
+        expect(mid, isNot(contains(titles[0])), reason: 'its toast was pushed out, so the delete is final');
+        expect(mid, containsAll(titles.skip(1)), reason: 'three Undo toasts still showing');
+
+        await tester.tap(find.text('Undo').hitTestable().first);
+        await h.settle(800);
+        expect(find.text(titles[3]), findsOneWidget, reason: 'the newest toast’s Undo brings back its own row');
+        expect(find.text(titles[2]), findsNothing);
+        await h.settle(7000);
+        expect(await inDb(), [for (final r in before) if (!titles.take(3).contains(r.title)) r.title]);
+      });
+    });
+
     testWidgets('RTL mirrors the sides: swipe right → Delete (left edge), left → Rename (right edge)', (tester) async {
       await run(tester, () async {
         await pumpHome(tester, dir: TextDirection.rtl);
@@ -860,6 +895,61 @@ void main() {
           expect(node.getSemanticsData().flagsCollection.isButton, isTrue, reason: l);
         }
         expect(find.bySemanticsLabel('Close menu'), findsOneWidget);
+        handle.dispose();
+      });
+    });
+
+    testWidgets('semantics: items keep their parent node while the menu fades, and sit where they are drawn',
+        (tester) async {
+      // iOS places a node by walking up its parents. When the fade ended, the
+      // items used to keep their node ids under brand-new parent nodes; iOS
+      // then dropped their parent and put them at the screen's top-left.
+      await run(tester, () async {
+        final handle = tester.ensureSemantics();
+        await pumpHome(tester);
+        const labels = ['Select', 'Rename', 'Move to folder', 'Tags', 'Share', 'Delete'];
+        SemanticsNode node(String l) =>
+            tester.getSemantics(find.descendant(of: menuCard(), matching: find.bySemanticsLabel(l)).first);
+        final parents = {for (final l in labels) l: <int>{}};
+        void note() {
+          if (find.bySemanticsLabel('Rename').evaluate().isEmpty) return;
+          for (final l in labels) {
+            parents[l]!.add(node(l).parent!.id);
+          }
+        }
+
+        final g = await tester.startGesture(tester.getCenter(row(3)));
+        for (var t = 0; t < 700; t += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+          note();
+        }
+        await g.up();
+        await settle(tester, 300);
+
+        // Open: each item's rect, through its parents' transforms, is where
+        // the item is drawn (the root's own transform is the pixel ratio).
+        for (final l in labels) {
+          var r = node(l).rect;
+          for (SemanticsNode? n = node(l); n != null; n = n.parent) {
+            if (n.transform != null) r = MatrixUtils.transformRect(n.transform!, r);
+          }
+          final dpr = tester.view.devicePixelRatio;
+          r = Rect.fromLTRB(r.left / dpr, r.top / dpr, r.right / dpr, r.bottom / dpr);
+          final drawn = tester.getRect(menuItem(l));
+          for (final (a, b) in [(r.left, drawn.left), (r.top, drawn.top), (r.right, drawn.right), (r.bottom, drawn.bottom)]) {
+            expect(a, closeTo(b, 1), reason: '$l: semantics $r, drawn $drawn');
+          }
+        }
+
+        await tester.tapAt(const Offset(20, 120));
+        for (var t = 0; t < 200; t += 16) {
+          await tester.pump(const Duration(milliseconds: 16));
+          note();
+        }
+        expect(find.text('Move to folder'), findsNothing);
+        for (final l in labels) {
+          expect(parents[l], hasLength(1), reason: '$l changed parent node: ${parents[l]}');
+        }
         handle.dispose();
       });
     });

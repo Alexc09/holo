@@ -4,27 +4,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
-import '../../../core/services/local_llm_channel.dart' show LocalLlm;
+import '../../../core/config/app_text.dart';
+import '../../../core/services/local_llm_channel.dart' show LocalLlm, LocalLlmCancelled;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
+import '../../../core/utils/constants.dart' show AppConstants;
+import '../../../core/widgets/confirm_dialog.dart' show DialogButtonStyle, DialogChoice, showChoiceDialog;
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
 import '../../home/providers/recordings_provider.dart';
-import '../../local_ai/providers/ai_place.dart' show resolveTagModel;
+import '../../chat/services/chat_service.dart' show ChatService;
+import '../../local_ai/providers/ai_place.dart' show AiPlace, loadAiPlace, resolveTagModel;
 import '../../local_ai/providers/local_notes.dart';
-import '../../local_ai/services/local_ai.dart' show isLocalTagModel;
+import '../../local_ai/services/local_ai.dart' show isLocalTagModel, localTagModelFor, localTextPackFor;
+import '../../settings/providers/custom_models_provider.dart' show allModelsProvider, resolveModel;
 import '../../settings/providers/retag_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
-import '../providers/phone_ai_view.dart' show localTagModelName;
+import '../providers/local_tag_jobs.dart';
+import '../providers/phone_ai_view.dart' show localTextModelName;
 import '../providers/tag_provider.dart';
 import '../services/tagging_action.dart';
+import 'cloud_lock.dart' show CloudLockCard, addKeyFor, keyNameFor;
 import 'tag_tray.dart';
 
 /// The toast after Suggest tags / Retag (message, sub): what actually changed
@@ -37,6 +43,62 @@ import 'tag_tray.dart';
   if (added > 0) return ('Added ${tags(added)}', keep);
   if (removed > 0) return ('Removed ${tags(removed)}', keep);
   return hasTags ? ('No new tags', 'Your tags didn’t change') : ('No tags suggested', null);
+}
+
+/// [model]'s key is saved (an unknown model is left to the job, which
+/// names it).
+bool hasTagKey(SettingsState saved, String model) {
+  final provider = ChatService.providerOf(model);
+  return provider == null || saved.providerKeys.hasForModel(model, provider);
+}
+
+/// Suggest tags or Re-tag all ([many]) with [model], a cloud model without
+/// its key: "No Gemini key yet" with Add key. In Both with a local text
+/// model on the phone, a dialog offers it too, for this run only (the pick
+/// stays); returns that model when picked, else null.
+Future<String?> tagWithoutKey(BuildContext context, WidgetRef ref, SettingsState saved, String model,
+    {bool many = false}) async {
+  final cloud = resolveModel(ref.read(allModelsProvider), model, model);
+  final title = AppText.missingKeyTitle(keyNameFor(cloud));
+  final phone = await readyPhoneTagModel(saved.defaultTagModel);
+  if (!context.mounted) return null;
+  if (phone == null) {
+    showHoloToast(
+      context,
+      title,
+      kind: ToastKind.error,
+      sub: AppText.tagsNoKey(cloud.displayName),
+      action: ToastAction(CloudLockCard.addKeyLabel, () => addKeyFor(context, cloud)),
+    );
+    return null;
+  }
+  final phoneName = localTextModelName(phone);
+  final choice = await showChoiceDialog<bool>(
+    context,
+    icon: HoloIcons.key,
+    title: title,
+    message: many
+        ? AppText.tagsNoKeyPhoneAll(cloud.displayName, phoneName)
+        : AppText.tagsNoKeyPhone(cloud.displayName, phoneName),
+    choices: [
+      const DialogChoice(label: CloudLockCard.addKeyLabel, value: false, style: DialogButtonStyle.primary),
+      DialogChoice(label: AppText.tagOnThisPhone, value: true),
+    ],
+  );
+  if (choice == false && context.mounted) addKeyFor(context, cloud);
+  return choice == true ? phone : null;
+}
+
+/// In Both, the local tags pick the phone can run now: [pick]'s own when
+/// it is local, else the default local text model's, else any other
+/// downloaded one. Null elsewhere, or with none on the phone.
+Future<String?> readyPhoneTagModel(String? pick) async {
+  if (await loadAiPlace() != AiPlace.both) return null;
+  final first = localTagModelFor(pick);
+  for (final m in [first, ...AppConstants.localTextPicks.values.map((p) => p.tags).where((t) => t != first)]) {
+    if (await LocalLlm.instance.isReady(model: m)) return m;
+  }
+  return null;
 }
 
 /// Tag chips under the title: tinted chips with ×, "+ Add tag",
@@ -58,35 +120,31 @@ class TagChips extends ConsumerStatefulWidget {
 class TagChipsState extends ConsumerState<TagChips> {
   bool _tagging = false;
 
-  /// Suggest tags is running (the ⋮ menu hides its row meanwhile).
-  bool get tagging => _tagging;
+  /// Suggest tags is running (the ⋮ menu hides its row meanwhile), here or
+  /// as a local job (one started before this page opened, auto-tag, or
+  /// Re-tag all's current recording): one local job per recording.
+  bool get tagging => _tagging || ref.read(localTagJobsProvider).containsKey(widget.recordingId);
 
   /// ⋮ › Suggest tags calls this too.
   Future<void> runAutoTag() async {
-    if (_tagging) return;
+    if (tagging) return;
     final saved = await ref.read(settingsProvider.future);
     // Phone AI (1.1.8): the phone's tags model whenever AI runs on the
     // phone (without its model it says so below, never the cloud);
     // the picked model in the cloud. The phone sends nothing, so no data-use
     // question; but its model must be on the phone.
-    final model = await resolveTagModel(saved.defaultTagModel);
+    var model = await resolveTagModel(saved.defaultTagModel);
     if (!mounted) return;
-    final onPhone = isLocalTagModel(model);
-    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
-    final settings = model == saved.defaultTagModel ? saved : saved.copyWith(defaultTagModel: model);
     // Same rule as Settings › Tags › Retag: allowed tags only, new ones only
     // with "Let AI suggest new tags" on; with neither, no API call.
-    final scope = tagRunScope(settings);
-    if (scope == null) {
-      if (mounted) {
-        showHoloToast(
-          context,
-          noTagsAllowedMessage.$1,
-          kind: ToastKind.error,
-          sub: noTagsAllowedMessage.$2,
-          action: ToastAction('Tag settings', () => context.push(HoloRoutes.settingsPage(SettingsPage.tags))),
-        );
-      }
+    if (tagRunScope(saved) == null) {
+      showHoloToast(
+        context,
+        noTagsAllowedMessage.$1,
+        kind: ToastKind.error,
+        sub: noTagsAllowedMessage.$2,
+        action: ToastAction('Tag settings', () => context.push(HoloRoutes.settingsPage(SettingsPage.tags))),
+      );
       return;
     }
     final db = ref.read(databaseProvider);
@@ -95,22 +153,54 @@ class TagChipsState extends ConsumerState<TagChips> {
       if (mounted) showHoloToast(context, 'Transcribe this recording first', kind: ToastKind.info);
       return;
     }
-    if (onPhone && !await LocalLlm.instance.isReady()) {
-      if (mounted) _showTagsModelMissing();
+    // A cloud model without its key: say so before anything is asked or
+    // sent, with Add key; in Both the phone's ready model is offered too,
+    // for this recording only (the pick stays).
+    if (!isLocalTagModel(model) && !hasTagKey(saved, model)) {
+      if (!mounted) return;
+      final instead = await tagWithoutKey(context, ref, saved, model);
+      if (instead == null || !mounted) return;
+      model = instead;
+    }
+    final onPhone = isLocalTagModel(model);
+    // Only a job that sends the transcript asks about data use.
+    if (!onPhone && (!await ensureDataUseConsent(context) || !mounted)) return;
+    final settings = model == saved.defaultTagModel ? saved : saved.copyWith(defaultTagModel: model);
+    if (onPhone && !await LocalLlm.instance.isReady(model: model)) {
+      if (mounted) _showTagsModelMissing(model);
       return;
     }
     if (!mounted) return;
     setState(() => _tagging = true);
     try {
-      final run = await TaggingAction(db, ref.read(tagServiceProvider))
-          .run(widget.recordingId, settings: settings, keys: settings.providerKeys, transcript: transcript);
+      final action = TaggingAction(db, ref.read(tagServiceProvider));
+      // A local job: its part progress and Stop tagging (a long recording),
+      // here and in the notification.
+      final run = onPhone
+          ? await ref.read(localTagJobsProvider.notifier).run(
+                widget.recordingId,
+                title: (await db.getRecording(widget.recordingId))?.title ?? '',
+                mergeRequest: localTagMergeRequest(model),
+                job: (onProgress, stop) => action.run(widget.recordingId,
+                    settings: settings,
+                    keys: settings.providerKeys,
+                    transcript: transcript,
+                    onProgress: onProgress,
+                    stop: stop),
+              )
+          : await action.run(widget.recordingId, settings: settings, keys: settings.providerKeys, transcript: transcript);
+      // Null: the recording was deleted meanwhile; nothing was saved.
+      if (run == null) return;
       final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
       if (onPhone) unawaited(ref.read(localNotesProvider.notifier).set(widget.recordingId, LocalNote.tagsSkipped, false));
       if (mounted) {
-        final (message, sub) = tagRunToast((added: run!.added, removed: run.removed), hasTags: hasTags);
+        final (message, sub) = tagRunToast((added: run.added, removed: run.removed), hasTags: hasTags);
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);
       }
+    } on LocalLlmCancelled {
+      // Stop tagging: nothing was saved.
+      if (mounted) showHoloToast(context, AppText.taggingStopped, kind: ToastKind.info, sub: AppText.taggingStoppedKept);
     } catch (e) {
       if (mounted) {
         showHoloToast(context, 'Couldn’t suggest tags', kind: ToastKind.error, sub: tagFailureText(e, settings.defaultTagModel));
@@ -122,13 +212,13 @@ class TagChipsState extends ConsumerState<TagChips> {
 
   /// Suggest tags on the phone without its tags model: say so, with
   /// Download (it then shows in Settings › Local inference).
-  void _showTagsModelMissing() {
-    final pack = phoneModelFacts.tagsPack;
+  void _showTagsModelMissing(String model) {
+    final pack = localTextPackFor(model);
     showHoloToast(
       context,
       'The tags model isn’t on this phone yet',
       kind: ToastKind.info,
-      sub: 'Download $localTagModelName once, then tags are free.',
+      sub: 'Download ${localTextModelName(model)} once, then tags are free.',
       action: pack == null ? null : ToastAction('Download', () => downloadLocalModels(context, ref, [pack])),
     );
   }
@@ -156,6 +246,9 @@ class TagChipsState extends ConsumerState<TagChips> {
   Widget build(BuildContext context) {
     final holo = context.holo;
     final tags = ref.watch(tagsForRecordingProvider(widget.recordingId)).valueOrNull ?? const <RecordingTag>[];
+    final job = ref.watch(localTagJobsProvider.select((jobs) => jobs[widget.recordingId]));
+    final tagging = _tagging || job != null;
+    final long = job != null && job.long;
     return LayoutBuilder(
       builder: (context, box) {
         // Many tags (34 in the worst case) would push the player and tabs
@@ -189,9 +282,24 @@ class TagChipsState extends ConsumerState<TagChips> {
             ),
             if (widget.hasTranscript)
               _ActionChip(
-                label: _tagging ? 'Tagging…' : (tags.isEmpty ? 'Suggest tags' : 'Retag'),
-                icon: HoloLogo(gradient: true, thinking: _tagging, size: 18),
-                onTap: _tagging ? null : runAutoTag,
+                // After Stop: the model finishes reading first (any job).
+                label: job != null && job.stopping
+                    ? job.stoppingLine
+                    : long
+                    ? (job.merging ? AppText.taggingMerging : AppText.taggingPart(job.part, job.total))
+                    : tagging
+                        ? 'Tagging…'
+                        : (tags.isEmpty ? 'Suggest tags' : 'Retag'),
+                icon: HoloLogo(gradient: true, thinking: tagging, size: 18),
+                onTap: tagging ? null : runAutoTag,
+              ),
+            // A long local job can be stopped where it shows (the
+            // transcription's Stop transcribing pattern).
+            if (widget.hasTranscript && long)
+              _ActionChip(
+                label: job.stopping ? AppText.stoppingTagging : AppText.stopTagging,
+                icon: HoloIcon(HoloIcons.stop, size: 18, color: holo.textMuted),
+                onTap: job.stopping ? null : () => ref.read(localTagJobsProvider.notifier).stop(widget.recordingId),
               ),
             ...widget.trailing,
           ],
@@ -320,7 +428,11 @@ class _ActionChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[icon!, const SizedBox(width: 6)],
-            Text(label, style: holo.textStyles.chip.copyWith(color: holo.textMuted, fontWeight: FontWeight.w500)),
+            // Wraps rather than overflows (the stopping line at a large
+            // font on a narrow phone).
+            Flexible(
+              child: Text(label, style: holo.textStyles.chip.copyWith(color: holo.textMuted, fontWeight: FontWeight.w500)),
+            ),
           ],
         ),
       ),

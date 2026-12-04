@@ -63,7 +63,7 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
   /// The phone's model ([isRoughNotesModel], picked in the Summaries menu
   /// or the Summarize tray) runs the phone summary job instead
   /// ([roughNotesProvider]): nothing is sent, so no data-use check, and it
-  /// uses Settings › Prompts › Phone summary prompt, not [preset] or
+  /// uses Settings › Prompts › Local summary prompt, not [preset] or
   /// [instructions]. Returns once it has started.
   Future<void> startSummary(
     String recordingId, {
@@ -73,7 +73,7 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
   }) async {
     if (state.containsKey(recordingId) && !state[recordingId]!.isComplete) return;
     if (isRoughNotesModel(modelId)) {
-      unawaited(_ref.read(roughNotesProvider.notifier).start(recordingId));
+      unawaited(_ref.read(roughNotesProvider.notifier).start(recordingId, model: modelId));
       return;
     }
     // A phone summary is being written for it: one summary at a time.
@@ -153,10 +153,10 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
         preset: task.preset.id,
         prompt: template,
       );
-      // The gist (1.1.3): written by a summary as well as by auto-tag,
-      // whichever ran last. A reply without one leaves the old gist.
+      // The gist comes from the "Tags and gists" model (user, 2026-11-25):
+      // a summary only fills one the transcript doesn't have yet.
       final gist = result.summary.gist == null ? null : LibraryAsk.cleanGist(result.summary.gist!);
-      if (gist != null) await db.saveGist(transcript.id, gist);
+      if (gist != null) await db.saveGistIfEmpty(transcript.id, gist);
 
       final inputReported = result.inputTokens > 0 || result.cacheWriteTokens > 0 || result.cacheReadTokens > 0;
       final inputTokens = inputReported

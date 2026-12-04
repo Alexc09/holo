@@ -14,6 +14,7 @@ import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/widgets/recording_list_tile.dart';
 import 'package:holo/features/library/providers/library_filter_provider.dart';
+import 'package:holo/features/settings/providers/retag_provider.dart';
 
 import 'screens/harness.dart';
 import 'support/app_harness.dart' show memoryDb;
@@ -168,7 +169,7 @@ void main() {
     await _seed(db);
     final rows = await db.getRecordingsWithTranscript();
     expect(rows.where((r) => (r.transcript?.fullText ?? '').isNotEmpty).length, 7, reason: 'silent counts: its text is not empty');
-    expect(await db.countTranscriptsWithText(), 7, reason: 'the count query gives the same');
+    expect((await retagTargets(db, const {})).length, 7, reason: 'the list the dialog counts gives the same');
   });
 
   test('the text-free reads give what the full reads gave', () async {

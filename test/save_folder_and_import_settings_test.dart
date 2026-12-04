@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/services/ios_save_folders.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/backup/providers/backup_provider.dart';
@@ -116,6 +117,44 @@ void main() {
       expect(memory.folder, isNull);
     });
 
+    test('iPhone: the Files picker, then each save opens the folder (where it is now) and closes it', () async {
+      final download = Directory(p.join(root.path, 'Downloads'))..createSync();
+      final moved = Directory(p.join(root.path, 'Moved'))..createSync();
+      final ios = _FakeIosFolders(download.path, {download.path: download.path});
+      final memory = SaveFolderMemory(prefs, ios: ios);
+
+      final first = await memory.save(save: saver(), pickFolder: picker('/never'));
+      expect(picks, 0, reason: 'iPhone uses the Files picker, not file_picker');
+      expect(ios.picks, 1);
+      expect(first!.folder, download.path);
+      expect(ios.log, ['open ${download.path}', 'close ${download.path}']);
+      expect(SaveFolderMemory.displayName(download.path), 'On My iPhone', reason: 'the name Files shows');
+      expect(prefs.getString(PrefKeys.saveToPhoneFolderName), 'On My iPhone');
+
+      // After a restart the bookmark resolves to the folder's new place.
+      ios.where[download.path] = moved.path;
+      ios.log.clear();
+      final second = await memory.save(save: saver(), pickFolder: picker('/never'));
+      expect(ios.picks, 1, reason: 'the remembered folder needs no picker');
+      expect(second!.folder, download.path);
+      expect(p.dirname(second.path), moved.path);
+      expect(ios.log, ['open ${download.path}', 'close ${download.path}']);
+
+      // Access lost: says why, forgets it and opens the picker.
+      ios.where.remove(download.path);
+      ios.next = null;
+      final failed = <(String, String)>[];
+      final third = await memory.save(
+        save: saver(),
+        pickFolder: picker('/never'),
+        onRememberedFailed: (folder, reason) => failed.add((folder, reason)),
+      );
+      expect(third, isNull);
+      expect(failed.single.$1, 'On My iPhone');
+      expect(ios.picks, 2);
+      expect(memory.folder, isNull);
+    });
+
     test('the button shows the folder name', () {
       expect(SaveFolderMemory.displayName('/storage/emulated/0/Download'), 'Download');
       expect(SaveFolderMemory.displayName('/storage/emulated/0/Download/Backups'), 'Backups');
@@ -197,4 +236,30 @@ void main() {
       expect(prefs.getString(PrefKeys.storageFolder), '/storage/emulated/0/Download/holo');
     });
   });
+}
+
+/// The iPhone folder access: [next] is what the picker returns, [where]
+/// maps a remembered path to where its bookmark resolves now.
+class _FakeIosFolders implements IosSaveFolders {
+  _FakeIosFolders(this.next, this.where);
+  String? next;
+  final Map<String, String> where;
+  final log = <String>[];
+  int picks = 0;
+
+  @override
+  Future<({String path, String name})?> pick() async {
+    picks++;
+    final dir = next;
+    return dir == null ? null : (path: dir, name: 'On My iPhone');
+  }
+
+  @override
+  Future<String?> open(String dir) async {
+    log.add('open $dir');
+    return where[dir];
+  }
+
+  @override
+  Future<void> close(String dir) async => log.add('close $dir');
 }
