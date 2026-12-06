@@ -636,6 +636,30 @@
   "@taggingStoppedKept": {
     "description": "That toast’s second line: nothing was saved."
   },
+  "tagsInterrupted": "Tagging stopped because holo was closed while it worked. Your tags didn’t change.",
+  "@tagsInterrupted": {
+    "description": "The recording page, under its tags, at the next start after holo was closed while a tag run on the phone (Suggest tags, Retag, auto-tag, Re-tag all) was working. The phone closing apps for memory is the usual cause, but holo can’t tell it from a crash or a swipe-away, so it only says holo was closed. Nothing was saved, so the old tags stay."
+  },
+  "tagsInterruptedHintGpu": "Phones often close apps to free memory. Tags on the GPU (Settings › Local inference) or a cloud model use less of it.",
+  "@tagsInterruptedHintGpu": {
+    "description": "The second line of that note while tags run on the CPU, the phone’s GPU can run them, and the tags model takes less memory on the GPU (phone_models.json gpuSavesMemory; on a Galaxy S23 Ultra the fine-tuned Qwen used about 1.8 GB on the GPU against 4.5 GB on the CPU)."
+  },
+  "tagsInterruptedHintCloud": "Phones often close apps to free memory. A cloud model for tags uses less of it.",
+  "@tagsInterruptedHintCloud": {
+    "description": "The second line of that note when the GPU isn’t a choice (already on the GPU, no usable GPU, or an iPhone)."
+  },
+  "tagsInterruptedRetag": "Retag",
+  "@tagsInterruptedRetag": {
+    "description": "That note’s button: runs the tag run again (the same as the Retag chip)."
+  },
+  "tagsInterruptedDismiss": "Dismiss",
+  "@tagsInterruptedDismiss": {
+    "description": "That note’s second button: hides the note; the tags stay as they are."
+  },
+  "jobStoppedAppClosed": "Stopped when the app closed. Tap Retry to start again.",
+  "@jobStoppedAppClosed": {
+    "description": "At the next start after holo was closed mid-job: the failure line of a transcription (on its recording row) or a summary, cloud or phone (on the Summary tab), each with Retry."
+  },
   "retagProgress": "Re-tagging recordings… {done} of {total}",
   "@retagProgress": {
     "description": "Settings › Tags › Re-tag all while it runs, and the notification during a local run.",

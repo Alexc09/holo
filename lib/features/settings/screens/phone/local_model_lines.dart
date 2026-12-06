@@ -19,11 +19,12 @@ import '../../../local_ai/providers/local_models_provider.dart';
 
 /// The line under a model: "175 MB · Ready", "175 MB · Downloading 42%"
 /// (+ " on mobile data"), "175 MB · Waiting for Wi-Fi", "175 MB · Paused at
-/// 86 MB", "175 MB · Not downloaded", or the error.
+/// 86 MB", "175 MB · Not downloaded", or the error. Ready: the size its
+/// files really take on the phone ([LocalModelStatus.diskBytes]) when read.
 String localModelLine(PhoneModelPack p, LocalModelStatus s) {
   final size = formatModelSize(p.installedBytes);
   return switch (s.phase) {
-    LocalModelPhase.ready => '$size · Ready',
+    LocalModelPhase.ready => '${s.diskBytes > 0 ? formatModelSize(s.diskBytes) : size} · Ready',
     LocalModelPhase.waitingForWifi => '$size · Waiting for Wi-Fi',
     LocalModelPhase.downloading => s.totalBytes <= 0
         ? '$size · Downloading…'
@@ -55,10 +56,10 @@ String localInferenceStatus(LocalModelsState? state, AiPlace place) {
 
 /// A phone model's line in a model menu or field while [packs] aren't all
 /// on the phone: "Not downloaded" (also inside a Delete's Undo window),
-/// "Downloading 42%", "Waiting for Wi-Fi", "Paused", or "Download speaker
+/// "Downloading 42%", "Waiting for Wi-Fi", "Paused", "Download speaker
 /// detection first" when only speaker models are missing and none is on its
-/// way. Null when they are (or while the states load), so the item can be
-/// picked.
+/// way, or "Download failed" (Local inference's word for it). Null when
+/// they are (or while the states load), so the item can be picked.
 String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs) {
   if (!state.loaded || packs.every(state.isReady)) return null;
   final p = state.progress(packs);
@@ -68,9 +69,19 @@ String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs)
     LocalProgressPhase.waitingForWifi => 'Waiting for Wi-Fi',
     LocalProgressPhase.paused => 'Paused',
     _ when onlySpeakers => AppText.phoneSpeakersFirst,
+    LocalProgressPhase.failed => 'Download failed',
     _ => 'Not downloaded',
   };
 }
+
+/// Settings › Local inference › Tags run on, the CPU line for the local text
+/// model [m] (the tags pick's, else the default; phone_models.json `onCpu`):
+/// "The default · about 4.5 GB of memory".
+String tagsOnCpuLine(PhoneTextModel? m) => m == null || m.onCpu.isEmpty ? 'The default' : 'The default · ${m.onCpu}';
+
+/// The GPU line for [m] once its GPU check passed (`onGpu`): "About 2 GB of
+/// memory · much faster"; null when the file says nothing.
+String? tagsOnGpuLine(PhoneTextModel? m) => m == null || m.onGpu.isEmpty ? null : m.onGpu;
 
 /// The packs speech to text on the phone needs with [model]
 /// ([phoneSpeechPacks]: Silero VAD, that speech model and both speaker

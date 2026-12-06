@@ -12,7 +12,9 @@ import '../../../core/local_ai/local_transcription_client.dart' show LocalTransc
 import '../../../core/services/job_notifications.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/local_notes.dart' show LocalNote, localNotesProvider;
 import '../providers/transcription_provider.dart';
+import 'interrupted_phone_jobs.dart';
 import 'phone_transcription_queue.dart';
 import 'transcription_service.dart';
 
@@ -23,7 +25,10 @@ import 'transcription_service.dart';
 /// again the app died in gets its old transcript back instead
 /// ([keepOldTranscript]). A job the user had pressed Stop for ends as a
 /// stopped one ([rememberStopAsked]): a first transcription goes back to
-/// "Not transcribed", Transcribe again keeps the old transcript.
+/// "Not transcribed", Transcribe again keeps the old transcript. Phone jobs
+/// with no database row ([takeInterruptedPhoneJobs]) are told the same way: a
+/// tag run as a note under the recording's tags, a phone summary as a
+/// failed summary with Retry.
 final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
   // A phone job the app was killed in left its decoded audio behind. Jobs
   // wait for this provider, so none is running yet.
@@ -47,14 +52,28 @@ final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
     // Those rows show "Stopped when the app closed" with Retry instead.
     if (kDebugMode) debugPrint('[Transcription] stopped jobs not reset: $e');
   }
+  var changed = 0;
   try {
-    return await ref.read(databaseProvider).markInterruptedJobs(
-          error: 'Stopped when the app closed. Tap Retry to start again.',
-        );
+    changed = await ref.read(databaseProvider).markInterruptedJobs(error: AppText.jobStoppedAppClosed);
   } catch (e) {
     if (kDebugMode) debugPrint('[Transcription] interrupted-job recovery failed: $e');
-    return 0;
   }
+  try {
+    final db = ref.read(databaseProvider);
+    for (final id in await takeInterruptedPhoneJobs(PhoneJobKind.tags)) {
+      if (await db.getRecording(id) == null) continue;
+      await ref.read(localNotesProvider.notifier).set(id, LocalNote.tagsInterrupted, true);
+    }
+    for (final id in await takeInterruptedPhoneJobs(PhoneJobKind.summary)) {
+      final t = await db.getTranscriptForRecording(id);
+      if (t == null) continue;
+      await db.markSummaryFailed(t.id, error: AppText.jobStoppedAppClosed);
+      changed++;
+    }
+  } catch (e) {
+    if (kDebugMode) debugPrint('[Transcription] interrupted phone jobs not told: $e');
+  }
+  return changed;
 });
 
 /// Remembers that Stop was tapped for recording [recordingId]'s

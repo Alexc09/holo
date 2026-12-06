@@ -291,6 +291,7 @@ class AutoFollowUps {
         await action.run(recordingId, settings: tagSettings, keys: keys, withGist: true, cleanup: true);
       }
       unawaited(_ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsSkipped, false));
+      unawaited(_ref.read(localNotesProvider.notifier).set(recordingId, LocalNote.tagsInterrupted, false));
     } catch (e) {
       // Tagging is best-effort: log it, never fail the transcript.
       if (kDebugMode) debugPrint('[Transcription] auto-tag failed for $recordingId: $e');

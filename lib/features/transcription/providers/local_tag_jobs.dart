@@ -6,7 +6,9 @@
 // A recording tagged in one request keeps today's look: no part line, no
 // Stop, no notification of its own. One job per recording at a time (the
 // page, auto-tag and Settings › Tags › Re-tag all all run through here), and
-// deleting a recording stops its job.
+// deleting a recording stops its job. While a job works its recording is
+// noted (markPhoneJob), so an app kill shows "Tagging stopped because holo
+// was closed" on it at the next start.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -17,7 +19,9 @@ import '../../../core/config/phone_model_facts.dart' show LongRecordingMerge;
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
+import '../../local_ai/providers/local_notes.dart' show LocalNote, localNotesProvider;
 import '../../local_ai/services/local_ai.dart' show localTextPackOrDefault;
+import '../services/interrupted_phone_jobs.dart';
 import '../services/tag_service.dart' show LocalJobStop;
 
 /// Whether the local tag model [model] combines a long recording's parts
@@ -64,7 +68,11 @@ class _Job {
 
 /// Running local tag jobs by recording id, one per recording.
 class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
-  LocalTagJobs() : super(const {});
+  /// [onJobStart]: a job starts for a recording (its "Tagging stopped
+  /// because holo was closed" note goes).
+  LocalTagJobs({this.onJobStart}) : super(const {});
+
+  final void Function(String recordingId)? onJobStart;
 
   final _jobs = <String, _Job>{};
 
@@ -161,6 +169,10 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
     }
 
     try {
+      onJobStart?.call(recordingId);
+      // Noted before the model starts: a kill from here on is told at the
+      // next start.
+      await markPhoneJob(PhoneJobKind.tags, recordingId, running: true);
       return await job(onProgress, me.stop);
     } finally {
       me.ended.complete();
@@ -168,6 +180,9 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
         _jobs.remove(recordingId);
         if (mounted) state = {...state}..remove(recordingId);
       }
+      // Ended (finished, stopped or failed); a newer job for it (replace)
+      // keeps the note.
+      if (!_jobs.containsKey(recordingId)) unawaited(markPhoneJob(PhoneJobKind.tags, recordingId, running: false));
       // A newer job showing on the same notification keeps it.
       final next = _jobs[recordingId];
       if (me.shown && !(next != null && next.shown && next.noticeId == me.noticeId)) {
@@ -205,7 +220,9 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
 /// working on it and nothing is saved for it.
 final localTagJobsProvider =
     StateNotifierProvider<LocalTagJobs, Map<String, LocalTagProgress>>((ref) {
-      final jobs = LocalTagJobs();
+      final jobs = LocalTagJobs(
+        onJobStart: (id) => unawaited(ref.read(localNotesProvider.notifier).set(id, LocalNote.tagsInterrupted, false)),
+      );
       final deleted = ref.read(databaseProvider).deletedRecordings.listen((id) => unawaited(jobs.stop(id)));
       ref.onDispose(deleted.cancel);
       return jobs;

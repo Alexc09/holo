@@ -29,7 +29,7 @@ import '../../../local_ai/providers/ai_place.dart';
 import '../../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../../local_ai/providers/local_gpu.dart';
 import '../../../local_ai/providers/local_models_provider.dart';
-import '../../../local_ai/services/local_ai.dart' show localTextPackOrDefault;
+import '../../../local_ai/services/local_ai.dart' show localTextModelFor, localTextPackOrDefault;
 import '../../providers/settings_provider.dart';
 import '../../widgets/settings_kit.dart';
 import '../settings_screen.dart';
@@ -269,14 +269,22 @@ class _TagsPanel extends ConsumerWidget {
     // greyed out with the reason, and there is no GPU check to run.
     final iphone = localAiOnIphone();
     final none = info?.noGpu ?? false;
-    final model = _textModelName(ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel)));
+    final tagPick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));
+    final model = _textModelName(tagPick);
+    // The memory lines follow the model the tags pick runs (Qwen3.5 0.8B
+    // takes less memory on the GPU, LFM2.5 1.2B more; phone_models.json).
+    // With tags in the cloud the setting still moves phone summaries, so
+    // the lines follow the summary pick's model then.
+    final summaryPick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultSummaryModel));
+    final textModel =
+        localTextModelFor(tagPick) ?? localTextModelFor(summaryPick) ?? phoneModelFacts.defaultTextModel;
     final cpuName = info?.socName;
     final gpuName = iphone ? null : (none ? 'None found' : info?.renderer);
     final gpuSub = iphone ? AppText.gpuNotOnIphone : switch (gpu.phase) {
       GpuCheckPhase.failed => none ? 'This phone has no GPU holo can use.' : 'This phone’s GPU can’t run $model.',
       GpuCheckPhase.checking => 'Checking this phone’s GPU…',
       GpuCheckPhase.unknown => 'Not checked yet · tap Detect GPU below',
-      GpuCheckPhase.ok => 'About twice the memory · faster on long texts',
+      GpuCheckPhase.ok => tagsOnGpuLine(textModel),
     };
     final onGpu = !iphone && settings.tagsOnGpu && gpu.phase != GpuCheckPhase.failed;
     // Long recordings (Settings, exported); null until the settings load.
@@ -294,7 +302,7 @@ class _TagsPanel extends ConsumerWidget {
               RichSelectItem(
                 value: false,
                 label: cpuName == null ? 'CPU' : 'CPU · $cpuName',
-                sub: 'The default · about 2 GB of memory',
+                sub: tagsOnCpuLine(textModel),
                 icon: HoloIcons.cpu,
               ),
               RichSelectItem(

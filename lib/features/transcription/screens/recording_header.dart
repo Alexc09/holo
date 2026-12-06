@@ -147,8 +147,12 @@ class RecordingHeader extends StatelessWidget {
                   ),
                 ],
                 // Phone AI (1.1.8): auto-tag skipped, the tags model isn't
-                // on the phone. Nothing in the cloud.
-                LocalRecordingNotes(recordingId: r.id),
+                // on the phone; or a phone tag run cut off by an app kill.
+                // Nothing in the cloud.
+                LocalRecordingNotes(
+                  recordingId: r.id,
+                  onRetag: hasTranscript && segments.isNotEmpty ? () => tagsKey.currentState?.runAutoTag() : null,
+                ),
                 ],
               ),
             ),

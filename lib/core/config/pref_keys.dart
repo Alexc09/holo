@@ -216,4 +216,13 @@ class PrefKeys {
   /// hadn't ended yet. An app kill before it ended leaves the recording
   /// stopped at the next start, not "Stopped when the app closed".
   static const transcriptionStopsAsked = 'transcription_stops_asked';
+
+  /// String list: recordings with a tag run on the phone working now. A kill
+  /// before it ended leaves the id, and the next start shows "Tagging
+  /// stopped because holo was closed" on the recording.
+  static const phoneTagRunsRunning = 'phone_tag_runs_running';
+
+  /// String list: recordings with a phone summary being written now; a kill
+  /// before it ended shows the summary as stopped when the app closed.
+  static const phoneSummariesRunning = 'phone_summaries_running';
 }

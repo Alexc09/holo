@@ -79,6 +79,7 @@ import '../../onboarding/widgets/onboarding_kit.dart' show kObHeaderHeight;
 import '../../onboarding/widgets/onboarding_progress.dart';
 import '../../onboarding/widgets/onboarding_where_page.dart' show WhereView;
 import '../../settings/screens/phone/gpu_check_card.dart';
+import '../../settings/screens/phone/local_model_lines.dart' show tagsOnCpuLine, tagsOnGpuLine;
 import '../../settings/screens/phone/local_model_row.dart' show LocalModelRowView;
 import '../../settings/screens/phone/models_phone_parts.dart' show phoneSummaryMenuModel;
 import '../../settings/widgets/model_select.dart' show kSpeechModelGroups, kTagModelGroups, modelSelectItems;
@@ -591,7 +592,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
               // local_inference_page.dart's _TagsPanel on an iPhone: the GPU
               // greyed out with the reason, no chip names, no GPU check.
               field<bool>('Tags run on', false, [
-                RichSelectItem(value: false, label: 'CPU', sub: 'The default · about 2 GB of memory', icon: HoloIcons.cpu),
+                RichSelectItem(value: false, label: 'CPU', sub: tagsOnCpuLine(phoneModelFacts.defaultTextModel), icon: HoloIcons.cpu),
                 RichSelectItem(
                   value: true,
                   label: 'GPU',
@@ -605,13 +606,13 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
               RichSelectItem(
                 value: false,
                 label: 'CPU · ${_gpu.socName}',
-                sub: 'The default · about 2 GB of memory',
+                sub: tagsOnCpuLine(phoneModelFacts.defaultTextModel),
                 icon: HoloIcons.cpu,
               ),
               RichSelectItem(
                 value: true,
                 label: 'GPU · $_gpuName',
-                sub: checking ? 'Checking this phone’s GPU…' : 'About twice the memory · faster on long texts',
+                sub: checking ? 'Checking this phone’s GPU…' : tagsOnGpuLine(phoneModelFacts.defaultTextModel),
                 icon: HoloIcons.cpu,
                 enabled: !checking,
               ),

@@ -199,7 +199,7 @@
       "credit": "Fine-tuned from Qwen3.5-0.8B by the Qwen team; LiteRT conversion by the app's developer.",
       "licence": {
         "name": "Apache-2.0",
-        "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/blob/0ab669fcb9c6045c8f325347ddc7acee46670d1d/LICENSE"
+        "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/blob/faac48326a7a36375f8f39ccc90149c7ecab87d5/LICENSE"
       },
       "modelPage": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT",
       "creature": "fox",
@@ -218,13 +218,13 @@
       "files": [
         {
           "name": "Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
-          "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/resolve/0ab669fcb9c6045c8f325347ddc7acee46670d1d/Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
-          "bytes": 881710304,
-          "sha256": "00d26ea785299f97a63289495f8e8cda85a47d36f1640521ab29fb722285ade8"
+          "url": "https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/resolve/faac48326a7a36375f8f39ccc90149c7ecab87d5/Qwen3.5-0.8B-Tags-Gist-Summary-int8.litertlm",
+          "bytes": 890245584,
+          "sha256": "3a06241e0b1fcd040f866b0a5f5073b9785a882fd6cf26e5ac1e4e73a6003a6f"
         }
       ],
-      "downloadBytes": 881710304,
-      "installedBytes": 881710304
+      "downloadBytes": 890245584,
+      "installedBytes": 890245584
     },
     {
       "id": "lfm25_12b",
@@ -286,13 +286,17 @@
       "id": "qwen",
       "pack": "qwen35_08b_ft",
       "name": "Qwen3.5 0.8B (fine-tuned)",
-      "description": "Better tags and summaries · 6 languages"
+      "description": "Better tags and summaries · 6 languages",
+      "onCpu": "about 4.5 GB of memory",
+      "onGpu": "About 2 GB of memory · much faster"
     },
     {
       "id": "lfm",
       "pack": "lfm25_12b",
       "name": "LFM2.5 1.2B",
-      "description": "Second choice · 8 languages"
+      "description": "Second choice · 8 languages",
+      "onCpu": "about 2 GB of memory",
+      "onGpu": "About twice the memory · faster on long texts"
     }
   ],
   "defaultTextPack": "qwen35_08b_ft",
@@ -303,7 +307,7 @@
     "campplus",
     "qwen35_08b_ft"
   ],
-  "defaultDownloadBytes": 1048572567,
+  "defaultDownloadBytes": 1057107847,
   "socNames": {
     "GS101": "Google Tensor",
     "GS201": "Google Tensor G2",

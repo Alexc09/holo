@@ -40,6 +40,7 @@ class LocalModelStatus {
     this.totalBytes = 0,
     this.onMobileData = false,
     this.error,
+    this.diskBytes = 0,
   });
 
   final LocalModelPhase phase;
@@ -55,6 +56,11 @@ class LocalModelStatus {
 
   /// Why the last download failed, worded for the user.
   final String? error;
+
+  /// Bytes a ready model's files really take on the phone, read from its
+  /// folder (0: not read; the catalog size stands in). An older file can
+  /// differ from today's catalog size.
+  final int diskBytes;
 
   /// 0..1 of the download.
   double get fraction => totalBytes <= 0 ? 0 : (doneBytes / totalBytes).clamp(0.0, 1.0);
@@ -77,10 +83,11 @@ class LocalModelStatus {
       other.doneBytes == doneBytes &&
       other.totalBytes == totalBytes &&
       other.onMobileData == onMobileData &&
-      other.error == error;
+      other.error == error &&
+      other.diskBytes == diskBytes;
 
   @override
-  int get hashCode => Object.hash(phase, doneBytes, totalBytes, onMobileData, error);
+  int get hashCode => Object.hash(phase, doneBytes, totalBytes, onMobileData, error, diskBytes);
 }
 
 /// Where a set of models stands, for one status line (setup's Download
@@ -177,6 +184,7 @@ class LocalModelsState {
     this.onWifi = true,
     this.readyPacks = const {},
     this.partialBytes = const {},
+    this.diskBytes = const {},
     this.jobs = const {},
     this.paused = const {},
     this.errors = const {},
@@ -203,6 +211,10 @@ class LocalModelsState {
   /// Pack id → bytes of a stopped download.
   final Map<String, int> partialBytes;
 
+  /// Pack id → bytes a ready model's folder takes on the phone (read with
+  /// [readyPacks]).
+  final Map<String, int> diskBytes;
+
   /// Pack id → its waiting or running download.
   final Map<String, LocalModelStatus> jobs;
 
@@ -226,7 +238,8 @@ class LocalModelsState {
     final job = jobs[p.id];
     if (job != null) return job;
     if (readyPacks.contains(p.id)) {
-      return LocalModelStatus(phase: LocalModelPhase.ready, doneBytes: total, totalBytes: total);
+      return LocalModelStatus(
+          phase: LocalModelPhase.ready, doneBytes: total, totalBytes: total, diskBytes: diskBytes[p.id] ?? 0);
     }
     final part = partialBytes[p.id] ?? 0;
     final error = errors[p.id];
@@ -270,8 +283,9 @@ class LocalModelsState {
   /// Tags and gist can run on the default local text model.
   bool get tagsReady => textReady(null);
 
-  /// Bytes the ready models take on the phone ("Using 942 MB on this phone").
-  int get usedBytes => catalog.where(isReady).fold(0, (sum, p) => sum + p.installedBytes);
+  /// Bytes the ready models take on the phone ("Using 942 MB on this phone"):
+  /// what their folders hold, else the catalog size.
+  int get usedBytes => catalog.where(isReady).fold(0, (sum, p) => sum + (diskBytes[p.id] ?? p.installedBytes));
 
   /// [usedBytes] for the screens ("942 MB").
   String get usedSize => formatModelSize(usedBytes);
@@ -357,6 +371,7 @@ class LocalModelsState {
     bool? onWifi,
     Set<String>? readyPacks,
     Map<String, int>? partialBytes,
+    Map<String, int>? diskBytes,
     Map<String, LocalModelStatus>? jobs,
     Set<String>? paused,
     Map<String, String>? errors,
@@ -370,6 +385,7 @@ class LocalModelsState {
         onWifi: onWifi ?? this.onWifi,
         readyPacks: readyPacks ?? this.readyPacks,
         partialBytes: partialBytes ?? this.partialBytes,
+        diskBytes: diskBytes ?? this.diskBytes,
         jobs: jobs ?? this.jobs,
         paused: paused ?? this.paused,
         errors: errors ?? this.errors,

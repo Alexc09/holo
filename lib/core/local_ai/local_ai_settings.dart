@@ -88,9 +88,13 @@ class LocalAiSettings {
   /// is ~5x slower).
   double get speakerShift => _speakerShift ?? speakerShiftFast;
 
-  /// Tags and gists (LFM2.5 1.2B) on the GPU (FP32) instead of the CPU. Only
-  /// used when the phone's GPU can run it; off by default (the bench: GPU
-  /// needs twice the memory and isn't faster on short texts).
+  /// Tags, gists and phone summaries (the picked local text model) on the
+  /// GPU (FP32) instead of the CPU. Only used when the phone's GPU can run
+  /// it; off by default. Memory differs by model (phone_models.json `onCpu`
+  /// / `onGpu`): LFM2.5 1.2B needs about twice the memory on the GPU (bench:
+  /// 2.1 GB CPU, 4.1 GB GPU peak), Qwen3.5 0.8B (fine-tuned) less (S23
+  /// Ultra in holo: about 4.6 GB CPU, 1.8 GB GPU, 3.8 GB briefly while
+  /// loading).
   final bool tagsOnGpu;
 
   LocalAiSettings copyWith({

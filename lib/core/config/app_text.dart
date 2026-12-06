@@ -250,6 +250,21 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'taggingStoppingWhole': (placeholders: [], fallback: 'Stopping… the model finishes reading first'),
   'taggingStopped': (placeholders: [], fallback: 'Tagging stopped'),
   'taggingStoppedKept': (placeholders: [], fallback: 'The recording keeps its tags.'),
+  'tagsInterrupted': (
+    placeholders: [],
+    fallback: 'Tagging stopped because holo was closed while it worked. Your tags didn’t change.'
+  ),
+  'tagsInterruptedHintGpu': (
+    placeholders: [],
+    fallback: 'Phones often close apps to free memory. Tags on the GPU (Settings › Local inference) or a cloud model use less of it.'
+  ),
+  'tagsInterruptedHintCloud': (
+    placeholders: [],
+    fallback: 'Phones often close apps to free memory. A cloud model for tags uses less of it.'
+  ),
+  'tagsInterruptedRetag': (placeholders: [], fallback: 'Retag'),
+  'tagsInterruptedDismiss': (placeholders: [], fallback: 'Dismiss'),
+  'jobStoppedAppClosed': (placeholders: [], fallback: 'Stopped when the app closed. Tap Retry to start again.'),
   'retagProgress': (placeholders: ['done', 'total'], fallback: 'Re-tagging recordings… {done} of {total}'),
   'retagPartProgress': (
     placeholders: ['recording', 'total', 'part', 'parts'],
@@ -672,6 +687,22 @@ abstract final class AppText {
   static String get taggingStoppingWhole => _fill('taggingStoppingWhole', const {});
   static String get taggingStopped => _fill('taggingStopped', const {});
   static String get taggingStoppedKept => _fill('taggingStoppedKept', const {});
+
+  /// The note under a recording's tags after holo was closed (by Android or
+  /// iOS for memory, a crash or a swipe-away: holo can't tell which) while a
+  /// tag run on the phone was working; the old tags stay. With a hint:
+  /// [tagsInterruptedHintGpu] while the GPU can run tags and they run on the
+  /// CPU, else [tagsInterruptedHintCloud]. [tagsInterruptedRetag] runs it
+  /// again, [tagsInterruptedDismiss] hides the note.
+  static String get tagsInterrupted => _fill('tagsInterrupted', const {});
+  static String get tagsInterruptedHintGpu => _fill('tagsInterruptedHintGpu', const {});
+  static String get tagsInterruptedHintCloud => _fill('tagsInterruptedHintCloud', const {});
+  static String get tagsInterruptedRetag => _fill('tagsInterruptedRetag', const {});
+  static String get tagsInterruptedDismiss => _fill('tagsInterruptedDismiss', const {});
+
+  /// A transcription or summary (cloud or phone) the app was closed in: the
+  /// failure line at the next start, with Retry.
+  static String get jobStoppedAppClosed => _fill('jobStoppedAppClosed', const {});
 
   /// Settings › Tags › Re-tag all while it runs ([done] of [total]
   /// recordings; a long one's [part] of [parts]), on the page and in the

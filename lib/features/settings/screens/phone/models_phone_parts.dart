@@ -154,7 +154,10 @@ class WhereAiRunsField extends ConsumerWidget {
 /// Under a phone model in Models & defaults until it's on the phone:
 /// "Speech models not downloaded yet" / "Tags model not downloaded yet" /
 /// "Summary model not downloaded yet" [Download], or the download's
-/// progress [Show].
+/// progress [Show]. A failed or paused download says what its row in Local
+/// inference says ("Qwen3.5 0.8B (fine-tuned) · 890 MB · Download failed
+/// (…)", [localModelLine]) [Resume], which carries on its partial file
+/// (Download when there is none).
 class LocalModelsNote extends ConsumerWidget {
   const LocalModelsNote({super.key, this.tags = false, this.summary = false, this.model});
 
@@ -181,19 +184,35 @@ class LocalModelsNote extends ConsumerWidget {
     final what = summary ? 'summary model' : (tags ? 'tags model' : 'speech models');
     final title = summary ? 'Summary model' : (tags ? 'Tags model' : 'Speech models');
     final active = p.phase == LocalProgressPhase.downloading || p.phase == LocalProgressPhase.waitingForWifi;
+    // One failed or paused model: its own line from Local inference.
+    String? stoppedLine(List<PhoneModelPack> stopped) => stopped.length == 1
+        ? '${stopped.single.name} · ${localModelLine(stopped.single, state.status(stopped.single))}'
+        : null;
     final line = switch (p.phase) {
       LocalProgressPhase.waitingForWifi => '$title: waiting for Wi-Fi',
       LocalProgressPhase.downloading => 'Downloading $what · ${(p.fraction * 100).floor()}%',
-      LocalProgressPhase.paused => '$title: paused',
+      LocalProgressPhase.failed => stoppedLine(p.failed) ?? '$title: download failed',
+      LocalProgressPhase.paused => stoppedLine(p.paused) ?? '$title: paused',
       _ => '$title not downloaded yet',
     };
+    // Resume, as in Local inference: a paused download, or a failed one
+    // with a partial file to carry on.
+    final resume = p.phase == LocalProgressPhase.paused ||
+        (p.phase == LocalProgressPhase.failed && p.failed.any((x) => state.status(x).doneBytes > 0));
+    final failed = p.phase == LocalProgressPhase.failed;
     return Padding(
       padding: const EdgeInsets.only(top: HoloSpace.s1),
       child: Row(
         children: [
-          Expanded(child: Text(line, style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400))),
+          Expanded(
+            child: Text(
+              line,
+              key: const ValueKey('local-models-note-line'),
+              style: h.textStyles.caption.copyWith(fontWeight: FontWeight.w400, color: failed ? h.danger : null),
+            ),
+          ),
           HoloButton(
-            label: active ? 'Show' : 'Download',
+            label: active ? 'Show' : (resume ? 'Resume' : 'Download'),
             kind: HoloButtonKind.text,
             minHeight: HoloSpace.touchTargetMin,
             onTap: active ? () => openLocalInference(context) : () => downloadLocalModels(context, ref, packs),

@@ -93,7 +93,7 @@ class GpuCheckCard extends StatelessWidget {
         HoloIcons.checkCircle,
         h.success,
         gpuDisplayName(info),
-        'Tags can run on the GPU · about twice the memory, faster on long texts',
+        'Tags can run on the GPU.',
       );
     } else {
       said = null;

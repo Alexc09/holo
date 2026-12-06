@@ -386,6 +386,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
             return;
           }
           if (onPhone) unawaited(_ref.read(localNotesProvider.notifier).set(rec.id, LocalNote.tagsSkipped, false));
+          unawaited(_ref.read(localNotesProvider.notifier).set(rec.id, LocalNote.tagsInterrupted, false));
           tagged++;
           totalCost += run.cost;
         } on LocalLlmCancelled {

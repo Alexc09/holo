@@ -194,6 +194,9 @@ class TagChipsState extends ConsumerState<TagChips> {
       final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
       ref.invalidate(tagsForRecordingProvider(widget.recordingId));
       if (onPhone) unawaited(ref.read(localNotesProvider.notifier).set(widget.recordingId, LocalNote.tagsSkipped, false));
+      // Tagged in the cloud: an earlier phone run's "Tagging stopped" goes
+      // too (a phone run clears it as it starts).
+      unawaited(ref.read(localNotesProvider.notifier).set(widget.recordingId, LocalNote.tagsInterrupted, false));
       if (mounted) {
         final (message, sub) = tagRunToast((added: run.added, removed: run.removed), hasTags: hasTags);
         showHoloToast(context, message, kind: ToastKind.ai, sub: sub);

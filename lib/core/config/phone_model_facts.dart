@@ -175,7 +175,11 @@ typedef PhoneSpeechModel = ({String id, String packId, String name, String descr
 /// runs, and its line in the Tags and gists and Summaries menus. [id] keys
 /// its two saved picks (AppConstants.localTextPicks: "qwen", "lfm"). The
 /// first in phone_models.json `textModels` is the default for new setups.
-typedef PhoneTextModel = ({String id, String packId, String name, String description});
+/// [onCpu] and [onGpu]: what running it on the CPU or the GPU costs, under
+/// Settings › Local inference › Tags run on ("about 4.5 GB of memory"; empty:
+/// nothing said). [gpuSavesMemory]: the GPU takes less memory than the CPU
+/// for it, so a note may suggest the GPU when the phone closed holo.
+typedef PhoneTextModel = ({String id, String packId, String name, String description, String onCpu, String onGpu, bool gpuSavesMemory});
 
 @immutable
 class PhoneModelFacts {
@@ -325,7 +329,7 @@ PhoneModelFacts parsePhoneModelFacts(String json, {void Function(String problem)
 
   final text = <PhoneTextModel>[];
   for (final r in root.objects('textModels')) {
-    r.onlyKeys({'id', 'pack', 'name', 'description'});
+    r.onlyKeys({'id', 'pack', 'name', 'description', 'onCpu', 'onGpu', 'gpuSavesMemory'});
     final packId = r.text('pack', fallback: '');
     final id = r.text('id', fallback: packId);
     if (packOf(packId)?.group != PhoneModelGroup.tags) {
@@ -341,6 +345,9 @@ PhoneModelFacts parsePhoneModelFacts(String json, {void Function(String problem)
       packId: packId,
       name: r.text('name', fallback: packOf(packId)!.name),
       description: r.text('description', fallback: ''),
+      onCpu: r.text('onCpu', fallback: '', optional: true),
+      onGpu: r.text('onGpu', fallback: '', optional: true),
+      gpuSavesMemory: r.has('gpuSavesMemory') && r.flag('gpuSavesMemory', fallback: false),
     ));
   }
   if (text.isEmpty) root.report('phone_models.json: "textModels" needs at least one model');

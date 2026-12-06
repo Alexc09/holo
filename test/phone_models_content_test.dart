@@ -62,6 +62,19 @@ void main() {
       expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr', 'diar', 'campplus']);
     });
 
+    test('every text model says what the CPU and the GPU cost (Tags run on)', () {
+      for (final m in parsePhoneModelFacts(_text).textModels) {
+        expect(m.onCpu, isNotEmpty, reason: m.id);
+        expect(m.onGpu, isNotEmpty, reason: m.id);
+      }
+    });
+
+    test('the GPU is offered as the memory saver only for a model that uses less there (measured)', () {
+      final models = {for (final m in parsePhoneModelFacts(_text).textModels) m.id: m};
+      expect(models['qwen']!.gpuSavesMemory, isTrue, reason: 'S23 Ultra: about 1.8 GB GPU vs 4.6 GB CPU');
+      expect(models['lfm']!.gpuSavesMemory, isFalse, reason: 'holo-bench: 4.1 GB GPU vs 2.1 GB CPU');
+    });
+
     test('both local text packs parse with their own behaviour', () {
       final facts = parsePhoneModelFacts(_text);
       final qwen = facts.pack('qwen35_08b_ft')!;
@@ -72,8 +85,8 @@ void main() {
       expect(qwen.strictListPrompt, isTrue);
       expect(qwen.longRecordings, LongRecordingMerge.learned);
       expect(qwen.licence.name, 'Apache-2.0');
-      expect(qwen.files.single.bytes, 881710304);
-      expect(qwen.files.single.sha256, '00d26ea785299f97a63289495f8e8cda85a47d36f1640521ab29fb722285ade8');
+      expect(qwen.files.single.bytes, 890245584);
+      expect(qwen.files.single.sha256, '3a06241e0b1fcd040f866b0a5f5073b9785a882fd6cf26e5ac1e4e73a6003a6f');
       final lfm = facts.pack('lfm25_12b')!;
       expect(lfm.outputLanguages, hasLength(8));
       expect(lfm.newTagLanguage, isFalse);
@@ -81,9 +94,9 @@ void main() {
       expect(lfm.longRecordings, LongRecordingMerge.vote);
     });
 
-    test('the default set downloads about 1.05 GB (Qwen, not LFM2.5)', () {
+    test('the default set downloads about 1.06 GB (Qwen, not LFM2.5)', () {
       final facts = parsePhoneModelFacts(_text);
-      expect(facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes), 1048572567);
+      expect(facts.defaultPacks.fold<int>(0, (n, p) => n + p.downloadBytes), 1057107847);
     });
 
     test('names the Galaxy S23 chip', () {

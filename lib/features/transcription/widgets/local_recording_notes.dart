@@ -1,17 +1,23 @@
 // What a recording shows about phone AI going wrong (1.1.8, from holo v2):
 // - under its tags, "Tags skipped: the tags model isn't downloaded" with
 //   Download (LocalNote.tagsSkipped, set by auto-tag on the phone);
+// - under its tags, "Tagging stopped because holo was closed while it
+//   worked" with Retag (LocalNote.tagsInterrupted, set at the next start);
 // - over the transcript, "The phone couldn't understand this recording"
 //   (LocalNote.littleSpeech: X-ASR knows Mandarin and English only), with
 //   Re-transcribe in the cloud and Get SenseVoice (HANDOFF 6.13).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../local_ai/providers/local_ai_settings_provider.dart' show localAiSettingsProvider;
+import '../../local_ai/providers/local_gpu.dart' show localGpuCheckProvider;
 import '../../local_ai/providers/local_models_provider.dart';
 import '../../local_ai/providers/local_notes.dart';
-import '../../local_ai/services/local_ai.dart' show localTagModelFor, localTextPackFor;
+import '../../../core/config/phone_model_facts.dart' show phoneModelFacts;
+import '../../local_ai/services/local_ai.dart' show localTagModelFor, localTextModelFor, localTextPackFor;
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels, openLocalInference;
 import 'transcript_states.dart';
@@ -20,16 +26,64 @@ import 'transcript_states.dart';
 const tagsSkippedNote = 'Tags skipped: the tags model isn’t downloaded.';
 const tagsDownloadingNote = 'Tags skipped: the tags model is still downloading.';
 
-/// The note under a recording's tags while auto-tag on the phone was
-/// skipped and the tags model still isn't on the phone. Nothing otherwise
-/// (and nothing ever in the cloud: the note is only set by a phone job).
+/// The notes under a recording's tags: auto-tag on the phone was skipped
+/// and the tags model still isn't on the phone; or holo was closed while a
+/// tag run on the phone worked ([onRetag] runs it again). Nothing otherwise
+/// (and nothing ever in the cloud: the notes are only set by phone jobs).
 class LocalRecordingNotes extends ConsumerWidget {
-  const LocalRecordingNotes({super.key, required this.recordingId});
+  const LocalRecordingNotes({super.key, required this.recordingId, this.onRetag});
 
   final String recordingId;
 
+  /// The page's Suggest tags / Retag.
+  final VoidCallback? onRetag;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final interrupted =
+        ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.tagsInterrupted))) ?? false;
+    final skipped = _skipped(context, ref);
+    if (!interrupted) return skipped;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_interrupted(ref), skipped],
+    );
+  }
+
+  /// Tagging stopped because holo was closed. The GPU is suggested only
+  /// while tags run on the CPU, the GPU can run them, and the tags model
+  /// takes less memory there (phone_models.json gpuSavesMemory).
+  Widget _interrupted(WidgetRef ref) {
+    final onCpu = !(ref.watch(localAiSettingsProvider.select((s) => s?.tagsOnGpu)) ?? false);
+    final gpuOk = ref.watch(localGpuCheckProvider.select((g) => g.canUseGpu));
+    final tagPick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));
+    final saves = (localTextModelFor(tagPick) ?? phoneModelFacts.defaultTextModel)?.gpuSavesMemory ?? false;
+    final notes = ref.read(localNotesProvider.notifier);
+    final retag = onRetag;
+    return _Note(
+      key: const ValueKey('note-tags-interrupted'),
+      text: '${AppText.tagsInterrupted} '
+          '${onCpu && gpuOk && saves ? AppText.tagsInterruptedHintGpu : AppText.tagsInterruptedHintCloud}',
+      action: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: HoloSpace.s2,
+        children: [
+          IntrinsicWidth(
+            child: HoloTextButton(
+              label: AppText.tagsInterruptedDismiss,
+              onTap: () => notes.set(recordingId, LocalNote.tagsInterrupted, false),
+            ),
+          ),
+          if (retag != null)
+            IntrinsicWidth(
+              child: HoloTextButton(label: AppText.tagsInterruptedRetag, icon: HoloIcons.refresh, onTap: retag),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _skipped(BuildContext context, WidgetRef ref) {
     final skipped = ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.tagsSkipped))) ?? false;
     // The Tags and gists pick's local text model (else the default one).
     final pick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));

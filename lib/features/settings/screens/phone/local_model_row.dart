@@ -246,6 +246,9 @@ class LocalModelRowView extends StatelessWidget {
 /// moves it back); otherwise the pick stays, "Not downloaded".
 void deleteLocalModel(BuildContext context, WidgetRef ref, PhoneModelPack p) {
   final models = ref.read(localModelsProvider.notifier);
+  // What its files take on the phone, read before they go (the catalog
+  // size when not read).
+  final onDisk = ref.read(localModelsProvider).status(p).diskBytes;
   final movedTo = models.delete(p);
   final movedName = movedTo == null ? null : phoneModelFacts.pack(speechPackIdOf(movedTo) ?? '')?.name;
   showHoloToast(
@@ -253,7 +256,7 @@ void deleteLocalModel(BuildContext context, WidgetRef ref, PhoneModelPack p) {
     'Deleted ${p.name}',
     kind: ToastKind.delete,
     sub: movedName == null
-        ? '${formatModelSize(p.installedBytes)} freed on this phone'
+        ? '${formatModelSize(onDisk > 0 ? onDisk : p.installedBytes)} freed on this phone'
         : 'Speech model is now $movedName',
     undo: () => models.undoDelete(p),
   );

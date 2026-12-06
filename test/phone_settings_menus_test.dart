@@ -392,6 +392,52 @@ void main() {
     await done(tester, f.c);
   });
 
+  // A Qwen download that failed at 96% read "Not downloaded · Summary model
+  // not downloaded yet · Download" here while Local inference said "890 MB ·
+  // Download failed (…)" with Resume (2026-12-06): both pages now say the
+  // same, and Resume carries on the partial file.
+  testWidgets('Models & defaults: a failed or paused phone model download reads as in Local inference, with Resume',
+      (tester) async {
+    final f = await pump(tester, const ModelsPage(), phoneAi: true, place: AiPlace.phone, prefs: {
+      PrefKeys.defaultSummaryModel: AppConstants.roughNotesModelQwen,
+      PrefKeys.defaultTagModel: AppConstants.tagModelQwen,
+      PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal,
+    });
+    final qwen = _pack('qwen35_08b_ft'), xasr = _pack('xasr');
+    const why = 'Download failed (Connection closed while receiving data). Try again later.';
+    final speakers = {_pack('vad').id, _pack('diar').id, _pack('campplus').id};
+    f.models.put(f.models.state.copyWith(
+      loaded: true,
+      readyPacks: speakers,
+      errors: {qwen.id: why, xasr.id: why},
+      partialBytes: {qwen.id: (qwen.downloadBytes * 0.96).round()},
+    ));
+    await tester.pump();
+    final qwenLine = 'Qwen3.5 0.8B (fine-tuned) · ${formatModelSize(qwen.installedBytes)} · $why';
+    expect(find.text(qwenLine), findsNWidgets(2), reason: 'under Summaries and under Tags and gists');
+    expect(find.text('X-ASR · ${formatModelSize(xasr.installedBytes)} · $why'), findsOneWidget);
+    expect(find.text('Summary model not downloaded yet'), findsNothing);
+    expect(find.text('Tags model not downloaded yet'), findsNothing);
+    expect(find.text('Speech models not downloaded yet'), findsNothing);
+    // Qwen has a partial file: Resume; X-ASR has none: Download, as its row.
+    expect(find.text('Resume'), findsNWidgets(2));
+    expect(find.text('Download'), findsOneWidget);
+    // The menus' own line under the picked phone model says it failed too.
+    RichSelectItem<AIModel> picked(String label) =>
+        menu(tester, label).items.firstWhere((i) => i.value.id == menu(tester, label).value?.id);
+    expect(picked('Summaries model').sub, contains('Download failed'));
+    expect(picked('Tags and gists model').sub, contains('Download failed'));
+
+    // Paused: the paused row's line, Resume.
+    f.models.put(f.models.state.copyWith(errors: {}, paused: {qwen.id}, readyPacks: {...speakers, xasr.id}));
+    await tester.pump();
+    expect(find.text('Qwen3.5 0.8B (fine-tuned) · ${formatModelSize(qwen.installedBytes)} · Paused at '
+        '${formatModelSize((qwen.downloadBytes * 0.96).round())}'), findsNWidgets(2));
+    expect(find.text('Resume'), findsNWidgets(2));
+    expect(find.text('Download'), findsNothing);
+    await done(tester, f.c);
+  });
+
   // Language for AI notes with a local model picked (2026-11-25): the
   // languages LFM2.5 1.2B can't write (phone_models.json outputLanguages)
   // are greyed out and say why; a saved one it can't write stays saved and

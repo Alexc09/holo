@@ -877,13 +877,13 @@ void main() {
     });
   });
 
-  test('the catalog: seven models in three lists, real sizes (setup ticks 1.09 GB with Qwen, everything 2.06 GB)', () {
+  test('the catalog: seven models in three lists, real sizes (setup ticks 1.10 GB with Qwen, everything 2.07 GB)', () {
     final facts = phoneModelFacts;
     expect(facts.packs.map((p) => p.id), phoneModelPackIds);
     expect(facts.packsIn(PhoneModelGroup.speakers).map((p) => p.id), [segmentationPackId, speakerEmbeddingPackId]);
     int installed(Iterable<PhoneModelPack> packs) => packs.fold(0, (sum, p) => sum + p.installedBytes);
-    expect(formatModelSize(installed(facts.defaultPacks)), '1.09 GB');
-    expect(formatModelSize(installed(facts.packs)), '2.06 GB');
+    expect(formatModelSize(installed(facts.defaultPacks)), '1.10 GB');
+    expect(formatModelSize(installed(facts.packs)), '2.07 GB');
     expect(facts.packsIn(PhoneModelGroup.tags).map((p) => p.id), ['qwen35_08b_ft', 'lfm25_12b']);
     expect(facts.defaultPacks.any((p) => p.optional), isFalse);
   });

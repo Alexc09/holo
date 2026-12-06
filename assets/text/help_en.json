@@ -6,7 +6,7 @@
       "tips": [
         {
           "title": "Start recording",
-          "text": "Tap Record and the recorder starts right away. It keeps going in the background and with the screen off.",
+          "text": "Tap Record and the recording immediately starts. It keeps going in the background, even with the screen off.",
           "icon": "mic",
           "trick": "record"
         },
@@ -17,7 +17,7 @@
         },
         {
           "title": "Hide the recorder",
-          "text": "Drag the handle down or press Back. It keeps recording, and the bar above Record brings it back. Press Back again and holo leaves, still recording.",
+          "text": "Drag the handle down or press Back. It keeps recording, and the bar above Record brings it back. Press Back again to leave the app while still recording.",
           "ios": {
             "text": "Drag the handle down. It keeps recording, and the bar above Record brings it back."
           },
@@ -70,7 +70,7 @@
         },
         {
           "title": "Download the models",
-          "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 1.05 GB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
+          "text": "Nothing downloads until you tap Download, in setup or Settings › Local inference: about 1.06 GB on Wi-Fi, unless Use mobile data is on. Pause or resume any model. A speech model brings both Speaker detection models; transcripts need all three.",
           "icon": "download"
         },
         {
@@ -362,7 +362,7 @@
         },
         {
           "title": "With Auto-transcribe on",
-          "text": "When you stop recording, holo asks Any known speakers? Tick people, Skip or Don’t ask again. The Ask for known speakers switch in Settings › Models & defaults brings it back. It never asks without voice profiles.",
+          "text": "When you stop recording, holo asks “Any known speakers?” Tick people, Skip or Don’t ask again. The Ask for known speakers switch in Settings › Models & defaults brings it back. If there are no voice profiles configured, it doesn’t ask.",
           "icon": "mic"
         },
         {
@@ -608,6 +608,12 @@
           },
           "icon": "bell",
           "trick": "backgroundWork"
+        },
+        {
+          "title": "If Android closes holo",
+          "text": "Android sometimes closes holo to free memory. If tags were being made on the phone, the recording then says “Tagging stopped because holo was closed”; tap Retag. A cloud tags model, or Qwen on the GPU, uses less memory.",
+          "ios": {"hidden": true},
+          "icon": "alert"
         },
         {
           "title": "When it’s done",

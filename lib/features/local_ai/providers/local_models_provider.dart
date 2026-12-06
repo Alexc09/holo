@@ -203,6 +203,12 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
       loaded: true,
       readyPacks: ready,
       partialBytes: {for (final p in packs) p.id: store.partialBytes(p)},
+      // The real size of each ready model (an older file can differ from
+      // the catalog's), for its Ready line and Delete's "freed" toast.
+      diskBytes: {
+        for (final p in packs)
+          if (ready.contains(p.id)) p.id: store.diskBytes(p),
+      },
       paused: state.paused.difference(ready),
     );
   }

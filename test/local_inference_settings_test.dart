@@ -20,6 +20,7 @@ import 'package:holo/core/local_ai/phone_ai_support.dart' show localAiOnIphone;
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/core/utils/constants.dart' show AppConstants;
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/rich_select.dart';
 import 'package:holo/core/widgets/toast_host.dart' show ToastHost;
@@ -346,16 +347,22 @@ void main() {
   });
 
   testWidgets('Delete: at once with Undo; without Undo the files go after 5 s', (tester) async {
-    // Two models really on disk (a checked folder each).
-    for (final p in [_vad, _xasr]) {
+    // Two models really on disk (a checked folder each). Their files differ
+    // from the catalog's sizes (an older file): the Ready line, Using and
+    // the freed toast say what is on disk; Not downloaded the catalog size.
+    const vadDisk = 1500000, xasrDisk = 2000000;
+    for (final (p, bytes) in [(_vad, vadDisk), (_xasr, xasrDisk)]) {
       final d = Directory('${root.path}/models/${p.id}')..createSync(recursive: true);
-      File('${d.path}/model.bin').writeAsStringSync('weights');
-      File('${d.path}/.ok').writeAsStringSync('ok');
+      File('${d.path}/model.bin').writeAsBytesSync(List.filled(bytes, 0));
+      File('${d.path}/.ok').writeAsStringSync('');
     }
     final vadDir = Directory('${root.path}/models/${_vad.id}');
     final f = await pump(tester);
-    final both = 'Using ${formatModelSize(_vad.installedBytes + _xasr.installedBytes)} on this phone.';
-    final xasrOnly = 'Using ${size(_xasr)} on this phone.';
+    final both = 'Using ${formatModelSize(vadDisk + xasrDisk)} on this phone.';
+    final xasrOnly = 'Using ${formatModelSize(xasrDisk)} on this phone.';
+    expect(size(_vad), '0.6 MB', reason: 'the catalog size differs from the 1.5 MB on disk');
+    expect(inRow(_vad, '1.5 MB · Ready'), findsOneWidget);
+    expect(inRow(_xasr, '2.0 MB · Ready'), findsOneWidget);
     expect(f.models.state.isReady(_vad), isTrue);
     expect(find.text(both), findsOneWidget);
 
@@ -368,14 +375,14 @@ void main() {
     expect(find.text(xasrOnly), findsOneWidget);
     final t = toast('Deleted Silero VAD');
     expect(t.kind, ToastKind.delete);
-    expect(t.sub, '0.6 MB freed on this phone');
+    expect(t.sub, '1.5 MB freed on this phone', reason: 'measured on disk, not the catalog');
 
     // Undo inside the window: back as it was, files untouched.
     t.undo!();
     await tester.pump();
     await pumpFor(tester);
     expect(f.models.state.isReady(_vad), isTrue);
-    expect(inRow(_vad, '0.6 MB · Ready'), findsOneWidget);
+    expect(inRow(_vad, '1.5 MB · Ready'), findsOneWidget);
     expect(find.text(both), findsOneWidget);
     expect(vadDir.existsSync(), isTrue);
 
@@ -483,7 +490,7 @@ void main() {
     );
     expect(find.text('CPU · Snapdragon 8 Gen 2'), findsOneWidget); // the pick: CPU is the default
     expect(find.text('Adreno 740'), findsOneWidget);
-    expect(find.text('Tags can run on the GPU · about twice the memory, faster on long texts'), findsOneWidget);
+    expect(find.text('Tags can run on the GPU.'), findsOneWidget);
     expect(find.text('Checked just now'), findsOneWidget);
     expect(find.text('Detect again'), findsOneWidget);
     expect(
@@ -494,6 +501,35 @@ void main() {
     final tags = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend')));
     expect(tags.items.firstWhere((i) => i.value).label, 'GPU · Adreno 740');
     expect(tags.items.firstWhere((i) => i.value).enabled, isTrue);
+  });
+
+  // The memory lines were LFM2.5 1.2B's for every model; Qwen3.5 0.8B
+  // (fine-tuned), the default, takes less memory on the GPU (2026-12-06).
+  testWidgets('Tags run on: the CPU and GPU lines follow the model the tags pick runs', (tester) async {
+    final f = await pump(
+      tester,
+      gpu: GpuCheckState(
+          loaded: true, phase: GpuCheckPhase.ok, info: _adreno, checkedAt: DateTime.now(), checkedThisSession: true),
+    );
+    List<String?> subs() => [
+          for (final i in tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend'))).items) i.sub
+        ];
+    // The default tags pick: Qwen3.5 0.8B (fine-tuned).
+    expect(subs(), ['The default · about 4.5 GB of memory', 'About 2 GB of memory · much faster']);
+    await tester.runAsync(() => f.c.read(settingsProvider.notifier).saveTagModel(AppConstants.tagModelLocal));
+    await tester.pump();
+    expect(subs(), ['The default · about 2 GB of memory', 'About twice the memory · faster on long texts']);
+    await tester.runAsync(() => f.c.read(settingsProvider.notifier).saveTagModel(AppConstants.tagModelQwen));
+    await tester.pump();
+    expect(subs().first, 'The default · about 4.5 GB of memory');
+    // Tags in the cloud: the setting still moves phone summaries, so the
+    // lines follow the summary pick's model (LFM2.5 1.2B here).
+    await tester.runAsync(() async {
+      await f.c.read(settingsProvider.notifier).saveTagModel(AppConstants.defaultTagModel);
+      await f.c.read(settingsProvider.notifier).saveModel(PrefKeys.defaultSummaryModel, AppConstants.roughNotesModelLocal);
+    });
+    await tester.pump();
+    expect(subs(), ['The default · about 2 GB of memory', 'About twice the memory · faster on long texts']);
   });
 
   testWidgets('no GPU: says so, GPU greyed out; a check that moves tags shows a toast', (tester) async {

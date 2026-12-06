@@ -509,7 +509,17 @@ check the diff.
   two fixed saved picks in the code, AppConstants.localTextPicks), the
   `pack` it runs (a `tags` pack), `name` and `description` (the menu line).
   The first is the default for new setups (Qwen3.5 0.8B fine-tuned). Each
-  job keeps its own pick; a pick runs its own pack's file.
+  job keeps its own pick; a pick runs its own pack's file. Optional
+  `onCpu` and `onGpu`: what running it on the CPU or the GPU costs, shown
+  under Settings › Local inference › Tags run on for the model the tags
+  pick runs (and in its Help demo for the default). The CPU line follows
+  "The default · ", so it starts lower case ("about 4.5 GB of memory");
+  the GPU line stands alone ("About 2 GB of memory · much faster"). Use
+  measured numbers: holo-bench for LFM2.5 1.2B (2.1 GB CPU, 4.1 GB GPU
+  peak), an S23 Ultra running holo for Qwen3.5 0.8B (about 4.6 GB CPU,
+  1.8 GB GPU). Optional `gpuSavesMemory` (true/false, default false):
+  the GPU takes less memory than the CPU for this model, so the note shown
+  after the phone closed holo during a tag run may suggest the GPU.
 - `socNames`: a phone chip's code (Android's `Build.SOC_MODEL`, upper case)
   and the name shown for it after a GPU check ("SM8550": "Snapdragon 8 Gen
   2"). A chip not listed shows its code.

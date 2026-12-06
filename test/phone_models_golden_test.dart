@@ -55,7 +55,15 @@ String _capture() {
       for (final m in facts.speechModels) {'id': m.id, 'pack': m.packId, 'name': m.name, 'description': m.description},
     ],
     'textModels': [
-      for (final m in facts.textModels) {'id': m.id, 'pack': m.packId, 'name': m.name, 'description': m.description},
+      for (final m in facts.textModels)
+        {
+          'id': m.id,
+          'pack': m.packId,
+          'name': m.name,
+          'description': m.description,
+          'onCpu': m.onCpu,
+          'onGpu': m.onGpu,
+        },
     ],
     'defaultTextPack': facts.defaultTextPack?.id,
     'defaultPacks': [for (final p in facts.defaultPacks) p.id],

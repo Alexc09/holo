@@ -31,6 +31,7 @@ import '../../local_ai/services/local_ai.dart' show aiNotesLanguageFor, localSum
 import '../../local_ai/services/rough_notes.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../providers/transcription_provider.dart' show transcriptProvider;
+import 'interrupted_phone_jobs.dart';
 import 'summary_service.dart' show StructuredSummary;
 
 /// [notes] as the summary the Summary tab shows: the overview and every
@@ -135,6 +136,9 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     final db = _ref.read(databaseProvider);
     var title = '';
     try {
+      // Noted while it works: a kill shows the summary as stopped when the
+      // app closed at the next start, like a cloud summary.
+      await markPhoneJob(PhoneJobKind.summary, recordingId, running: true);
       final settings = await _ref.read(settingsProvider.future);
       // The Summaries pick's local model (Qwen or LFM), else the default
       // one: it writes, and the summary is saved under it.
@@ -184,6 +188,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
         ..stopwatch.stop();
       if (mounted) state = task.error == null ? ({...state}..remove(recordingId)) : {...state};
       unawaited(BackgroundWorkKeeper.end(jobId));
+      unawaited(markPhoneJob(PhoneJobKind.summary, recordingId, running: false));
     }
   }
 

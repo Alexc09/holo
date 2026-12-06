@@ -8,6 +8,8 @@
 //   cloud].
 // - Speakers missed: speaker detection failed on the phone, so the
 //   transcript has one speaker.
+// - Tags interrupted: holo was closed while a tag run on the phone worked
+//   [Retag].
 // Kept in SharedPreferences by recording id (PrefKeys.localRecordingNotes,
 // PrefKeys.localSpeechModels), so holo's database stays as it is; per phone,
 // never in backups (V2_PORT_PLAN §2e).
@@ -33,6 +35,10 @@ enum LocalNote {
   /// Speaker detection failed on the phone, so the transcript has one
   /// speaker (TranscriptionResult.speakersMissed).
   speakersMissed,
+
+  /// holo was closed while a tag run on the phone worked: the old tags stay
+  /// (set at the next start from markPhoneJob; goes when a tag run starts).
+  tagsInterrupted,
 }
 
 /// The language check reads only recordings at least this long: a short
