@@ -176,7 +176,7 @@ typedef PhoneSpeechModel = ({String id, String packId, String name, String descr
 /// its two saved picks (AppConstants.localTextPicks: "qwen", "lfm"). The
 /// first in phone_models.json `textModels` is the default for new setups.
 /// [onCpu] and [onGpu]: what running it on the CPU or the GPU costs, under
-/// Settings › Local inference › Tags run on ("about 4.5 GB of memory"; empty:
+/// Settings › Local inference › Tags, gists and summaries run on ("about 4.5 GB of memory"; empty:
 /// nothing said). [gpuSavesMemory]: the GPU takes less memory than the CPU
 /// for it, so a note may suggest the GPU when the phone closed holo.
 typedef PhoneTextModel = ({String id, String packId, String name, String description, String onCpu, String onGpu, bool gpuSavesMemory});

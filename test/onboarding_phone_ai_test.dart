@@ -561,7 +561,7 @@ void main() {
       await pumpPage(tester, c, const OnboardingDownloadPage());
 
       expect(find.text('Download the phone models'), findsOneWidget);
-      for (final label in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GISTS']) {
+      for (final label in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS, GISTS AND SUMMARIES']) {
         expect(find.text(label), findsOneWidget);
       }
       for (final p in _all) {
@@ -580,7 +580,7 @@ void main() {
 
       // The GPU check ran once, by itself; tags stay on the CPU by default.
       expect(setup.gpuChecks, 1);
-      expect(find.text('GPU: Adreno 740 · Tags run on the CPU'), findsOneWidget);
+      expect(find.text('GPU: Adreno 740 · Tags, gists and summaries run on the CPU'), findsOneWidget);
 
       // A needed row can't be unticked.
       await tapText(tester, _pack('xasr').name);
@@ -601,11 +601,11 @@ void main() {
       // run (P3's checkForSetup), so the line stays as it was.
       await pumpPage(tester, c, const SizedBox());
       await pumpPage(tester, c, const OnboardingDownloadPage());
-      expect(find.text('GPU: Adreno 740 · Tags run on the CPU'), findsOneWidget);
+      expect(find.text('GPU: Adreno 740 · Tags, gists and summaries run on the CPU'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Download: no usable GPU says tags run on the CPU', (tester) async {
+    testWidgets('Download: no usable GPU says tags, gists and summaries run on the CPU', (tester) async {
       final c = await toStep(
         tester,
         AiPlace.phone,
@@ -631,7 +631,7 @@ void main() {
       expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Not now'), findsNothing);
       expect(find.textContaining('Download all'), findsNothing);
-      expect(find.text('GPU: Adreno 740 · Tags run on the CPU'), findsOneWidget, reason: 'the GPU line stays');
+      expect(find.text('GPU: Adreno 740 · Tags, gists and summaries run on the CPU'), findsOneWidget, reason: 'the GPU line stays');
 
       // Continue goes on while it waits.
       await tapText(tester, 'Continue', beat: true);

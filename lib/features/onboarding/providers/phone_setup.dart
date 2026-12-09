@@ -42,7 +42,7 @@ class PhoneSetupView {
   final bool loaded;
   final bool useMobileData;
 
-  /// Tags run on the GPU (Settings › Local inference); the CPU by default.
+  /// Tags, gists and summaries run on the GPU (Settings › Local inference); the CPU by default.
   final bool tagsOnGpu;
   final SetupGpu gpu;
 }

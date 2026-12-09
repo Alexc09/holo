@@ -62,7 +62,7 @@ void main() {
       expect([for (final p in facts.packs.where((p) => p.needed)) p.id], ['vad', 'xasr', 'diar', 'campplus']);
     });
 
-    test('every text model says what the CPU and the GPU cost (Tags run on)', () {
+    test('every text model says what the CPU and the GPU cost (Tags, gists and summaries run on)', () {
       for (final m in parsePhoneModelFacts(_text).textModels) {
         expect(m.onCpu, isNotEmpty, reason: m.id);
         expect(m.onGpu, isNotEmpty, reason: m.id);

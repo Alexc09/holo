@@ -1,6 +1,6 @@
 // Settings › Local inference (1.1.8, port of holo v2's this_phone_settings_
 // test): the three model lists with their states, Delete with Undo, Use
-// mobile data, Detect speakers, Tags run on and Detect GPU, CPU cores,
+// mobile data, Detect speakers, Tags, gists and summaries run on and Detect GPU, CPU cores,
 // Advanced with Reset to defaults, and the "Phone AI is off" banner. Fakes
 // for the models, the GPU check and Where AI runs. No model runs, nothing
 // downloads.
@@ -197,7 +197,7 @@ void main() {
     expect(find.text('Local inference'), findsOneWidget);
     expect(find.text('Nothing downloaded yet.'), findsOneWidget);
     expect(find.text('Phone AI is off'), findsNothing);
-    for (final g in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS AND GISTS', 'DOWNLOADS', 'SPEED']) {
+    for (final g in ['SPEECH TO TEXT', 'SPEAKER DETECTION', 'TAGS, GISTS AND SUMMARIES', 'DOWNLOADS', 'SPEED']) {
       expect(find.text(g), findsOneWidget, reason: g);
     }
     for (final p in phoneModelFacts.packs) {
@@ -469,7 +469,7 @@ void main() {
   testWidgets('GPU not checked yet: Detect GPU runs the check', (tester) async {
     final f = await pump(tester);
     expect(find.text('Detect GPU'), findsOneWidget);
-    expect(find.text('Checks if this phone’s GPU can run the tags model.'), findsOneWidget);
+    expect(find.text('Checks if this phone’s GPU can run tags, gists and summaries.'), findsOneWidget);
     expect(find.text('Not checked yet · tap Detect GPU below'), findsNothing, reason: 'only in the menu');
     await tester.tap(find.text('Detect GPU'));
     await tester.pump();
@@ -490,12 +490,12 @@ void main() {
     );
     expect(find.text('CPU · Snapdragon 8 Gen 2'), findsOneWidget); // the pick: CPU is the default
     expect(find.text('Adreno 740'), findsOneWidget);
-    expect(find.text('Tags can run on the GPU.'), findsOneWidget);
+    expect(find.text('Tags, gists and summaries can run on the GPU.'), findsOneWidget);
     expect(find.text('Checked just now'), findsOneWidget);
     expect(find.text('Detect again'), findsOneWidget);
     expect(
       find.text('This phone’s Snapdragon 8 Gen 2 has 8 cores · 4 fast. '
-          'Using more than the fast ones can make it slower and warmer.'),
+          'For everything holo runs on this phone’s CPU. Using more than the fast ones can make it slower and warmer.'),
       findsOneWidget,
     );
     final tags = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend')));
@@ -505,7 +505,7 @@ void main() {
 
   // The memory lines were LFM2.5 1.2B's for every model; Qwen3.5 0.8B
   // (fine-tuned), the default, takes less memory on the GPU (2026-12-06).
-  testWidgets('Tags run on: the CPU and GPU lines follow the model the tags pick runs', (tester) async {
+  testWidgets('Tags, gists and summaries run on: the CPU and GPU lines follow the model the tags pick runs', (tester) async {
     final f = await pump(
       tester,
       gpu: GpuCheckState(
@@ -538,7 +538,7 @@ void main() {
       gpu: const GpuCheckState(loaded: true, phase: GpuCheckPhase.failed, info: GpuInfo.none),
     );
     expect(find.text('No GPU found on this phone'), findsOneWidget);
-    expect(find.text('Tags run on the CPU.'), findsOneWidget);
+    expect(find.text('Tags, gists and summaries run on the CPU.'), findsOneWidget);
     expect(find.text('Checked just now'), findsNothing); // a saved result, not this session's
     final gpuItem = tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend'))).items.firstWhere((i) => i.value);
     expect(gpuItem.label, 'GPU · None found');
@@ -546,7 +546,7 @@ void main() {
 
     f.gpu.put(f.gpu.state.copyWith(tagsMovedToCpu: 1));
     await tester.pump();
-    final t = toast('Tags moved to the CPU');
+    final t = toast('Tags, gists and summaries moved to the CPU');
     expect(t.sub, 'This phone has no GPU holo can use.');
   });
 
@@ -577,7 +577,7 @@ void main() {
 
     f.gpu.put(f.gpu.state.copyWith(tagsMovedToCpu: 1));
     await tester.pump();
-    expect([...toasts.toasts, ...toasts.queued].where((t) => t.message == 'Tags moved to the CPU'), isEmpty);
+    expect([...toasts.toasts, ...toasts.queued].where((t) => t.message == 'Tags, gists and summaries moved to the CPU'), isEmpty);
   });
 
   testWidgets('Advanced: explanations, live values, Fast / Thorough, Reset to defaults', (tester) async {
@@ -670,14 +670,14 @@ void main() {
   });
 
   // Long recordings (1.1.9): Whole recording by default; a pick saves at once.
-  testWidgets('Long recordings: Whole recording by default, First 15 minutes only saves', (tester) async {
+  testWidgets('Tags on long recordings: Whole recording by default, First 15 minutes only saves', (tester) async {
     final f = await pump(tester);
     final long = find.byKey(const ValueKey('local-long-recordings'));
-    expect(find.text('Long recordings'), findsWidgets);
+    expect(find.text('Tags on long recordings'), findsWidgets);
     expect(tester.widget<RichSelect<bool>>(long).value, isFalse);
     expect(find.descendant(of: long, matching: find.text('Whole recording')), findsOneWidget);
     expect(
-        find.text('First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, '
+        find.text('Only for tags and gists made on this phone. Summaries always read the whole recording. First 15 minutes only is faster, but can miss later topics, '
             'most on recordings of 3 hours or more and in Chinese.'),
         findsOneWidget);
     await tester.ensureVisible(long);
@@ -690,11 +690,11 @@ void main() {
     await saving(tester);
     expect((await tester.runAsync(SharedPreferences.getInstance))!.getBool(PrefKeys.localTagsFirstPartOnly), isTrue);
     expect(f.c.read(settingsProvider).value!.localTagsFirstPartOnly, isTrue);
-    expect((await saved()).tagsOnGpu, isFalse, reason: 'Tags run on did not move');
+    expect((await saved()).tagsOnGpu, isFalse, reason: 'Tags, gists and summaries run on did not move');
   });
 
   for (final width in [320.0, 411.0]) {
-    testWidgets('Long recordings at text scale 2.0, $width dp wide: fits, the note whole', (tester) async {
+    testWidgets('Tags on long recordings at text scale 2.0, $width dp wide: fits, the note whole', (tester) async {
       await pump(tester, textScale: 2, surface: Size(width, 30000));
       expect(tester.takeException(), isNull);
       final long = find.byKey(const ValueKey('local-long-recordings'));

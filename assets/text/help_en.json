@@ -123,7 +123,7 @@
         },
         {
           "title": "Long recordings on the phone",
-          "text": "With Long recordings on Whole recording (the default), each part of about 15 minutes is tagged. Qwen3.5 0.8B (fine-tuned) then writes tags and one gist for the whole recording; LFM2.5 1.2B keeps the most common tags and one part’s gist.",
+          "text": "With Tags on long recordings set to Whole recording (the default), each part of about 15 minutes is tagged. Qwen3.5 0.8B (fine-tuned) then writes tags and one gist for the whole recording; LFM2.5 1.2B keeps the most common tags and one part’s gist.",
           "icon": "tag"
         },
         {
@@ -516,9 +516,9 @@
         },
         {
           "title": "GPU or CPU",
-          "text": "In Settings › Local inference, “Tags run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
+          "text": "In Settings › Local inference, “Tags, gists and summaries run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). Speech to text always uses the CPU. holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
           "ios": {
-            "text": "In Settings › Local inference, “Tags run on” uses the iPhone’s main processor (CPU). The GPU choice stays greyed out until it’s tested on iPhone. More CPU cores isn’t always faster."
+            "text": "In Settings › Local inference, “Tags, gists and summaries run on” uses the iPhone’s main processor (CPU). The GPU choice stays greyed out until it’s tested on iPhone. More CPU cores isn’t always faster."
           },
           "icon": "cpu"
         },

@@ -1,5 +1,5 @@
 // Detect GPU on Settings › Local inference (HANDOFF 6.12 "Detect GPU"):
-// "GPU" · "Checks if this phone’s GPU can run the tags model." [Detect GPU]
+// "GPU" · "Checks if this phone’s GPU can run tags, gists and summaries." [Detect GPU]
 // / [Detect again], and the result under it (checking, can run it, can't
 // run it, no GPU). The saved result shows across restarts; "Checked just
 // now" only after a check in this app run.
@@ -79,21 +79,21 @@ class GpuCheckCard extends StatelessWidget {
       );
     } else if (state.phase == GpuCheckPhase.failed) {
       said = none
-          ? 'No GPU found on this phone. Tags run on the CPU'
-          : 'This phone’s GPU can’t run $model. Tags run on the CPU';
+          ? 'No GPU found on this phone. Tags, gists and summaries run on the CPU'
+          : 'This phone’s GPU can’t run $model. Tags, gists and summaries run on the CPU';
       shown = result(
         HoloIcons.info,
         h.warning,
         none ? 'No GPU found on this phone' : 'This phone’s GPU can’t run $model',
-        none ? 'Tags run on the CPU.' : 'Tags run on the CPU instead.',
+        none ? 'Tags, gists and summaries run on the CPU.' : 'Tags, gists and summaries run on the CPU instead.',
       );
     } else if (state.phase == GpuCheckPhase.ok) {
-      said = 'GPU found: ${gpuDisplayName(info)}. Tags can run on the GPU';
+      said = 'GPU found: ${gpuDisplayName(info)}. Tags, gists and summaries can run on the GPU';
       shown = result(
         HoloIcons.checkCircle,
         h.success,
         gpuDisplayName(info),
-        'Tags can run on the GPU.',
+        'Tags, gists and summaries can run on the GPU.',
       );
     } else {
       said = null;
@@ -112,7 +112,7 @@ class GpuCheckCard extends StatelessWidget {
                 children: [
                   Text('GPU', style: h.textStyles.secondary.copyWith(color: h.text, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 2),
-                  Text('Checks if this phone’s GPU can run the tags model.', style: small),
+                  Text('Checks if this phone’s GPU can run tags, gists and summaries.', style: small),
                 ],
               ),
             ),

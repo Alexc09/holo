@@ -67,7 +67,7 @@ class GpuCheckState {
   final bool checkedThisSession;
 
   /// Goes up each time a check or a failed GPU job moved tags off the GPU:
-  /// listen and toast "Tags moved to the CPU".
+  /// listen and toast "Tags, gists and summaries moved to the CPU".
   final int tagsMovedToCpu;
 
   bool get canUseGpu => phase == GpuCheckPhase.ok;
@@ -122,7 +122,7 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
   final Future<({int cores, int fast})> Function() _cpu;
   final DateTime Function() _now;
 
-  /// Tags run on (null in tests without settings).
+  /// Tags, gists and summaries run on (null in tests without settings).
   final LocalAiSettingsNotifier Function()? settings;
   late final Future<void> _loading;
   Future<GpuCheckOutcome>? _running;
@@ -201,7 +201,7 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
   Future<GpuCheckOutcome> _apply(GpuInfo info) async {
     final at = _now();
     await _save(info, at);
-    // iPhone's "not tested yet" isn't a failure: Tags run on stays as it is.
+    // iPhone's "not tested yet" isn't a failure: Tags, gists and summaries run on stays as it is.
     final moved = !info.available && !info.notOnIphoneYet && await _moveTagsToCpu();
     if (mounted) {
       state = GpuCheckState(

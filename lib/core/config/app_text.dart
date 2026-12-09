@@ -79,7 +79,7 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     placeholders: ['model'],
     fallback: 'holo closed while {model} was running. Try again, or use a cloud model.'
   ),
-  'gpuNotOnIphone': (placeholders: [], fallback: 'Not available on iPhone yet. Tags run on the CPU.'),
+  'gpuNotOnIphone': (placeholders: [], fallback: 'Not available on iPhone yet. Tags, gists and summaries run on the CPU.'),
   'localInferenceRowIphone': (placeholders: [], fallback: 'Phone models and CPU'),
   'phoneSpeakersFirst': (placeholders: [], fallback: 'Download speaker detection first'),
   'phoneModelsMissing': (placeholders: ['models'], fallback: 'Download {models} first, in Settings › Local inference.'),
@@ -226,12 +226,12 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   ),
   'tagPromptCloudNote': (placeholders: [], fallback: 'Used by cloud models only.'),
   'tagPromptCloudNoteLocal': (placeholders: [], fallback: 'Used by cloud models only. Local models use the Local tagging prompt below.'),
-  'localLongRecordingsLabel': (placeholders: [], fallback: 'Long recordings'),
+  'localLongRecordingsLabel': (placeholders: [], fallback: 'Tags on long recordings'),
   'localLongWhole': (placeholders: [], fallback: 'Whole recording'),
-  'localLongWholeSub': (placeholders: [], fallback: 'The default · tags every 15 minutes, then combines them'),
+  'localLongWholeSub': (placeholders: [], fallback: 'The default · tags each part of about 15 minutes, then combines them'),
   'localLongFirst': (placeholders: [], fallback: 'First 15 minutes only'),
-  'localLongFirstSub': (placeholders: [], fallback: 'Faster · reads only the first 15 minutes'),
-  'localLongRecordingsNote': (placeholders: [], fallback: 'First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, most on recordings of 3 hours or more and in Chinese.'),
+  'localLongFirstSub': (placeholders: [], fallback: 'Faster · tags only about the first 15 minutes'),
+  'localLongRecordingsNote': (placeholders: [], fallback: 'Only for tags and gists made on this phone. Summaries always read the whole recording. First 15 minutes only is faster, but can miss later topics, most on recordings of 3 hours or more and in Chinese.'),
   'localTagPromptLabel': (placeholders: [], fallback: 'Local tagging prompt · Local model'),
   'localTagPromptTitle': (placeholders: [], fallback: 'Local tagging prompt'),
   'localTagPromptNote': (placeholders: [], fallback: 'What the local model is asked when it tags a recording on this phone, and each part of a long one. Its default follows Let AI suggest new tags. Cloud models use the Tagging prompt above.'),
@@ -443,7 +443,7 @@ abstract final class AppText {
   static String get localJobStoppedTitle => _fill('localJobStoppedTitle', const {});
   static String localJobStoppedSub(String model) => _fill('localJobStoppedSub', {'model': model});
 
-  /// iPhone, Settings › Local inference › Tags run on: the line under the
+  /// iPhone, Settings › Local inference › Tags, gists and summaries run on: the line under the
   /// greyed-out GPU choice.
   static String get gpuNotOnIphone => _fill('gpuNotOnIphone', const {});
 

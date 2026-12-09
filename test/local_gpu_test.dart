@@ -174,7 +174,7 @@ void main() {
     settings.dispose();
   });
 
-  test('iPhone "not tested yet" is no failure: Tags run on stays, no move toast, nothing kept', () async {
+  test('iPhone "not tested yet" is no failure: Tags, gists and summaries run on stays, no move toast, nothing kept', () async {
     const iphone = GpuInfo(available: false, reason: GpuInfo.iphoneNotTested, renderer: 'Apple A16 GPU');
     expect(iphone.failedBefore, isFalse);
     expect(iphone.notOnIphoneYet, isTrue);

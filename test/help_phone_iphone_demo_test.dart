@@ -1,5 +1,5 @@
 // "On this phone" on an iPhone: Help shows PhoneDemoIphone (no GPU check on
-// the Download step or in Settings › Local inference, Tags run on the CPU,
+// the Download step or in Settings › Local inference, Tags, gists and summaries run on the CPU,
 // no Detect again); Android keeps PhoneDemo with its GPU check.
 //
 // PNG frames (light and midnight) for a look by eye:
@@ -91,7 +91,7 @@ void main() {
     expect(PhoneDemoIphone.semantics, isNot(contains('Detect again')));
   });
 
-  testWidgets('iPhone: no GPU line on Download, Tags run on the CPU, no GPU check card', (tester) async {
+  testWidgets('iPhone: no GPU line on Download, Tags, gists and summaries run on the CPU, no GPU check card', (tester) async {
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(411 * 2, 800 * 2);
     addTearDown(tester.view.reset);
@@ -104,7 +104,7 @@ void main() {
       expect(_gpuText, findsNothing, reason: 'Download step at $ms ms');
     }
     await _to(tester, 10500);
-    expect(find.text('Tags run on'), findsOneWidget);
+    expect(find.text('Tags, gists and summaries run on'), findsOneWidget);
     expect(find.text('CPU'), findsOneWidget);
     expect(_gpuText, findsNothing, reason: 'Local inference');
     expect(tester.takeException(), isNull);

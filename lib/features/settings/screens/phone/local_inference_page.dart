@@ -2,7 +2,7 @@
 // lists, each with its models next to their settings: Speech to text
 // (Silero VAD, X-ASR, SenseVoice + Speech model), Speaker detection
 // (pyannote segmentation, CAM++ + Detect speakers), Tags and gist (LFM2.5
-// 1.2B + Tags run on, Detect GPU and Long recordings); then Downloads (Use mobile data), Speed
+// 1.2B + Tags, gists and summaries run on, Detect GPU and Long recordings); then Downloads (Use mobile data), Speed
 // (CPU cores) and Advanced. Every change saves at once. With Where AI runs =
 // In the cloud a "Phone AI is off" banner comes first. Only where
 // PhoneAiSupport says this phone can run phone AI: the route sends other
@@ -71,7 +71,7 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
       final none = ref.read(localGpuCheckProvider).info?.noGpu ?? false;
       showHoloToast(
         context,
-        'Tags moved to the CPU',
+        'Tags, gists and summaries moved to the CPU',
         kind: ToastKind.info,
         sub: none
             ? 'This phone has no GPU holo can use.'
@@ -113,7 +113,7 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
             ),
           ),
         const SheetSub(
-          'Turn speech into text and write tags on this phone: nothing is uploaded and it works offline.',
+          'Transcribe, tag and summarize on this phone: nothing is uploaded and it works offline.',
           bottom: HoloSpace.s5,
         ),
         const GroupLabel('Speech to text'),
@@ -143,7 +143,7 @@ class _LocalInferencePageState extends ConsumerState<LocalInferencePage> {
                     ),
             ],
           ),
-        const GroupLabel('Tags and gists'),
+        const GroupLabel('Tags, gists and summaries'),
         list(PhoneModelGroup.tags),
         if (settings != null) _TagsPanel(settings: settings),
         const GroupLabel('Downloads'),
@@ -243,7 +243,7 @@ class _PhoneAiOffBanner extends StatelessWidget {
         icon: HoloIcons.info,
         title: 'Phone AI is off',
         body: 'Where AI runs is In the cloud, so nothing here is used. '
-            'Use Both to pick phone models for speech to text and tags, free and offline. Your current picks stay as they are.',
+            'Use Both to pick phone models for speech to text, tags and summaries, free and offline. Your current picks stay as they are.',
         action: HoloButton(
           key: const ValueKey('phone-ai-turn-on'),
           label: 'Use Both',
@@ -254,7 +254,7 @@ class _PhoneAiOffBanner extends StatelessWidget {
       );
 }
 
-/// Tags run on (CPU / GPU with the chip names) and Detect GPU under it, then
+/// Tags, gists and summaries run on (CPU / GPU with the chip names) and Detect GPU under it, then
 /// Long recordings (Whole recording / First 15 minutes only).
 class _TagsPanel extends ConsumerWidget {
   const _TagsPanel({required this.settings});
@@ -296,7 +296,7 @@ class _TagsPanel extends ConsumerWidget {
         children: [
           _Field<bool>(
             selectKey: const ValueKey('local-tags-backend'),
-            label: 'Tags run on',
+            label: 'Tags, gists and summaries run on',
             value: onGpu,
             items: [
               RichSelectItem(
@@ -319,7 +319,7 @@ class _TagsPanel extends ConsumerWidget {
                 unawaited(ref.read(localAiSettingsProvider.notifier).update((x) => x.copyWith(tagsOnGpu: v))),
             note: gpu.phase == GpuCheckPhase.checking && !iphone
                 ? 'Checking this phone’s GPU…'
-                : 'For the Tags and gists model “On this phone”.',
+                : 'Speech to text always uses the CPU.',
           ),
           if (!iphone) ...[
             const SizedBox(height: HoloSpace.s4),

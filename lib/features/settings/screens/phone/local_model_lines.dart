@@ -74,7 +74,7 @@ String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs)
   };
 }
 
-/// Settings › Local inference › Tags run on, the CPU line for the local text
+/// Settings › Local inference › Tags, gists and summaries run on, the CPU line for the local text
 /// model [m] (the tags pick's, else the default; phone_models.json `onCpu`):
 /// "The default · about 4.5 GB of memory".
 String tagsOnCpuLine(PhoneTextModel? m) => m == null || m.onCpu.isEmpty ? 'The default' : 'The default · ${m.onCpu}';

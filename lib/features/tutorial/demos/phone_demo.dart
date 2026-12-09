@@ -3,12 +3,12 @@
 // - "Where should holo run AI?" opens on In the cloud (the default). A
 //   finger picks Both and taps Continue.
 // - The Download step slides in and checks the GPU on its own ("Checking
-//   this phone’s GPU…", then "GPU: Adreno 740 · Tags run on the CPU"); the
+//   this phone’s GPU…", then "GPU: Adreno 740 · Tags, gists and summaries run on the CPU"); the
 //   page glides down past the model rows to the total, the GPU line and Use
 //   mobile data; the finger taps Download and every ticked model gets its
 //   own bar.
 // - Settings › Local inference: from the top (the models Ready) the page
-//   glides down to Tags and gist (Tags run on and the GPU check); the
+//   glides down to Tags and gist (Tags, gists and summaries run on and the GPU check); the
 //   finger taps Detect again, "Checking this phone’s GPU…", then
 //   ✓ Adreno 740 and "Checked just now".
 // - A recording transcribed on the phone: its Transcript tab says
@@ -278,7 +278,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   double? _settled;
 
   /// Moves Local inference's list [f] of the way down to where the Tags
-  /// and gist panel (Tags run on and the GPU check) ends at the bottom of
+  /// and gist panel (Tags, gists and summaries run on and the GPU check) ends at the bottom of
   /// the screen, after layout.
   void _glideTo(double f) {
     if (f == 0) _settled = null;
@@ -546,7 +546,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
         ),
       ),
       const SheetSub(
-        'Turn speech into text and write tags on this phone: nothing is uploaded and it works offline.',
+        'Transcribe, tag and summarize on this phone: nothing is uploaded and it works offline.',
         bottom: HoloSpace.s5,
       ),
       const GroupLabel('Speech to text'),
@@ -580,7 +580,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
           ),
         ],
       ),
-      const GroupLabel('Tags and gists'),
+      const GroupLabel('Tags, gists and summaries'),
       rows(PhoneModelGroup.tags),
       SettingsPanel(
         key: _tagsPanel,
@@ -591,7 +591,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
             if (widget.iphone)
               // local_inference_page.dart's _TagsPanel on an iPhone: the GPU
               // greyed out with the reason, no chip names, no GPU check.
-              field<bool>('Tags run on', false, [
+              field<bool>('Tags, gists and summaries run on', false, [
                 RichSelectItem(value: false, label: 'CPU', sub: tagsOnCpuLine(phoneModelFacts.defaultTextModel), icon: HoloIcons.cpu),
                 RichSelectItem(
                   value: true,
@@ -600,9 +600,9 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   icon: HoloIcons.cpu,
                   enabled: false,
                 ),
-              ], 'For the Tags and gists model “On this phone”.')
+              ], 'Speech to text always uses the CPU.')
             else ...[
-            field<bool>('Tags run on', false, [
+            field<bool>('Tags, gists and summaries run on', false, [
               RichSelectItem(
                 value: false,
                 label: 'CPU · ${_gpu.socName}',
@@ -616,7 +616,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 icon: HoloIcons.cpu,
                 enabled: !checking,
               ),
-            ], checking ? 'Checking this phone’s GPU…' : 'For the Tags and gists model “On this phone”.'),
+            ], checking ? 'Checking this phone’s GPU…' : 'Speech to text always uses the CPU.'),
             const SizedBox(height: HoloSpace.s4),
             DecoratedBox(
               decoration: BoxDecoration(

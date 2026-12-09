@@ -51,7 +51,7 @@ class LocalRecordingNotes extends ConsumerWidget {
   }
 
   /// Tagging stopped because holo was closed. The GPU is suggested only
-  /// while tags run on the CPU, the GPU can run them, and the tags model
+  /// while tags, gists and summaries run on the CPU, the GPU can run them, and the tags model
   /// takes less memory there (phone_models.json gpuSavesMemory).
   Widget _interrupted(WidgetRef ref) {
     final onCpu = !(ref.watch(localAiSettingsProvider.select((s) => s?.tagsOnGpu)) ?? false);

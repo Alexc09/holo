@@ -233,7 +233,7 @@ class _LocalSpeedSectionState extends ConsumerState<LocalSpeedSection> {
             help: cpu == null
                 ? 'Reading this phone’s CPU…'
                 : '${soc == null ? 'This phone' : 'This phone’s $soc'} has $cores cores · $fast fast. '
-                    'Using more than the fast ones can make it slower and warmer.',
+                    'For everything holo runs on this phone’s CPU. Using more than the fast ones can make it slower and warmer.',
             slider: NumberSlider(
               // Auto shows what it runs with; a move saves that number.
               value: (s.threads == LocalAiSettings.autoThreads ? (cpu?.auto ?? 1) : s.threads).clamp(1, maxCores),
@@ -255,7 +255,7 @@ class _LocalSpeedSectionState extends ConsumerState<LocalSpeedSection> {
                 key: const ValueKey('local-advanced'),
                 icon: HoloIcons.sliders,
                 label: 'Advanced',
-                help: 'Fine-tune voice and speaker detection',
+                help: 'Adjust voice and speaker detection',
                 trailing: HoloIcon(_advanced ? HoloIcons.chevUp : HoloIcons.chevDown, size: 20, color: h.textSubtle),
                 onTap: () => setState(() => _advanced = !_advanced),
               ),

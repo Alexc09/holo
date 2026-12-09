@@ -33,7 +33,7 @@ part 'onboarding_download_rows.dart';
 const phoneModelGroups = [
   (PhoneModelGroup.speech, 'Speech to text'),
   (PhoneModelGroup.speakers, 'Speaker detection'),
-  (PhoneModelGroup.tags, 'Tags and gists'),
+  (PhoneModelGroup.tags, 'Tags, gists and summaries'),
 ];
 
 /// (lower case, sentence case) names of a list's models, for status lines.
@@ -108,7 +108,7 @@ String phoneModelLine(PhoneModelPack p, LocalModelStatus s) {
 String? phoneGpuLine(SetupGpu g, {required bool tagsOnGpu}) => switch (g.phase) {
       GpuCheckPhase.unknown => null,
       GpuCheckPhase.checking => 'Checking this phone’s GPU…',
-      GpuCheckPhase.ok => 'GPU: ${g.renderer ?? 'found'} · Tags run on the ${tagsOnGpu ? 'GPU' : 'CPU'}',
+      GpuCheckPhase.ok => 'GPU: ${g.renderer ?? 'found'} · Tags, gists and summaries run on the ${tagsOnGpu ? 'GPU' : 'CPU'}',
       GpuCheckPhase.failed => '${g.noGpu ? 'No GPU found' : 'No usable GPU found'} · Tags will run on the CPU',
     };
 
@@ -117,10 +117,10 @@ String? phoneGpuSay(SetupGpu g) => switch (g.phase) {
       GpuCheckPhase.unknown => null,
       GpuCheckPhase.checking => 'Checking this phone’s GPU',
       GpuCheckPhase.ok =>
-        'GPU found: ${[g.renderer ?? 'this phone’s GPU', ?g.openClVersion].join(' · ')}. Tags can run on the GPU',
+        'GPU found: ${[g.renderer ?? 'this phone’s GPU', ?g.openClVersion].join(' · ')}. Tags, gists and summaries can run on the GPU',
       GpuCheckPhase.failed => g.noGpu
-          ? 'No GPU found on this phone. Tags run on the CPU'
-          : 'This phone’s GPU can’t run ${phoneModelFacts.defaultTextPack?.name ?? 'the tags model'}. Tags run on the CPU instead',
+          ? 'No GPU found on this phone. Tags, gists and summaries run on the CPU'
+          : 'This phone’s GPU can’t run ${phoneModelFacts.defaultTextPack?.name ?? 'the tags model'}. Tags, gists and summaries run on the CPU instead',
     };
 
 /// What TalkBack reads when a model's download changes state (not every %).

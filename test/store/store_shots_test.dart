@@ -1096,7 +1096,7 @@ void main() {
 
   // The landing page's Set up step: a fan of four cards (voice-profiles.webp
   // from scene 32 and these three). Models & defaults in Both with a mix of
-  // phone and cloud picks; Local inference at Tags run on (CPU or GPU) down
+  // phone and cloud picks; Local inference at Tags, gists and summaries run on (CPU or GPU) down
   // to CPU cores; Prompts with its four boxes.
   store('39-fan-models', (tester, fit, shot) async {
     usePhoneAiPhone(addTearDown);
@@ -1126,7 +1126,7 @@ void main() {
       return [
         (0, at(find.textContaining('on this phone.').first).top),
         (at(find.byType(SheetSub).first).top, at(_group('Speech to text')).top),
-        (at(_group('Tags and gists')).top, at(_group('Tags and gists')).bottom),
+        (at(_group('Tags, gists and summaries')).top, at(_group('Tags, gists and summaries')).bottom),
         (box.top, at(_label(AppText.localLongRecordingsLabel)).top - 2 * HoloSpace.s4),
         (box.bottom - HoloSpace.s4, at(panel).bottom),
         (speed.top, at(_panelOf(find.byKey(const ValueKey('local-threads')))).bottom),

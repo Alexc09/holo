@@ -139,9 +139,9 @@
     "description": "iPhone only. The line under that toast’s title.",
     "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B, or “the local model” when the file isn’t one holo knows."}}
   },
-  "gpuNotOnIphone": "Not available on iPhone yet. Tags run on the CPU.",
+  "gpuNotOnIphone": "Not available on iPhone yet. Tags, gists and summaries run on the CPU.",
   "@gpuNotOnIphone": {
-    "description": "iPhone only. Settings › Local inference › Tags run on: the line under the greyed-out GPU choice (the GPU waits for a test on a real iPhone)."
+    "description": "iPhone only. Settings › Local inference › Tags, gists and summaries run on: the line under the greyed-out GPU choice (the GPU waits for a test on a real iPhone)."
   },
   "localInferenceRowIphone": "Phone models and CPU",
   "@localInferenceRowIphone": {
@@ -539,7 +539,7 @@
   "@tagPromptCloudNoteLocal": {
     "description": "The same line on a phone that can run local AI, where the Local tagging prompt box shows."
   },
-  "localLongRecordingsLabel": "Long recordings",
+  "localLongRecordingsLabel": "Tags on long recordings",
   "@localLongRecordingsLabel": {
     "description": "Settings › Local inference › Tags and gists: the menu for how a local model tags a recording too long for one request (over one ~15-minute part)."
   },
@@ -547,7 +547,7 @@
   "@localLongWhole": {
     "description": "That menu’s default choice: every ~15-minute part is tagged, then they are combined."
   },
-  "localLongWholeSub": "The default · tags every 15 minutes, then combines them",
+  "localLongWholeSub": "The default · tags each part of about 15 minutes, then combines them",
   "@localLongWholeSub": {
     "description": "The line under Whole recording in the menu."
   },
@@ -555,13 +555,13 @@
   "@localLongFirst": {
     "description": "That menu’s other choice: one request on the first ~15 minutes, like a short recording."
   },
-  "localLongFirstSub": "Faster · reads only the first 15 minutes",
+  "localLongFirstSub": "Faster · tags only about the first 15 minutes",
   "@localLongFirstSub": {
     "description": "The line under First 15 minutes only in the menu."
   },
-  "localLongRecordingsNote": "First 15 minutes only is faster, but tags and gists can miss topics after the first 15 minutes, most on recordings of 3 hours or more and in Chinese.",
+  "localLongRecordingsNote": "Only for tags and gists made on this phone. Summaries always read the whole recording. First 15 minutes only is faster, but can miss later topics, most on recordings of 3 hours or more and in Chinese.",
   "@localLongRecordingsNote": {
-    "description": "The line under the Long recordings menu."
+    "description": "The line under the Tags on long recordings menu."
   },
   "localTagPromptLabel": "Local tagging prompt · Local model",
   "@localTagPromptLabel": {
@@ -626,7 +626,7 @@
   },
   "taggingStoppingWhole": "Stopping… the model finishes reading first",
   "@taggingStoppingWhole": {
-    "description": "The same for a local tag job of one request (a short recording, or Long recordings › First 15 minutes only)."
+    "description": "The same for a local tag job of one request (a short recording, or Tags on long recordings › First 15 minutes only)."
   },
   "taggingStopped": "Tagging stopped",
   "@taggingStopped": {
@@ -642,7 +642,7 @@
   },
   "tagsInterruptedHintGpu": "Phones often close apps to free memory. Tags on the GPU (Settings › Local inference) or a cloud model use less of it.",
   "@tagsInterruptedHintGpu": {
-    "description": "The second line of that note while tags run on the CPU, the phone’s GPU can run them, and the tags model takes less memory on the GPU (phone_models.json gpuSavesMemory; on a Galaxy S23 Ultra the fine-tuned Qwen used about 1.8 GB on the GPU against 4.5 GB on the CPU)."
+    "description": "The second line of that note while tags, gists and summaries run on the CPU, the phone’s GPU can run them, and the tags model takes less memory on the GPU (phone_models.json gpuSavesMemory; on a Galaxy S23 Ultra the fine-tuned Qwen used about 1.8 GB on the GPU against 4.5 GB on the CPU)."
   },
   "tagsInterruptedHintCloud": "Phones often close apps to free memory. A cloud model for tags uses less of it.",
   "@tagsInterruptedHintCloud": {

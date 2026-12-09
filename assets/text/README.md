@@ -170,7 +170,7 @@ holo if it runs out of memory):
 - `localJobStoppedTitle`, `localJobStoppedSub`: the toast at start when the
   last run ended while a local model was working (a crash, a memory kill or a
   swipe-away; iOS doesn’t say which). `{model}` is its name.
-- `gpuNotOnIphone`: Settings › Local inference › Tags run on, the line under
+- `gpuNotOnIphone`: Settings › Local inference › Tags, gists and summaries run on, the line under
   the greyed-out GPU choice.
 - `localInferenceRowIphone`: Settings, the line under Local inference.
 
@@ -341,10 +341,10 @@ AI; the cloud and local prompts are separate):
   default, while that job’s local model learned the default prompt
   (phone_models.json `strictListPrompt`).
 
-Settings › Local inference › Tags and gists › Long recordings (how a local
+Settings › Local inference › Tags, gists and summaries › Tags on long recordings (how a local
 model tags a recording over one part, about 15 minutes):
 
-- `localLongRecordingsLabel`: the menu’s label, “Long recordings”.
+- `localLongRecordingsLabel`: the menu’s label, “Tags on long recordings”.
 - `localLongWhole` / `localLongWholeSub`: the default choice, every part
   then combined, and its line in the menu.
 - `localLongFirst` / `localLongFirstSub`: one request on the first 15

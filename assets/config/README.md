@@ -511,7 +511,7 @@ check the diff.
   The first is the default for new setups (Qwen3.5 0.8B fine-tuned). Each
   job keeps its own pick; a pick runs its own pack's file. Optional
   `onCpu` and `onGpu`: what running it on the CPU or the GPU costs, shown
-  under Settings › Local inference › Tags run on for the model the tags
+  under Settings › Local inference › Tags, gists and summaries run on for the model the tags
   pick runs (and in its Help demo for the default). The CPU line follows
   "The default · ", so it starts lower case ("about 4.5 GB of memory");
   the GPU line stands alone ("About 2 GB of memory · much faster"). Use

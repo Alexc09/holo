@@ -86,7 +86,7 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     // The GPU failed in a tags job, which then ran on the CPU (once: the GPU
     // isn't offered again; Settings › Local inference keeps saying so).
     _gpuFallbacks = LocalLlm.instance.gpuFallbacks.where((e) => e.jobFinished).listen((e) {
-      ref.read(glassToastsProvider).show('Tags moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run ${e.model}.');
+      ref.read(glassToastsProvider).show('Tags, gists and summaries moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run ${e.model}.');
     });
   }
 
