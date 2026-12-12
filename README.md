@@ -1,13 +1,13 @@
 <h1 align="center">holo</h1>
 
-<h3 align="center">The voice recorder that takes the notes</h3>
+<h3 align="center">Notes from every conversation, set up your way</h3>
 
 <p align="center">
-  An Android voice recorder that writes transcripts with speakers, summaries and answers. Use your own AI keys, or AI that runs on your phone. No account, no holo server.
+  A highly customizable note-taking app for Android and iPhone. Record a meeting, a lecture or a call, and holo writes the transcript with speakers, a summary, tags and answers. Use your own AI keys, or run it all on your phone. No account, no holo server.
 </p>
 
 <p align="center">
-  Android 7.0 or newer · Open source (MIT) · <a href="https://github.com/Alexc09/holo/releases/latest">Download the APK</a> or <a href="#build-it-yourself">build it yourself</a> · <a href="https://www.useholo.app">useholo.app</a>
+  Android 7.0+ and iOS 26+ · Open source (MIT) · <a href="https://github.com/Alexc09/holo/releases/latest">Download the Android APK</a> or <a href="#build-it-yourself">build it yourself</a> · <a href="https://www.useholo.app">useholo.app</a>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 ## Knows who said what.
 
-Every recording becomes a transcript with timestamps and a label for each speaker. Recording keeps going with the screen off, and you can pause or stop from the notification. Tap a line to jump the audio there.
+Every recording becomes a transcript with timestamps and a label for each speaker. On Android, recording keeps going with the screen off, and you can pause or stop from the notification. Tap a line to jump the audio there.
 
 Save someone's voice once in Voice profiles, and new recordings put their name on their lines. In the cloud, holo sends a short clip of each saved voice ahead of the audio. On the phone, it compares voiceprints from [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker).
 
@@ -52,9 +52,9 @@ Or run it on the phone, free and offline. About 1.06 GB of models do the work:
 
 - **Speech to text:** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with Silero VAD and X-ASR (Mandarin and English), or SenseVoice for Japanese, Korean and Cantonese.
 - **Speakers:** pyannote segmentation 3.0 splits the turns, and CAM++ groups them by voice.
-- **Summaries, tags and gists:** holo's fine-tuned Qwen3.5 0.8B, or LFM2.5 1.2B, with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) on the CPU or the GPU.
+- **Summaries, tags and gists:** holo's fine-tuned Qwen3.5 0.8B, or LFM2.5 1.2B, with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), on the CPU or the GPU on Android and on the CPU on iPhone.
 
-Chat and Ask still need a cloud key. AI on the phone needs Android 8.0 or newer on a 64-bit ARM phone.
+Chat and Ask still need a cloud key. AI on the phone needs Android 8.0 or newer on a 64-bit ARM phone, or an iPhone with iOS 26 or newer.
 
 <img src="docs/images/choose.webp" alt="Settings, API keys with Google Gemini connected and Add key for the other providers. Next to it, Settings, Local inference with the downloaded speech models, and further down the CPU or GPU choice for tags, gists and summaries, with an Adreno 740 found.">
 
@@ -100,7 +100,7 @@ The three jobs together used 5% of the battery on the GPU and 10% on the CPU. It
 
 ## Also in there
 
-- **Works in the background.** Transcripts and summaries keep running when you lock the phone, and a notification tells you when they are done.
+- **Works in the background.** On Android, transcripts and summaries keep running when you lock the phone, and a notification tells you when they are done.
 - **Export.** Plain text, subtitles (.srt, .vtt), a PDF with the summary, or the audio.
 - **Import audio.** m4a, mp3, wav and more.
 - **Edit the transcript.** Fix words, split or merge lines, rename speakers, and copy lines with their names.
@@ -116,17 +116,19 @@ The three jobs together used 5% of the battery on the GPU and 10% on the CPU. It
 | --- | --- |
 | Internet | Used to reach the AI providers you set up, and to download the phone models when you choose them. |
 | Your data | Recordings, transcripts, summaries and settings stay on the phone. They leave only for the provider you picked, straight to it. See [docs/PRIVACY.md](docs/PRIVACY.md). |
-| API keys | Encrypted with the Android Keystore. Each key is only sent to its own provider. |
+| API keys | Encrypted with the Android Keystore, or kept in the iPhone's Keychain. Each key is only sent to its own provider. |
 | Ads, accounts, analytics | None. |
-| Android version | 7.0 or newer. AI on the phone needs 8.0 or newer on a 64-bit ARM phone. |
+| Runs on | Android 7.0 or newer; AI on the phone needs Android 8.0 or newer on a 64-bit ARM phone. iPhone with iOS 26 or newer. |
 | App language | English. |
-| Download | An [APK](https://github.com/Alexc09/holo/releases/latest) of about 210 MB. The phone models download inside the app. |
+| Download | Android: an [APK](https://github.com/Alexc09/holo/releases/latest) of about 210 MB. iPhone: not in the App Store yet, so [build it yourself](#iphone). The phone models download inside the app. |
 
 ---
 
 # Build it yourself
 
-holo is written in [Flutter](https://flutter.dev), with some Kotlin on Android.
+holo is written in [Flutter](https://flutter.dev), with some Kotlin on Android and Swift on iPhone.
+
+### Android
 
 You need Flutter 3.44, JDK 17 and the Android SDK. With a phone connected:
 
@@ -145,7 +147,21 @@ keyAlias=<alias>
 keyPassword=<password>
 ```
 
-Then run `flutter build apk --release`. After a database change, run `dart run build_runner build --delete-conflicting-outputs`.
+Then run `flutter build apk --release`.
+
+### iPhone
+
+You need Flutter 3.44, Xcode and [CocoaPods](https://cocoapods.org). Then:
+
+```bash
+flutter pub get
+cd ios && pod install
+open Runner.xcworkspace
+```
+
+In Xcode, pick your own team under Signing & Capabilities, choose an iPhone with iOS 26 or newer, and press Run.
+
+After a database change, run `dart run build_runner build --delete-conflicting-outputs`.
 
 The phone models are not in this repository; the app downloads them when you choose them.
 
