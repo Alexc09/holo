@@ -28,7 +28,7 @@ Each recording gets a summary with key points, decisions and action items, a one
 
 The summary can come from a cloud model, or from a small model on your phone that was [fine-tuned for holo](#the-model-on-your-phone). On the phone, a long recording is done in parts (about 15 minutes for tags, 12 for a summary), and the parts are combined.
 
-<img width="680" src="docs/images/summaries.webp" alt="The summary of Weekly product sync twice: once written by Gemini 3.5 Flash-Lite in the cloud, once written on the phone by Qwen3.5 0.8B (fine-tuned).">
+<img width="680" src="docs/images/summaries.webp" alt="The summary of Weekly product sync written on the phone by Qwen3.5 0.8B (fine-tuned), and Home with a one-line gist under each recording and the menu that opens when you hold one: Select, Rename, Move to folder, Tags, Share and Delete.">
 
 ## Find the line you remember.
 

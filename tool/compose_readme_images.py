@@ -113,7 +113,7 @@ def main():
         ('hero.webp', ['01-home', '05-recorder', '03-transcript'], 1760),
         ('speakers.webp', ['16-voices-named', '32-voice-profiles'], 1200),
         ('customize.webp', ['41-fan-prompts', '18-cloud-models', '21-settings-cloud-full-bottom'], 1760),
-        ('summaries.webp', ['13-mode-cloud', '14-mode-phone'], 1200),
+        ('summaries.webp', ['14-mode-phone', '07-hold-menu'], 1200),
         ('search.webp', ['06-search', '43-find-jump'], 1200),
         ('ask.webp', ['09-ask-across', '04-chat', '10-citation-jump'], 1760),
         ('choose.webp', ['11-ai-keys', '12-local-inference', '40-fan-local'], 1760),
