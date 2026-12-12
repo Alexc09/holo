@@ -10,7 +10,7 @@ import 'package:holo/core/services/local_llm_channel.dart';
 /// Nothing goes over HTTP.
 ///
 /// Only one-off requests ([TextRequest.oneOff]) with a single user message
-/// run here: holo has no chat on the phone (user decision, V2_PORT_PLAN), so
+/// run here: holo has no chat on the phone, so
 /// a chat request is a [ModelNotAvailableException] by construction. The
 /// input isn't cut: the caller fits it to the model with `localExcerpt`.
 /// Token counts are estimates ([localTokenEstimate]); nothing is cached.

@@ -1,5 +1,5 @@
 // From holo v2's phone_only_privacy_test (the job and settings halves; the
-// screen half is P8a's / P8b's): Where AI runs = On this phone means
+// screen half is in the phone_ai_home tests): Where AI runs = On this phone means
 // nothing leaves the phone. Where AI runs decides, not the speech and tag
 // picks: a restored settings file's cloud picks move back to the phone (and
 // a cloud phone's file with phone picks moves them to the cloud), and

@@ -23,7 +23,7 @@ enum _Tone { danger, warn, accent, neutral, phone }
 
 /// The notices between the greeting and the chips: a rejected
 /// key (Fix key), low storage (Free up space), no key yet (Add key), and
-/// phone models still coming (1.1.8, HANDOFF 6.13).
+/// phone models still coming (1.1.8).
 class HomeBanners extends ConsumerWidget {
   const HomeBanners({super.key, required this.hasRecordings});
   final bool hasRecordings;
@@ -260,8 +260,7 @@ class _Banner extends StatelessWidget {
   }
 }
 
-/// Phone models asked for that aren't on the phone yet (1.1.8, HANDOFF
-/// 6.13). Its own widget, so a download ticking several times a second
+/// Phone models asked for that aren't on the phone yet (1.1.8). Its own widget, so a download ticking several times a second
 /// rebuilds only this card:
 /// - Downloading (all at once): "Downloading phone models · 42%" · "X-ASR ·
 ///   86 MB of 205 MB", or "3 models · 103 MB of 233 MB" over this round's
@@ -271,7 +270,7 @@ class _Banner extends StatelessWidget {
 ///   download" · Use mobile data.
 /// - Failed (after the quiet retries): "Phone models didn’t download" · the
 ///   reason · Download again (not in the design, which has no failed
-///   notice: FOR_DESIGN_AGENT.md "1.1.8 build notes").
+///   notice).
 /// - Paused: "Phone models paused" · "86 MB of 971 MB downloaded" · Resume.
 class _PhoneModelsNotice extends ConsumerWidget {
   const _PhoneModelsNotice();

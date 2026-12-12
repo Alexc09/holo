@@ -1,4 +1,4 @@
-// Money (CODING_STANDARDS §3): a cloud transcription stopped part-way logs
+// Money: a cloud transcription stopped part-way logs
 // what was already paid for. The speaker linker's answered requests count
 // too: the warm-up pairs (references path) and the final pass, logged as
 // speaker_link on the tag model like a finished run's.

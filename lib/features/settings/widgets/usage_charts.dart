@@ -2,7 +2,7 @@
 // unless reduced motion) and the By provider / By task bars, plus the motion
 // helpers the page uses when the period changes (TweenedValue, FadeSwap).
 //
-// Period change (user, 2026-11-10: "abrupt, like the whole page re-renders"):
+// Period change (a hard cut felt like the whole page re-rendering):
 // numbers and bars MORPH to the new values over HoloMotion.m (300 ms) with
 // HoloMotion.inOut (on-screen change of value, so ease-in-out); words that
 // change cross-fade over HoloMotion.s (220 ms) ease-out. Everything retargets

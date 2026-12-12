@@ -1,6 +1,4 @@
 // A speech provider's limit on people in "Any known speakers?" (OpenAI: 4).
-// Design: v2-voice.js vpPeopleStep / vpCapSay / A['vp-who-pick'], v2-voice.css
-// .vp-who-cap and .vp-cap, HANDOFF §6.16, FOR_CODE_AGENT D3 notes 16–20.
 
 import 'dart:async';
 

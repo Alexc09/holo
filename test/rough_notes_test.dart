@@ -4,8 +4,8 @@
 // the points kept, the overview reply and the summary saved; then the job:
 // saved under the phone's model id, the gist kept when tags wrote one, Cancel
 // saves nothing, a failure says so. No model runs (a fake call). The Summary
-// tab's own tests belong with the tab (V2_PORT_PLAN P8a).
-// Plain tests only (NOTES: a plain test after ScreenHarness widget tests
+// tab's own tests belong with the tab.
+// Plain tests only (a plain test after ScreenHarness widget tests
 // hangs). Names: common American first names only (user rule).
 import 'dart:async';
 import 'dart:convert';
@@ -166,7 +166,7 @@ void main() {
         t.roughNotes.overviewSpareTokens;
 
     // The rule before the fix, as the fine-tuned model was trained on it
-    // (holo-tagtune summary_rows.overview_prompt): all points, or each
+    // (its training data's overview prompt): all points, or each
     // part's first 2 when they are over overviewInputTokens.
     String before(List<RoughPartPoints> parts, List<String> speakers, {String? language}) {
       String join(List<RoughPartPoints> ps) =>

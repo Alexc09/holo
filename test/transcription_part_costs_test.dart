@@ -1,4 +1,4 @@
-// Money (CODING_STANDARDS §3, user decisions 2026-11-23): every part of a
+// Money: every part of a
 // cloud transcription that is answered is paid for, so it is logged once,
 // tied to the recording, however the job ends.
 // - A job that fails after some parts were answered logs those parts.

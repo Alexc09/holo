@@ -1,5 +1,5 @@
 // Whether the phone is on Wi-Fi, for phone model downloads (Wi-Fi only
-// unless the user allows mobile data). A seam (CODING_STANDARDS §6):
+// unless the user allows mobile data). A seam:
 // tests give their own.
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;

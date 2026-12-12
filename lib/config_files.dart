@@ -1,4 +1,4 @@
-// Every editable file (CODING_STANDARDS §1): assets/config/ holds what
+// Every editable file: assets/config/ holds what
 // the app runs on, assets/text/ the words people read. main() reads them all
 // before the first frame; tests read them from disk in
 // test/flutter_test_config.dart. Each part lists its own files, so adding a

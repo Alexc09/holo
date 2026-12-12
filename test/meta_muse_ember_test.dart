@@ -1,4 +1,4 @@
-// Meta Muse Ember goes straight to Meta (user decision, 2026-11-21), not
+// Meta Muse Ember goes straight to Meta, not
 // through OpenRouter. Meta's Chat Completions endpoint is OpenAI-compatible
 // (dev.meta.ai/docs/protocols/chat-completions: POST
 // https://api.meta.ai/v1/chat/completions, Bearer key, SSE streaming,

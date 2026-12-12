@@ -1,4 +1,4 @@
-// One phone model on Settings › Local inference (HANDOFF 6.12 "Model rows"):
+// One phone model on Settings › Local inference:
 // art · name (+ Optional) · what it does · status line · one action
 // (Download / Pause / Resume / Delete), a thin bar while it downloads or is
 // paused, and "Use mobile data" while it waits for Wi-Fi.

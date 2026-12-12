@@ -1,5 +1,5 @@
 // The lock on summaries, chat and Ask while they can't use a cloud AI
-// (1.1.8, HANDOFF 6.13 "Summary, Chat and Ask locked"; from holo v2): no
+// (1.1.8): no
 // key for the job's own model in Both ("… needs a cloud key", Add key
 // for the summary model's provider, or the chat model's for chat and Ask), or Where AI runs = On this phone,
 // key or not ("AI runs on this phone only", Switch to Both: never "needs a
@@ -44,8 +44,7 @@ String keyNameFor(AIModel model) => model.apiProvider.perModelKey
     : AppText.providerKeyName(model.apiProvider.longLabel);
 
 /// Where the user changes Where AI runs: the top of Settings › Models &
-/// defaults (HANDOFF 6.13 says Local inference; Where AI runs lives in
-/// Models & defaults on main, see FOR_DESIGN_AGENT.md 1.1.8 build notes).
+/// defaults (not Settings › Local inference).
 void changeWhereAiRuns(BuildContext context) =>
     unawaited(context.push(HoloRoutes.settingsPage(SettingsPage.models)));
 

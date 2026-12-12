@@ -15,7 +15,7 @@ import 'transcript_states.dart';
 
 /// The cost sheet's jobs made on this phone: the line under Transcription
 /// ("X-ASR · on this phone") and Tagging ("LFM2.5 1.2B · on this phone"),
-/// which then read "Free" (HANDOFF 6.13). Null: the amount, as before.
+/// which then read "Free". Null: the amount, as before.
 typedef PhoneCostRows = ({String? transcription, String? tagging});
 
 /// No job made on the phone (every 1.1.7 recording).

@@ -1,4 +1,4 @@
-// Settings › Local inference (1.1.8, route id `phone`; HANDOFF 6.12). Three
+// Settings › Local inference (1.1.8, route id `phone`). Three
 // lists, each with its models next to their settings: Speech to text
 // (Silero VAD, X-ASR, SenseVoice + Speech model), Speaker detection
 // (pyannote segmentation, CAM++ + Detect speakers), Tags and gist (LFM2.5

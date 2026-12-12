@@ -1,4 +1,4 @@
-// Detect GPU on Settings › Local inference (HANDOFF 6.12 "Detect GPU"):
+// Detect GPU on Settings › Local inference:
 // "GPU" · "Checks if this phone’s GPU can run tags, gists and summaries." [Detect GPU]
 // / [Detect again], and the result under it (checking, can run it, can't
 // run it, no GPU). The saved result shows across restarts; "Checked just

@@ -1,5 +1,4 @@
-// Restoring a full backup's voice profiles (TODOS "Restoring a backup whose
-// voice profiles can't be read", user decision 2026-11-21): the backup's
+// Restoring a full backup's voice profiles: the backup's
 // voices.json is read and checked before anything changes. Unreadable or not
 // a holo voices file: the people saved now are kept untouched, everything
 // else is restored, and the result says the voices were skipped. A backup

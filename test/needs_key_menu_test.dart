@@ -1,4 +1,4 @@
-// "Needs a key" (user decision 2026-11-20, design HANDOFF §5.8): in every
+// "Needs a key": in every
 // model menu a model whose provider has no saved key is greyed (creature,
 // name, line and ✓ at 50 %) and can't be picked. Tapping it picks nothing:
 // the Add key pill bounces (not under reduced motion) with a light haptic.

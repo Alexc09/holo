@@ -1,4 +1,4 @@
-// "Transcribe with…" (1.1.8, user decision 2026-11-22): a long-press on a
+// "Transcribe with…" (1.1.8): a long-press on a
 // recording's Transcribe or Transcribe again opens the speech-to-text menu
 // of Settings › Models & defaults: the same items, groups, greyed keyless
 // rows with Add key (model_select.dart), and on a phone that can run phone

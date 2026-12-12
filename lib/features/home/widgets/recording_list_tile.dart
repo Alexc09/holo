@@ -276,7 +276,7 @@ class RecordingListTile extends ConsumerWidget {
   }
 }
 
-/// The meta line with " · On this phone" after it (HANDOFF 6.13). One line
+/// The meta line with " · On this phone" after it. One line
 /// high: when both don't fit, the marker drops out of sight whole (it wraps
 /// onto a clipped second line) instead of squeezing the date. Screen
 /// readers still hear it (the row's label).

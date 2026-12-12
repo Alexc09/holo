@@ -1,4 +1,4 @@
-// Voice profiles when a picked person is NOT in the recording (qa
+// Voice profiles when a picked person is NOT in the recording (QA
 // 2026-11-21: "dg two voices" with only Eric picked came back with the male
 // voice named Eric). Runs the app's own pipeline (buildSpeechPipeline +
 // TranscriptionService + VoiceLabelFinalizer's input, as
@@ -18,7 +18,7 @@
 // not cached); repeats HOLO_ABSENT_REPS from HOLO_ABSENT_REP0 (default all
 // cached repeats in replay, 1 live). Deepgram answers keep the raw per-word
 // speaker numbers and speaker_confidence; Gemini keeps Flash's own turns.
-// Results: qa/voice-mech/absent/out/runs.json (scripts beside it study them).
+// Results: qa/voice-mech/absent/out/runs.json.
 // Needs the local qa/ data (not in git), ffmpeg, and keys in .env for live.
 @Tags(['live'])
 library;

@@ -74,7 +74,7 @@ void main() {
       expect(state().errorFix, ChatErrorFix.retry);
     });
 
-    // TODOS (1.1.2, d): a refusal or an empty reply never shows an empty bubble.
+    // 1.1.2: a refusal or an empty reply never shows an empty bubble.
     for (final (name, pieces) in [
       ('only spaces and line breaks', const ['  ', '\n\n', ' ']),
       ('only citation markers', const ['[#1]', ' [#2]']),

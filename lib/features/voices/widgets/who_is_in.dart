@@ -1,9 +1,7 @@
 // "Any known speakers?" before a transcription (Transcribe, Transcribe
 // again, Retry), and again after the recorder stops with Auto-transcribe
-// on. Design: v2-voice.js vpPeopleStep / vpCostLine,
-// v2-voice.css .vp-who*, v2-home.js dvAskWho, HANDOFF §6.15 and §6.16,
-// FOR_CODE_AGENT D1 notes 13–17 and 30, D3 notes 16–22 (OpenAI's limit and
-// Change model: who_limit_note.dart). The rules (when to ask, which model,
+// on. OpenAI's limit and Change model are in who_limit_note.dart.
+// The rules (when to ask, which model,
 // the cost line) are in services/who_is_in_rules.dart.
 
 import 'dart:async';
@@ -240,7 +238,7 @@ class _WhoBodyState extends ConsumerState<_WhoBody> {
   WhoPick get _flow => widget.flow;
 
   /// A 5th person on OpenAI: nothing is ticked; the chip shakes, a light
-  /// haptic, the notice flashes and is read out again (D3, HANDOFF §6.16).
+  /// haptic, the notice flashes and is read out again.
   void _toggle(String id, int? cap, ApiProvider provider) {
     if (_flow.toggle(id, cap) != PickTap.overLimit) return;
     unawaited(HoloHaptics.light());
@@ -436,8 +434,7 @@ class _WhyLink extends StatelessWidget {
   }
 }
 
-/// Why picking people on Gemini asks Flash too (live test 2026-11-21,
-/// qa/voice-mech/out/report.md): matches the Help tip "How it knows who’s who".
+/// Why picking people on Gemini asks Flash too (live test 2026-11-21): matches the Help tip "How it knows who’s who".
 /// A side trip: Back, ←, × and Escape return with the picks kept (the flow
 /// lives on).
 TrayStep _whyFlashStep() => TrayStep(

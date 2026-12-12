@@ -39,7 +39,7 @@ class DeepgramClient implements TranscriptionClient {
   /// itself (the old `diarize=true` is deprecated, and a request that sets
   /// both is rejected). No `keyterm` (a paid add-on). `mip_opt_out` keeps the
   /// audio out of Deepgram's Model Improvement Program, so it's kept only
-  /// while the request runs (user, 2026-11-20; no price change on pay as you
+  /// while the request runs (no price change on pay as you
   /// go per Deepgram's 2026-03-05 changelog).
   static const Map<String, String> queryParameters = {
     'model': 'nova-3',
@@ -111,7 +111,7 @@ class DeepgramClient implements TranscriptionClient {
   /// more and where an utterance starts (so segments stay sentence-sized).
   /// Not from `utterances` alone: an utterance runs on across a change of
   /// speaker, so its single label is wrong for part of it (live test,
-  /// qa/voice-mech 2026-11-21: 77–89% of words right with utterances,
+  /// 2026-11-21: 77–89% of words right with utterances,
   /// 97.5–99.8% with the word labels of the same answer).
   ///
   /// Each segment from words carries the mean of its words'

@@ -318,7 +318,7 @@ class LibraryIndexEntry {
 
   /// The summary's overview (its first line): 1–3 sentences on the whole
   /// recording, with more names and topics than the gist. Both go out when
-  /// both are there (user, 2026-11-22).
+  /// both are there.
   final String? overview;
   final List<String> tags;
   final List<String> speakers;
@@ -446,8 +446,7 @@ class LibraryAsk {
 
   /// Tokens the transcripts of one question may take with a model that
   /// takes [maxInputTokens] (models.json; null: app.json's default): the
-  /// smaller of Ask's own cap (app.json `maxPickTokens`, user decision
-  /// 2026-11-22) and what the model has left after the room kept for the
+  /// smaller of Ask's own cap (app.json `maxPickTokens`) and what the model has left after the room kept for the
   /// instructions, question, a follow-up's history and the answer.
   /// [isAsksCap]: the cap is the smaller one, so a pick left out is said
   /// to be over Ask's limit, not the model's.

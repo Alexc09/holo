@@ -38,7 +38,7 @@ const speakerEmbeddingPackId = 'campplus';
 /// Speaker detection's packs: pyannote segmentation and CAM++.
 const phoneSpeakerPackIds = [segmentationPackId, speakerEmbeddingPackId];
 
-/// The pack ids phone transcription with [model] needs (user, 2026-11-22):
+/// The pack ids phone transcription with [model] needs:
 /// Silero VAD, that speech model and both speaker packs, so a transcript
 /// made on the phone always has its speakers found, never silently one
 /// speaker. Null when [facts] (phone_models.json) names no pack for [model].
@@ -483,7 +483,7 @@ String _sha256OfFileSync(String path) {
 
 /// [extractTarBz2] on a background isolate. Top-level on purpose: a closure
 /// made inside a method captures that method's whole context, which can't
-/// always be sent to an isolate (NOTES: the _Timer trap).
+/// always be sent to an isolate.
 Future<void> extractTarBz2InBackground(String archivePath, Map<String, String> members) =>
     Isolate.run(() => extractTarBz2(archivePath, members));
 

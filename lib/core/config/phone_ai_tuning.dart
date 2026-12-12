@@ -1,8 +1,8 @@
 // The tuning numbers of phone AI (1.1.8): the `phoneAi` block of
 // assets/config/app.json (how to edit it: assets/config/README.md). The
-// defaults are holo v2's, from the S23 Ultra bench (holo-bench
-// docs/benchmarks) and RESEARCH_DIARIZATION.md §9; the voice-match numbers
-// come from P2a's CAM++ calibration (voice_match.dart, 0 wrong names).
+// defaults come from S23 Ultra benchmarks of the phone models and of
+// speaker detection; the voice-match numbers come from a CAM++
+// calibration on real voices (voice_match.dart, 0 wrong names).
 // app_tuning.dart reads the block through [parsePhoneAiTuning]; this file
 // only parses and checks it.
 
@@ -33,7 +33,7 @@ typedef PhoneSpeakers = ({
   double pieceDominance,
 });
 
-/// The tiered speaker merge (RESEARCH_DIARIZATION §9.7): speakers under
+/// The tiered speaker merge: speakers under
 /// max([tinySeconds], [tinyShare] × all speech) fold into their nearest;
 /// two speakers merge at [bigCosine], or at [smallCosine] when the smaller
 /// has under [smallShare] of all speech.
@@ -96,7 +96,7 @@ typedef PhoneDownloads = ({Duration idleTimeout, int spareBytes, int quietRetrie
 /// characters) is likely a language the phone's model doesn't know.
 typedef PhoneLanguageCheck = ({double minCommonEnglishShare, double cjkShare});
 
-/// Naming saved people on a phone transcript (V2_PORT_PLAN §3): a speaker
+/// Naming saved people on a phone transcript: a speaker
 /// is named when its best person's cosine is at least [acceptCosine], it
 /// spoke at least [minSpeakerSeconds], and the best beats the second best
 /// by [lookAlikeMargin] (else it is a look-alike of both).
@@ -115,7 +115,7 @@ typedef PhoneAdvancedSliders = ({
   PhoneSliderRange clusterThreshold,
 });
 
-/// holo v2's Advanced sliders (HANDOFF 6.12).
+/// The Advanced sliders on Settings › Local inference.
 const PhoneAdvancedSliders defaultAdvancedSliders = (
   vadThreshold: (min: 0.3, max: 0.8, step: 0.1, captionsUpTo: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]),
   minSilenceSeconds: (min: 0.2, max: 1.5, step: 0.1, captionsUpTo: [0.3, 0.6, 1.0, 1.5]),

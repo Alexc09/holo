@@ -15,7 +15,7 @@ import 'package:holo/core/local_ai/local_transcription_client.dart' show PhoneSp
 ///   line by line (`GeminiVoiceNamesClient`). Two requests per piece; the
 ///   speech model never hears the clips.
 /// - [onPhone] (the phone, 1.1.8): the phone compares each speaker it found
-///   with the people's clips itself, offline (V2_PORT_PLAN §3). Nothing is
+///   with the people's clips itself, offline. Nothing is
 ///   sent; the whole recording is one job.
 enum VoiceStrategy { leadIn, nativeReferences, namesFromGeneralModel, onPhone }
 

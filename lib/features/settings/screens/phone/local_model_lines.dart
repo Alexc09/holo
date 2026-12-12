@@ -1,4 +1,4 @@
-// What phone models say outside their rows (1.1.8, HANDOFF 6.8 and 6.12):
+// What phone models say outside their rows (1.1.8):
 // a model's status line, the Settings index status of Local inference, a
 // phone model's line in a model menu while it isn't on the phone, and the
 // Download taps other screens offer (they open Local inference to show it).

@@ -37,7 +37,7 @@ android {
     // Phone AI (1.1.8) runs on arm64 only (PhoneAiSupport), so the on-phone
     // libraries' other-ABI copies stay out of every APK and AAB split.
     // --target-platform and ndk.abiFilters don't drop a plugin's or an AAR's
-    // jniLibs; only these excludes do (NOTES.md, holo bench).
+    // jniLibs; only these excludes do.
     packaging {
         jniLibs {
             for (abi in listOf("armeabi-v7a", "x86", "x86_64")) {

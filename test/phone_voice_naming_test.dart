@@ -1,10 +1,10 @@
-// Naming speakers on a phone transcript (1.1.8, V2_PORT_PLAN P2b): the
+// Naming speakers on a phone transcript (1.1.8): the
 // people ticked in "Any known speakers?" are matched by voice on the phone
 // (matchVoices) and their speakers get the same `vp:` / `vpx:` labels as
 // cloud voice naming, so VoiceLabelFinalizer names them as before. The
 // engine is a stand-in that returns recorded CAM++ embeddings
 // (test/fixtures/phone_voice_embeddings.json, real LibriSpeech voices from
-// the P2a calibration) or small made-up vectors (support/phone_voice_fakes
+// the phone voice-match calibration) or small made-up vectors (support/phone_voice_fakes
 // .dart); FFmpeg is FakeAudioTools.
 //
 // Why no live test: the real engine can't run under `flutter test` on the

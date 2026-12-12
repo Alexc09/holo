@@ -310,7 +310,7 @@ void main() {
     });
 
     // New tags follow Settings › Language for AI notes; list tags stay as
-    // written; list-only mode is unchanged (user, 2026-11-25).
+    // written; list-only mode is unchanged.
     test('the language of new tags', () async {
       check('tags/sent/suggest-language', await tags(suggest: true, language: 'Korean'));
       check('tags/sent/strict-language', await tags(language: 'Korean'));

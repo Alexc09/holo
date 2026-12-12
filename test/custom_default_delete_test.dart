@@ -1,4 +1,4 @@
-// TODOS "Custom model edge cases": deleting or renaming a custom model that
+// Custom model edge cases: deleting or renaming a custom model that
 // is the current default must not crash any model picker. Every default that
 // used it moves (delete: to the same provider's default model; rename: to the
 // new id), and

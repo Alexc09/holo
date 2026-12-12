@@ -235,7 +235,7 @@ class TranscribeCta extends StatelessWidget {
   final ValueChanged<BuildContext>? onPickModel;
 
   /// Speech runs on the phone with this model ("X-ASR"): free, no key,
-  /// nothing uploaded (HANDOFF 6.13). Null in the cloud.
+  /// nothing uploaded. Null in the cloud.
   final String? phoneModel;
 
   /// With [phoneModel]: speaker detection is on ("with who said what").

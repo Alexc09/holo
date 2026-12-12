@@ -4,7 +4,7 @@ class RestoreResult {
   const RestoreResult({this.voicesSkipped = false});
 
   /// The backup's voice profiles couldn't be read (or written), so the ones
-  /// saved before the restore were kept (user decision, 2026-11-21).
+  /// saved before the restore were kept.
   final bool voicesSkipped;
 
   /// Every part of the backup was restored.

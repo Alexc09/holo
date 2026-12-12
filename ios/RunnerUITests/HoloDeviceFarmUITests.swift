@@ -2,7 +2,7 @@ import XCTest
 
 /// holo on a real iPhone (AWS Device Farm) or a simulator: launch, recording +
 /// Live Activity, phone AI downloads, phone transcription / summary / tags,
-/// and the CPU-only choice. plans/IPHONE_DEVICE_FARM_TEST.md lists the checks.
+/// and the CPU-only choice.
 ///
 /// Methods run in name order (test1 … test5, with test4a–c). Each one re-checks what it needs
 /// (onboarding, phone models, the imported clip), so one can also run alone;

@@ -5,7 +5,7 @@ import 'package:drift/drift.dart';
 import 'app_database.dart';
 
 /// What happens to the summary when Transcribe again's new transcript is
-/// saved (user decision, 2026-11-22; the dialog: transcribe_again_dialog.dart).
+/// saved (the dialog: transcribe_again_dialog.dart).
 enum TranscribeAgainSummary {
   /// No summary to keep: Settings › Auto-summarize decides, as before.
   asSettings,
@@ -20,7 +20,7 @@ enum TranscribeAgainSummary {
   remake,
 }
 
-/// Transcribe again's old transcript (user decision, 2026-11-22): while the
+/// Transcribe again's old transcript: while the
 /// new run works the screen looks as before Transcribe again (no transcript,
 /// the progress card), but the old transcript, its segments, its summary,
 /// the auto tags and the chat's pins are kept in `held_transcripts`, where

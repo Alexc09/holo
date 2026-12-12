@@ -25,6 +25,6 @@ class ChatDrafts {
   }
 }
 
-/// App-wide on purpose (CODING_STANDARDS §4): a draft must outlive the
+/// App-wide on purpose: a draft must outlive the
 /// page it was typed on.
 final chatDraftsProvider = Provider<ChatDrafts>((ref) => ChatDrafts());

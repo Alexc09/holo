@@ -151,7 +151,7 @@ void readProviderFacts(String json) {
   }
 }
 
-/// What each provider's `api` must hold (CODING_STANDARDS §2: the code
+/// What each provider's `api` must hold (the code
 /// names the parts it calls; the file says where they are).
 const Map<ApiProvider, Set<String>> apiNeeds = {
   ApiProvider.openai: {

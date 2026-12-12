@@ -64,7 +64,7 @@ void main() {
     expect(audioNeverFinished('${dir.path}/missing.m4a'), isFalse);
   });
 
-  // Round-3 smoke test (qa_shots/qa-1.1.2-round3/s23r3_06*): the failed card
+  // Round-3 smoke test of 1.1.2 on the phone: the failed card
   // said "…couldn't be saved properly. · Today, 5:52 AM. Your recording is
   // safe." That last sentence is only true for other failures.
   group('the failed card', () {

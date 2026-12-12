@@ -1,5 +1,5 @@
-// Where AI runs with free per-job picks (1.1.8 phone test, user decisions
-// 2026-11-22): every pick goes through pickJobModel. In Both a cloud tags
+// Where AI runs with free per-job picks (1.1.8 phone test):
+// every pick goes through pickJobModel. In Both a cloud tags
 // pick keeps the phone speech pick (it used to flip speech back to the
 // cloud); a pick the mode doesn't allow first asks "Switch to Both?" (only
 // Switch to Both widens the mode and saves the pick, Cancel changes

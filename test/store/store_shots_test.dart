@@ -10,9 +10,8 @@
 // Run (evening time zone, render lock):
 //   HOLO_SHOTS_DIR=/abs/dir ./test/screens/run_screens.sh test/store/store_shots_test.dart
 // One kind only: add `--plain-name '(tab10)'` (test names are `<name> (<kind>)`).
-// The Play listing set is composed from these by store_listing/screenshots/src/;
-// the landing page's 1.1.8 still (local-inference.webp) from 12-local-inference-tall
-// by holo-landing/tools/compose_still.py.
+// The Play listing set and the landing page's 1.1.8 still
+// (local-inference.webp, from 12-local-inference-tall) are composed from these.
 @Tags(['screens'])
 library;
 
@@ -346,7 +345,7 @@ Future<void> _budgetAsk(AppDatabase db) async {
 
 /// [_gemini], but "Weekly product sync"'s summary was written on the phone
 /// by the default local text model (1.1.8): the same overview and key points
-/// (a phone summary has no decisions or action items, SPEC.md §4.8), so the
+/// (a phone summary has no decisions or action items), so the
 /// Summary tab shows "Written on this phone · Qwen3.5 0.8B (fine-tuned)".
 Future<void> _phoneSummary(AppDatabase db) async {
   await _gemini(db);

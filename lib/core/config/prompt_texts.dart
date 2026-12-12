@@ -1,5 +1,5 @@
 // The AI prompts, one Markdown file per prompt in assets/config/prompts/
-// (CODING_STANDARDS §1; how to edit: assets/config/prompts/README.md).
+// (how to edit: assets/config/prompts/README.md).
 // Code holds only which prompts exist, the {{tokens}} each one takes, and a
 // short fallback used when its file is missing or broken.
 

@@ -1,7 +1,7 @@
 // The local text model's tag and gist requests (1.1.9), built from the
 // frozen phone copies in assets/config/prompts/phone/tags/ exactly as the
-// fine-tuned Qwen3.5 0.8B was trained (holo-tagtune data/phone_prompt.py;
-// test/phone_prompt_lock_test.dart pins them), and the long-recording parts:
+// fine-tuned Qwen3.5 0.8B was trained
+// (test/phone_prompt_lock_test.dart pins them), and the long-recording parts:
 // each part is tagged with the same request, then a merge request
 // (LongRecordingMerge.learned) or a vote (LongRecordingMerge.vote, and the
 // fallback when a merge reply can't be read) gives the recording's tags and
@@ -164,7 +164,7 @@ String? localNoteGist(String gist) {
   return g.isEmpty ? null : g;
 }
 
-/// The vote merge (holo-tagtune part_notes.py vote_merge): each part's tags
+/// The vote merge: each part's tags
 /// score its share of the text ([partTokens], each part's estimate); a tag
 /// stays when two or more parts gave it or it scores at least 0.15, best
 /// first (ties: the one seen first), at most 5. The gist is the one of the

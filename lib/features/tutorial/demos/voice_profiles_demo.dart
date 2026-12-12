@@ -1,6 +1,5 @@
 // Help demo: save a speaker's voice to a voice profile from a transcript,
-// then rename that speaker (D1, D3). One 14 s loop of every real step, as
-// the design's hvLoop (v2-settings.js, HANDOFF §6.16):
+// then rename that speaker (D1, D3). One 14 s loop of every real step:
 // - The finger holds a Speaker B line: the transcript goes into select mode
 //   with that line ticked, and the select bar shows "Save as voice clip ·
 //   From Speaker B". It taps the second Speaker B line (2 lines selected),

@@ -1,5 +1,5 @@
-// One way to pick the model a job runs with (1.1.8, user decisions
-// 2026-11-22, USER_PREFERENCES › Where AI runs): Settings › Models &
+// One way to pick the model a job runs with (1.1.8):
+// Settings › Models &
 // defaults, the recording page's long-press on Transcribe and "Any known
 // speakers?"'s Change model all call [pickJobModel].
 // - The pick is saved as the job's default, as the Settings menus always did.
@@ -7,7 +7,7 @@
 // - A pick the current Where AI runs doesn't allow (a phone model in the
 //   cloud, a cloud model on this phone only) first asks "Switch to Both?":
 //   only Switch to Both widens the mode and saves the pick; Cancel changes
-//   nothing (user decision 2026-11-22; it was a toast with Undo). The mode
+//   nothing (it was a toast with Undo). The mode
 //   never narrows by itself. The data-use question still comes before the
 //   first cloud job, where that job starts (ensureDataUseConsent).
 // - The Summarize tray's pick is for that run only: [allowRunWith] asks the

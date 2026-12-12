@@ -1,7 +1,7 @@
 {
  "format": [
   "Lock fixture for test/phone_prompt_lock_test.dart: real rows of the fine-tuned local model's training data",
-  "(holo-tagtune full_run/train_full.jsonl), made-up recordings only. Each case holds the inputs the app needs to",
+  "made-up recordings only. Each case holds the inputs the app needs to",
   "rebuild the request and the exact system + user message the training row has. Built and proved by a script",
   "outside the repo: every expected message was rebuilt from the stored inputs with the training builders",
   "(phone_prompt.py / summary_rows.py) reading the frozen assets/config/prompts/phone/tags/ files, merges from the",

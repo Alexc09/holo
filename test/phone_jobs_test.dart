@@ -1,4 +1,4 @@
-// Job routing for phone AI (1.1.8, V2_PORT_PLAN P4): where a transcription,
+// Job routing for phone AI (1.1.8): where a transcription,
 // its tags and its summary run for each Where AI runs. Phone jobs run one
 // at a time in the phone's lane, offline, with no data-use consent and no
 // key, and log Free usage rows; in Both a phone pick waits while its

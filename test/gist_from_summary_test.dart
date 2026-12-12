@@ -1,5 +1,5 @@
-// The gist is written by a summary as well as by auto-tag (user decision,
-// 2026-11-13): whichever runs last wins. The summary's always-appended
+// The gist is written by a summary as well as by auto-tag:
+// whichever runs last wins. The summary's always-appended
 // output contract asks for a "gist" with the same words as the tag call;
 // a completed summary saves it; a reply without one, or a failed summary,
 // leaves the old gist. The gist is never part of the summary itself.

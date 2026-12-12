@@ -1,4 +1,4 @@
-// D3 (HANDOFF §6.16, FOR_CODE_AGENT D3 notes 16–22): OpenAI's limit of 4
+// OpenAI's limit of 4
 // people in "Any known speakers?".
 // - Under the limit: the quiet "OpenAI takes up to 4 people · 2 ticked"
 //   (no count with nobody ticked).

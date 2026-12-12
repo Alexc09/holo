@@ -806,7 +806,7 @@ void main() {
     expect(all.copyWith(pendingDelete: {speakerEmbeddingPackId}).speakersReady, isFalse);
   });
 
-  group('a speech model brings the speaker models (user, 2026-11-22)', () {
+  group('a speech model brings the speaker models', () {
     late PhoneModelPack diar, campplus;
     late PhoneModelFacts facts;
     setUp(() {

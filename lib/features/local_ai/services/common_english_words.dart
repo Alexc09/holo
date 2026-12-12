@@ -3,8 +3,7 @@
 // from real English (local_notes.dart). 4404 words of 3+ letters from SCOWL
 // size 10 (english-words, american-words, english-contractions,
 // english-upper, english-abbreviations), lowercased. Shorter words always
-// count as known. A fixed list, not data that changes, so it stays in code
-// (V2_PORT_PLAN §2a).
+// count as known. A fixed list, not data that changes, so it stays in code.
 //
 // SCOWL (http://wordlist.aspell.net), Copyright 2000-2018 by Kevin Atkinson.
 // Permission to use, copy, modify, distribute and sell these word lists, the

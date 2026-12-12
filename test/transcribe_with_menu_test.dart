@@ -1,4 +1,4 @@
-// The recording page's Transcribe (user decisions, 2026-11-22):
+// The recording page's Transcribe:
 // - a long-press opens "Transcribe with…", the speech-to-text menu of
 //   Settings › Models & defaults: cloud models (no key: greyed, Needs a key),
 //   and on a phone that can run phone AI the phone's speech model, which

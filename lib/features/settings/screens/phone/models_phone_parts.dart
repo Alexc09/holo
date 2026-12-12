@@ -1,5 +1,5 @@
-// Settings › Models & defaults on a phone that can run phone AI (1.1.8,
-// HANDOFF 6.8): Where AI runs at the top, the phone's models first in the
+// Settings › Models & defaults on a phone that can run phone AI (1.1.8):
+// Where AI runs at the top, the phone's models first in the
 // Transcription, Summaries and Tagging menus in every mode (greyed "Not
 // downloaded" until they're on the phone; a pick the mode doesn't allow
 // widens it to Both, services/model_pick.dart), the note under a phone pick

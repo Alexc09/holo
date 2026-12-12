@@ -1,5 +1,5 @@
-// "Any known speakers?" when the transcription runs on this phone (1.1.8,
-// V2_PORT_PLAN P2b, HANDOFF §6.15 and §6.16): the cost line says "Matched on
+// "Any known speakers?" when the transcription runs on this phone (1.1.8):
+// the cost line says "Matched on
 // this phone · free" and OpenAI's limit of 4 people isn't shown, though
 // OpenAI is still the speech pick a cloud job would use. Only while the job
 // runs on the phone: in the cloud (who_openai_limit_test.dart) and for a

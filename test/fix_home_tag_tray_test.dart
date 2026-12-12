@@ -25,8 +25,8 @@ void main() {
     await loadAppFonts();
     try {
       // No tags to start with. Deleted before Home watches the table: a
-      // delete in tester.runAsync under a live watch can hang the test
-      // (NOTES.md), so the tests only insert afterwards.
+      // delete in tester.runAsync under a live watch can hang the test,
+      // so the tests only insert afterwards.
       h = await ScreenHarness.pump(tester, theme: HoloThemeId.light, seedExtra: (db) => db.delete(db.recordingTags).go());
       // The rows' quick menu and the tray ask for haptics.
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);

@@ -1,4 +1,4 @@
-// D3 notes 1–6 (HANDOFF §6.16): after a speaker's voice is saved from the
+// After a speaker's voice is saved from the
 // transcript, holo asks "Rename Speaker B to Sarah?" instead of renaming at
 // once. [AfterVoiceSave] runs every answer on an in-memory database; the two
 // dialogs are checked with their real wording and buttons.

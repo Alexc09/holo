@@ -1,5 +1,5 @@
-// A whole phone transcription with saved people ticked (1.1.8, V2_PORT_PLAN
-// P2b): the job routing (P4) runs it on the phone, the phone matches the
+// A whole phone transcription with saved people ticked (1.1.8):
+// the job routing runs it on the phone, the phone matches the
 // people's clips to its speakers and the transcript is saved with their
 // names and the voice matches, exactly as a cloud job with voices is, and
 // nothing is sent. The speech engine is a stand-in with speakers

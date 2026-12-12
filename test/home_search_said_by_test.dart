@@ -1,4 +1,4 @@
-// Home search with "Said by" (user decision 2026-11-23): with a speaker
+// Home search with "Said by": with a speaker
 // picked and a word typed, only recordings that speaker speaks in show.
 // Title, tag and summary matches still count, but only there.
 import 'package:drift/drift.dart';

@@ -56,7 +56,7 @@ void main() {
       }
     });
 
-    test('phone AI: Android 8 and up, and the calibrated voice match (P2a, debedf0)', () {
+    test('phone AI: Android 8 and up, and the calibrated voice match', () {
       final phone = parseAppTuning(_text).phoneAi;
       expect(phone.minAndroidApi, 26);
       expect(phone.voiceMatch, (acceptCosine: 0.62, lookAlikeMargin: 0.1, minSpeakerSeconds: 4.0));

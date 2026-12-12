@@ -1,4 +1,4 @@
-// Renaming a recording renames its audio file too (user, 2026-11-11):
+// Renaming a recording renames its audio file too:
 // "Title.ext", "Title (1).ext" on a clash, same folder, no date prefix. Every
 // rename path (Home's tray, the recording page) goes through
 // recording_rename.dart; the recorder (start and Stop) and import name files

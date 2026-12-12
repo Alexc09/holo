@@ -1,5 +1,5 @@
 // What Home, the recording page and its cost sheet show about AI on this
-// phone (1.1.8, HANDOFF 6.13; from holo v2). Reads Where AI runs and the
+// phone (1.1.8). Reads Where AI runs and the
 // models on the phone (local_ai/providers/ai_place.dart,
 // local_models_provider.dart) and a recording's usage rows (which jobs ran
 // on the phone). In the cloud (every 1.1.7 user) everything here is off:

@@ -1,5 +1,5 @@
 // Transcribe again's confirm and the Summary tab's earlier-transcript line
-// (user decision, 2026-11-22). Over a summary a cloud AI can remake, ⋮ ›
+// Over a summary a cloud AI can remake, ⋮ ›
 // Transcribe again offers Transcribe only and Transcribe and summarize; with
 // no summary, or with AI on this phone only, one button. Before, it always had
 // one button and said "This replaces the transcript and summary", while a new

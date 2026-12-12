@@ -206,7 +206,7 @@ class AutoFollowUps {
 
   /// Whether a summary follows the new transcript: Settings › "Summarize
   /// automatically" (pref `auto_summary`, default off), unless Transcribe
-  /// again chose (user decision, 2026-11-22): Transcribe only keeps the old
+  /// again chose: Transcribe only keeps the old
   /// summary, Transcribe and summarize always makes one.
   static bool summaryWanted(TranscribeAgainSummary summaryPlan, SharedPreferences prefs) => switch (summaryPlan) {
         TranscribeAgainSummary.keep => false,

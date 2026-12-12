@@ -75,7 +75,7 @@ class ChatComposer extends ConsumerStatefulWidget {
   /// recordings while its scope has no recordings).
   final bool canSend;
 
-  /// AI runs on this phone only, so no chat or Ask (1.1.8, HANDOFF 6.13;
+  /// AI runs on this phone only, so no chat or Ask (1.1.8;
   /// null otherwise, key or not): the field is off with the lock's title,
   /// and Switch to Both sits where the model chip and Send were. Unsent
   /// text stays kept ([draftKey]).
@@ -204,7 +204,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
           ),
           const SizedBox(height: HoloSpace.s1),
           // A pick with no key keeps the box and the menu: the line says so,
-          // with Add key, as under Settings' pickers (user, 2026-11-28).
+          // with Add key, as under Settings' pickers.
           if (lockedAction == null && model != null)
             Padding(
               padding: const EdgeInsets.only(left: HoloSpace.s3),

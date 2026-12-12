@@ -1,7 +1,6 @@
-// A long transcript cut into parts for the local text model (1.1.9, R4/R6):
-// an exact port of the fine-tune's cutter (holo-tagtune data/long/
-// split_parts.py) and of its part times (data/full_run/part_notes.py
-// parts_with_times). Python indexes code points, so this file works on
+// A long transcript cut into parts for the local text model (1.1.9):
+// an exact port of the cutter and the part times the model was
+// fine-tuned with. Python indexes code points, so this file works on
 // runes, not UTF-16 units. The estimate is [localTokenEstimate], with the
 // per-script factors (R14), so no part passes the model's window.
 import 'dart:math' as math;

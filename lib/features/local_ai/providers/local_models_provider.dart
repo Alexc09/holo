@@ -4,7 +4,7 @@
 // paused and deleted on its own, into `<app support>/local_models/<pack id>/`
 // (LocalModelStore, the same path as holo v2).
 //
-// Rules (user, 2026-11-15 and 2026-11-21):
+// Rules:
 // - Nothing downloads without a tap on Download: [LocalModelsNotifier.download]
 //   is the one entry point, and nothing calls it on its own.
 // - Wi-Fi only, unless the lasting "Use mobile data" switch is on
@@ -30,7 +30,7 @@
 //   files go when the window ends ([LocalModelsNotifier.undoDelete] puts it
 //   back as it was). Model folders are never deleted any other way.
 // Every model asked for downloads at the same time, each on its own
-// connection (user, 2026-11-16: no cap).
+// connection (no cap).
 import 'dart:async';
 import 'dart:io' show HttpClient;
 
@@ -137,7 +137,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
   }
 
   /// Network changes are only watched while a download is asked for (no
-  /// connectivity stream when nothing downloads; CODING_STANDARDS §7).
+  /// connectivity stream when nothing downloads).
   void _watchWifi() {
     if (_wifiSub != null || !mounted) return;
     _wifiSub = _wifi.changes.listen(_onWifiChange, onError: (Object e) {

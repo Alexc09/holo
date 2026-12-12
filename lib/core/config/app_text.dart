@@ -2,7 +2,7 @@
 // assets/text/README.md). The file is in Flutter's ARB format, the one
 // gen_l10n reads, so the keys and `{placeholders}` carry over when holo moves
 // its wording there; until then [AppText] reads it at startup like every
-// editable file (CODING_STANDARDS §1).
+// editable file.
 
 import 'dart:convert';
 
@@ -450,7 +450,7 @@ abstract final class AppText {
   /// iPhone, Settings: the line under Local inference.
   static String get localInferenceRowIphone => _fill('localInferenceRowIphone', const {});
 
-  /// Phone transcription needs both speaker packs (user, 2026-11-22). A
+  /// Phone transcription needs both speaker packs. A
   /// model menu's line for the phone speech model while only they are
   /// missing.
   static String get phoneSpeakersFirst => _fill('phoneSpeakersFirst', const {});

@@ -1,4 +1,4 @@
-// One-off requests never pay for a prompt cache (user decision, 2026-11-21):
+// One-off requests never pay for a prompt cache:
 // a summary and its language repair, tags, a gist, the pick step of Ask
 // across recordings, the speaker linker and the custom-model check reuse
 // nothing, so a cache write would be a pure 25% extra on input. Only chat

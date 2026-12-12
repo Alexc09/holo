@@ -1,4 +1,4 @@
-// Settings › Local inference's Speed and Advanced (HANDOFF 6.12): the CPU
+// Settings › Local inference's Speed and Advanced: the CPU
 // cores slider with this phone's CPU in its help, then Advanced, a row that
 // opens in place with the four voice and speaker sliders, Speaker detection
 // speed (Fast / Thorough) and Reset to defaults. Every change saves at once.
@@ -21,8 +21,8 @@ import '../../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../../local_ai/providers/local_gpu.dart';
 import '../../widgets/settings_kit.dart';
 
-/// One Advanced slider: what it does, its live captions and its end labels
-/// (HANDOFF 6.12 "Advanced options explained"). Its range, step and the
+/// One Advanced slider: what it does, its live captions and its end labels.
+/// Its range, step and the
 /// value each caption covers up to come from app.json
 /// (`phoneAi.advancedSliders`, [range]); the slider counts in the setting
 /// times [scale] (tenths, or milliseconds for seconds).

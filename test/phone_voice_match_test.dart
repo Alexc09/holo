@@ -1,7 +1,7 @@
 // matchVoices (lib/core/local_ai/voice_match.dart): naming a phone
 // transcript's speakers from the picked people's voice clips. Voices here are
 // small vectors with known cosines; the real numbers come from the CAM++
-// calibration in qa/voice-mech/phone/report.md.
+// calibration on real voices.
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +34,7 @@ final _sarah = _person('sarah', [_voice(0, degrees: 10), _voice(0, degrees: -10)
 final _mike = _person('mike', [_voice(2, b: 3, degrees: 8), _voice(2, b: 3, degrees: -8)]);
 final _emily = _person('emily', [_voice(3, b: 4, degrees: 5)]);
 
-/// What the features side does with a verdict (V2_PORT_PLAN §3 step 6).
+/// What the features side does with a verdict.
 String? _label(PhoneVoiceVerdict v) => switch (v) {
       PhoneVoicePerson(:final profileId) => VoiceLabels.person(profileId),
       PhoneVoiceLookAlike(:final profileIds) => VoiceLabels.lookAlike(profileIds),

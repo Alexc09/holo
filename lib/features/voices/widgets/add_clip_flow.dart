@@ -3,8 +3,6 @@
 // [AddClipController] (services/add_clip_controller.dart; a step is rebuilt
 // fresh on Back, so steps keep no state of their own). The step bodies are
 // the part add_clip_bodies.dart; the trimmer's playback is window_player.dart.
-// Design: v2-voice.js vpAddClip … vpCommit, v2-voice.css; HANDOFF §6.15;
-// FOR_CODE_AGENT D1 notes 4–10, 29.
 
 import 'dart:async';
 import 'dart:math' as math;

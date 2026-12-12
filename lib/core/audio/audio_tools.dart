@@ -27,7 +27,7 @@ abstract class AudioTools {
   Future<bool> ffmpegArgs(List<String> args);
 
   /// Length as a player reads it (just_audio; FFprobeKit crashed in the
-  /// import flow, see NOTES.md). Null when unreadable, or when [timeout]
+  /// import flow). Null when unreadable, or when [timeout]
   /// passes first.
   Future<int?> durationMs(String path, {Duration? timeout});
 

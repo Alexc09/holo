@@ -121,7 +121,7 @@ void main() {
     expect(out.fullText, 'Starts in the pause.');
   });
 
-  group('overlap voting (live test, qa/voice-mech)', () {
+  group('overlap voting (live test)', () {
     // Sarah 0–2, 3–5, 6–10 · Mike 13–16 · recording at 19.
     final three = LeadInPlan.compute([
       (profileId: 'sarah', clipSamples: [2 * sr, 2 * sr, 4 * sr]),
@@ -187,7 +187,7 @@ void main() {
     });
   });
 
-  test('real Deepgram reply for a lead-in (two similar women, qa/voice-mech c3): both named, nothing leaks', () {
+  test('real Deepgram reply for a lead-in (two similar women, case c3): both named, nothing leaks', () {
     // Deepgram's B (Rachel) has a short slip into Nicole's last clip; the
     // old "any second person" rule left Rachel unnamed (54% of words right),
     // overlap voting names her (99.2% in the live test).

@@ -105,7 +105,7 @@ class NoBackupVoices extends BackupVoices {
 }
 
 /// voices.json is there but couldn't be read: the restore keeps the people
-/// saved now and says so (user decision, 2026-11-21).
+/// saved now and says so.
 class UnreadableBackupVoices extends BackupVoices {
   const UnreadableBackupVoices();
 }

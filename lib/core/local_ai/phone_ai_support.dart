@@ -1,5 +1,4 @@
-// Whether this phone can run holo's phone AI at all (user decision
-// 2026-11-21, V2_PORT_PLAN §2d): an arm64 app process (the on-phone native
+// Whether this phone can run holo's phone AI at all: an arm64 app process (the on-phone native
 // libraries ship for arm64 only; the other ABIs' copies are excluded in
 // android/app/build.gradle.kts) on Android 8 (API 26) or later (LiteRT-LM's
 // native library is built for API 26; holo itself still runs from API 24).

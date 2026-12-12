@@ -2,8 +2,7 @@
 // (LFM2.5 1.2B, AppConstants.roughNotesModelLocal) writes when no cloud key
 // can summarize (1.1.8, from holo v2's local_summary.dart). LFM2.5 reads at
 // most 4,096 tokens, so a long transcript goes through it in parts. The
-// method won holo v2's summary lab (holo-bench docs/benchmarks/benchmarks.md
-// 5.5c, "J24"):
+// method won a comparison of phone summary methods on the S23 Ultra:
 //
 //   1. The transcript as "[m:ss] Speaker: text" lines, one per segment, cut
 //      between lines into parts of at most `partTokens` tokens by

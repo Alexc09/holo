@@ -221,7 +221,7 @@ class _FolderChip extends StatelessWidget {
 
 /// "+ New folder", the rail's last chip: the folder chips' 36 dp pill in a
 /// 44 dp target with the same 16 dp padding, filled `accentSoft` with no
-/// outline (user, 2026-11-10; was a dashed accent outline), "+" (16 dp) and
+/// outline (it was a dashed accent outline), "+" (16 dp) and
 /// the label in `accentText`, 4 dp apart.
 /// It dims to 40 % while a row is dragged (it is never a drop target).
 class NewFolderChip extends StatelessWidget {

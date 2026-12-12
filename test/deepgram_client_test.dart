@@ -147,7 +147,7 @@ void main() {
       expect([for (final s in r.segments) (s.speaker, s.text)], [('Unknown', '我觉得 OK.')]);
     });
 
-    test('real reply (qa/voice-mech c3, two similar women): each label is one person', () {
+    test('real reply (case c3, two similar women): each label is one person', () {
       final data = jsonDecode(File('test/fixtures/deepgram/c3_baseline.json').readAsStringSync()) as Map<String, dynamic>;
       final truth = (data['_holo_test'] as Map)['truth'] as List;
 

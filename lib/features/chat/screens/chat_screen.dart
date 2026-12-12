@@ -213,7 +213,7 @@ class _ChatTabState extends ConsumerState<ChatTab> {
     }
 
     final vmAsync = ref.watch(chatViewModelProvider(widget.recordingId));
-    // 1.1.8: no cloud AI for chat (HANDOFF 6.13): the lock card in place of
+    // 1.1.8: no cloud AI for chat: the lock card in place of
     // the suggestions, no Retry; past messages still show. Null in the
     // cloud (1.1.7).
     final lock = ref.watch(cloudLockProvider);

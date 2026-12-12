@@ -1,7 +1,6 @@
 // After a speaker's voice is saved from this transcript (the Rename speaker
 // tray's "Save voice to a profile", or select mode's "Save as voice clip"):
-// holo asks before renaming the speaker to the person (D3 notes 1–6,
-// HANDOFF §6.16, prototype v2-detail.js dvAfterVoiceSaved). The clip is
+// holo asks before renaming the speaker to the person. The clip is
 // saved, the tray has closed and select mode has ended by the time [run]
 // starts.
 //

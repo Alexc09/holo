@@ -1,6 +1,5 @@
-// Where AI runs (1.1.8, from holo v2): one setting (phone / cloud / both)
-// that says which per-job model picks are allowed (HANDOFF 6.12-6.14; user
-// decisions 2026-11-22, USER_PREFERENCES › Where AI runs).
+// Where AI runs (1.1.8): one setting (phone / cloud / both)
+// that says which per-job model picks are allowed.
 //
 // Job routing keeps reading the per-job model ids (speech, tags, summaries,
 // chat); the place only bounds them:
@@ -21,7 +20,7 @@
 // Settings keeps every pick. A pick the place doesn't allow widens it to
 // Both (features/settings/services/model_pick.dart); the place never
 // narrows by itself.
-// Cloud stays the default (user, 2026-11-21): someone upgrading from 1.1.7
+// Cloud stays the default: someone upgrading from 1.1.7
 // has no saved place, so [loadAiPlace] says cloud and holo behaves exactly
 // as 1.1.7 until they opt in. A phone that can't run phone AI
 // (PhoneAiSupport) is always cloud.
@@ -425,8 +424,7 @@ final _speechPlaceProvider = Provider<JobPlace>((ref) {
   return localJobPlace(place, ready: !models.loaded || models.speechReady(asr));
 });
 
-/// Whether chat and Ask can run (HANDOFF 6.13 "Summary, Chat and Ask
-/// locked"), from the chat model's key ([cloudKeyReadyProvider]). Always
+/// Whether chat and Ask can run, from the chat model's key ([cloudKeyReadyProvider]). Always
 /// open in the cloud.
 final cloudAiLockProvider = Provider<CloudAiLock>((ref) => _lockFor(ref, ref.watch(cloudKeyReadyProvider)));
 

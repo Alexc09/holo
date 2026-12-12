@@ -1,4 +1,4 @@
-// Stop transcribing (user decision, 2026-11-22): from the recording page or
+// Stop transcribing: from the recording page or
 // the background-work notification. A stopped first transcription leaves the
 // recording "Not transcribed" ("Transcription stopped · The recording is
 // kept."); a stopped Transcribe again brings back the old transcript,

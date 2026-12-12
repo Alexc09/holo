@@ -25,8 +25,8 @@ lines starting `Prompts:`.
 Every built-in model holo knows, what the menus show for it, what it costs,
 and which model takes over from one that was removed.
 
-Before changing it, check the provider's official model and pricing pages
-(see CLAUDE.md). Ask the user before changing a default or removing a model.
+Before changing it, check the provider's official model and pricing pages.
+Ask the user before changing a default or removing a model.
 
 ### Check your edit
 
@@ -376,7 +376,7 @@ with `UPDATE_GOLDENS=1` and check the diff.
     `minDurationOffSeconds` (the shortest turn and gap), `pieceDominance`
     (the share of a transcript piece, or of a sentence inside it, one
     speaker needs to own it).
-  - `speakerMerge` (RESEARCH_DIARIZATION §9.7): speakers under
+  - `speakerMerge`: speakers under
     `tinySeconds` or `tinyShare` of all speech fold into their nearest;
     two speakers merge at `bigCosine`, or at `smallCosine` when the
     smaller has under `smallShare` of all speech.
@@ -515,7 +515,7 @@ check the diff.
   pick runs (and in its Help demo for the default). The CPU line follows
   "The default · ", so it starts lower case ("about 4.5 GB of memory");
   the GPU line stands alone ("About 2 GB of memory · much faster"). Use
-  measured numbers: holo-bench for LFM2.5 1.2B (2.1 GB CPU, 4.1 GB GPU
+  measured numbers: an S23 Ultra benchmark for LFM2.5 1.2B (2.1 GB CPU, 4.1 GB GPU
   peak), an S23 Ultra running holo for Qwen3.5 0.8B (about 4.6 GB CPU,
   1.8 GB GPU). Optional `gpuSavesMemory` (true/false, default false):
   the GPU takes less memory than the CPU for this model, so the note shown

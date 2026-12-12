@@ -90,7 +90,7 @@ class Transcripts extends Table {
   TextColumn get voiceMatches => text().nullable()();
   // v12
   /// The transcript the summary was made from when it isn't this one:
-  /// Transcribe again › Transcribe only kept it (user decision, 2026-11-22),
+  /// Transcribe again › Transcribe only kept it,
   /// and the Summary tab says so. Null: made from this transcript, like a
   /// chat row's null transcript id. A new summary sets it back to null.
   TextColumn get summaryTranscriptId => text().nullable()();

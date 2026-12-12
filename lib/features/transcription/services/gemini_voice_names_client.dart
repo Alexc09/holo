@@ -190,8 +190,7 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   }
 
   // ---------------------------------------------------------------------------
-  // The general-model request (as simulated in qa/voice-mech/providers.py
-  // flash_raw, which the hybrid result came from)
+  // The general-model request
 
   static const _schema = {
     'type': 'ARRAY',
@@ -288,7 +287,7 @@ class _ClipParts {
 }
 
 /// Names for speech-model labels from a named transcript of the same audio,
-/// matched by text, never by time (qa/voice-mech/hybrid.py).
+/// matched by text, never by time.
 class VoiceNameVote {
   /// A label is named when this share of its aligned words carry one person.
   static const share = 0.8;

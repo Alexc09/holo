@@ -1,5 +1,5 @@
-// 1.1.8, phone AI on Home and the chat / Ask lock (HANDOFF 6.13), the Home
-// half of v2's phone_ai_home_detail_test:
+// 1.1.8, phone AI on Home and the chat / Ask lock (the recording page half is
+// phone_ai_home_detail_test.dart):
 // - the Home download notice: downloading (View), waiting for Wi-Fi (Use
 //   mobile data), failed after the quiet retries (Download again), paused
 //   (Resume); gone when nothing was asked for, and never on a phone that
@@ -90,7 +90,7 @@ LocalModelsState _state({
     );
 
 /// Silero VAD done; X-ASR downloading (86 MB in); the default local text
-/// model waiting for Wi-Fi (HANDOFF 6.13's example).
+/// model waiting for Wi-Fi.
 LocalModelsState _downloading() => _state(
       ready: {_vad.id},
       batch: {_vad.id, _xasr.id},

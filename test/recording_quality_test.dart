@@ -1,4 +1,4 @@
-// E9 (user, 2026-11-21): "Recording quality" in Settings › Storage & backup.
+// "Recording quality" in Settings › Storage & backup.
 // New recordings default to Standard (mono, 64 kbps AAC); High is stereo,
 // 128 kbps (every recording before E9). Old recordings are untouched. The
 // mic level is polled only while the recorder sheet listens to it.

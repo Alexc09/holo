@@ -1,6 +1,6 @@
 // 1.1.8 render shots: Settings with the Local inference row, the Local
-// inference page (HANDOFF 6.12) and Models & defaults with Where AI runs and
-// the phone's models (HANDOFF 6.8). Light and midnight. Where the phone
+// inference page and Models & defaults with Where AI runs and
+// the phone's models. Light and midnight. Where the phone
 // can't run phone AI, Settings is 1.1.7's own shots (render_settings_test).
 @Tags(['screens'])
 library;

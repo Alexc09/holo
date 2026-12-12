@@ -1,4 +1,4 @@
-// QA 2026-11-21 (qa/refactor-2026-11-21/QA.md check 3): a 39 s recording
+// QA 2026-11-21: a 39 s recording
 // sent to Deepgram with one person picked showed "Uploading 3%" for the
 // whole ~5 s, then jumped to the transcript. Two causes: "Uploading" was
 // announced before the voice samples were added in front (FFmpeg, seconds

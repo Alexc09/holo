@@ -56,7 +56,7 @@ class AskNewQuestionPage extends ConsumerWidget {
       );
     }
     final past = askPastThreads(chat).length;
-    // 1.1.8: AI runs on this phone only (HANDOFF 6.13): the lock card in
+    // 1.1.8: AI runs on this phone only: the lock card in
     // place of the intro and Prepare older recordings; past questions still
     // open. A pick with no key is no lock: the composer says so.
     final lock = ref.watch(cloudLockProvider);

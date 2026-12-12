@@ -1,7 +1,7 @@
-// Where should holo run AI? (HANDOFF 6.1 "three branches"), asked first on
+// "Where should holo run AI?", asked first on
 // a phone that can run phone AI: On this phone · In the cloud (your own
-// key) · Both. In the cloud is picked at first (user decision 2026-11-21;
-// the design picks Both). The phone skips the data-use agreement and the
+// key) · Both. In the cloud is picked at first (the
+// design picks Both). The phone skips the data-use agreement and the
 // key steps; Both asks for a key for summaries and Ask only
 // (OnboardingState.flow). Arrow keys move and pick, as Android radio groups
 // do.

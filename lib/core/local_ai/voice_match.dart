@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'embedding_math.dart';
 
 /// Names the speakers of a phone transcript from the voice profiles picked in
-/// "Any known speakers?" (V2_PORT_PLAN.md §3), by comparing CAM++ voice
-/// embeddings: no network, no cost. Pure Dart, no I/O and no Flutter (so
-/// qa/voice-mech/phone/parity_check.dart runs it with `dart run`); the caller
+/// "Any known speakers?", by comparing CAM++ voice
+/// embeddings: no network, no cost. Pure Dart, no I/O and no Flutter (so a
+/// plain `dart run` script can run it); the caller
 /// passes [options] from app.json (`PhoneVoiceMatchOptions.fromTuning`).
 ///
 /// Per speaker, in this order:
@@ -110,8 +110,7 @@ class PhonePersonVoice {
 
 /// The matching numbers, from app.json `phoneAi.voiceMatch`
 /// ([fromTuning]). Calibrated on 2026-11-22 with the phone's CAM++ model on
-/// real voices (qa/voice-mech/phone/report.md, NOTES.md "On-phone voice
-/// matching"): acceptCosine 0.62, lookAlikeMargin 0.10, minSpeakerSeconds 4
+/// real voices: acceptCosine 0.62, lookAlikeMargin 0.10, minSpeakerSeconds 4
 /// gave 0 wrong names on every case, including absent people and over-split
 /// speakers.
 class PhoneVoiceMatchOptions {

@@ -6,7 +6,7 @@
 // so holo sends them the same body; Meta's reasoning defaults (Wonder max,
 // Spark high) apply because holo sends no reasoning_effort or temperature.
 //
-// TODO.md's old worry, "chat_service.dart would send a Meta key to OpenAI if
+// An old worry, "chat_service.dart would send a Meta key to OpenAI if
 // a chat model were filed under ApiProvider.meta": chat goes through
 // ProviderRegistry.text, which gives every Meta model MetaText (Meta's
 // address, the Meta key). These tests pin that for both new ids, with an

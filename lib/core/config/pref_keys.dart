@@ -164,7 +164,7 @@ class PrefKeys {
   static const voiceConsentSeen = 'voice_consent_seen';
 
   // Phone AI (1.1.8). The models are per phone, so none of these is
-  // exported (V2_PORT_PLAN §2e); a 1.1.7 install has none of them.
+  // exported; a 1.1.7 install has none of them.
 
   /// String: JSON of `LocalAiSettings` (CPU threads, speech model, speaker
   /// detection and its tunables, tags on the GPU).

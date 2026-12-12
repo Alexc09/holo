@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/holo_theme_ext.dart';
 import '../theme/holo_tokens.dart';
 
-/// The empty-state 3D glass microphone, still (user, 2026-11-10: just the
+/// The empty-state 3D glass microphone, still (just the
 /// mic, no circles, no motion, the same in every empty state).
 ///
 /// Built from layers, not a picture. All sizes come from [size] (`m`, the

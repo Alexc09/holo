@@ -391,7 +391,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   /// Where AI runs, once Where's Continue was tapped. Saving moves the
   /// speech and tag picks (aiPlaceProvider), so a later answer has the AI
   /// step's picks written again. A replay into Both keeps every pick as it
-  /// is (user, 2026-11-24: Both never changes the picks you already have);
+  /// is (Both never changes the picks you already have);
   /// a first setup into Both still starts speech and tags on the phone, as
   /// its next steps (phone models, then a key for summaries and Ask) expect. Never where phone AI can't run: there
   /// aiPlaceProvider's set throws, and setup has no Where step.

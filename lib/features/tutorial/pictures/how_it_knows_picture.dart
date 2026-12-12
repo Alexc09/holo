@@ -1,5 +1,5 @@
-// Help picture under Name speakers › "How it knows who’s who" (D3, HANDOFF
-// §6.16, the design's HELP_FIGS.how): Sarah’s and Mike’s short clips and
+// Help picture under Name speakers › "How it knows who’s who":
+// Sarah’s and Mike’s short clips and
 // the recording go in, "AI listens", and the transcript comes back named:
 // Sarah, Mike, and Speaker A (someone not saved). No model names, no gaps
 // between clips, nothing per provider: it's true for every provider. A

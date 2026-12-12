@@ -1,6 +1,5 @@
 // "Keep the best part": the voice clip trimmer (D1). A waveform with two
-// handles; the kept window is 2–30 s. Design: v2-voice.js vpStepTrim /
-// vpTrimSet, v2-voice.css `.vp-trim`, `.vp-wave`, `.vp-h`.
+// handles; the kept window is 2–30 s.
 
 import 'dart:math' as math;
 

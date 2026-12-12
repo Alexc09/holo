@@ -1,4 +1,4 @@
-// What setup needs from phone AI (1.1.8, HANDOFF 6.1 "three branches"):
+// What setup needs from phone AI (1.1.8):
 // where AI runs, the model downloads and the GPU check. A seam over the
 // local_ai providers (aiPlaceProvider, localModelsProvider,
 // localGpuCheckProvider, localAiSettingsProvider), so setup's tests can

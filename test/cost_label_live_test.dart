@@ -193,7 +193,7 @@ void main() {
             await add('a0', 'assistant', 'Ben sends the lunch times today.', 0, 1);
             // Asked after the prices were added.
             await add('q1', 'user', 'Who owns the venue?', null, 2);
-            await add('a1', 'assistant', 'Priya books the venue.', 0.0002, 3);
+            await add('a1', 'assistant', 'Megan books the venue.', 0.0002, 3);
           },
         );
         final tab = find.byType(ChatTab);

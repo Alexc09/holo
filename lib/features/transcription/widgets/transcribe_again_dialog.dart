@@ -1,4 +1,4 @@
-// Transcribe again's confirm (user decision, 2026-11-22). Over a summary
+// Transcribe again's confirm. Over a summary
 // the Summaries pick can remake (a cloud model, or the phone's summary
 // model) it asks what happens to the summary: Transcribe only keeps it,
 // marked as made from the earlier transcript; Transcribe and summarize

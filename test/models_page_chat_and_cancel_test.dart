@@ -202,7 +202,7 @@ void main() {
     final row = find.byKey(const ValueKey('chat-phone-only'));
     expect(find.descendant(of: row, matching: find.text('Chat and Ask')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.text(AppText.phoneOnlyChatNote)), findsOneWidget);
-    // In the notes' font, not the bigger body text (user, 2026-11-25).
+    // In the notes' font, not the bigger body text.
     final note = tester.widget<Text>(find.descendant(of: row, matching: find.text(AppText.phoneOnlyChatNote)));
     final ctx = tester.element(row);
     expect(note.style?.fontSize, ctx.holo.textStyles.caption.fontSize);

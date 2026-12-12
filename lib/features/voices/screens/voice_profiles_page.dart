@@ -1,6 +1,4 @@
-// Settings › Voice profiles (design v2-voice.js `vpListBody`, v2-voice.css
-// "Settings › Voice profiles", HANDOFF §6.15 "List", FOR_CODE_AGENT D1 note
-// 27). One line on what profiles do; each person with their 30 s bar; Add a
+// Settings › Voice profiles. One line on what profiles do; each person with their 30 s bar; Add a
 // person; IMPORT AND EXPORT; the footnote. Empty: what a profile does,
 // "Only save people who've agreed.", Add a person, Import from a file.
 

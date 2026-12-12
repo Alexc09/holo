@@ -1,6 +1,5 @@
 // API usage: switching 7 days / 30 days / All time is a smooth morph, not a
-// re-render (user, 2026-11-10: "very abrupt... like the whole page is
-// rerendering"). The old numbers stay until the new period has loaded (no
+// re-render. The old numbers stay until the new period has loaded (no
 // skeleton/spinner, dimmed only after 300 ms), then count to the new values;
 // rapid taps end on the last period; reduced motion swaps instantly; nothing
 // overflows mid-morph at 320 dp / text 2.0.

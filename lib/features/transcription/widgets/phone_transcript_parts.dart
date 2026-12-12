@@ -1,4 +1,4 @@
-// The Transcript tab's phone-AI parts (1.1.8, HANDOFF 6.13; from holo v2),
+// The Transcript tab's phone-AI parts (1.1.8),
 // each watching only what it shows:
 // - [PhoneTranscribeCard]: the Transcribe card when speech runs on the
 //   phone ("Free: runs on this phone"), when AI runs on this phone only and

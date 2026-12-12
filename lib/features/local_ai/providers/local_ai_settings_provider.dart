@@ -2,8 +2,7 @@
 // speech model, speakers on, the Advanced tunables, tags on the GPU. The data
 // class and its storage are core's (core/local_ai/local_ai_settings.dart, the
 // phone client reads them too); this file keeps the screen state and the CPU
-// facts the CPU cores slider shows. Per phone, never in backups
-// (V2_PORT_PLAN §2e).
+// facts the CPU cores slider shows. Per phone, never in backups.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable;

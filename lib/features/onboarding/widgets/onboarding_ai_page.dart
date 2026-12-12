@@ -10,7 +10,7 @@
 // without scrolling), so the second job is seen too; until then a fade and a
 // bobbing down-arrow over the body's bottom edge show there is more.
 // Where AI runs = Both: speech runs on the phone, so the step asks only
-// which AI does summaries and Ask (HANDOFF 6.1), and one key comes next.
+// which AI does summaries and Ask, and one key comes next.
 
 import 'dart:math' as math;
 

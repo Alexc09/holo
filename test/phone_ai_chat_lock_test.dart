@@ -1,4 +1,4 @@
-// 1.1.8 (HANDOFF 6.13): while Where AI runs = On this phone, nothing goes
+// 1.1.8: while Where AI runs = On this phone, nothing goes
 // to a cloud AI from a recording's Chat or from Ask across recordings, even
 // if a screen let a send through: the view models' backstop (cloudAiOff).
 // A question that failed before stays, unasked, on Retry. In the cloud

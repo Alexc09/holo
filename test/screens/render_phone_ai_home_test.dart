@@ -1,5 +1,5 @@
-// 1.1.8 render shots: phone AI on Home and the chat / Ask lock (HANDOFF
-// 6.13). Light and midnight. A cloud-only Home is checked against 1.1.7's
+// 1.1.8 render shots: phone AI on Home and the chat / Ask lock.
+// Light and midnight. A cloud-only Home is checked against 1.1.7's
 // own shots (render_home_test), which this change must leave untouched.
 @Tags(['screens'])
 library;
@@ -27,7 +27,7 @@ class _FrozenModels extends StateNotifier<LocalModelsState> implements LocalMode
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
 }
 
-/// HANDOFF 6.9 `downloading`: X-ASR at 42 %, the default local text model waiting for Wi-Fi.
+/// Downloading: X-ASR at 42 %, the default local text model waiting for Wi-Fi.
 LocalModelsState _downloading() {
   final xasr = phoneModelFacts.pack('xasr')!;
   final text = phoneModelFacts.defaultTextPack!;

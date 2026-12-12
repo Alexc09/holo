@@ -2,7 +2,7 @@
 // .namesFromGeneralModel) on real voices: GeminiVoiceNamesClient.flash over
 // GeminiClient, exactly as the app builds it, on the qa/voice-mech cases
 // (LibriSpeech / AMI, recording.m4a + profiles/, ground truth in case.json).
-// Words are scored like qa/voice-mech/report.py `score_words`: returned
+// Words are scored: returned
 // words aligned to the ground truth by text, then right / wrong / unnamed.
 // Opt-in, about $0.1 for the four cases (answers cached in qa/voice-mech/cache/
 // dart_<case>_*.json, so a re-run re-scores for free):
@@ -10,7 +10,7 @@
 // Needs GEMINI_API_KEY in .env. Writes qa/voice-mech/out/live_dart_names.json.
 // Every run also scores the label-only vote (VoiceNameVote.labelsFor, as
 // before look-alike labels were split per segment) on the same answers.
-// Fresh (E8 proof, ~$0.1, no cache): add --dart-define=HOLO_LIVE_FRESH=1 to
+// Fresh (~$0.1, no cache): add --dart-define=HOLO_LIVE_FRESH=1 to
 // run GeminiVoiceNamesClient.flash exactly as the app builds it and count the
 // Files API calls (one upload, one delete per piece; both models get the same
 // file). Writes qa/voice-mech/out/live_dart_names_fresh.json.
@@ -402,7 +402,7 @@ void main() {
         final dir = '$_data/$name';
         final c = jsonDecode(File('$dir/case.json').readAsStringSync()) as Map<String, dynamic>;
         final profiles = c['profiles'] as Map<String, dynamic>;
-        // case.json's paths point at the scratchpad it was built in: same
+        // case.json's paths point at the folder it was built in: same
         // file names under profiles/.
         final people = [
           for (final person in (c['picked'] as List).cast<String>())

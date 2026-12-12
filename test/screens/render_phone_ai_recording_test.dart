@@ -1,4 +1,4 @@
-// 1.1.8 render shots: phone AI on the recording page (HANDOFF 6.13).
+// 1.1.8 render shots: phone AI on the recording page.
 // Light and midnight. A cloud user's recording page is checked against
 // 1.1.7's own shots (render_recording_test), which this change must leave
 // untouched.
@@ -46,7 +46,7 @@ LocalModelsState _ready() => LocalModelsState(
       readyPacks: {for (final p in phoneModelFacts.packs) p.id},
     );
 
-/// HANDOFF 6.9 `downloading`: X-ASR at 42 %.
+/// Downloading: X-ASR at 42 %.
 LocalModelsState _downloading() {
   final xasr = phoneModelFacts.pack('xasr')!;
   return LocalModelsState(

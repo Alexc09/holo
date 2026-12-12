@@ -1,5 +1,5 @@
-// The GPU check for the tags model (1.1.8, from holo v2; HANDOFF 6.1 "GPU
-// check, once per setup", 6.12 "Detect GPU"). Runs the native gpuStatus
+// The GPU check for the tags model (1.1.8): once per setup, and
+// again from Detect GPU on Settings › Local inference. Runs the native gpuStatus
 // (LocalLlm.kt through core/services/local_llm_channel.dart), saves the
 // answer with its time (PrefKeys.localGpuCheck, per phone, never in
 // backups) and moves tags to the CPU when the GPU can't run them.

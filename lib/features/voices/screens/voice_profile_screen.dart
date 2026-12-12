@@ -1,6 +1,4 @@
-// One person's page: `/voice/:profileId` (design v2-voice.js `R.voice`,
-// v2-voice.css "Profile page", HANDOFF §6.15 "A person", FOR_CODE_AGENT D1
-// notes 11–12).
+// One person's page: `/voice/:profileId`.
 //
 // Name + rename pencil; a card with "24 s of 30 s", the 30 s bar (one segment
 // per clip, a gap per 1 s pause), Play as the AI hears it (the clips back to

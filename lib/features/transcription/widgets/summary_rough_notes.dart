@@ -3,8 +3,8 @@ part of 'summary_tab.dart';
 // Summaries written on the phone (1.1.8, from holo v2; the job is
 // services/rough_notes_manager.dart, the method local_ai/services/
 // rough_notes.dart). A saved one shows as a normal Summary with one grey
-// line, "Written on this phone · <the model that wrote it>" (user decision, 2026-11-22;
-// it was "Rough notes"). While no cloud summary can run (the cloud lock),
+// line, "Written on this phone · <the model that wrote it>"
+// (it was "Rough notes"). While no cloud summary can run (the cloud lock),
 // the tab offers one from the phone, shows its progress ("Part 3 of 9")
 // with Cancel, and a failure with its reason.
 

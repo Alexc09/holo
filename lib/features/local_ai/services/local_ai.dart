@@ -1,6 +1,6 @@
 // Glue between phone AI and the rest of the app (1.1.8): the model store the
 // app uses, and whether a new transcription runs on this phone. No mutable
-// globals (CODING_STANDARDS §6): the store is a provider tests
+// globals: the store is a provider tests
 // override.
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

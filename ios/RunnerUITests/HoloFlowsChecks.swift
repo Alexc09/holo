@@ -1,7 +1,6 @@
 import XCTest
 
-/// Keyless flow checks F01–F12 (plans/IPHONE_DEVICE_FARM_TEST.md › Keyless
-/// flow checks). Each method starts from Home, makes its own throwaway
+/// Keyless flow checks F01–F12. Each method starts from Home, makes its own throwaway
 /// recording or clip copy where it renames, moves or deletes, logs
 /// `HOLO_T <check> PASS|FAIL <what>: <reason>` per assertion and keeps going
 /// after a FAIL. Where a phone model is needed they use X-ASR (speech) and

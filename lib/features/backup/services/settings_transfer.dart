@@ -62,8 +62,8 @@ class SettingsTransfer {
     // Chat model menu › Save on follow-up questions (E10).
     'save_on_follow_ups',
     // Settings › Prompts › Rough notes prompt (1.1.8); '' = the default.
-    // Deliberately NOT exported (per phone, like keys; CODING_STANDARDS
-    // §6): ai_place and the phone AI settings, GPU check, model downloads,
+    // Deliberately NOT exported (per phone, like keys):
+    // ai_place and the phone AI settings, GPU check, model downloads,
     // mobile-data switch and per-recording phone notes. Applying a file
     // puts its speech and tag picks in line with this phone's Where AI runs
     // instead ([alignPicksToAiPlace]).

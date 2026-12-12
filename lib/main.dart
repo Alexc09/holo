@@ -74,7 +74,7 @@ void _registerFontLicenses() {
 /// list it; its file holds Apache-2.0 and the notices it bundles). The
 /// models are downloaded, not shipped, but their licences ask for credit
 /// (SenseVoice's FunASR licence §2.2 requires it): one entry per model, from
-/// assets/config/phone_models.json (qa/licences-1.1.8.md). Both libraries'
+/// assets/config/phone_models.json. Both libraries'
 /// full third-party notices ship too (Apache-2.0 §4(d) asks for NOTICE
 /// files): onnxruntime's from the 1.28.0 PyPI wheel (no 1.28.2 is published;
 /// sherpa_onnx 2.0.1 bundles 1.28.2), LiteRT-LM's from the 0.19.1 AAR. The

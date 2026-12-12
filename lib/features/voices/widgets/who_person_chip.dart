@@ -1,6 +1,5 @@
 // A saved person's chip in "Any known speakers?" (who_is_in.dart), and the
-// shake when it is tapped past a speech provider's limit. Design:
-// v2-voice.css .vp-chip, v2-voice.js A['vp-who-pick'], HANDOFF §6.16.
+// shake when it is tapped past a speech provider's limit.
 
 import 'package:flutter/material.dart';
 

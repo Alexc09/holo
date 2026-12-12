@@ -1,6 +1,4 @@
-// Settings › Voice profiles › IMPORT AND EXPORT (design v2-voice.js "Import /
-// export", v2-voice.css `.vp-pick` / `.vp-io-sum` / `.vp-file-card`, HANDOFF
-// §6.15, FOR_CODE_AGENT D1 note 27).
+// Settings › Voice profiles › IMPORT AND EXPORT.
 //
 // Export: a checklist (all ticked) with Select all (on / off / mixed, "2 of
 // 4"), the live line "2 people · 54 s of voice · about 218 KB", "Export 2

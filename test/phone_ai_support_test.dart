@@ -1,5 +1,5 @@
 // Phone AI is offered only on an arm64 Android phone at API 26 or later
-// (user decision 2026-11-21) and on an arm64 iPhone (2026-12-02); everywhere
+// and on an arm64 iPhone (2026-12-02); everywhere
 // else holo stays cloud-only.
 
 import 'dart:ffi' show Abi;

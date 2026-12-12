@@ -12,7 +12,7 @@ import '../../transcription/services/background_transcription_manager.dart';
 import '../../voices/widgets/who_is_in.dart' show showWhoWasSpeakingSheet;
 
 /// How long after "Any known speakers?" starts rising the "Saved to …" toast
-/// shows (D3 note 24, prototype v2-home.js): the sheet is up by then, so the
+/// shows: the sheet is up by then, so the
 /// toast appears above it rather than at the bottom first and then jumping
 /// up when the sheet opens.
 const savedToastAfterSheet = Duration(milliseconds: 450);

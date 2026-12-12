@@ -160,7 +160,7 @@ List<PhoneModelPack> phoneSpeechPacks(LocalAsrModel model, {PhoneModelFacts? fac
 
 /// [requested], plus both speaker packs of [catalog] when one of [requested]
 /// is a phone speech model (phone_models.json `speechModels`): one Download
-/// tap fetches what transcription on the phone needs (user, 2026-11-22).
+/// tap fetches what transcription on the phone needs.
 /// Packs already on the phone stay in; the download skips them.
 List<PhoneModelPack> withSpeakerPacks(Iterable<PhoneModelPack> requested, List<PhoneModelPack> catalog,
     {PhoneModelFacts? facts}) {

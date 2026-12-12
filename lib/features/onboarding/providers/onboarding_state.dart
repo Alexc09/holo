@@ -17,8 +17,7 @@ import 'phone_setup.dart';
 /// that share one progress bar (Data use · AI · Key · Microphone ·
 /// Notifications · Done). [key] repeats once per distinct provider.
 /// On a phone that can run phone AI (PhoneAiSupport) setup asks [where]
-/// first, and the phone adds a [download] step (OnboardingState.flow,
-/// HANDOFF 6.1 "three branches").
+/// first, and the phone adds a [download] step (OnboardingState.flow).
 enum OnboardingStep { intro, dataUse, ai, key, mic, notif, done, where, download }
 
 /// Progress-bar labels, one per segment (the intro has no bar), without

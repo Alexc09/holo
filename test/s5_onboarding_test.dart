@@ -271,7 +271,7 @@ void main() {
 
       final h = _Harness(phoneAi: true);
       await h.n.init(replay: false);
-      expect(h.s.place, AiPlace.cloud, reason: 'In the cloud is picked at first (user, 2026-11-21)');
+      expect(h.s.place, AiPlace.cloud, reason: 'In the cloud is picked at first');
       expect(h.s.segments, ['Where AI runs', ...onboardingSegments]);
       h.n.next();
       expect(h.s.step, OnboardingStep.where);

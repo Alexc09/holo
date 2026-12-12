@@ -1,5 +1,5 @@
-// The recording page's phone-AI steps (1.1.8, HANDOFF 6.13; from holo
-// v2's transcript_viewer_screen): where a transcription runs and whether it
+// The recording page's phone-AI steps (1.1.8):
+// where a transcription runs and whether it
 // can, whether ⋮ › Transcribe again's phone pick is ready, Re-transcribe in the
 // cloud, the lock on Summarize, and the cost sheet's Free rows. In the cloud
 // (every 1.1.7 user) each step falls through to the page's own path: the
@@ -133,8 +133,8 @@ class PhoneAiActions {
         .startTranscription(recordingId, voiceProfileIds: ids, model: model);
   }
 
-  /// ⋮ › Transcribe again uses today's Speech to text pick (user decision,
-  /// 2026-11-22: no "where it runs" tray; a long-press on Transcribe picks
+  /// ⋮ › Transcribe again uses today's Speech to text pick (no
+  /// "where it runs" tray; a long-press on Transcribe picks
   /// another model). True when it can run; a phone pick that isn't ready on
   /// the phone says why ("X-ASR · Not downloaded"), with Download.
   bool phoneSpeechReady() {

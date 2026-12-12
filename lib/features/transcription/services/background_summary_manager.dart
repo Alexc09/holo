@@ -153,7 +153,7 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
         preset: task.preset.id,
         prompt: template,
       );
-      // The gist comes from the "Tags and gists" model (user, 2026-11-25):
+      // The gist comes from the "Tags and gists" model:
       // a summary only fills one the transcript doesn't have yet.
       final gist = result.summary.gist == null ? null : LibraryAsk.cleanGist(result.summary.gist!);
       if (gist != null) await db.saveGistIfEmpty(transcript.id, gist);

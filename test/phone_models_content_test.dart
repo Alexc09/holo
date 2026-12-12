@@ -72,7 +72,7 @@ void main() {
     test('the GPU is offered as the memory saver only for a model that uses less there (measured)', () {
       final models = {for (final m in parsePhoneModelFacts(_text).textModels) m.id: m};
       expect(models['qwen']!.gpuSavesMemory, isTrue, reason: 'S23 Ultra: about 1.8 GB GPU vs 4.6 GB CPU');
-      expect(models['lfm']!.gpuSavesMemory, isFalse, reason: 'holo-bench: 4.1 GB GPU vs 2.1 GB CPU');
+      expect(models['lfm']!.gpuSavesMemory, isFalse, reason: 'S23 Ultra benchmark: 4.1 GB GPU vs 2.1 GB CPU');
     });
 
     test('both local text packs parse with their own behaviour', () {

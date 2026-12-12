@@ -1,4 +1,4 @@
-// The 30 s bar (design v2-voice.js `vpBar`, v2-voice.css `.vp-bar`): one
+// The 30 s bar: one
 // segment per clip in the person's colour, a gap for each 1 s pause between
 // clips, the rest of the 30 s empty. The pauses don't count toward the 30 s,
 // so with a full profile the bar spans 30 s + the pauses.

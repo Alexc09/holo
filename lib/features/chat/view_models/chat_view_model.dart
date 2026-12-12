@@ -424,7 +424,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         fix: null,
       );
     }
-    // An empty reply or a refusal with no text (TODOS 1.1.2, d): never an
+    // An empty reply or a refusal with no text (1.1.2): never an
     // empty bubble, always this, with Retry.
     if (error is _EmptyAnswer) {
       return (

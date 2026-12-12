@@ -1,6 +1,5 @@
-// Setup with phone AI (1.1.8, HANDOFF 6.1 "three branches"; ported from
-// holo v2's onboarding_v2_test): "Where should holo run AI?" (In the cloud
-// picked at first, user decision 2026-11-21), the Download step (six tick
+// Setup with phone AI (1.1.8): "Where should holo run AI?" (In the cloud
+// picked at first), the Download step (six tick
 // rows in three lists, the total, the GPU line, Use mobile data, Download /
 // Download all / Not now, then per-model rows) and the three branches
 // through the whole screen. Only where PhoneAiSupport says yes; elsewhere

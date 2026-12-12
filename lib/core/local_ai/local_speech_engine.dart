@@ -238,7 +238,7 @@ void _entry(List<Object?> msg) {
 
   void progress(LocalStage s, double p) => port.send({'s': s.index, 'p': p});
   try {
-    // Needed in every isolate (NOTES: sherpa).
+    // Needed in every isolate.
     so.initBindings();
     final pcm = a['pcm'] as String;
     final threads = a['threads'] as int;
@@ -309,7 +309,7 @@ Float32List _readFloats(RandomAccessFile raf, int startSample, int count) {
 }
 
 /// sherpa's VAD makes ONE speech/silence decision per acceptWaveform call:
-/// feed it one model window (512 samples) at a time (NOTES: the bench trap).
+/// feed it one model window (512 samples) at a time.
 const _vadWindowSamples = 512;
 
 /// The PCM file is read 10 s at a time.

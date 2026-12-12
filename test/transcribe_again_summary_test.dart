@@ -1,4 +1,4 @@
-// Transcribe again and the summary (user decision, 2026-11-22). Over a
+// Transcribe again and the summary. Over a
 // summary a cloud AI can remake, Transcribe again asks: Transcribe only (the
 // new transcript gets the old summary, marked as made from the earlier
 // transcript, and no auto-summary runs) or Transcribe and summarize (a new

@@ -10,8 +10,8 @@
 // VoiceLeadIn.prependTo, VoiceReferencesClient.prepare's cut,
 // MetaClient.prepareUpload) run unchanged on the computer's ffmpeg/ffprobe.
 // Cases: qa/voice-mech/data c1, c3, c4, c6 (recording.m4a + profiles/,
-// ground truth in case.json); words scored like qa/voice-mech/report.py
-// `score_words` (right / wrong / unnamed).
+// ground truth in case.json); words aligned to the ground truth by text
+// and scored right / wrong / unnamed.
 // Opt-in, about $0.2 for all three providers (answers cached in
 // qa/voice-mech/cache/dart_<provider>_<case>.json, so a re-run is free):
 //   flutter test --no-pub --tags live --dart-define=HOLO_LIVE=1 test/live/voice_providers_live_test.dart
@@ -57,8 +57,7 @@ const _data = 'qa/voice-mech/data';
 const _cache = 'qa/voice-mech/cache';
 const _out = 'qa/voice-mech/out/live_dart_providers.json';
 
-/// The Python harness (qa/voice-mech/out/summary.txt / report.md, words
-/// right) for the same method: Meta `leadin:main`, Deepgram per-word labels
+/// The offline Python harness's words right for the same method: Meta `leadin:main`, Deepgram per-word labels
 /// `leadin:main` with overlap mapping, OpenAI `known_speaker_refs`.
 const _harness = {
   'meta': {'c1_2p_mf': 100.0, 'c3_similar_ff': 100.0, 'c4_absent_pick': 100.0, 'c6_ami_meeting': 99.6},
@@ -383,7 +382,7 @@ void main() {
         final profiles = c['profiles'] as Map<String, dynamic>;
         final created = DateTime(2026, 11, 21);
         // The people picked, as the voice repository gives them (case.json's
-        // paths point at the scratchpad it was built in: same file names
+        // paths point at the folder it was built in: same file names
         // under profiles/).
         final clipFile = <String, String>{};
         final people = <VoicePerson>[

@@ -5,8 +5,9 @@
 // minimum); it persists, a blank loads as the default, and on a phone that
 // can run phone AI the editor shows with Reset / Undo like the other
 // prompts; elsewhere the page is as in 1.1.7. No model runs.
-// The backup round-trip is settings_transfer's (V2_PORT_PLAN P4).
-// Plain tests before widget tests (NOTES test-order trap).
+// The backup round-trip is settings_transfer's.
+// Plain tests before widget tests (a plain test after ScreenHarness
+// widget tests hangs).
 // Names: common American first names only (user rule).
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

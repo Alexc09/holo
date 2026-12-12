@@ -20,7 +20,7 @@ import 'voice_lead_in.dart';
 ///    that overlaps no clip is kept. A short slip into someone else's clip
 ///    no longer costs a person their name, and a segment running over
 ///    several clips of one person still counts for them (live test,
-///    qa/voice-mech, 2026-11-21).
+///    2026-11-21).
 /// 2b. A label the provider itself doubts over the clips stays as it is
 ///    (unnamed): the mean speaker confidence of its segments, weighted by
 ///    their overlap seconds with the clips, below [minSpeakerConfidence].

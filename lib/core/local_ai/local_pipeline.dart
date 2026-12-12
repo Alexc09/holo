@@ -320,7 +320,7 @@ Map<int, double> speechSecondsBySpeaker(List<DiarSeg> diar) {
 double tinySpeakerFloor(PhoneSpeakerMerge options, double totalSeconds) =>
     math.max(options.tinySeconds, options.tinyShare * totalSeconds);
 
-/// The bench's tiered merge (RESEARCH_DIARIZATION.md §9.7). Old speaker id →
+/// The tiered speaker merge. Old speaker id →
 /// merged speaker id (ids are the surviving old ids). [options] default to
 /// `phoneAi.speakerMerge`.
 /// 1) Speakers under [tinySpeakerFloor], and speakers without a centroid,

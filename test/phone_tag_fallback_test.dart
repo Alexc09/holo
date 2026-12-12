@@ -1,5 +1,5 @@
 // From holo v2's v2_tag_fallback_test (the Re-tag all half; Suggest tags on
-// the recording page is P8a's): with the phone's tag model (LFM2.5) picked
+// the recording page is tested elsewhere): with the phone's tag model (LFM2.5) picked
 // but not downloaded, Re-tag all follows auto-tag: in Both as On this
 // phone it says "Download the tags model first" and sends nothing (it used
 // to run on the cloud tag model in Both, quietly). Downloaded, it re-tags

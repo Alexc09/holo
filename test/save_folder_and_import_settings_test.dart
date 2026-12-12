@@ -1,6 +1,6 @@
 // Save to phone remembers its folder (SaveFolderMemory, shared by a backup,
 // a settings file and a voice profile file), and Import settings never
-// changes the Recordings folder or that remembered folder (user, 2026-11-23).
+// changes the Recordings folder or that remembered folder.
 import 'dart:convert';
 import 'dart:io';
 

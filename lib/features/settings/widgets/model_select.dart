@@ -59,7 +59,7 @@ Set<ApiProvider> keylessProviders(WidgetRef ref) => {
 /// OpenAI-compatible custom model, no key is saved for its address (e.g.
 /// after a restore, which never brings keys back).
 bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) {
-  // The phone's models need no key (CODING_STANDARDS §2: ask needsKey).
+  // The phone's models need no key (ask needsKey).
   if (!m.apiProvider.needsKey) return false;
   return m.apiProvider.perModelKey ? CustomModelKeys.keyForModel(m.id) == null : keyless.contains(m.apiProvider);
 }

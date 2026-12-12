@@ -1,8 +1,8 @@
 // Local tags in 1.1.9 (plan R1, R4–R9, R12–R14):
 // - LFM2.5 1.2B still gets its 1.1.8 requests byte for byte (golden captured
 //   from the 1.1.8 code before the change).
-// - The part cutter and part times equal holo-tagtune's split_parts /
-//   parts_with_times, the vote equals vote_merge (cases made by Python:
+// - The part cutter and part times equal the Python cutter the model was
+//   fine-tuned with, the vote equals its vote merge (cases made by Python:
 //   test/fixtures/local_parts_parity.json).
 // - The fine-tuned Qwen never gets "gist off + a language" (R12) nor a long
 //   no-list request without a gist (R9); the gist is dropped from the answer.
@@ -85,7 +85,7 @@ void main() {
     }
   });
 
-  group('parts equal holo-tagtune split_parts and parts_with_times', () {
+  group('parts equal the Python cutter and part times of the fine-tune', () {
     final recordings = (lock['recordings'] as Map).cast<String, Map<String, dynamic>>();
     for (final c in (parity['split'] as List).cast<Map<String, dynamic>>()) {
       test(c['name'] as String, () {

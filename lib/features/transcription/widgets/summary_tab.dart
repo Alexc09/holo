@@ -159,8 +159,8 @@ class SummaryTab extends StatelessWidget {
       child = _GistCard(key: const ValueKey('gist'), onGenerate: onGenerate);
     } else {
       // A summary written on the phone shows like a cloud one, with the
-      // line "Written on this phone · <its model>" (user decision,
-      // 2026-11-22). While no cloud summary can run, Regenerate on it writes
+      // line "Written on this phone · <its model>".
+      // While no cloud summary can run, Regenerate on it writes
       // it on the phone again (hidden while the phone can't); over a cloud
       // summary it brings up the phone's offer (PhoneAiActions).
       final onPhone = isRoughNotesModel(tr.summaryModel);
@@ -512,8 +512,8 @@ class _InlineMd extends StatelessWidget {
   }
 }
 
-/// Over a summary Transcribe again › Transcribe only kept (user decision,
-/// 2026-11-22): "Made from the earlier transcript." with [onSummarizeAgain]
+/// Over a summary Transcribe again › Transcribe only kept:
+/// "Made from the earlier transcript." with [onSummarizeAgain]
 /// (the tab's Summarize path, or the phone's) under it; without it, the
 /// line alone (no summary can be written just now).
 class EarlierTranscriptLine extends StatelessWidget {

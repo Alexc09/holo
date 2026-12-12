@@ -1,4 +1,4 @@
-// Download the phone models (HANDOFF 6.1; phone and Both only). Every phone
+// Download the phone models (phone and Both only). Every phone
 // model is its own tick row, in three lists (Speech to text · Speaker
 // detection · Tags and gist), read from assets/config/phone_models.json.
 // Needed models are ticked and locked; optional ones (SenseVoice) start

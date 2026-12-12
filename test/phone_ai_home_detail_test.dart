@@ -1,5 +1,4 @@
-// 1.1.8, phone AI on the recording page (HANDOFF 6.13), the page half of
-// holo v2's phone_ai_home_detail_test (P8b's Home half is
+// 1.1.8, phone AI on the recording page (the Home half is
 // phone_ai_home_test.dart):
 // - what a recording's usage rows say (made on the phone, Free, a cloud run
 //   after it);

@@ -5,7 +5,7 @@
 //   worked" with Retag (LocalNote.tagsInterrupted, set at the next start);
 // - over the transcript, "The phone couldn't understand this recording"
 //   (LocalNote.littleSpeech: X-ASR knows Mandarin and English only), with
-//   Re-transcribe in the cloud and Get SenseVoice (HANDOFF 6.13).
+//   Re-transcribe in the cloud and Get SenseVoice.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

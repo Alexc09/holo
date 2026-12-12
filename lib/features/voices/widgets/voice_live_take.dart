@@ -1,6 +1,6 @@
 // "Record now" for a voice clip (D1): the main recorder's glass orb, level
 // ring, ● RECORDING chip and rolling clock at the short-screen size (92 dp
-// orb). Design: v2-voice.js vpStepLive, v2-voice.css `.vp-live`.
+// orb).
 //
 // The take records to holo's cache with its own `AudioRecorder` (not the
 // main recorder's service, which belongs to the library recording); the

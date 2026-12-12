@@ -1,6 +1,5 @@
 // "Before you save": the one-time reminder before the first voice clip is
-// saved (and before the first import). Design: v2-voice.js vpStepConsent,
-// v2-voice.css .vp-consent.
+// saved (and before the first import).
 
 import 'dart:math' as math;
 

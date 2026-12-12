@@ -199,7 +199,7 @@ class TagService {
 
     // New tags (any the model makes up, so not in list-only mode) follow
     // Settings › Language for AI notes, like the gist and summaries; tags
-    // from the user's list stay as written (user, 2026-11-25).
+    // from the user's list stay as written.
     final newTagsAllowed = allowAiSuggestedTags || allowedTags == null || allowedTags.isEmpty;
     if (newTagsAllowed) {
       final String rule;
@@ -251,7 +251,7 @@ class TagService {
   /// - The default prompt for the switch: the strict list-only one with new
   ///   tags off when [PhoneModelPack.strictListPrompt], else always the
   ///   prefer-list one (LFM2.5 1.2B's 1.1.8 workaround: the strict wording
-  ///   makes it answer [] most of the time, holo-bench benchmarks §5.6; its
+  ///   makes it answer [] most of the time in phone benchmarks; its
   ///   reply is still kept to the list). A user's own prompt is sent as it is.
   /// - The new-tag line only with [PhoneModelPack.newTagLanguage].
   /// - The language hints are worked out on [text] itself.

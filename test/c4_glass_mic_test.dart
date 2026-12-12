@@ -7,7 +7,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_mic.dart';
 import 'package:holo/features/home/widgets/home_empty_state.dart';
 
-// The empty-state glass mic is still everywhere (user, 2026-11-10): just the
+// The empty-state glass mic is still everywhere: just the
 // mic, no sound rings, no sway, no breathing bars, no drag, no ticker.
 void main() {
   test('rest pose is the README three-quarter view', () {
@@ -63,7 +63,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(turnOf(tester), closeTo(GlassMic.restTurn, 1e-3));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'no ticker running');
-    expect(find.text('Record is right below'), findsNothing, reason: 'removed (user, 2026-11-10)');
+    expect(find.text('Record is right below'), findsNothing, reason: 'removed');
     expect(find.text('Import audio'), findsOneWidget);
   });
 
