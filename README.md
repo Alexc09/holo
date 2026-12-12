@@ -1,163 +1,122 @@
-<p align="center">
-  <img src="docs/store/holo-icon-512.png" width="96" alt="holo app icon" />
-</p>
-
 <h1 align="center">holo</h1>
 
+<h3 align="center">Be there. holo remembers.</h3>
+
 <p align="center">
-  A voice recorder for Android that turns recordings into transcripts, summaries and a chat you can ask questions.
+  You talk. holo takes the notes. No account. Use your own AI keys or AI on your phone.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Flutter-3.44-02569B?logo=flutter&logoColor=white" alt="Flutter" />
-  <img src="https://img.shields.io/badge/Version-1.1.0-purple" alt="Version 1.1.0" />
-  <img src="https://img.shields.io/badge/License-MIT-blue" alt="License" />
+  Android 7.0 or newer · Open source (MIT) · <a href="https://github.com/Alexc09/holo/releases/latest">Download the APK</a> or <a href="#build-it-yourself">build it yourself</a>
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="assets/readme/home.jpg" width="240" alt="Home screen with the recordings list" /><br/><sub>Home</sub></td>
-    <td align="center"><img src="assets/readme/hold-menu.jpg" width="240" alt="Quick menu after holding a recording" /><br/><sub>Hold a recording</sub></td>
-    <td align="center"><img src="assets/readme/recorder.jpg" width="240" alt="Recorder sheet while recording" /><br/><sub>Recorder</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="assets/readme/summary.jpg" width="240" alt="A recording's summary tab" /><br/><sub>Summary</sub></td>
-    <td align="center"><img src="assets/readme/transcript.jpg" width="240" alt="Transcript with lines by speaker" /><br/><sub>Transcript</sub></td>
-    <td align="center"><img src="assets/readme/citations.jpg" width="240" alt="A chat answer with citation numbers and source cards" /><br/><sub>Chat</sub></td>
-  </tr>
-</table>
+<p align="center">
+  Website: <a href="https://www.useholo.app">useholo.app</a>
+</p>
 
-<p align="center"><sub>Screenshots from the 1.1.0 release build on an Android emulator.</sub></p>
+<p align="center">
+  <img src="docs/images/hero.webp" alt="Three holo screens: Home with this week's recordings and the Record button, the transcript of Weekly product sync with lines from Emma and Daniel, and the same recording's summary with its key points.">
+</p>
 
-## What it does
+## Subtitles for real life.
 
-holo records audio on your phone. When you want a transcript, it sends the audio to a speech model you pick, using your own API key, and gets back the text split by speaker. From there you can read a summary, search the transcript, or ask questions about the recording in a chat.
+Every recording gets a transcript with timestamps and a name for each speaker. Recording keeps going with the screen off, and you can pause or stop it from the notification.
 
-There is no holo server and no account. Recordings, transcripts, summaries, chats and settings stay on the phone. Audio and text leave it only when you use an AI feature, and they go straight to the provider whose key you added.
+In the cloud, holo uses your own key for OpenAI GPT-4o Transcribe, Gemini 3.5 Transcribe, Meta Muse Voice Transcribe 1.0 or Deepgram Nova-3. Long recordings are cut with FFmpeg into parts that are sent at the same time, and the speakers are linked across the parts.
 
-## Features
+On the phone, holo uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx): Silero VAD finds the speech, X-ASR (Mandarin and English) or SenseVoice writes it down, and pyannote segmentation 3.0 with 3D-Speaker CAM++ tells the speakers apart.
 
-### Recording
+<img src="docs/images/transcript.webp" alt="The recorder at 12:48 with Pause and Stop & save buttons, and a transcript with lines from Emma, Daniel and Sarah, each with its time.">
 
-- Tap Record and the recorder slides up and starts at once. You can drag it up to full screen.
-- Pause, resume, stop and save, or discard (discard always asks first).
-- Recording keeps going in the background and with the screen off. A notification shows the time and has pause and stop buttons.
-- You can also import audio files you already have (m4a, mp3, wav, aac, ogg, flac).
-- Two home-screen widgets: a record button and a list of recent recordings.
+## Set voice profiles.
 
-Only record people who know and agree. Laws on recording vary by place.
+Save someone's voice once, and new recordings recognize them. In the cloud, holo sends short clips of each saved voice ahead of the audio. On the phone, it compares CAM++ voiceprints.
 
-### Home
+<img src="docs/images/voices.webp" alt="The same transcript twice: first with Speaker A and Speaker B, then with Emma and Daniel matched from voice profiles. Next to it, Settings, Voice profiles with Emma, Daniel and Sarah.">
 
-- Pull the list down past the "Release to search" cue to search titles and the words inside transcripts.
-- Swipe a recording left to delete it, with an Undo toast. Swipe it right to rename it.
-- Hold a recording to open its quick menu (Select, Rename, Move to folder, Tags, Share, Delete). Keep holding, slide onto an item and let go to pick it, or let go first and tap.
-- Folder chips run along the top. The "+ New folder" chip at the end makes a folder and opens it.
-- Select several recordings to move, tag or delete them together, or drag a selection onto a folder chip.
-- Sort by date, name or length, and filter by tag.
-- The Library page lists every folder, smart lists such as "Needs a summary" and "Transcribing", and your tags.
+## Get the TL;DR.
 
-### Inside a recording
+Each summary has the key points, decisions and action items. Every recording gets a one-line gist under its title, and tags from your own list plus ones the AI suggests.
 
-A recording has three tabs under the player: Summary, Transcript and Chat. Tap a tab or swipe sideways.
+On the phone, a [Qwen3.5 0.8B model fine-tuned for holo](https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT) writes the tags, gists and summaries. It runs with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) on the phone's CPU or GPU. LFM2.5 1.2B is a second choice. A long recording is tagged in parts of about 15 minutes, and the parts' tags are combined.
 
-- Transcript lines are colored by speaker. Tap a line to play from that moment; the playing line stays lit.
-- Hold a speaker's name to hear five seconds of their voice. Tap a name to rename that speaker everywhere. If two speakers end up with the same name, holo offers to merge them.
-- Long recordings are transcribed in parts, in parallel. holo keeps speaker labels consistent across the parts, and a Match speakers check lets you fix any it got wrong.
-- Edit mode fixes text and splits or merges lines. Hold a line to select lines and copy them with speaker names.
-- Search inside the transcript and step through the matches. On a long transcript or chat, a jump button takes you to the top or bottom.
-- Summaries use the model you choose, and you see an estimated cost before one runs. The summary and tagging prompts can be edited in Settings.
-- Chat answers questions about the recording. Answers carry numbered citations; tap one to jump to the line it came from.
-- The player skips 10 seconds either way, plays at 0.5× to 2×, and can be scrubbed along the waveform.
-- The ⋮ menu opens at the button: rename, move, add tags, rename speakers, regenerate the summary, transcribe again, suggest tags, see details and cost, clear the chat, or delete.
-- The share icon copies the full transcript or the summary, or exports plain text, SubRip (.srt), WebVTT (.vtt) or a PDF with the summary.
+<img src="docs/images/summary.webp" alt="The summary of Weekly product sync with key points and decisions, and Home with the menu that opens when you hold a recording: Select, Rename, Move to folder, Tags, Share and Delete.">
 
-### Citations
+## Find the exact words said.
 
-When an answer draws on the transcript, the model cites the lines it used, up to three per answer. Each number points to the moment in the recording where that was said. Tap a number or a source card to open that line in the Transcript tab, highlighted, with the player moved to the same moment. Back returns you to the chat.
+Search every transcript and summary at once. Narrow it down by folder, tag or speaker, and tap a result to open the recording at that line.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="assets/readme/citations.jpg" width="240" alt="A chat answer with citation numbers 1 and 2, above source cards for the lines at 1:22 and 1:42" /><br/><sub>An answer with its sources</sub></td>
-    <td align="center"><img src="assets/readme/citation-jump.jpg" width="240" alt="The Transcript tab after tapping citation 1, with the line at 1:22 highlighted and the player at 1:22" /><br/><sub>After tapping 1: the line at 1:22</sub></td>
-  </tr>
-</table>
+<img src="docs/images/find.webp" alt="Search for offline with Folder, Speaker and Tag filters and the matching lines, and a transcript opened at the line that was tapped.">
 
-### Tags
+## Ask across all your recordings.
 
-After a transcript is ready, holo can tag the recording from a list of tags you set up. It can also suggest new tags if you turn that on. You can add or remove tags by hand at any time.
+Ask a question about many recordings at once. Every answer lists its sources, and a tap on a source opens the recording at that line.
 
-### Costs
+When the transcripts are short enough (about 80,000 tokens in total), holo sends them all. Otherwise the chat model first picks up to 5 recordings from a list of their titles, gists and tags, and then answers from those.
 
-Every AI request is logged on the phone with its model, size and cost, but none of your content. A "$0.23 spent" link next to the player shows what a recording has cost, job by job. Settings › API usage & costs shows totals by provider and task, and how much time you've recorded. Hold any model in a model list to see its price.
+<img src="docs/images/ask.webp" alt="Ask across recordings: the answer to What did we decide on the budget? with two sources. Next to it, a chat about one recording with its sources, and the transcript opened at a cited line.">
 
-### Working in the background
+## See what every recording costs.
 
-Transcripts and summaries keep running when you switch apps or lock the phone. The notification shows progress, and a "Transcript ready" notification opens the recording when you tap it.
+holo logs every request with its cost. See your spend by provider or by task, for 7 days, 30 days or all time. The prices are in one config file, [assets/config/models.json](assets/config/models.json).
 
-### Themes
+<img src="docs/images/costs.webp" alt="API usage: 10 h 14 min recorded this week for $0.33 across 13 recordings, minutes per day, and the cost per provider.">
 
-Seven themes, picked in Settings › Appearance: Light, Pastel Sky, Pastel Candy, Iris, Dark, Midnight and Opal. With Android's "Remove animations" setting on, movement turns into short fades.
+## Use what you already have.
 
-### Help
+Paste in a key from any of these providers, or run models on your phone. You pay the provider directly, and holo takes no cut.
 
-Settings › How to use holo walks through every gesture. Each page has a small live demo built from the app's real widgets, with an animated finger showing the tap, hold, swipe or pull.
-
-### Backup
-
-Export everything (recordings, transcripts, summaries, chats and settings) to a single .zip and restore it later. You can also export and import just your settings as a JSON file. API keys are never included in either.
-
-## AI providers
-
-holo uses API keys you get from each provider and paste in yourself. You need at least one speech-capable key (OpenAI, Gemini or Meta) to get transcripts. Recording works without any key.
-
-| Provider | Used for | Models in the app |
-|---|---|---|
-| OpenAI | Transcripts, summaries, chat, tags | GPT-4o Transcribe; GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
-| Google Gemini | Transcripts, summaries, chat, tags | Gemini 3.5 Transcribe; Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
-| Meta | Transcripts, summaries, chat, tags | Muse Voice Transcribe 1.0; Meta Muse Ember |
-| Anthropic | Summaries, chat, tags | Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 |
-| OpenRouter | Summaries, chat, tags | Mistral Large 4, DeepSeek V4.1 Flash, plus any model you add |
-| AWS Bedrock | Summaries, chat, tags | The four Claude models, plus any model you add |
-
-You can add custom models that run on AWS Bedrock or OpenRouter in Settings › Custom models.
-
-## Privacy
-
-- Recordings, transcripts, summaries, chats, tags, folders and settings are stored only on the phone, in holo's private storage (or a recordings folder you choose).
-- API keys are stored encrypted, with a key held in the Android Keystore. Each key is sent only to the provider it belongs to.
-- holo sends audio or transcript text only when you use an AI feature, and only to the provider you picked for it. Auto-transcribe is off until you turn it on.
-- No analytics, no crash reporting, no ads, and no holo server.
-- holo is left out of Android's cloud backup.
-
-The full policy is in the app (Settings › About & privacy › Privacy policy) and in [docs/PRIVACY.md](docs/PRIVACY.md).
-
-## Install
-
-Download the APK from the [Releases](../../releases) page and install it with adb:
-
-```bash
-adb install -r holo-v1.1.0.apk
-```
-
-The package name is `com.holo.assistant`. Versions released under the app's earlier package name don't update in place; this one installs beside them.
-
-You can also copy the APK to the phone and open it from a file manager, after allowing installs from unknown sources.
-
-On first launch, a short setup asks for microphone and notification permissions, lets you choose which AI does transcripts and which does summaries and chat, and asks for the keys. You can skip the keys and add them later in Settings › API keys.
-
-### Permissions
-
-| Permission | Why |
+| Provider | Models |
 |---|---|
-| Microphone | Recording. Used only while a recording you started is running. |
-| Notifications | The recording notification, and telling you when a transcript or summary is ready. |
-| Foreground service | Keeps recording and transcription going with the screen off. |
-| Internet | Reaching the AI providers you set up. |
-| Audio files and storage | Importing audio you pick, and saving to a folder you choose. |
+| OpenAI | GPT-4o Transcribe; GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
+| Google Gemini | Gemini 3.5 Transcribe; Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Neon, Gemini 4 Hydrogen, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite |
+| Meta | Muse Voice Transcribe 1.0; Meta Muse Wonder (preview), Meta Muse Spark 1.3, Meta Muse Ember |
+| Anthropic | Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 |
+| OpenRouter | Mistral Large 4, DeepSeek V4.1 Flash, plus any model you add |
+| AWS Bedrock | Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, plus any model you add |
+| Deepgram | Deepgram Nova-3 |
 
-## Build from source
+<img src="docs/images/providers.webp" alt="Settings, API keys with Google Gemini connected and Add key for the other providers. Next to it, one recording's summary written by Gemini 3.5 Flash-Lite and the same summary written on the phone by Qwen3.5 0.8B.">
+
+### AI on your phone
+
+Transcripts, tags, gists and summaries can also run on the phone, free and offline. The models are about 1.06 GB to download, and they need Android 8.0 or newer on a 64-bit ARM phone. Chat and Ask still need a cloud key. In Settings › Local inference, "Tags, gists and summaries run on" picks the CPU or the GPU.
+
+<img src="docs/images/phone-ai.webp" alt="Settings, Local inference with the downloaded speech models, and the same page further down: Tags, gists and summaries run on CPU, Snapdragon 8 Gen 2, the GPU check that found an Adreno 740, and CPU cores set to 4.">
+
+## There is no holo server.
+
+Your recordings stay on your phone. They leave only when you use cloud AI, and then they go straight to the provider you picked. API keys are stored encrypted with the Android Keystore, and each key is only sent to its own provider. There is no account, no analytics, no crash reporting and no ads. The full policy is in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Also in there
+
+- **Works in the background.** Transcripts and summaries keep running when you lock the phone, and a notification tells you when they are done.
+- **Export anywhere.** Plain text, subtitles (.srt, .vtt), a PDF with the summary, or the audio.
+- **Import audio.** Bring in recordings you already have: m4a, mp3, wav and more.
+- **Easy backup.** One .zip with your settings, recordings, transcripts, summaries and voice profiles. API keys are never included.
+- **Edit the transcript.** Fix words, split or merge lines, and copy lines with speaker names.
+- **A proper player.** Skip 10 seconds, play at 0.1× to 3×, and scrub along the waveform.
+- **Recording quality.** Standard mono (about 28 MB an hour) or High stereo.
+- **Custom models.** Add any Bedrock or OpenRouter model with its prices, so costs stay tracked.
+- **Seven themes.** Light, Pastel Sky, Pastel Candy, Iris, Dark, Midnight and Opal.
+- **Help with live demos.** Settings › How to use holo shows every gesture on the app's real screens.
+
+<img src="docs/images/themes.webp" alt="Settings, Appearance in the Midnight theme, with a preview card for Light, Pastel Sky, Pastel Candy, Iris, Dark and Midnight.">
+
+## Others
+
+| | |
+| --- | --- |
+| Internet | Used to reach the AI providers you set up, and to download phone models when you choose to. |
+| Storage | Recordings, transcripts, summaries, chats, tags and settings are stored on the phone. Phone models are downloaded only when you choose them. |
+| Android version | 7.0 or newer. Phone AI needs 8.0 or newer on a 64-bit ARM phone. |
+| App language | English. |
+| Download | An [APK](https://github.com/Alexc09/holo/releases/latest) of about 210 MB. |
+| Package | com.holo.assistant |
+
+---
+
+# Build it yourself
 
 You need Flutter 3.44, Java 17 and the Android SDK. The app runs on Android 7.0 (API 24) and later.
 
@@ -187,22 +146,46 @@ After changing the database schema, regenerate the Drift and Riverpod code:
 dart run build_runner build --delete-conflicting-outputs
 ```
 
-## Tech stack
+The phone models are not in this repository. The app downloads them when you choose them.
 
-| Part | What it uses |
+## Install
+
+Download the APK from the [Releases](../../releases) page and install it with adb:
+
+```bash
+adb install -r holo-1.1.9.1.apk
+```
+
+The package name is `com.holo.assistant`. You can also copy the APK to the phone and open it from a file manager, after allowing installs from unknown sources.
+
+On first launch, a short setup asks for microphone and notification permissions, lets you choose which AI does transcripts and which does summaries and chat, and asks for the keys.
+
+### Permissions
+
+| Permission | Why |
 |---|---|
-| Framework | Flutter 3.44, Dart 3.12 |
-| State | Riverpod |
-| Database | Drift (SQLite) |
-| Recording | `record` (AAC-LC, 44.1 kHz, 128 kbps) |
-| Playback | `just_audio` |
-| Splitting long audio | FFmpeg (LGPL audio-only build) |
-| Background work | `flutter_foreground_task` |
-| Navigation | `go_router` |
-| Key storage | `flutter_secure_storage` (Android Keystore) |
+| Microphone | Recording. Used only while a recording you started is running. |
+| Notifications | The recording notification, and telling you when a transcript or summary is ready. |
+| Foreground service | Keeps recording and transcription going with the screen off. |
+| Internet | Reaching the AI providers you set up, and downloading phone models. |
+| Audio files and storage | Importing audio you pick, and saving to a folder you choose. |
 
-## License
+## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT for the code. See [LICENSE](LICENSE).
 
-Bundled third-party parts keep their own licenses: the Inter and Figtree fonts (SIL Open Font License), FFmpeg (LGPL-3.0) and the Lucide icon (ISC).
+Phone models keep their own licences:
+
+- **Silero VAD**: [MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE)
+- **X-ASR**: [Apache-2.0](https://github.com/Gilgamesh-J/X-ASR/blob/main/LICENSE)
+- **SenseVoice**: [FunASR Model Licence 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)
+- **pyannote segmentation 3.0**: [MIT](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE)
+- **3D-Speaker CAM++**: [Apache-2.0](https://github.com/modelscope/3D-Speaker/blob/main/LICENSE)
+- **Qwen3.5 0.8B (fine-tuned)**: [Apache-2.0](https://huggingface.co/alexc09/Qwen3.5-0.8B-Tags-Gist-Summary-LiteRT/blob/faac48326a7a36375f8f39ccc90149c7ecab87d5/LICENSE)
+- **LFM2.5 1.2B**: [LFM Open License v1.0](https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/blob/9319c661d4924d27f0289315da786b29ceefe685/LICENSE)
+
+The bundled Inter and Figtree fonts are under the SIL Open Font License, FFmpeg under LGPL-3.0 and the Lucide icon under ISC.
+
+---
+
+<sub>The people and recordings in the pictures are made up.</sub>
