@@ -33,11 +33,17 @@ def compose_phones(shots_dir, output_path, scenes, target_width):
     # Load images
     images = []
     for scene in scenes:
-        img_path = shots_dir / f"{scene}-tall.png"
+        # "<scene>-bottom": the last screen-height of a full-page render
+        # (for settings that sit below the first screen).
+        bottom = scene.endswith('-bottom')
+        img_path = shots_dir / f"{scene.removesuffix('-bottom')}-tall.png"
         if not img_path.exists():
             print(f"Warning: {img_path} not found")
             return None
-        images.append(Image.open(img_path))
+        img = Image.open(img_path)
+        if bottom:
+            img = img.crop((0, img.height - 2340, img.width, img.height))
+        images.append(img)
 
     if not images:
         return None
@@ -105,7 +111,8 @@ def main():
 
     compositions = [
         ('hero.webp', ['01-home', '05-recorder', '03-transcript'], 1760),
-        ('speakers.webp', ['15-voices-unnamed', '16-voices-named', '32-voice-profiles'], 1760),
+        ('speakers.webp', ['16-voices-named', '32-voice-profiles'], 1200),
+        ('customize.webp', ['41-fan-prompts', '18-cloud-models', '21-settings-cloud-full-bottom'], 1760),
         ('summaries.webp', ['13-mode-cloud', '14-mode-phone'], 1200),
         ('search.webp', ['06-search', '43-find-jump'], 1200),
         ('ask.webp', ['09-ask-across', '04-chat', '10-citation-jump'], 1760),

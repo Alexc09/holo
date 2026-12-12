@@ -20,7 +20,7 @@ Every recording becomes a transcript with timestamps and a label for each speake
 
 Save someone's voice once in Voice profiles, and new recordings put their name on their lines. In the cloud, holo sends a short clip of each saved voice ahead of the audio. On the phone, it compares voiceprints from [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker).
 
-<img src="docs/images/speakers.webp" alt="The same transcript twice: first with Speaker A and Speaker B, then with Emma and Daniel matched from voice profiles. Next to it, Settings, Voice profiles with Emma, Daniel and Sarah.">
+<img width="680" src="docs/images/speakers.webp" alt="A transcript of Weekly product sync where Emma and Daniel were matched from voice profiles, and Settings, Voice profiles with Emma, Daniel and Sarah.">
 
 ## Notes you don't have to write.
 
@@ -63,6 +63,19 @@ Chat and Ask still need a cloud key. AI on the phone needs Android 8.0 or newer 
 holo logs every request with its cost. See your spend by provider or by task, for 7 days, 30 days or all time. Prices live in one file, [assets/config/models.json](assets/config/models.json).
 
 <img src="docs/images/costs.webp" width="320" alt="API usage: 10 h 14 min recorded this week for $0.33 across 13 recordings, minutes per day, and the cost per provider.">
+
+## Make it yours.
+
+Most of holo can be set the way you work:
+
+- **Prompts.** Edit the summary and tagging prompts, with `{transcript}`, `{speakers}` and `{allowed_tags}` filled in for you. Reset to the default any time.
+- **A model for each job.** Pick one for transcripts, summaries, chat, and tags and gists, with each one's price per hour shown in the menu.
+- **Tags.** Keep your own tag list, and choose whether the AI may suggest new ones.
+- **Language.** AI notes follow the recording's language, or one you choose.
+- **Automation.** Transcribe, summarize and tag after each recording, and have holo ask which saved people spoke.
+- **Speed.** Send a long recording in 1 to 15 parallel parts. On the phone, set the CPU cores and how voice and speaker detection work.
+
+<img src="docs/images/customize.webp" alt="Settings, Prompts with the summary and tagging prompts; the Transcription model menu with X-ASR, Gemini 3.5 Transcribe at $0.31 an hour, GPT-4o Transcribe, Muse Voice Transcribe and Deepgram Nova-3; and Models and defaults with the Automation switches and Parallel chunks set to 15.">
 
 ## The model on your phone
 
