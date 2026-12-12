@@ -57,11 +57,12 @@ def compose_phones(shots_dir, output_path, scenes, target_width):
     # Calculate spacing
     total_phone_width = sum(img.width for img in scaled_images)
     margin = 40
-    gap = (target_width - total_phone_width - 2 * margin) / (num_phones - 1) if num_phones > 1 else 0
+    gap = 48
 
-    # Create canvas
+    # Create canvas, then scale it to target_width at the end
+    canvas_width = total_phone_width + 2 * margin + gap * (num_phones - 1)
     canvas_height = phone_height + 2 * margin
-    canvas = Image.new('RGB', (target_width, canvas_height), (255, 255, 255))
+    canvas = Image.new('RGB', (canvas_width, canvas_height), (255, 255, 255))
 
     # Place phones
     x = margin
@@ -80,6 +81,8 @@ def compose_phones(shots_dir, output_path, scenes, target_width):
         # Paste onto canvas
         canvas.paste(phone_bg, (int(x), margin))
         x += img.width + gap
+
+    canvas = canvas.resize((target_width, round(canvas_height * target_width / canvas_width)), Image.Resampling.LANCZOS)
 
     # Save as webp
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,16 +104,13 @@ def main():
     output_dir = Path(__file__).parent.parent / 'docs' / 'images'
 
     compositions = [
-        ('hero.webp', ['01-home', '03-transcript', '02-summary'], 1760),
-        ('voices.webp', ['15-voices-unnamed', '16-voices-named', '32-voice-profiles'], 1760),
-        ('transcript.webp', ['05-recorder', '03-transcript'], 1200),
-        ('summary.webp', ['02-summary', '07-hold-menu'], 1200),
-        ('find.webp', ['06-search', '43-find-jump'], 1200),
+        ('hero.webp', ['01-home', '05-recorder', '03-transcript'], 1760),
+        ('speakers.webp', ['15-voices-unnamed', '16-voices-named', '32-voice-profiles'], 1760),
+        ('summaries.webp', ['13-mode-cloud', '14-mode-phone'], 1200),
+        ('search.webp', ['06-search', '43-find-jump'], 1200),
         ('ask.webp', ['09-ask-across', '04-chat', '10-citation-jump'], 1760),
+        ('choose.webp', ['11-ai-keys', '12-local-inference', '40-fan-local'], 1760),
         ('costs.webp', ['38-usage'], 640),
-        ('providers.webp', ['11-ai-keys', '13-mode-cloud', '14-mode-phone'], 1760),
-        ('phone-ai.webp', ['12-local-inference', '40-fan-local'], 1200),
-        ('themes.webp', ['08-themes'], 640),
     ]
 
     results = []
