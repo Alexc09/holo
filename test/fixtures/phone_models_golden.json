@@ -170,7 +170,7 @@
         "name": "Apache-2.0",
         "url": "https://github.com/modelscope/3D-Speaker/blob/main/LICENSE"
       },
-      "modelPage": "https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
+      "modelPage": "https://www.modelscope.ai/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
       "creature": null,
       "glyph": "users",
       "outputLanguages": [],
