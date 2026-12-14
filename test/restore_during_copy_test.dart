@@ -25,6 +25,7 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/features/backup/providers/backup_provider.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/recording/services/widget_toggle_service.dart';
 import 'package:holo/features/settings/screens/storage_page.dart';
 
 import 'support/app_harness.dart';
@@ -40,10 +41,21 @@ void main() {
 
   late List<MethodCall> picks;
   late Completer<Object?> copy;
-  void mockPicker() {
+  late int cancels;
+  // [stopOnCancel]: the native copy stops at Cancel and deletes what it wrote
+  // (MainActivity answers CANCELLED); false: it had already finished.
+  void mockPicker({bool stopOnCancel = true}) {
     picks = [];
+    cancels = 0;
     copy = Completer<Object?>();
     messenger.setMockMethodCallHandler(_channel, (call) async {
+      if (call.method == 'cancelPickCopy') {
+        cancels++;
+        if (stopOnCancel && !copy.isCompleted) {
+          copy.completeError(PlatformException(code: 'CANCELLED', message: 'The copy was cancelled'));
+        }
+        return null;
+      }
       if (call.method != 'pickDocuments') return null;
       picks.add(call);
       return copy.future;
@@ -101,6 +113,45 @@ void main() {
       copy.completeError(PlatformException(code: 'COPY_FAILED', message: 'No space left on device'));
       expect(await pick, isNull);
       expect(DocumentPicker.busy, isFalse);
+    });
+
+    test('Cancel after the copy had finished: the pick hands out nothing and deletes the copy', () async {
+      mockPicker(stopOnCancel: false);
+      final zip = File(p.join(cache.path, DocumentPicker.folderName, '2', 'big.zip'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([1, 2, 3]);
+      var copying = 0;
+      final pick = DocumentPicker.pickOne(mimeTypes: ['application/zip'], onCopying: () => copying++);
+      await Future<void>.delayed(Duration.zero);
+      DocumentPicker.handleNativeCall(const MethodCall('onPickCopying', {'total': 3}));
+      expect(copying, 1);
+      expect(DocumentPicker.copying.value, (copied: 0, total: 3));
+      await DocumentPicker.cancelCopy();
+      copy.complete([
+        {'path': zip.path, 'name': 'big.zip', 'size': 3},
+      ]);
+      expect(await pick, isNull);
+      expect(cancels, 1);
+      expect(zip.existsSync(), isFalse);
+      expect(DocumentPicker.copying.value, isNull);
+      expect(DocumentPicker.busy, isFalse);
+    });
+
+    test('the native side\'s copy calls reach the picker through the channel\'s one handler', () async {
+      WidgetToggleService().registerToggleHandler(() {});
+      addTearDown(() => _channel.setMethodCallHandler(null));
+      var copying = 0;
+      final pick = DocumentPicker.pickOne(onCopying: () => copying++);
+      await Future<void>.delayed(Duration.zero);
+      Future<void> send(String method, Map<String, Object?> args) => messenger.handlePlatformMessage(
+          _channel.name, const StandardMethodCodec().encodeMethodCall(MethodCall(method, args)), (_) {});
+      await send('onPickCopying', {'total': 10});
+      await send('onPickProgress', {'copied': 4, 'total': 10});
+      expect(copying, 1);
+      expect(DocumentPicker.copying.value, (copied: 4, total: 10));
+      copy.complete(null);
+      expect(await pick, isNull);
+      expect(DocumentPicker.copying.value, isNull);
     });
 
     test('with no pick running, the sweep still deletes old picked zips', () async {
@@ -194,6 +245,62 @@ void main() {
     expect(DocumentPicker.busy, isFalse);
     expect(container.read(backupProvider).error, contains('Backup file not found'));
     expect(picks, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+    await tester.runAsync(db.close);
+  });
+
+  // QA 2026-12-14: a 1.2 GB file showed nothing for ~9 s after it was picked
+  // (the copy into the cache), with no way to stop it.
+  testWidgets('the copy shows from the moment the file is picked, and Cancel stops it with nothing changed',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    mockPicker();
+    final db = memoryDb();
+    await tester.pumpWidget(testApp(
+      const StoragePage(),
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        backupProvider.overrideWith((ref) => BackupNotifier(db, () async => null)),
+        storageStatsProvider.overrideWith((ref) async => const StorageStats(recordingCount: 0, audioBytes: 0, databaseBytes: 0)),
+        deviceStorageProvider.overrideWith((ref) async => null),
+      ],
+    ));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Restore from backup'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Restore from backup'));
+    await tester.pump();
+    await tester.tap(find.text('Restore from backup'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Choose backup file'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(picks, hasLength(1));
+    expect(find.text('Copying the file you picked…'), findsNothing, reason: 'the picker is still open');
+
+    // Picked: MainActivity starts the copy and reports it.
+    const total = 1200000000; // 1.2 GB, as the phone reports it
+    DocumentPicker.handleNativeCall(const MethodCall('onPickCopying', {'total': total}));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Copying the file you picked…'), findsOneWidget);
+    DocumentPicker.handleNativeCall(const MethodCall('onPickProgress', {'copied': 300000000, 'total': total}));
+    await tester.pump();
+    expect(find.text('300 MB of 1.20 GB'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(cancels, 1);
+    expect(find.text('Copying the file you picked…'), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(find.byType(StoragePage)));
+    expect(container.read(glassToastsProvider).toasts.map((t) => (t.message, t.sub)),
+        [('Restore cancelled', 'Nothing was changed')]);
+    final backup = container.read(backupProvider);
+    expect(backup.isRunning || backup.error != null || backup.requiresRestart, isFalse, reason: 'no restore ran');
+    expect(DocumentPicker.busy, isFalse);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 7));

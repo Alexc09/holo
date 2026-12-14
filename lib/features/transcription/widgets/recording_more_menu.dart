@@ -147,6 +147,7 @@ abstract final class RecordingMoreMenu {
     HoloHaptics.light();
     return Navigator.of(context).push(_MenuRoute(
       anchor: anchor,
+      origin: origin,
       reduced: reduced,
       title: title,
       items: items,
@@ -198,18 +199,43 @@ abstract final class RecordingMoreMenu {
 
 class _MenuRoute extends PopupRoute<void> {
   _MenuRoute({
-    required this.anchor,
+    required Rect anchor,
+    required this.origin,
     required this.reduced,
     required this.title,
     required this.items,
     required this.onPick,
-  });
+  }) : _anchor = ValueNotifier(anchor);
 
-  final Rect anchor;
+  /// The ⋮ button. Measured again when the screen changes size (a turn to
+  /// landscape), so the menu stays on it rather than where it was.
+  final BuildContext origin;
+  final ValueNotifier<Rect> _anchor;
+  Size? _screen;
   final bool reduced;
   final String title;
   final List<_Item> items;
   final ValueChanged<_Item> onPick;
+
+  /// After the frame that laid the page out at its new size: the menu moves
+  /// to where the ⋮ button is now, or closes if the button has gone.
+  void _followOrigin() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!isActive) return;
+      final rect = origin.mounted ? GrowFrom.rectOf(origin) : null;
+      if (rect != null) {
+        _anchor.value = rect;
+      } else {
+        navigator?.removeRoute(this);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _anchor.dispose();
+    super.dispose();
+  }
 
   @override
   Color? get barrierColor => null;
@@ -243,8 +269,14 @@ class _MenuRoute extends PopupRoute<void> {
     final media = MediaQuery.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final curved = CurvedAnimation(parent: animation, curve: HoloMotion.out, reverseCurve: HoloMotion.out.flipped);
-    return CustomSingleChildLayout(
-      delegate: _MenuLayout(anchor: anchor, padding: media.padding, rtl: rtl),
+    if (_screen != null && _screen != media.size) _followOrigin();
+    _screen = media.size;
+    return ValueListenableBuilder<Rect>(
+      valueListenable: _anchor,
+      builder: (context, anchor, child) => CustomSingleChildLayout(
+        delegate: _MenuLayout(anchor: anchor, padding: media.padding, rtl: rtl),
+        child: child,
+      ),
       child: AnimatedBuilder(
         animation: curved,
         builder: (context, child) {

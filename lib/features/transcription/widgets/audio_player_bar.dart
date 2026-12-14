@@ -6,7 +6,6 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/holo_tokens.dart' show HoloShared;
 import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/pricing.dart';
-import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/content_column.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/glass_toasts.dart';
@@ -134,7 +133,7 @@ class PlayerCardView extends StatelessWidget {
             builder: (context, pos, _) => Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(TranscriptContext.timestamp(pos.inMilliseconds), style: HoloType.tabular(t.caption)),
+                Text(DurationFormat.playhead(pos, duration), style: HoloType.tabular(t.caption)),
                 Text(DurationFormat.length(duration), style: HoloType.tabular(t.caption)),
               ],
             ),
@@ -500,7 +499,7 @@ class MiniPlayerBar extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          '${TranscriptContext.timestamp(pos.inMilliseconds)} / ${DurationFormat.length(duration)}',
+                          '${DurationFormat.playhead(pos, duration)} / ${DurationFormat.length(duration)}',
                           style: HoloType.tabular(t.secondary.copyWith(color: holo.textMuted)),
                           maxLines: 1,
                           softWrap: false,

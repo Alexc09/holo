@@ -77,6 +77,9 @@ class MainActivity : FlutterActivity() {
     // Document picker (ACTION_OPEN_DOCUMENT): audio import, restore, settings import.
     private val pickDocumentsRequest = 0x4802
     private var pendingDocumentsResult: MethodChannel.Result? = null
+    // Set by Dart's cancelPickCopy: the copy in onDocumentsPicked stops at its
+    // next block and deletes what it wrote.
+    @Volatile private var pickCopyCancelled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -441,6 +444,10 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "pickExportFolder" -> pickExportFolder(call.argument<String>("initialUri"), result)
+                "cancelPickCopy" -> {
+                    pickCopyCancelled = true
+                    result.success(null)
+                }
                 "pickDocuments" -> pickDocuments(
                     call.argument<String>("type") ?: "*/*",
                     call.argument<List<String>>("mimeTypes"),
@@ -545,6 +552,8 @@ class MainActivity : FlutterActivity() {
             result.success(null)
             return
         }
+        pickCopyCancelled = false
+        val ch = channel
         Thread {
             val dir = File(File(cacheDir, "picked"), System.nanoTime().toString())
             // Sizes the providers report (null when one doesn't): checked
@@ -552,11 +561,32 @@ class MainActivity : FlutterActivity() {
             val sizes = uris.map { pickedSize(it) }
             val needed = if (sizes.all { it != null }) sizes.sumOf { it!! } else null
             var current: String? = null
+            // Dart's DocumentPicker shows the copy (bytes so far, Cancel)
+            // from here until the result below.
+            var copied = 0L
+            var shownAt = 0L
+            fun report() {
+                val bytes = copied
+                runOnUiThread { ch?.invokeMethod("onPickProgress", mapOf("copied" to bytes, "total" to needed)) }
+            }
+            runOnUiThread { ch?.invokeMethod("onPickCopying", mapOf("total" to needed)) }
             try {
                 if (needed != null && needed > cacheDir.usableSpace) throw noSpace()
                 dir.mkdirs()
-                val picked = uris.map { uri -> copyPicked(uri, dir) { current = it } }
+                val picked = uris.map { uri ->
+                    copyPicked(uri, dir, { current = it }) { n ->
+                        copied += n
+                        val now = System.currentTimeMillis()
+                        if (now - shownAt >= 200) {
+                            shownAt = now
+                            report()
+                        }
+                    }
+                }
                 runOnUiThread { result.success(picked) }
+            } catch (e: PickCancelled) {
+                dir.deleteRecursively()
+                runOnUiThread { result.error("CANCELLED", "The copy was cancelled", null) }
             } catch (e: Exception) {
                 dir.deleteRecursively()
                 // Dart's DocumentPicker turns these into a toast that says
@@ -569,6 +599,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun noSpace() = java.io.IOException("ENOSPC (No space left on device)")
+
+    /// Cancel tapped while a picked file was being copied (cancelPickCopy).
+    private class PickCancelled : Exception()
 
     /// A full disk: ENOSPC from the write, anywhere in the cause chain.
     private fun isNoSpace(e: Throwable): Boolean {
@@ -591,8 +624,9 @@ class MainActivity : FlutterActivity() {
 
     /// Copies [uri] into [dir] under its display name ("name (1).m4a" when two
     /// share one). Both streams are closed by use {}, so no provider
-    /// reference outlives the copy.
-    private fun copyPicked(uri: Uri, dir: File, onName: (String) -> Unit): Map<String, Any> {
+    /// reference outlives the copy. [onBytes] gets each block's size; a
+    /// cancel stops at the next block (PickCancelled).
+    private fun copyPicked(uri: Uri, dir: File, onName: (String) -> Unit, onBytes: (Int) -> Unit): Map<String, Any> {
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             ?.takeIf { it.isNotBlank() } ?: "file"
@@ -606,7 +640,18 @@ class MainActivity : FlutterActivity() {
             n++
         }
         val input = contentResolver.openInputStream(uri) ?: throw IllegalStateException("Couldn't open $name")
-        input.use { from -> out.outputStream().use { to -> from.copyTo(to, 1 shl 16) } }
+        input.use { from ->
+            out.outputStream().use { to ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    if (pickCopyCancelled) throw PickCancelled()
+                    val n = from.read(buf)
+                    if (n < 0) break
+                    to.write(buf, 0, n)
+                    onBytes(n)
+                }
+            }
+        }
         return mapOf("path" to out.absolutePath, "name" to name, "size" to out.length())
     }
 

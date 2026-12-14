@@ -85,7 +85,7 @@ class _WaveformScrubberState extends State<WaveformScrubber> {
           return Semantics(
             slider: true,
             label: 'Playback position',
-            value: '${DurationFormat.clock(shown)} of ${DurationFormat.clock(widget.duration)}',
+            value: '${DurationFormat.playhead(shown, widget.duration)} of ${DurationFormat.length(widget.duration)}',
             increasedValue: DurationFormat.clock(shown + const Duration(seconds: 5)),
             decreasedValue: DurationFormat.clock(shown - const Duration(seconds: 5)),
             onIncrease: () => _step(5),

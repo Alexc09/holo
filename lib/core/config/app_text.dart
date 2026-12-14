@@ -47,6 +47,15 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'stillCopyingPicked': (placeholders: [], fallback: 'Still copying the file you picked'),
   'restoreStartsWhenCopied': (placeholders: [], fallback: 'The restore starts once it’s copied'),
   'tryAgainWhenDone': (placeholders: [], fallback: 'Try again when it’s done'),
+  // Restore: the backup picked a moment ago is being copied into holo's cache.
+  'copyingPickedTitle': (placeholders: [], fallback: 'Copying the file you picked…'),
+  'copyingPickedMessage': (
+    placeholders: [],
+    fallback: 'holo copies the backup before it reads it. A big file takes a while. Nothing has changed yet.'
+  ),
+  'copyingPickedProgress': (placeholders: ['copied', 'total'], fallback: '{copied} of {total}'),
+  // Settings › Storage & backup: a size above 0 that rounds to 0 MB.
+  'underOneMb': (placeholders: [], fallback: 'under 1 MB'),
   // A picked file (import, Restore, settings or voice file) that couldn't be
   // copied into holo's cache (DocumentPicker).
   'transcribePartUncut': (
@@ -484,6 +493,20 @@ abstract final class AppText {
 
   /// Its line when it is another file (a settings file).
   static String get tryAgainWhenDone => _fill('tryAgainWhenDone', const {});
+
+  /// Restore from backup: the dialog while the picked file is copied into
+  /// holo's cache (a 1.2 GB file takes about 10 s), with Cancel.
+  static String get copyingPickedTitle => _fill('copyingPickedTitle', const {});
+
+  /// Its line.
+  static String get copyingPickedMessage => _fill('copyingPickedMessage', const {});
+
+  /// Under its bar: "300 MB of 1.20 GB".
+  static String copyingPickedProgress(String copied, String total) =>
+      _fill('copyingPickedProgress', {'copied': copied, 'total': total});
+
+  /// Settings › Storage & backup: a size above 0 that rounds to 0 MB.
+  static String get underOneMb => _fill('underOneMb', const {});
 
   /// A transcription that stopped before sending anything: one part of the
   /// recording ("10:00" to "20:00") couldn't be cut out for upload.

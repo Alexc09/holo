@@ -1,13 +1,22 @@
+import 'dart:async';
+
 /// Lets the UI stop a running export (N41). An import can only be cancelled
 /// before the database file is overwritten; after that it runs to the end so
 /// the restore is never left half-done.
 class BackupCancelToken {
-  bool _cancelled = false;
-  bool get isCancelled => _cancelled;
-  void cancel() => _cancelled = true;
+  final _cancelled = Completer<void>();
+  bool get isCancelled => _cancelled.isCompleted;
+
+  /// Completes when [cancel] is called (a restore stops a zip read that is
+  /// still running: `BackupZipReader.open`).
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!_cancelled.isCompleted) _cancelled.complete();
+  }
 
   void throwIfCancelled() {
-    if (_cancelled) throw BackupCancelledException();
+    if (isCancelled) throw BackupCancelledException();
   }
 }
 

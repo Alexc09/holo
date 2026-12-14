@@ -92,6 +92,23 @@
   "@restoreStartsWhenCopied": {
     "description": "The line under “Still copying the file you picked” when that file is the backup: the first restore goes on by itself."
   },
+  "copyingPickedTitle": "Copying the file you picked…",
+  "@copyingPickedTitle": {
+    "description": "Dialog title. Settings › Storage & backup › Restore from backup: the backup file just picked is being copied into holo’s cache before the restore can read it (a 1.2 GB file takes about 10 s). Has a bar and Cancel."
+  },
+  "copyingPickedMessage": "holo copies the backup before it reads it. A big file takes a while. Nothing has changed yet.",
+  "@copyingPickedMessage": {
+    "description": "The line under “Copying the file you picked…”."
+  },
+  "copyingPickedProgress": "{copied} of {total}",
+  "@copyingPickedProgress": {
+    "description": "Under the bar of “Copying the file you picked…”.",
+    "placeholders": {"copied": {"description": "Bytes copied so far, “300 MB”."}, "total": {"description": "The file’s size, “1.20 GB”."}}
+  },
+  "underOneMb": "under 1 MB",
+  "@underOneMb": {
+    "description": "Settings › Storage & backup, Space used and the line under it (“audio under 1 MB · transcripts and summaries under 1 MB”): a size above 0 that rounds to 0 MB."
+  },
   "tryAgainWhenDone": "Try again when it’s done",
   "@tryAgainWhenDone": {
     "description": "The line under “Still copying the file you picked” when that file is not the backup (a settings file)."

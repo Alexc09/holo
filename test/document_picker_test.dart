@@ -216,7 +216,7 @@ void main() {
     final page = File('lib/features/settings/screens/storage_page.dart').readAsStringSync();
     expect(page.contains('FilePicker.platform.pickFiles'), isFalse);
     final restore = page.substring(page.indexOf('Future<void> _restoreBackup()'), page.indexOf('// Settings only'));
-    expect(restore, contains("DocumentPicker.pickOne(mimeTypes: ['application/zip'])"));
+    expect(restore, contains(RegExp(r"DocumentPicker\.pickOne\(\s*mimeTypes: \['application/zip'\]")));
     expect(restore, contains('importBackup(path)'));
     expect(restore, contains('DocumentPicker.discard(path)'));
     for (final whole in ['withData', '.bytes', 'readAsBytes']) {

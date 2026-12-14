@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart' show HoloRadius;
 import 'package:holo/core/theme/holo_tokens.dart';
-import 'package:holo/core/widgets/full_screen_overlay.dart' show HoloPanelSurface;
+import 'package:holo/core/widgets/full_screen_overlay.dart' show BackdropSnapshot, HoloPanelSurface;
 import 'package:holo/core/widgets/holo_screen_background.dart';
 import 'package:holo/core/widgets/spring_sheet.dart';
 
@@ -15,6 +15,7 @@ Future<SpringSheetController> _pump(
   VoidCallback? onDismissed,
   VoidCallback? onBackAtLowest,
   VoidCallback? onPulledDown,
+  BackdropSnapshot? backdrop,
 }) async {
   tester.view.physicalSize = _screen;
   tester.view.devicePixelRatio = 1;
@@ -31,6 +32,7 @@ Future<SpringSheetController> _pump(
           onDismissed: onDismissed,
           onBackAtLowest: onBackAtLowest,
           onPulledDown: onPulledDown,
+          backdrop: backdrop,
           dragFromBody: false,
           header: const SizedBox(height: 48, child: Center(child: Text('Recording'))),
           child: const Center(child: Text('Body')),
@@ -207,5 +209,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(radius().topLeft.x, HoloRadius.sheet);
     expect(_sheetGround, findsNothing);
+  });
+
+  testWidgets('turning the phone with the sheet open: the glass still covers the whole width', (tester) async {
+    final image = (await tester.runAsync(() => createTestImage(width: 40, height: 80)))!;
+    addTearDown(image.dispose);
+    final snap = BackdropSnapshot.forTest(image, Offset.zero & _screen);
+    await _pump(tester, backdrop: snap);
+
+    final inSheet = find.descendant(of: find.byType(SpringSheet), matching: find.byType(RawImage));
+    final surface = find.byType(HoloPanelSurface);
+
+    // Behind every part of the sheet's glass (inset to the content column on
+    // a wide screen): the snapshot, or a live blur.
+    void expectCovered(Size screen) {
+      final box = tester.getRect(surface);
+      expect(box.width, greaterThan(screen.width / 2));
+      final live = tester.widget<HoloPanelSurface>(surface).blurSigma > 0;
+      if (live) return;
+      expect(inSheet, findsOneWidget);
+      final picture = tester.getRect(inSheet);
+      expect(picture.left, lessThanOrEqualTo(box.left + 0.5));
+      expect(picture.right, greaterThanOrEqualTo(box.right - 0.5));
+    }
+
+    expect(inSheet, findsOneWidget);
+    expect(tester.widget<HoloPanelSurface>(surface).blurSigma, 0);
+    expectCovered(_screen);
+
+    // Sideways: the portrait snapshot would stop at 400 of 800.
+    const sideways = Size(800, 400);
+    tester.view.physicalSize = sideways;
+    await tester.pumpAndSettle();
+    expectCovered(sideways);
+    expect(inSheet, findsNothing);
+
+    // Back upright: the snapshot fits again.
+    tester.view.physicalSize = _screen;
+    await tester.pumpAndSettle();
+    expect(inSheet, findsOneWidget);
+    expect(tester.widget<HoloPanelSurface>(surface).blurSigma, 0);
+    expectCovered(_screen);
   });
 }

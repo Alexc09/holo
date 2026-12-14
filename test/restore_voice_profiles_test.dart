@@ -216,5 +216,8 @@ class _FailingSecondWrite implements BackupZipReader {
   Future<bool> sameContent(String path, BackupZipEntry entry) => _inner.sameContent(path, entry);
 
   @override
+  void keepToEnd() => _inner.keepToEnd();
+
+  @override
   Future<void> close() => _inner.close();
 }

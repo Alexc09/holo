@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import '../../../core/services/document_picker.dart';
+
 /// Bridge for the home-screen widgets: they launch MainActivity with a toggle
 /// intent, which is relayed here. The channel and method names are the native
 /// side's wire contract and are kept as-is.
@@ -15,6 +17,8 @@ class WidgetToggleService {
       } else if (call.method == 'onOpenRecording') {
         final id = call.arguments as String?;
         if (id != null) _onOpenRecording?.call(id);
+      } else {
+        DocumentPicker.handleNativeCall(call); // a picked file's copy
       }
       return null;
     });

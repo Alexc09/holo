@@ -21,6 +21,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/config/api_provider.dart';
 import '../../../core/config/custom_models.dart';
+import '../../../core/config/phone_model_facts.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
@@ -270,12 +271,14 @@ class _UsagePanel extends ConsumerWidget {
     final d = dashboard;
     // Transcription models too, so a Muse row reads "Muse Voice Transcribe",
     // Claude fallback models, so a rescued request reads "Claude Opus 4.8",
-    // and retired built-ins, so an older row reads "Claude Fable 5.1".
+    // retired built-ins, so an older row reads "Claude Fable 5.1", and the
+    // phone's, so a phone transcription reads "On this phone".
     final models = [
       ...ref.watch(allModelsProvider),
       ...AppConstants.transcriptionModels,
       ...AppConstants.anthropicFallbackModels,
       ...AppConstants.retiredModels,
+      ...AppConstants.phoneModels,
     ];
     // OpenAI-compatible models and the phone get a row only once they have
     // been used.
@@ -428,7 +431,11 @@ class ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final log = activity.log;
-    final model = models.where((m) => m.id == log.model).firstOrNull?.displayName ?? CustomModel.shownModelId(log.model);
+    // A phone tags or summary row names its local text model as the model
+    // menus do ("Qwen3.5 0.8B (fine-tuned)", phone_models.json).
+    final model = phoneModelFacts.textModelForPick(log.model)?.name ??
+        models.where((m) => m.id == log.model).firstOrNull?.displayName ??
+        CustomModel.shownModelId(log.model);
     final small = h.textStyles.caption.copyWith(fontWeight: FontWeight.w400);
     final icon = switch (log.operationType) {
       'transcription' => HoloIcon(HoloIcons.waveform, size: 20, color: h.textMuted),

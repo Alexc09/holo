@@ -425,6 +425,18 @@ Future<void> showNewFolderTray(BuildContext context, WidgetRef ref, {BuildContex
   );
 }
 
+/// The folders a recording can move to, as Home lists them: Default first,
+/// then the user's order, folders the user made but emptied included.
+List<String> folderChoices(WidgetRef ref) => ref.read(folderProvider).folders;
+
+/// A name typed in another screen's "New folder" step (the recording page's
+/// Move to folder) becomes a folder the user keeps: listed, even once its
+/// last recording leaves, until the user deletes it. No-op when it exists.
+Future<void> keepFolder(WidgetRef ref, String name) async {
+  final folders = ref.read(folderProvider.notifier);
+  if (!folders.exists(name)) await folders.create(name);
+}
+
 // ---------------------------------------------------------------------------
 // Rename recording / folder
 // ---------------------------------------------------------------------------

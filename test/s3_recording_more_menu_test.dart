@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
@@ -14,9 +15,12 @@ import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/library/services/folder_service.dart';
 import 'package:holo/features/settings/providers/retag_provider.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:holo/features/transcription/widgets/recording_more_menu.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/harness.dart';
 
@@ -252,6 +256,21 @@ void main() {
       });
     });
 
+    // QA 2026-12-14: opened in portrait, the menu stayed at its old spot
+    // after a turn to landscape, away from the ⋮ button.
+    testWidgets('a rotation keeps the menu on the ⋮ button', (tester) async {
+      await _run(tester, () async {
+        final h = await _open(tester, 'r1');
+        await _openMenu(h);
+        tester.view.physicalSize = Size(kPhysical.height, kPhysical.width);
+        await h.settle(400);
+        final button = tester.getRect(_more);
+        final card = tester.getRect(_card);
+        expect(card.right, closeTo(button.right, .5));
+        expect(find.text('Details and cost'), findsOneWidget, reason: 'still open');
+      });
+    });
+
     testWidgets('RTL: top-left corner on the ⋮ button\'s top-left corner', (tester) async {
       await _run(tester, () async {
         final h = await ScreenHarness.pump(
@@ -400,6 +419,33 @@ void main() {
         });
       });
     }
+
+    // QA 2026-12-14: a folder made from here only lived in the recording's
+    // folder field, so it vanished from Home and Library with its last
+    // recording. It is a folder the user keeps until they delete it.
+    testWidgets('Move to folder › New folder makes a folder that stays when emptied', (tester) async {
+      await _run(tester, () async {
+        final h = await _open(tester, 'r1');
+        await _openMenu(h);
+        await _pick(h, 'Move to folder', settleMs: 1200);
+        await h.tapText('New folder', settleMs: 900);
+        await tester.enterText(find.byType(TextField).last, 'Home QA');
+        // Done on the keyboard (a tap on "Create and move" doesn't reach
+        // the button in this harness).
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await h.settle(1200);
+        // The folder save and the move are real async work (prefs, drift).
+        for (var i = 0; i < 3; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+          await h.settle(300);
+        }
+        expect((await tester.runAsync(() => h.db.getRecording('r1')))!.folder, 'Home QA');
+        final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+        expect(prefs.getStringList(PrefKeys.customFolders), contains('Home QA'),
+            reason: 'saved as a folder of its own, not only on the recording');
+        expect(h.container.read(folderProvider).folders, contains('Home QA'));
+      });
+    });
 
     testWidgets('Transcribe again says the chat stays', (tester) async {
       await _run(tester, () async {

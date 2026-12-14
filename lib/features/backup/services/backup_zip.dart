@@ -12,9 +12,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+
+import 'backup_errors.dart';
 
 /// Writes a zip at a path, one entry per call, in a background isolate.
 class BackupZipWriter {
@@ -79,26 +82,42 @@ class BackupZipEntry {
 /// Reads a zip in a background isolate: its directory once, then entries
 /// on request. Read from disk as needed, never the whole zip at once.
 class BackupZipReader {
-  BackupZipReader._(this._worker, this.files) : _byName = {for (final f in files) f.name: f};
+  BackupZipReader._(this._worker);
 
   final _ZipWorker _worker;
 
   /// Every entry, in the zip's order.
-  final List<BackupZipEntry> files;
-  final Map<String, BackupZipEntry> _byName;
+  List<BackupZipEntry> get files => _files;
+  late final List<BackupZipEntry> _files;
+  late final Map<String, BackupZipEntry> _byName = {for (final f in _files) f.name: f};
 
-  static Future<BackupZipReader> open(String zipFilePath) async {
+  bool _stoppable = true;
+
+  /// Opens the zip and reads its directory. A file that isn't a zip opens
+  /// with no entries. [cancelToken]: Cancel stops the reader at once, even in
+  /// the middle of a read, and the waiting call throws
+  /// [BackupCancelledException]; until [keepToEnd] is called.
+  static Future<BackupZipReader> open(String zipFilePath, {BackupCancelToken? cancelToken}) async {
     final worker = await _ZipWorker.spawn();
+    final reader = BackupZipReader._(worker);
+    cancelToken?.whenCancelled.then((_) {
+      if (reader._stoppable) worker.abandon(BackupCancelledException());
+    });
     try {
       final list = await worker.call(['open', zipFilePath]) as List;
-      return BackupZipReader._(worker, [
+      reader._files = [
         for (final e in list.cast<List>()) BackupZipEntry._(e[0] as String, e[1] as bool, e[2] as int, e[3] as int?),
-      ]);
+      ];
+      return reader;
     } catch (_) {
       worker.stop();
       rethrow;
     }
   }
+
+  /// From now on Cancel no longer stops this reader: a restore past its last
+  /// safe point reads to the end.
+  void keepToEnd() => _stoppable = false;
 
   BackupZipEntry? findFile(String name) => _byName[name];
 
@@ -135,6 +154,7 @@ class _ZipWorker {
   final _ready = Completer<void>();
   final _waiting = <Completer<Object?>>[];
   bool running = true;
+  Object? _stoppedWith;
 
   static Future<_ZipWorker> spawn() async {
     final replies = ReceivePort();
@@ -146,7 +166,7 @@ class _ZipWorker {
   }
 
   Future<Object?> call(List<Object?> command) {
-    if (!running) return Future.error(StateError('The zip worker has stopped'));
+    if (!running) return Future.error(_stoppedWith ?? StateError('The zip worker has stopped'));
     final done = Completer<Object?>();
     _waiting.add(done);
     _commands.send(command);
@@ -184,6 +204,20 @@ class _ZipWorker {
     _isolate.kill(priority: Isolate.beforeNextEvent);
     _replies.close();
   }
+
+  /// Ends the isolate at once, even in the middle of a step, and fails every
+  /// waiting and later call with [error].
+  void abandon(Object error) {
+    if (!running) return;
+    running = false;
+    _stoppedWith = error;
+    _isolate.kill(priority: Isolate.immediate);
+    _replies.close();
+    for (final w in _waiting) {
+      w.completeError(error);
+    }
+    _waiting.clear();
+  }
 }
 
 /// The isolate: one zip being written or read, one command at a time.
@@ -212,6 +246,10 @@ void _workerMain(SendPort replies) {
         return null;
       case 'open':
         final zipFilePath = command[1] as String;
+        // Not a zip: no entries. The decoder would look for the end record
+        // through the whole file, re-reading 1 MB for every 1 KB it checks,
+        // so a 1 GB file that isn't a zip took hours.
+        if (!_hasEndRecord(zipFilePath)) return const <List>[];
         final input = zipInput = InputFileStream(zipFilePath, bufferSize: 1 << 20);
         archive = ZipDecoder().decodeStream(input);
         return [
@@ -252,6 +290,27 @@ void _workerMain(SendPort replies) {
       }
     });
   });
+}
+
+/// Whether the file at [path] has a zip's end-of-directory record. The record
+/// is the last thing in a zip: 22 bytes plus a comment of at most 65535.
+bool _hasEndRecord(String path) {
+  const recordSize = 22;
+  final file = File(path).openSync();
+  try {
+    final length = file.lengthSync();
+    final tail = math.min(length, recordSize + 0xFFFF);
+    if (tail < recordSize) return false;
+    file.setPositionSync(length - tail);
+    final bytes = file.readSync(tail);
+    for (var i = bytes.length - recordSize; i >= 0; i--) {
+      // "PK\x05\x06", little-endian 0x06054b50.
+      if (bytes[i] == 0x50 && bytes[i + 1] == 0x4b && bytes[i + 2] == 0x05 && bytes[i + 3] == 0x06) return true;
+    }
+    return false;
+  } finally {
+    file.closeSync();
+  }
 }
 
 /// Adds [file] to [zip], read from disk in chunks. [store] skips deflate:

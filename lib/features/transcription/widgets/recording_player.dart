@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../../core/utils/duration_formatter.dart';
 import '../services/voice_preview.dart' show PreviewPlayer;
 
 /// Playback state for the recording page, shared by the player card, the
@@ -98,7 +99,7 @@ class RecordingPlayer extends ChangeNotifier implements PreviewPlayer {
   /// covers a decoder landing a few ms short of the end.
   static bool startsOver({required ProcessingState state, required Duration position, required Duration duration}) {
     if (state == ProcessingState.completed) return true;
-    return duration > Duration.zero && duration - position <= const Duration(milliseconds: 250);
+    return duration > Duration.zero && duration - position <= DurationFormat.endSlack;
   }
 
   @override

@@ -548,6 +548,13 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
     return c.withValues(alpha: c.a * t * _fade.value);
   }
 
+  static bool _covers(BackdropSnapshot? snap, Size screen) =>
+      snap != null &&
+      snap.rect.left <= 0.5 &&
+      snap.rect.top <= 0.5 &&
+      snap.rect.right >= screen.width - 0.5 &&
+      snap.rect.bottom >= screen.height - 0.5;
+
   Widget _surface(HoloTheme h, Widget child) {
     final y = _y.value;
     final solid = h.solidGlass;
@@ -562,10 +569,13 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
     final glassFill = solid ? h.background : h.glass.fillStrong;
     // Solid themes paint an opaque base below instead (see `inner`).
     final fill = solid ? const Color(0x00000000) : glassFill.withValues(alpha: glassFill.a * (1 - m));
-    final snap = widget.backdrop;
+    final screen = MediaQuery.sizeOf(context);
+    // The snapshot shows the page as it was when the sheet opened. Once the
+    // screen turns it covers only part of the new screen, so the sheet blurs
+    // live instead (turning back uses the snapshot again).
+    final snap = _covers(widget.backdrop, screen) ? widget.backdrop : null;
     final showSnapshot = snap != null && !solid && m < 1;
     final liveBlur = !solid && snap == null && m < 1 ? h.glass.blurStrong : 0.0;
-    final screen = MediaQuery.sizeOf(context);
 
     // Stable structure (keyed content), so toggling the snapshot never
     // rebuilds the sheet's content.

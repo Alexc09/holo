@@ -34,6 +34,7 @@ import '../../backup/providers/backup_provider.dart';
 import '../../backup/services/backup_service.dart';
 import '../../backup/services/save_folder.dart';
 import '../../backup/widgets/backup_progress_dialog.dart';
+import '../../backup/widgets/pick_copy_dialog.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/providers/sort_order_provider.dart';
 import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
@@ -44,15 +45,19 @@ import '../widgets/holo_dialog.dart';
 import '../widgets/settings_kit.dart';
 import 'settings_screen.dart';
 
+/// A size holo takes, on this page: "under 1 MB" below a megabyte (holoBytes
+/// says "1 MB" there, so two small parts read as more than their total).
+String storageBytes(int bytes) => bytes > 0 && bytes < 1024 * 1024 ? AppText.underOneMb : holoBytes(bytes);
+
 /// "N recordings · audio X · transcripts and summaries Y · Z free". A size
 /// keeps its number and unit on one line ("1 MB" never splits).
 String storageHelper(StorageStats stats, StorageSpace? space) {
-  String size(int bytes) => holoBytes(bytes).replaceAll(' ', '\u00A0');
+  String size(int bytes) => storageBytes(bytes).replaceAll(' ', '\u00A0');
   return [
     plural(stats.recordingCount, 'recording'),
     'audio ${size(stats.audioBytes)}',
     'transcripts and summaries ${size(stats.databaseBytes)}',
-    if (space != null) '${size(space.freeBytes)} free',
+    if (space != null) '${holoBytes(space.freeBytes).replaceAll(' ', '\u00A0')} free',
   ].join(' · ');
 }
 
@@ -326,14 +331,43 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     // copies the zip into holo's cache (DocumentPicker), and the restore
     // streams that copy from disk.
     if (_stillCopying()) return; // picked meanwhile from a second tap's dialog
+    // A big file takes a while to copy: from the moment it is picked, a
+    // dialog shows the copy with Cancel (Android; the iPhone copies before
+    // holo hears of the pick).
     final String? path;
+    BuildContext? copyDialog;
+    var copyCancelled = false;
     _restoreCopying = true;
     try {
-      path = (await DocumentPicker.pickOne(mimeTypes: ['application/zip']))?.path;
+      path = (await DocumentPicker.pickOne(
+        mimeTypes: ['application/zip'],
+        onCopying: () {
+          if (!mounted) return;
+          unawaited(showHoloDialog<void>(
+            context,
+            dismissible: false,
+            builder: (ctx) {
+              copyDialog = ctx;
+              return PickCopyDialog(onCancel: () {
+                copyCancelled = true;
+                DocumentPicker.cancelCopy();
+              });
+            },
+          ));
+        },
+      ))
+          ?.path;
     } finally {
       _restoreCopying = false;
     }
-    if (path == null) return;
+    final shown = copyDialog;
+    if (shown != null && shown.mounted) Navigator.of(shown).pop();
+    if (path == null) {
+      if (copyCancelled && mounted) {
+        showHoloToast(context, 'Restore cancelled', kind: ToastKind.info, sub: 'Nothing was changed');
+      }
+      return;
+    }
     // Never reset (and so start over) a restore that is running.
     if (!mounted || ref.read(backupProvider).isRunning) {
       await DocumentPicker.discard(path);
@@ -478,7 +512,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                 children: [
                   Expanded(child: Text('Space used', style: strong)),
                   const SizedBox(width: HoloSpace.s4),
-                  Text(stats == null ? '…' : holoBytes(used), style: strong.copyWith(fontFeatures: HoloFonts.tabular)),
+                  Text(stats == null ? '…' : storageBytes(used), style: strong.copyWith(fontFeatures: HoloFonts.tabular)),
                 ],
               ),
               if (frac != null) ...[
@@ -488,7 +522,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                   height: 6,
                   color: space!.isLow ? h.danger : h.accentInk,
                   trackColor: h.raisedHigh,
-                  semanticsLabel: '${holoBytes(used)} used by holo, ${holoBytes(space.freeBytes)} free on this phone',
+                  semanticsLabel: '${storageBytes(used)} used by holo, ${holoBytes(space.freeBytes)} free on this phone',
                 ),
               ],
               if (stats != null) FieldNote(storageHelper(stats, space)),

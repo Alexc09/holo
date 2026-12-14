@@ -12,6 +12,7 @@ import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/widgets/home_trays.dart' show folderChoices;
 import 'transcript_states.dart';
 
 export 'recording_cost_tray.dart'
@@ -214,7 +215,9 @@ Future<String?> showMoveToFolderTray(
   required String current,
   BuildContext? origin,
 }) async {
-  final folders = <String>{'Default', ...(await ref.read(foldersProvider.future))}.toList();
+  // Home's list (empty folders the user made stay there), plus any folder
+  // only the database knows.
+  final folders = <String>{'Default', ...folderChoices(ref), ...(await ref.read(foldersProvider.future))}.toList();
   if (!context.mounted) return null;
   return MorphingTray.show<String>(
     context,

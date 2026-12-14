@@ -32,6 +32,7 @@ import '../../chat/view_models/chat_view_model.dart';
 import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/citation_layout.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/widgets/home_trays.dart' show keepFolder;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
@@ -517,6 +518,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   Future<void> _moveToFolder(Recording r, {BuildContext? origin}) async {
     final folder = await showMoveToFolderTray(context, ref: ref, current: r.folder, origin: origin);
     if (folder == null || folder == r.folder || !mounted) return;
+    // A folder made here stays listed until the user deletes it.
+    await keepFolder(ref, folder);
     await _actions.moveToFolder(folder);
     if (mounted) _toast('Moved to $folder');
   }

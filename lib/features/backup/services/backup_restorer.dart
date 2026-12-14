@@ -60,9 +60,10 @@ class BackupRestorer {
 
     // Read from disk as needed, never the whole zip at once (a 440 MB backup
     // crashed the app with an out-of-memory error), and in a background
-    // isolate so the progress dialog keeps painting (E11).
+    // isolate so the progress dialog keeps painting (E11). Until the last
+    // safe point, Cancel stops a read that is still running.
     onProgress?.call(0.1, 'Extracting archive...');
-    final archive = await BackupZipReader.open(zipFilePath);
+    final archive = await BackupZipReader.open(zipFilePath, cancelToken: cancelToken);
     try {
       return await _restoreArchive(archive, onProgress, db, cancelToken, blocker);
     } finally {
@@ -104,6 +105,7 @@ class BackupRestorer {
 
     // Last point where cancelling is safe: nothing has been changed yet.
     cancelToken?.throwIfCancelled();
+    archive.keepToEnd();
 
     // Asked again right before anything changes.
     final blocked = await blocker?.call();

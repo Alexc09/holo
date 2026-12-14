@@ -52,6 +52,9 @@ export 'holo_primitives.dart';
 class BackdropSnapshot {
   BackdropSnapshot._(this.image, this.rect, this.blurred);
 
+  @visibleForTesting
+  BackdropSnapshot.forTest(this.image, this.rect, {this.blurred = true});
+
   /// The picture (GPU-resident; drawn stretched over [rect]).
   final ui.Image image;
 

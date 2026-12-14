@@ -21,6 +21,20 @@ class DurationFormat {
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
   }
 
+  /// The player's position label: whole seconds played ("0:14"), and at the
+  /// end of the clip (within [endSlack]) the clip's own [length], so a
+  /// 22.8 s clip ends on "0:23 / 0:23", never "0:22 / 0:23".
+  static String playhead(Duration position, Duration length) {
+    if (length > Duration.zero && length - position <= endSlack) return DurationFormat.length(length);
+    final d = position < Duration.zero ? Duration.zero : position;
+    if (d.inHours > 0) return clock(d);
+    return '${d.inMinutes}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+  }
+
+  /// How close to the end a position counts as the end (a decoder can stop
+  /// a few ms short of it).
+  static const endSlack = Duration(milliseconds: 250);
+
   /// Clock format: "mm:ss", upgrading to "h:mm:ss" once an hour is reached
   /// (minutes shown modulo 60). [padHours] zero-pads the hour component.
   static String clock(Duration d, {bool padHours = false}) {

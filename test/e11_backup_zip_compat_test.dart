@@ -7,6 +7,7 @@
 //
 // Regenerate (only when the zip contents change on purpose):
 //   UPDATE_BACKUP_ZIP_FIXTURE=1 flutter test --no-pub test/e11_backup_zip_compat_test.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -232,6 +233,49 @@ void main() {
       await expectLater(service.importBackup(locked.path, db: db), throwsA(isA<FileSystemException>()));
       expect(await db.getAllRecordings(), isEmpty, reason: 'the database is still open and untouched');
     });
+
+    test('restore: a 1.2 GB file that isn’t a zip is refused at once, without reading it all', () async {
+      await seed();
+      // Sparse: 1.2 GB long, nothing written, so it takes no disk space.
+      final big = File(p.join(root.path, 'zeros.zip'));
+      final raf = await big.open(mode: FileMode.write);
+      await raf.truncate(1200 * 1024 * 1024);
+      await raf.close();
+      final watch = Stopwatch()..start();
+      await expectLater(service.importBackup(big.path, db: db),
+          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup.')));
+      // The old search for the zip's end record read the whole file, 1 KB at
+      // a time, from the end: about 4 s on a Mac for this sparse file. Now
+      // only the last 64 KB is read (about 10 ms).
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(await db.getAllRecordings(), hasLength(4), reason: 'nothing changed');
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('restore: Cancel while the zip is still opening stops it at once, and nothing changes', () async {
+      await seed();
+      // A named pipe with nobody writing: opening it never finishes, like a
+      // read that takes far too long.
+      final stuck = p.join(root.path, 'stuck.zip');
+      expect((await Process.run('mkfifo', [stuck])).exitCode, 0);
+      addTearDown(() async {
+        // Let the stopped reader's open() return, so its thread ends.
+        final writer = await Process.start('sh', ['-c', ': > "\$1"', 'sh', stuck]);
+        await writer.exitCode.timeout(const Duration(seconds: 5), onTimeout: () {
+          writer.kill();
+          return -1;
+        });
+      });
+      final token = BackupCancelToken();
+      final opening = Completer<void>();
+      final restore = service.importBackup(stuck, db: db, cancelToken: token, onProgress: (_, label) {
+        if (label == 'Extracting archive...' && !opening.isCompleted) opening.complete();
+      });
+      await opening.future;
+      await Future<void>.delayed(const Duration(milliseconds: 500)); // the reader is now waiting on the pipe
+      token.cancel();
+      await expectLater(restore.timeout(const Duration(seconds: 5)), throwsA(isA<BackupCancelledException>()));
+      expect(await db.getAllRecordings(), hasLength(4), reason: 'the database is still open and untouched');
+    }, timeout: const Timeout(Duration(seconds: 60)));
 
     test('zip encoding and decoding happen only in backup_zip.dart, in its own isolate', () {
       String read(String path) => File(path).readAsStringSync();
