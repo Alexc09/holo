@@ -58,6 +58,10 @@ const _old = {
   'meta-llama/llama-4-maverick': AppConstants.metaMuseEmber,
   // Straight to Meta since 2026-11-21.
   'meta/muse-ember': AppConstants.metaMuseEmber,
+  // Retired 2026-12-14.
+  'muse-ember-1.0': AppConstants.metaMuseEmber,
+  'gemini-4-argon': AppConstants.geminiCarbon,
+  'gpt-6.2-astra': 'gpt-6.3-astra',
 };
 
 List<AIModel> _of(String provider) => AppConstants.availableModels.where((m) => m.provider == provider).toList();
@@ -85,7 +89,6 @@ void main() {
       final gemini = _of('gemini');
       expect([for (final m in gemini) (m.id, m.displayName, m.strength)], [
         ('gemini-4-carbon', 'Gemini 4 Carbon', 'Strongest Gemini · deep reasoning'),
-        ('gemini-4-argon', 'Gemini 4 Argon', 'Best for long meetings'),
         ('gemini-4-neon', 'Gemini 4 Neon', 'Newest · fast, strong reasoning'),
         ('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Balanced · everyday summaries'),
         ('gemini-3.8-flash', 'Gemini 3.8 Flash', 'Fast and low cost'),
@@ -118,9 +121,9 @@ void main() {
       expect([for (final m in _of('meta')) (m.id, m.displayName)], [
         ('muse-wonder-1.0', 'Meta Muse Wonder'),
         ('muse-spark-1.3', 'Meta Muse Spark 1.3'),
-        (AppConstants.metaMuseEmber, 'Meta Muse Ember'),
+        (AppConstants.metaMuseEmber, 'Meta Muse Ember 1.1'),
       ]);
-      expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.15, 0.60));
+      expect(ApiPricing.chatRates('deepseek/deepseek-v4.1-flash-1017'), (0.30, 1.20));
       expect(ApiPricing.chatRates('meta/muse-ember'), (0.10, 0.50));
       expect(AppConstants.defaultTextModelFor(ApiProvider.openrouter), 'deepseek/deepseek-v4.1-flash-1017');
       expect(ApiPricing.knownProvider('meta/muse-ember'), 'openrouter');

@@ -73,7 +73,8 @@ class ApiFacts {
   final Map<String, Object?> noCacheFields;
 
   /// How the provider names those models: "openai/" on OpenRouter, "" for
-  /// OpenAI itself.
+  /// OpenAI itself. Gemini: only models whose id starts with it
+  /// ("gemini-4-") get [noCacheFields].
   final String noCacheModelPrefix;
 
   /// Bedrock: words in an error that mean the model needs the AWS account
@@ -198,6 +199,8 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.rateLimitWait',
     'seconds.rateLimitWaitPerPart',
     'seconds.rateLimitDelay',
+    'noCacheFields',
+    'noCacheModelPrefix',
   },
   ApiProvider.openrouter: {'baseUrl', 'paths.chat', 'paths.key', 'paths.models', 'headers', 'noCacheFields', 'noCacheModelPrefix'},
   ApiProvider.bedrock: {

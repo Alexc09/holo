@@ -27,8 +27,8 @@ class TextRequest {
   /// Nothing will reuse this prompt (a summary and its language repair,
   /// tags, a gist, the pick step of Ask across recordings, a model check),
   /// so it must not pay for a cache write. Only chat caches. A provider that caches long prompts by itself and bills
-  /// the write (OpenAI GPT-5.6 and later, also through OpenRouter) is told
-  /// not to: providers.json `noCacheFields`. The others cache only what
+  /// the write (OpenAI GPT-5.6 and later, also through OpenRouter; Gemini 4
+  /// from 2027-01-12) is told not to: providers.json `noCacheFields`. The others cache only what
   /// [cache] asks for, so they need nothing.
   final bool oneOff;
 }

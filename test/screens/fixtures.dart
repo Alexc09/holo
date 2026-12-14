@@ -34,7 +34,7 @@ final modelIds = <String, String>{
   'GPT-6.2 Sol': 'gpt-6.2-sol',
   'GPT-6.1 Terra': 'gpt-6.1-terra',
   'GPT-6 Luna': 'gpt-6-luna',
-  'Gemini 3.1 Pro': AppConstants.geminiPro,
+  'Gemini 3.1 Pro': AppConstants.geminiCarbon,
   'Gemini 3 Flash': AppConstants.geminiFlash,
   'Gemini 3 Flash-Lite': AppConstants.geminiFlashLite,
   'Mistral Large 3': AppConstants.openRouterMistralLarge,

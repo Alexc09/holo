@@ -14,10 +14,16 @@
 //    (`openai/…`); other OpenRouter models and OpenAI-compatible servers get
 //    nothing.
 //  - Claude (Anthropic, Bedrock) caches only where holo marks it, and holo
-//    marks only chat with "Save on follow-up questions" on. Gemini's
-//    implicit cache has no write fee and no opt-out, so it gets nothing.
+//    marks only chat with "Save on follow-up questions" on.
+//  - Gemini 4 models cache by themselves, and Google bills the write from
+//    2027-01-12, so a one-off request to one sends
+//    `cacheControl: {"mode": "OFF"}` ("Disables all cache writes for this
+//    request while still allowing cached-read lookups",
+//    aistudio.google.com/api-reference/generate-content/generate-content).
+//    Older Gemini models keep their free implicit cache and get nothing.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
+import 'package:holo/core/api/providers/gemini_text.dart';
 import 'package:holo/core/api/providers/openai_text.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_provider.dart';
@@ -214,7 +220,7 @@ void main() {
       });
     }
 
-    test('Gemini: a one-off request sends no cache field', () async {
+    test('Gemini 3: a one-off request sends no cache field', () async {
       http.reset((_) => _refused());
       try {
         await oneOff(AppConstants.geminiFlashLite);
@@ -224,6 +230,54 @@ void main() {
       expect(http.requests, isNotEmpty);
       for (final r in http.requests) {
         expect(r.body.toLowerCase(), isNot(contains('cache')));
+      }
+    });
+  });
+
+  group('Gemini 4: one-off requests opt out of cache writes', () {
+    const off = {'mode': 'OFF'};
+    const gemini4 = AppConstants.geminiCarbon;
+
+    test('a summary (and any language repair) sends cacheControl OFF', () async {
+      final bodies = await bodiesOf(
+          () => SummaryService().summarize(_transcript, model: gemini4, template: 'Summarize {{transcript}}', keys: _keys),
+          reply: _refused);
+      expect(bodies, isNotEmpty);
+      for (final b in bodies) {
+        expect(b['cacheControl'], off);
+      }
+    });
+
+    test('tags send it too', () async {
+      final bodies = await bodiesOf(() => TagService().generateTags(_transcript, model: gemini4, keys: _keys), reply: _refused);
+      expect(bodies, isNotEmpty);
+      for (final b in bodies) {
+        expect(b['cacheControl'], off);
+      }
+    });
+
+    test('every listed Gemini 4 text model gets it on a one-off request', () {
+      final gemini4s = [
+        for (final m in AppConstants.availableModels)
+          if (m.provider == 'gemini' && m.id.startsWith('gemini-4-')) m.id
+      ];
+      expect(gemini4s, isNotEmpty);
+      for (final id in gemini4s) {
+        expect(GeminiText.noCacheFieldsFor(id, oneOff: true), {'cacheControl': off}, reason: id);
+      }
+    });
+
+    test('chat keeps caching: a streamed answer sends no cacheControl', () async {
+      final bodies = await bodiesOf(() => chat(gemini4), reply: _refused);
+      expect(bodies, isNotEmpty);
+      for (final b in bodies) {
+        expect(b.containsKey('cacheControl'), isFalse);
+      }
+    });
+
+    test('older Gemini models never get it: their implicit cache stays free', () {
+      for (final id in [AppConstants.geminiFlash, AppConstants.geminiFlashLite, AppConstants.geminiFlashLite31]) {
+        expect(GeminiText.noCacheFieldsFor(id, oneOff: true), isEmpty, reason: id);
       }
     });
   });

@@ -92,7 +92,7 @@ void main() {
 
     test('tiers follow the creature ladder', () {
       AIModel byId(String id) => AppConstants.availableModels.firstWhere((m) => m.id == id);
-      expect(byId('gpt-6.2-astra').tier, 4);
+      expect(byId('gpt-6.3-astra').tier, 4);
       expect(byId('gpt-6.2-sol').tier, 3);
       expect(byId('gpt-6.1-terra').tier, 2);
       expect(byId('gpt-6-luna').tier, 1);

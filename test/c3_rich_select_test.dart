@@ -20,7 +20,7 @@ void main() {
   group('model metadata', () {
     test('creatureFor delegates to D3 (built-ins explicit, custom by name)', () {
       expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6-luna')), ModelCreature.hummingbird);
-      expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6.2-astra')), ModelCreature.dragon);
+      expect(creatureFor(AppConstants.availableModels.firstWhere((m) => m.id == 'gpt-6.3-astra')), ModelCreature.dragon);
       expect(creatureFor(_custom), ModelCreature.fox, reason: 'D-S14: custom models by name pattern');
       expect(creatureFor(_blobby), ModelCreature.blob);
       expect(creatureFor(AppConstants.transcriptionModels.first), ModelCreature.parrot);

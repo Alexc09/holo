@@ -320,7 +320,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('default_chat_model'), 'global.anthropic.claude-fable-5-2');
     expect(prefs.getString('default_summary_model'), 'deepseek/deepseek-v4.1-flash-1017');
-    expect(prefs.getString('default_tag_model'), 'muse-ember-1.0');
+    expect(prefs.getString('default_tag_model'), 'muse-ember-1.1');
   });
 
   test('the Rough notes prompt (1.1.8) goes out and back in; Where AI runs stays on the phone', () async {

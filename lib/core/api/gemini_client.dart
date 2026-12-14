@@ -133,10 +133,12 @@ class GeminiClient implements TranscriptionClient {
           },
       ];
 
-  /// Body of a text request. [systemPrompt] becomes `systemInstruction`.
+  /// Body of a text request. [systemPrompt] becomes `systemInstruction`;
+  /// [extraFields] go in at the top level as they are (the cache opt-out).
   static Map<String, dynamic> buildChatBody(
     List<Map<String, String>> messages, {
     String? systemPrompt,
+    Map<String, Object?> extraFields = const {},
   }) =>
       {
         if (systemPrompt != null && systemPrompt.isNotEmpty)
@@ -146,6 +148,7 @@ class GeminiClient implements TranscriptionClient {
             ],
           },
         'contents': buildContents(messages),
+        ...extraFields,
       };
 
   /// Body of a transcription request (Interactions API): the uploaded audio
@@ -440,18 +443,21 @@ class GeminiClient implements TranscriptionClient {
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
-  }) => _generate(buildChatBody(messages, systemPrompt: systemPrompt), model);
+    Map<String, Object?> extraFields = const {},
+  }) => _generate(buildChatBody(messages, systemPrompt: systemPrompt, extraFields: extraFields), model);
 
   /// A `generateContent` request with any user [parts] (`text`,
   /// `inline_data`, `file_data`), e.g. audio for a general model.
   /// [generationConfig] goes in as it is (a JSON response schema, say).
   /// [stop] is asked first. Same retries and errors as [generateContent];
   /// [receiveTimeout] overrides the chat one (long audio takes minutes).
+  /// [extraFields] go in at the top level as they are (the cache opt-out).
   Future<GeminiTextReply> generateFromParts(
     List<Map<String, dynamic>> parts, {
     required String model,
     Map<String, dynamic>? generationConfig,
     Duration? receiveTimeout,
+    Map<String, Object?> extraFields = const {},
   }) async {
     await stop?.throwIfStopped();
     return _generate({
@@ -459,6 +465,7 @@ class GeminiClient implements TranscriptionClient {
         {'role': 'user', 'parts': parts},
       ],
       'generationConfig': ?generationConfig,
+      ...extraFields,
     }, model, receiveTimeout: receiveTimeout);
   }
 
@@ -484,10 +491,11 @@ class GeminiClient implements TranscriptionClient {
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
+    Map<String, Object?> extraFields = const {},
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(int cacheReadTokens)? onCacheRead,
   }) async* {
-    final body = buildChatBody(messages, systemPrompt: systemPrompt);
+    final body = buildChatBody(messages, systemPrompt: systemPrompt, extraFields: extraFields);
     Response<ResponseBody> response;
     try {
       response = await _dio.post<ResponseBody>(

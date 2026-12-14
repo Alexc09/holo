@@ -86,6 +86,8 @@
           "files": "/v1beta/files"
         },
         "version": "2026-05-20",
+        "noCacheFields": {"cacheControl": {"mode": "OFF"}},
+        "noCacheModelPrefix": "gemini-4-",
         "seconds": {
           "connectTimeout": 30,
           "receiveTimeout": 300,

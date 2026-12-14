@@ -120,10 +120,10 @@ void main() {
       await h.tapText('Generate summary', settleMs: 1200);
       expect(find.text('How holo uses your data'), findsNothing);
 
-      // Meta Muse Ember: the harness has a Meta key.
-      await tester.ensureVisible(find.text('Meta Muse Ember'));
+      // Meta Muse Ember 1.1: the harness has a Meta key.
+      await tester.ensureVisible(find.text('Meta Muse Ember 1.1'));
       await h.settle(300);
-      await h.tapText('Meta Muse Ember', settleMs: 600);
+      await h.tapText('Meta Muse Ember 1.1', settleMs: 600);
       await h.tapText('Next', settleMs: 900);
       await h.tapText('Next', settleMs: 900);
       await h.tap(find.textContaining('Summarize · '), settleMs: 1200);
@@ -153,7 +153,7 @@ void main() {
         route: HoloRoutes.transcript('r-nosummary', tab: RecordingTab.summary),
         seedExtra: (_) async {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(PrefKeys.defaultSummaryModel, 'muse-ember-1.0');
+          await prefs.setString(PrefKeys.defaultSummaryModel, AppConstants.metaMuseEmber);
           await prefs.remove(PrefKeys.dataUseConsent);
         },
         overrides: [
@@ -210,9 +210,9 @@ void main() {
       await tester.ensureVisible(find.text('Generate summary'));
       await h.settle(300);
       await h.tapText('Generate summary', settleMs: 1200);
-      await tester.ensureVisible(find.text('Meta Muse Ember'));
+      await tester.ensureVisible(find.text('Meta Muse Ember 1.1'));
       await h.settle(300);
-      await h.tapText('Meta Muse Ember', settleMs: 600);
+      await h.tapText('Meta Muse Ember 1.1', settleMs: 600);
       await h.tapText('Next', settleMs: 900);
       await h.tapText('Next', settleMs: 900);
       await h.tap(find.textContaining('Summarize · '), settleMs: 1200);

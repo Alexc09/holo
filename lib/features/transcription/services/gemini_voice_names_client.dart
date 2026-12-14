@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals, visibleForTesting;
 
 import 'package:holo/core/api/gemini_client.dart';
+import 'package:holo/core/api/providers/gemini_text.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/prompt_texts.dart';
@@ -258,6 +259,7 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
       model: model,
       generationConfig: {'temperature': 0, 'responseMimeType': 'application/json', 'responseSchema': _schema},
       receiveTimeout: ApiConfig.geminiTranscribeReceiveTimeout,
+      extraFields: GeminiText.noCacheFieldsFor(model, oneOff: true),
     );
     return (turns: parseTurns(r.text), inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheReadTokens: r.cacheReadTokens);
   });

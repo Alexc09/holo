@@ -1166,7 +1166,7 @@ void main() {
             provider: CustomModel.providerOpenRouter),
       ]);
       expect(ChatService.providerOf('gpt-6-luna'), ApiProvider.openai);
-      expect(ChatService.providerOf(AppConstants.geminiPro), ApiProvider.gemini);
+      expect(ChatService.providerOf(AppConstants.geminiCarbon), ApiProvider.gemini);
       expect(ChatService.providerOf(AppConstants.transcriptionModelGemini), ApiProvider.gemini);
       expect(ChatService.providerOf(AppConstants.openRouterDeepSeek), ApiProvider.openrouter);
       expect(ChatService.providerOf(AppConstants.metaMuseEmber), ApiProvider.meta);

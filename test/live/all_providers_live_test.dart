@@ -382,7 +382,7 @@ void main() {
       (ApiProvider.gemini, 'gemini-4-neon'),
       (ApiProvider.openai, ApiProvider.openai.defaultTextModel!),
       (ApiProvider.openai, 'gpt-6.2-sol'),
-      (ApiProvider.openai, 'gpt-6.2-astra'),
+      (ApiProvider.openai, 'gpt-6.3-astra'),
       (ApiProvider.anthropic, ApiProvider.anthropic.defaultTextModel!),
       (ApiProvider.bedrock, ApiProvider.bedrock.defaultTextModel!),
       (ApiProvider.openrouter, ApiProvider.openrouter.defaultTextModel!),

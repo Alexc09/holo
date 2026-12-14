@@ -46,7 +46,6 @@ void main() {
     };
     for (final id in [
       AppConstants.geminiCarbon,
-      AppConstants.geminiPro,
       AppConstants.geminiHydrogen,
       AppConstants.geminiFlash,
       AppConstants.geminiFlashLite,
@@ -129,7 +128,7 @@ void main() {
     for (final (id, name, rates, cacheRead, creature, notice) in [
       ('muse-wonder-1.0', 'Meta Muse Wonder', (4.00, 20.00), 0.20, ModelCreature.dragon, 'Preview'),
       ('muse-spark-1.3', 'Meta Muse Spark 1.3', (1.25, 4.25), 0.15, ModelCreature.wolf, null),
-      ('muse-ember-1.0', 'Meta Muse Ember', (0.10, 0.50), 0.004, ModelCreature.fox, null),
+      ('muse-ember-1.1', 'Meta Muse Ember 1.1', (0.07, 0.35), 0.002, ModelCreature.fox, null),
     ]) {
       final m = byId[id]!;
       expect((m.displayName, m.provider, m.notice, m.maxInputTokens), (name, 'meta', notice, 1048576), reason: id);
@@ -202,7 +201,7 @@ void main() {
       ),
       'a replacement to an unknown id': ('"claude-fable-5-1": "claude-fable-5-2"', '"claude-fable-5-1": "claude-fable-9"'),
       'a replacement to a retired id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-5.6-terra": "claude-fable-5-1"'),
-      'a replacement of an offered id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-6.2-astra": "gpt-6.1-terra"'),
+      'a replacement of an offered id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-6.3-astra": "gpt-6.1-terra"'),
       'a prefix replacement to an unknown id': ('"to": "gpt-6-luna"', '"to": "gpt-9"'),
       'a bad creature pattern': ('"pattern": "deepseek|', '"pattern": "(deepseek|'),
       'a creature rule with an unknown creature': ('"creature": "owl"}', '"creature": "eagle"}'),

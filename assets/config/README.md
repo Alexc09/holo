@@ -157,8 +157,11 @@ An id may appear only once across all lists.
     opt-out, so one-off requests send nothing extra. `read` is the "Cached
     input" price on dev.meta.ai/docs/pricing-rate-limits.
   - Gemini: `"automatic": true` too. Gemini 2.5 and later cache long
-    prompts by themselves (implicit caching), with no write fee (`write` =
-    input) and no opt-out. `read` is the "Context caching" price on
+    prompts by themselves (implicit caching), with no write fee today
+    (`write` = input). From 2027-01-12 Google bills cache writes on Gemini
+    4 models at 1.25x input (aistudio.google.com/docs/caching); one-off
+    requests to them opt out (providers.json `noCacheFields`), so only
+    chat writes it. `read` is the "Context caching" price on
     aistudio.google.com/docs/pricing (the text rate). A reply's
     `cachedContentTokenCount` is inside its `promptTokenCount`, so holo
     takes it out of the input and bills it at `read`.
@@ -250,7 +253,7 @@ speakers, bench 2026-11-11).
     `rateLimitWaitPerPart` (per part, when more) bound how long a part
     answered 429 keeps trying; `rateLimitDelay` is the wait when Google
     names none.
-  - `noCacheFields` (openai, openrouter): fields added as they are to a
+  - `noCacheFields` (openai, openrouter, gemini): fields added as they are to a
     one-off request's body (a summary, tags, a gist: nothing reuses its
     prompt) to a model with `"automatic": true` in models.json, so it pays
     no cache write. Today `{"prompt_cache_options": {"mode": "explicit"}}`:
@@ -258,6 +261,13 @@ speakers, bench 2026-11-11).
     prompt-caching guide; OpenRouter documents the same for its OpenAI
     models). Chat never gets it. `noCacheModelPrefix` (openrouter):
     `"openai/"`, how OpenRouter names those models.
+    Gemini: `{"cacheControl": {"mode": "OFF"}}`, the `generateContent`
+    request field that turns off cache writes for that request while
+    cached reads still work (aistudio.google.com/api-reference/
+    generate-content/generate-content; Google bills the writes on Gemini 4
+    from 2027-01-12). Its `noCacheModelPrefix`, `"gemini-4-"`, works
+    differently: only models whose id starts with it get the field, so
+    older Gemini models never see it.
   - `awsReviewErrors` (bedrock): words (any case) in a Bedrock error that
     mean the model runs only on an AWS account opted in to AWS review
     (data retention mode `aws_review`) in that region, as Claude Fable 5.2

@@ -432,7 +432,7 @@
           "content-type": "application/json"
         },
         "body": {
-          "model": "muse-ember-1.0",
+          "model": "muse-ember-1.1",
           "messages": [
             {
               "role": "system",
@@ -452,14 +452,14 @@
             }
           ]
         },
-        "raw": "{\"model\":\"muse-ember-1.0\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
+        "raw": "{\"model\":\"muse-ember-1.1\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
       }
     ],
     "result": {
       "text": "The budget was approved [#2].",
       "inputTokens": 120,
       "outputTokens": 9,
-      "billedModel": "muse-ember-1.0"
+      "billedModel": "muse-ember-1.1"
     }
   },
   "stream/openai": {
@@ -1192,7 +1192,7 @@
           "content-type": "application/json"
         },
         "body": {
-          "model": "muse-ember-1.0",
+          "model": "muse-ember-1.1",
           "stream": true,
           "stream_options": {
             "include_usage": true
@@ -1216,7 +1216,7 @@
             }
           ]
         },
-        "raw": "{\"model\":\"muse-ember-1.0\",\"stream\":true,\"stream_options\":{\"include_usage\":true},\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
+        "raw": "{\"model\":\"muse-ember-1.1\",\"stream\":true,\"stream_options\":{\"include_usage\":true},\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
       }
     ],
     "result": {
@@ -1514,7 +1514,7 @@
       "hasKey": true,
       "hasKeyOpenAiOnly": false
     },
-    "muse-ember-1.0": {
+    "muse-ember-1.1": {
       "provider": "meta",
       "hasKey": true,
       "hasKeyOpenAiOnly": false

@@ -33,11 +33,11 @@ void main() {
   final http = useFakeHttp();
   setUp(mockStorage);
 
-  test('the Meta group lists Wonder, Spark, Ember; Ember stays Meta’s default', () {
+  test('the Meta group lists Wonder, Spark, Ember 1.1; Ember 1.1 is Meta’s default', () {
     expect([for (final m in AppConstants.availableModels.where((m) => m.provider == 'meta')) (m.id, m.displayName)], [
       (_wonder, 'Meta Muse Wonder'),
       (_spark, 'Meta Muse Spark 1.3'),
-      (AppConstants.metaMuseEmber, 'Meta Muse Ember'),
+      (AppConstants.metaMuseEmber, 'Meta Muse Ember 1.1'),
     ]);
     expect(AppConstants.defaultTextModelFor(ApiProvider.meta), AppConstants.metaMuseEmber);
   });

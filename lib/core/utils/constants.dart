@@ -117,7 +117,6 @@ class AppConstants {
 
   // Google Gemini API model ids (REST `models/<id>`).
   static const String geminiCarbon = 'gemini-4-carbon';
-  static const String geminiPro = 'gemini-4-argon';
   static const String geminiHydrogen = 'gemini-4-hydrogen';
   static const String geminiFlash = 'gemini-3.8-flash';
   static const String geminiFlashLite = 'gemini-3.5-flash-lite';
@@ -132,9 +131,10 @@ class AppConstants {
   static const String openRouterMistralLarge = 'mistralai/mistral-large-4-0';
   static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash-1017';
 
-  /// Meta Muse Ember on Meta Model API (Meta's own id; it was
-  /// `meta/muse-ember` on OpenRouter until 2026-11-21).
-  static const String metaMuseEmber = 'muse-ember-1.0';
+  /// Meta Muse Ember 1.1 on Meta Model API, Meta's default text model
+  /// (Meta's own id). Earlier: `meta/muse-ember` on OpenRouter until
+  /// 2026-11-21, then `muse-ember-1.0` until 2026-12-14.
+  static const String metaMuseEmber = 'muse-ember-1.1';
 
   // Anthropic (Claude API direct) ids: bare, no `global.` prefix and no
   // date suffix.
