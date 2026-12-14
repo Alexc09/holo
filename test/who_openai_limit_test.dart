@@ -222,8 +222,8 @@ void main() {
       for (final p in [ApiProvider.gemini, ApiProvider.openai, ApiProvider.meta, ApiProvider.deepgram]) {
         expect(find.text(_speechName(p)), findsWidgets, reason: p.name);
       }
-      // The demo has keys for OpenAI and Meta only: Gemini and Deepgram say so.
-      expect(find.textContaining('Needs a key'), findsNWidgets(2));
+      // The demo has keys for OpenAI and Meta only: both Gemini models and Deepgram say so.
+      expect(find.textContaining('Needs a key'), findsNWidgets(3));
 
       await h.tapText(_speechName(ApiProvider.meta), settleMs: 900);
       expect(find.text('Transcription model'), findsNothing);

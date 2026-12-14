@@ -52,7 +52,8 @@ class GeminiFile {
 /// Google Gemini over REST with the user's own AI Studio key
 /// (`x-goog-api-key`). Text: `generateContent` / `streamGenerateContent?alt=sse`
 /// (Google's supported production path; the Interactions API is still beta).
-/// Speech to text: `gemini-3.5-transcribe` through the Interactions API with
+/// Speech to text: `gemini-3.5-transcribe` or `gemini-transcribe-1` (same
+/// request schema) through the Interactions API with
 /// speaker diarization and word timestamps. Each audio chunk is uploaded with
 /// the Files API (inline requests are capped at 20 MB), polled until ACTIVE,
 /// transcribed by `uri`, then deleted from Google's side. The word
@@ -569,10 +570,12 @@ class GeminiClient implements TranscriptionClient {
   /// that is more. A Tier 1 key takes ~6.7 min of audio a minute, so a 2 h
   /// recording (6 parts, ~180k tokens) needs ~18 min of budget and its last
   /// parts wait the longest (24 min cap here).
-  /// Parts a recording of [audioSeconds] is sent in (the service sends one
-  /// file up to [maxChunkSeconds] + 30 s, else 20-minute parts).
-  static int partsFor(int audioSeconds) {
-    final chunk = _speech.maxChunkSeconds;
+  /// Parts a recording of [audioSeconds] is sent in through [model] (the
+  /// service sends one file up to [maxChunkSeconds] + 30 s, else parts of
+  /// [maxChunkSeconds]: 20 minutes on Gemini 3.5 Transcribe, 860 s on
+  /// Gemini Transcribe 1).
+  static int partsFor(int audioSeconds, {String model = AppConstants.transcriptionModelGemini}) {
+    final chunk = speechChunkSecondsOf(ApiProvider.gemini, model);
     return audioSeconds <= chunk + appTuning.singleRequestSlackSeconds ? 1 : (audioSeconds / chunk).ceil();
   }
 
@@ -796,10 +799,12 @@ class GeminiClient implements TranscriptionClient {
   @override
   Future<PreparedAudio> prepareUpload(String sourcePath) async => PreparedAudio(sourcePath);
 
-  // Diarization is limited to 30 minutes of audio per request; 20-minute
-  // chunks keep speaker labels consistent for longer than shorter ones.
+  // Diarization is limited per request: 30 minutes on Gemini 3.5
+  // Transcribe (20-minute chunks keep speaker labels consistent for longer
+  // than shorter ones), 15 minutes on Gemini Transcribe 1 (its own
+  // `maxChunkSeconds` in models.json).
   @override
-  int get maxChunkSeconds => _speech.maxChunkSeconds;
+  int get maxChunkSeconds => speechChunkSecondsOf(ApiProvider.gemini, transcriptionModel);
 
   // Free-tier keys allow few requests per minute; paid tier far more. A
   // Tier 1 key's limit is input tokens per minute (one 20-minute part is

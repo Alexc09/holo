@@ -1,0 +1,1780 @@
+{
+ "status": "completed",
+ "usage": {
+  "total_tokens": 1794,
+  "total_input_tokens": 1581,
+  "input_tokens_by_modality": [
+   {
+    "modality": "text",
+    "tokens": 1
+   },
+   {
+    "modality": "audio",
+    "tokens": 1580
+   }
+  ],
+  "total_cached_tokens": 0,
+  "total_output_tokens": 213,
+  "total_tool_use_tokens": 0,
+  "total_thought_tokens": 0,
+  "initial_input_tokens": 1581
+ },
+ "created": "2026-12-14T00:56:42Z",
+ "updated": "2026-12-14T00:56:42Z",
+ "service_tier": "standard",
+ "steps": [
+  {
+   "content": [
+    {
+     "text": "Hi Mike, thanks for joining. I want to plan the team offsite for next month before the budget closes. Sure, Sarah. I looked at three places. The Lake Lodge is the cheapest at about $4,000 for two nights. That sounds good. Does it have a meeting room big enough for 20 people and a projector? Yes, the main hall holds 30 people and they rent projectors. Breakfast and lunch are included in the price. Great. Then let's book the lodge for the second weekend. Can you send me the contract by Thursday? I can do that. I will also ask about a bus from the office because parking there is limited. Perfect. I will tell the team today and collect any food allergies by the end of the week. Sounds like a plan. I will call the lodge this afternoon and confirm the dates. One more thing, Mike, please check if the lodge allows dogs since two people asked. Good point, Sarah. I will add that to my list and let you know tomorrow.",
+     "annotations": [
+      {
+       "start_index": 0,
+       "end_index": 2,
+       "text": "Hi",
+       "start_offset": "0.080s",
+       "end_offset": "0.320s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 3,
+       "end_index": 8,
+       "text": "Mike,",
+       "start_offset": "0.320s",
+       "end_offset": "0.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 9,
+       "end_index": 15,
+       "text": "thanks",
+       "start_offset": "0.880s",
+       "end_offset": "1.240s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 16,
+       "end_index": 19,
+       "text": "for",
+       "start_offset": "1.240s",
+       "end_offset": "1.400s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 20,
+       "end_index": 28,
+       "text": "joining.",
+       "start_offset": "1.400s",
+       "end_offset": "2.040s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 29,
+       "end_index": 30,
+       "text": "I",
+       "start_offset": "2.040s",
+       "end_offset": "2.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 31,
+       "end_index": 35,
+       "text": "want",
+       "start_offset": "2.280s",
+       "end_offset": "2.480s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 36,
+       "end_index": 38,
+       "text": "to",
+       "start_offset": "2.480s",
+       "end_offset": "2.600s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 39,
+       "end_index": 43,
+       "text": "plan",
+       "start_offset": "2.600s",
+       "end_offset": "2.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 44,
+       "end_index": 47,
+       "text": "the",
+       "start_offset": "2.880s",
+       "end_offset": "3.040s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 48,
+       "end_index": 52,
+       "text": "team",
+       "start_offset": "3.040s",
+       "end_offset": "3.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 53,
+       "end_index": 60,
+       "text": "offsite",
+       "start_offset": "3.280s",
+       "end_offset": "3.760s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 61,
+       "end_index": 64,
+       "text": "for",
+       "start_offset": "3.760s",
+       "end_offset": "3.960s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 65,
+       "end_index": 69,
+       "text": "next",
+       "start_offset": "3.960s",
+       "end_offset": "4.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 70,
+       "end_index": 75,
+       "text": "month",
+       "start_offset": "4.280s",
+       "end_offset": "4.600s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 76,
+       "end_index": 82,
+       "text": "before",
+       "start_offset": "4.600s",
+       "end_offset": "4.920s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 83,
+       "end_index": 86,
+       "text": "the",
+       "start_offset": "4.920s",
+       "end_offset": "5.040s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 87,
+       "end_index": 93,
+       "text": "budget",
+       "start_offset": "5.040s",
+       "end_offset": "5.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 94,
+       "end_index": 101,
+       "text": "closes.",
+       "start_offset": "5.440s",
+       "end_offset": "6.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 102,
+       "end_index": 107,
+       "text": "Sure,",
+       "start_offset": "6.880s",
+       "end_offset": "7.680s",
+       "speaker": "spk:1",
+       "language_code": "hi",
+       "type": "word_info"
+      },
+      {
+       "start_index": 108,
+       "end_index": 114,
+       "text": "Sarah.",
+       "start_offset": "7.680s",
+       "end_offset": "8.280s",
+       "speaker": "spk:1",
+       "language_code": "hi",
+       "type": "word_info"
+      },
+      {
+       "start_index": 115,
+       "end_index": 116,
+       "text": "I",
+       "start_offset": "8.280s",
+       "end_offset": "8.520s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 117,
+       "end_index": 123,
+       "text": "looked",
+       "start_offset": "8.520s",
+       "end_offset": "8.800s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 124,
+       "end_index": 126,
+       "text": "at",
+       "start_offset": "8.800s",
+       "end_offset": "8.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 127,
+       "end_index": 132,
+       "text": "three",
+       "start_offset": "8.920s",
+       "end_offset": "9.240s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 133,
+       "end_index": 140,
+       "text": "places.",
+       "start_offset": "9.240s",
+       "end_offset": "10.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 141,
+       "end_index": 144,
+       "text": "The",
+       "start_offset": "10.080s",
+       "end_offset": "10.280s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 145,
+       "end_index": 149,
+       "text": "Lake",
+       "start_offset": "10.280s",
+       "end_offset": "10.480s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 150,
+       "end_index": 155,
+       "text": "Lodge",
+       "start_offset": "10.480s",
+       "end_offset": "10.840s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 156,
+       "end_index": 158,
+       "text": "is",
+       "start_offset": "10.840s",
+       "end_offset": "10.960s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 159,
+       "end_index": 162,
+       "text": "the",
+       "start_offset": "10.960s",
+       "end_offset": "11.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 163,
+       "end_index": 171,
+       "text": "cheapest",
+       "start_offset": "11.080s",
+       "end_offset": "11.880s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 172,
+       "end_index": 174,
+       "text": "at",
+       "start_offset": "11.880s",
+       "end_offset": "12.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 175,
+       "end_index": 180,
+       "text": "about",
+       "start_offset": "12.080s",
+       "end_offset": "12.320s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 181,
+       "end_index": 187,
+       "text": "$4,000",
+       "start_offset": "12.320s",
+       "end_offset": "13.480s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 188,
+       "end_index": 191,
+       "text": "for",
+       "start_offset": "13.480s",
+       "end_offset": "13.600s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 192,
+       "end_index": 195,
+       "text": "two",
+       "start_offset": "13.600s",
+       "end_offset": "13.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 196,
+       "end_index": 203,
+       "text": "nights.",
+       "start_offset": "13.920s",
+       "end_offset": "14.160s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 204,
+       "end_index": 208,
+       "text": "That",
+       "start_offset": "15.200s",
+       "end_offset": "15.360s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 209,
+       "end_index": 215,
+       "text": "sounds",
+       "start_offset": "15.360s",
+       "end_offset": "15.760s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 216,
+       "end_index": 221,
+       "text": "good.",
+       "start_offset": "15.760s",
+       "end_offset": "16.200s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 222,
+       "end_index": 226,
+       "text": "Does",
+       "start_offset": "16.200s",
+       "end_offset": "16.400s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 227,
+       "end_index": 229,
+       "text": "it",
+       "start_offset": "16.400s",
+       "end_offset": "16.560s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 230,
+       "end_index": 234,
+       "text": "have",
+       "start_offset": "16.560s",
+       "end_offset": "16.680s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 235,
+       "end_index": 236,
+       "text": "a",
+       "start_offset": "16.680s",
+       "end_offset": "16.800s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 237,
+       "end_index": 244,
+       "text": "meeting",
+       "start_offset": "16.800s",
+       "end_offset": "17.160s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 245,
+       "end_index": 249,
+       "text": "room",
+       "start_offset": "17.160s",
+       "end_offset": "17.360s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 250,
+       "end_index": 253,
+       "text": "big",
+       "start_offset": "17.360s",
+       "end_offset": "17.560s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 254,
+       "end_index": 260,
+       "text": "enough",
+       "start_offset": "17.560s",
+       "end_offset": "17.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 261,
+       "end_index": 264,
+       "text": "for",
+       "start_offset": "17.880s",
+       "end_offset": "18.120s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 265,
+       "end_index": 267,
+       "text": "20",
+       "start_offset": "18.120s",
+       "end_offset": "18.480s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 268,
+       "end_index": 274,
+       "text": "people",
+       "start_offset": "18.480s",
+       "end_offset": "19s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 275,
+       "end_index": 278,
+       "text": "and",
+       "start_offset": "19s",
+       "end_offset": "19.200s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 279,
+       "end_index": 280,
+       "text": "a",
+       "start_offset": "19.200s",
+       "end_offset": "19.320s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 281,
+       "end_index": 291,
+       "text": "projector?",
+       "start_offset": "19.320s",
+       "end_offset": "20.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 292,
+       "end_index": 296,
+       "text": "Yes,",
+       "start_offset": "20.880s",
+       "end_offset": "21.520s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 297,
+       "end_index": 300,
+       "text": "the",
+       "start_offset": "21.520s",
+       "end_offset": "21.720s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 301,
+       "end_index": 305,
+       "text": "main",
+       "start_offset": "21.720s",
+       "end_offset": "22.040s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 306,
+       "end_index": 310,
+       "text": "hall",
+       "start_offset": "22.040s",
+       "end_offset": "22.200s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 311,
+       "end_index": 316,
+       "text": "holds",
+       "start_offset": "22.200s",
+       "end_offset": "22.680s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 317,
+       "end_index": 319,
+       "text": "30",
+       "start_offset": "22.680s",
+       "end_offset": "23.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 320,
+       "end_index": 326,
+       "text": "people",
+       "start_offset": "23.080s",
+       "end_offset": "23.560s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 327,
+       "end_index": 330,
+       "text": "and",
+       "start_offset": "23.560s",
+       "end_offset": "23.760s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 331,
+       "end_index": 335,
+       "text": "they",
+       "start_offset": "23.760s",
+       "end_offset": "23.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 336,
+       "end_index": 340,
+       "text": "rent",
+       "start_offset": "23.920s",
+       "end_offset": "24.240s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 341,
+       "end_index": 352,
+       "text": "projectors.",
+       "start_offset": "24.240s",
+       "end_offset": "24.840s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 353,
+       "end_index": 362,
+       "text": "Breakfast",
+       "start_offset": "25.240s",
+       "end_offset": "25.800s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 363,
+       "end_index": 366,
+       "text": "and",
+       "start_offset": "25.800s",
+       "end_offset": "26s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 367,
+       "end_index": 372,
+       "text": "lunch",
+       "start_offset": "26s",
+       "end_offset": "26.320s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 373,
+       "end_index": 376,
+       "text": "are",
+       "start_offset": "26.320s",
+       "end_offset": "26.480s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 377,
+       "end_index": 385,
+       "text": "included",
+       "start_offset": "26.480s",
+       "end_offset": "27s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 386,
+       "end_index": 388,
+       "text": "in",
+       "start_offset": "27s",
+       "end_offset": "27.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 389,
+       "end_index": 392,
+       "text": "the",
+       "start_offset": "27.080s",
+       "end_offset": "27.320s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 393,
+       "end_index": 399,
+       "text": "price.",
+       "start_offset": "27.320s",
+       "end_offset": "28.680s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 400,
+       "end_index": 406,
+       "text": "Great.",
+       "start_offset": "28.680s",
+       "end_offset": "29.200s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 407,
+       "end_index": 411,
+       "text": "Then",
+       "start_offset": "29.200s",
+       "end_offset": "29.520s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 412,
+       "end_index": 417,
+       "text": "let's",
+       "start_offset": "29.520s",
+       "end_offset": "29.760s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 418,
+       "end_index": 422,
+       "text": "book",
+       "start_offset": "29.760s",
+       "end_offset": "30s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 423,
+       "end_index": 426,
+       "text": "the",
+       "start_offset": "30s",
+       "end_offset": "30.080s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 427,
+       "end_index": 432,
+       "text": "lodge",
+       "start_offset": "30.080s",
+       "end_offset": "30.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 433,
+       "end_index": 436,
+       "text": "for",
+       "start_offset": "30.440s",
+       "end_offset": "30.560s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 437,
+       "end_index": 440,
+       "text": "the",
+       "start_offset": "30.560s",
+       "end_offset": "30.720s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 441,
+       "end_index": 447,
+       "text": "second",
+       "start_offset": "30.720s",
+       "end_offset": "31.160s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 448,
+       "end_index": 456,
+       "text": "weekend.",
+       "start_offset": "31.160s",
+       "end_offset": "31.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 457,
+       "end_index": 460,
+       "text": "Can",
+       "start_offset": "31.880s",
+       "end_offset": "32.120s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 461,
+       "end_index": 464,
+       "text": "you",
+       "start_offset": "32.120s",
+       "end_offset": "32.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 465,
+       "end_index": 469,
+       "text": "send",
+       "start_offset": "32.280s",
+       "end_offset": "32.520s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 470,
+       "end_index": 472,
+       "text": "me",
+       "start_offset": "32.520s",
+       "end_offset": "32.640s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 473,
+       "end_index": 476,
+       "text": "the",
+       "start_offset": "32.640s",
+       "end_offset": "32.840s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 477,
+       "end_index": 485,
+       "text": "contract",
+       "start_offset": "32.840s",
+       "end_offset": "33.360s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 486,
+       "end_index": 488,
+       "text": "by",
+       "start_offset": "33.360s",
+       "end_offset": "33.600s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 489,
+       "end_index": 498,
+       "text": "Thursday?",
+       "start_offset": "33.600s",
+       "end_offset": "34.920s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 499,
+       "end_index": 500,
+       "text": "I",
+       "start_offset": "34.920s",
+       "end_offset": "35.120s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 501,
+       "end_index": 504,
+       "text": "can",
+       "start_offset": "35.120s",
+       "end_offset": "35.360s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 505,
+       "end_index": 507,
+       "text": "do",
+       "start_offset": "35.360s",
+       "end_offset": "35.560s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 508,
+       "end_index": 513,
+       "text": "that.",
+       "start_offset": "35.560s",
+       "end_offset": "35.600s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 514,
+       "end_index": 515,
+       "text": "I",
+       "start_offset": "36.080s",
+       "end_offset": "36.240s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 516,
+       "end_index": 520,
+       "text": "will",
+       "start_offset": "36.240s",
+       "end_offset": "36.440s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 521,
+       "end_index": 525,
+       "text": "also",
+       "start_offset": "36.440s",
+       "end_offset": "36.800s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 526,
+       "end_index": 529,
+       "text": "ask",
+       "start_offset": "36.800s",
+       "end_offset": "37.120s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 530,
+       "end_index": 535,
+       "text": "about",
+       "start_offset": "37.120s",
+       "end_offset": "37.360s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 536,
+       "end_index": 537,
+       "text": "a",
+       "start_offset": "37.360s",
+       "end_offset": "37.480s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 538,
+       "end_index": 541,
+       "text": "bus",
+       "start_offset": "37.480s",
+       "end_offset": "37.760s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 542,
+       "end_index": 546,
+       "text": "from",
+       "start_offset": "37.760s",
+       "end_offset": "37.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 547,
+       "end_index": 550,
+       "text": "the",
+       "start_offset": "37.920s",
+       "end_offset": "38.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 551,
+       "end_index": 557,
+       "text": "office",
+       "start_offset": "38.080s",
+       "end_offset": "38.840s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 558,
+       "end_index": 565,
+       "text": "because",
+       "start_offset": "38.840s",
+       "end_offset": "39.280s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 566,
+       "end_index": 573,
+       "text": "parking",
+       "start_offset": "39.280s",
+       "end_offset": "39.640s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 574,
+       "end_index": 579,
+       "text": "there",
+       "start_offset": "39.640s",
+       "end_offset": "39.880s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 580,
+       "end_index": 582,
+       "text": "is",
+       "start_offset": "39.880s",
+       "end_offset": "40.040s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 583,
+       "end_index": 591,
+       "text": "limited.",
+       "start_offset": "40.040s",
+       "end_offset": "41.400s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 592,
+       "end_index": 600,
+       "text": "Perfect.",
+       "start_offset": "41.400s",
+       "end_offset": "42.080s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 601,
+       "end_index": 602,
+       "text": "I",
+       "start_offset": "42.080s",
+       "end_offset": "42.240s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 603,
+       "end_index": 607,
+       "text": "will",
+       "start_offset": "42.240s",
+       "end_offset": "42.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 608,
+       "end_index": 612,
+       "text": "tell",
+       "start_offset": "42.440s",
+       "end_offset": "42.640s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 613,
+       "end_index": 616,
+       "text": "the",
+       "start_offset": "42.640s",
+       "end_offset": "42.840s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 617,
+       "end_index": 621,
+       "text": "team",
+       "start_offset": "42.840s",
+       "end_offset": "43.080s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 622,
+       "end_index": 627,
+       "text": "today",
+       "start_offset": "43.080s",
+       "end_offset": "43.360s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 628,
+       "end_index": 631,
+       "text": "and",
+       "start_offset": "43.360s",
+       "end_offset": "43.480s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 632,
+       "end_index": 639,
+       "text": "collect",
+       "start_offset": "43.480s",
+       "end_offset": "43.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 640,
+       "end_index": 643,
+       "text": "any",
+       "start_offset": "43.880s",
+       "end_offset": "44.120s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 644,
+       "end_index": 648,
+       "text": "food",
+       "start_offset": "44.120s",
+       "end_offset": "44.360s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 649,
+       "end_index": 658,
+       "text": "allergies",
+       "start_offset": "44.360s",
+       "end_offset": "44.920s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 659,
+       "end_index": 661,
+       "text": "by",
+       "start_offset": "44.920s",
+       "end_offset": "45.040s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 662,
+       "end_index": 665,
+       "text": "the",
+       "start_offset": "45.040s",
+       "end_offset": "45.240s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 666,
+       "end_index": 669,
+       "text": "end",
+       "start_offset": "45.240s",
+       "end_offset": "45.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 670,
+       "end_index": 672,
+       "text": "of",
+       "start_offset": "45.440s",
+       "end_offset": "45.520s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 673,
+       "end_index": 676,
+       "text": "the",
+       "start_offset": "45.520s",
+       "end_offset": "45.640s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 677,
+       "end_index": 682,
+       "text": "week.",
+       "start_offset": "45.640s",
+       "end_offset": "45.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 683,
+       "end_index": 689,
+       "text": "Sounds",
+       "start_offset": "46.920s",
+       "end_offset": "47.320s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 690,
+       "end_index": 694,
+       "text": "like",
+       "start_offset": "47.320s",
+       "end_offset": "47.520s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 695,
+       "end_index": 696,
+       "text": "a",
+       "start_offset": "47.520s",
+       "end_offset": "47.640s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 697,
+       "end_index": 702,
+       "text": "plan.",
+       "start_offset": "47.640s",
+       "end_offset": "48.320s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 703,
+       "end_index": 704,
+       "text": "I",
+       "start_offset": "48.320s",
+       "end_offset": "48.480s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 705,
+       "end_index": 709,
+       "text": "will",
+       "start_offset": "48.480s",
+       "end_offset": "48.680s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 710,
+       "end_index": 714,
+       "text": "call",
+       "start_offset": "48.680s",
+       "end_offset": "48.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 715,
+       "end_index": 718,
+       "text": "the",
+       "start_offset": "48.920s",
+       "end_offset": "49s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 719,
+       "end_index": 724,
+       "text": "lodge",
+       "start_offset": "49s",
+       "end_offset": "49.360s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 725,
+       "end_index": 729,
+       "text": "this",
+       "start_offset": "49.360s",
+       "end_offset": "49.560s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 730,
+       "end_index": 739,
+       "text": "afternoon",
+       "start_offset": "49.560s",
+       "end_offset": "50.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 740,
+       "end_index": 743,
+       "text": "and",
+       "start_offset": "50.080s",
+       "end_offset": "50.280s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 744,
+       "end_index": 751,
+       "text": "confirm",
+       "start_offset": "50.280s",
+       "end_offset": "50.720s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 752,
+       "end_index": 755,
+       "text": "the",
+       "start_offset": "50.720s",
+       "end_offset": "50.920s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 756,
+       "end_index": 762,
+       "text": "dates.",
+       "start_offset": "50.920s",
+       "end_offset": "52.160s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 763,
+       "end_index": 766,
+       "text": "One",
+       "start_offset": "52.160s",
+       "end_offset": "52.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 767,
+       "end_index": 771,
+       "text": "more",
+       "start_offset": "52.440s",
+       "end_offset": "52.640s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 772,
+       "end_index": 778,
+       "text": "thing,",
+       "start_offset": "52.640s",
+       "end_offset": "53.240s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 779,
+       "end_index": 784,
+       "text": "Mike,",
+       "start_offset": "53.240s",
+       "end_offset": "53.760s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 785,
+       "end_index": 791,
+       "text": "please",
+       "start_offset": "53.760s",
+       "end_offset": "54.080s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 792,
+       "end_index": 797,
+       "text": "check",
+       "start_offset": "54.080s",
+       "end_offset": "54.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 798,
+       "end_index": 800,
+       "text": "if",
+       "start_offset": "54.280s",
+       "end_offset": "54.440s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 801,
+       "end_index": 804,
+       "text": "the",
+       "start_offset": "54.440s",
+       "end_offset": "54.560s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 805,
+       "end_index": 810,
+       "text": "lodge",
+       "start_offset": "54.560s",
+       "end_offset": "54.880s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 811,
+       "end_index": 817,
+       "text": "allows",
+       "start_offset": "54.880s",
+       "end_offset": "55.280s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 818,
+       "end_index": 822,
+       "text": "dogs",
+       "start_offset": "55.280s",
+       "end_offset": "55.920s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 823,
+       "end_index": 828,
+       "text": "since",
+       "start_offset": "55.920s",
+       "end_offset": "56.200s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 829,
+       "end_index": 832,
+       "text": "two",
+       "start_offset": "56.200s",
+       "end_offset": "56.480s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 833,
+       "end_index": 839,
+       "text": "people",
+       "start_offset": "56.480s",
+       "end_offset": "56.840s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 840,
+       "end_index": 846,
+       "text": "asked.",
+       "start_offset": "56.840s",
+       "end_offset": "57.160s",
+       "speaker": "spk:0",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 847,
+       "end_index": 851,
+       "text": "Good",
+       "start_offset": "58.120s",
+       "end_offset": "58.440s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 852,
+       "end_index": 858,
+       "text": "point,",
+       "start_offset": "58.440s",
+       "end_offset": "59.200s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 859,
+       "end_index": 865,
+       "text": "Sarah.",
+       "start_offset": "59.200s",
+       "end_offset": "59.840s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 866,
+       "end_index": 867,
+       "text": "I",
+       "start_offset": "59.840s",
+       "end_offset": "60s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 868,
+       "end_index": 872,
+       "text": "will",
+       "start_offset": "60s",
+       "end_offset": "60.160s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 873,
+       "end_index": 876,
+       "text": "add",
+       "start_offset": "60.160s",
+       "end_offset": "60.360s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 877,
+       "end_index": 881,
+       "text": "that",
+       "start_offset": "60.360s",
+       "end_offset": "60.520s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 882,
+       "end_index": 884,
+       "text": "to",
+       "start_offset": "60.520s",
+       "end_offset": "60.640s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 885,
+       "end_index": 887,
+       "text": "my",
+       "start_offset": "60.640s",
+       "end_offset": "60.800s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 888,
+       "end_index": 892,
+       "text": "list",
+       "start_offset": "60.800s",
+       "end_offset": "61.080s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 893,
+       "end_index": 896,
+       "text": "and",
+       "start_offset": "61.080s",
+       "end_offset": "61.240s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 897,
+       "end_index": 900,
+       "text": "let",
+       "start_offset": "61.240s",
+       "end_offset": "61.440s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 901,
+       "end_index": 904,
+       "text": "you",
+       "start_offset": "61.440s",
+       "end_offset": "61.520s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 905,
+       "end_index": 909,
+       "text": "know",
+       "start_offset": "61.520s",
+       "end_offset": "61.840s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      },
+      {
+       "start_index": 910,
+       "end_index": 919,
+       "text": "tomorrow.",
+       "start_offset": "61.840s",
+       "end_offset": "62.280s",
+       "speaker": "spk:1",
+       "language_code": "en",
+       "type": "word_info"
+      }
+     ],
+     "type": "text"
+    }
+   ],
+   "type": "model_output"
+  }
+ ],
+ "object": "interaction",
+ "model": "gemini-transcribe-1"
+}

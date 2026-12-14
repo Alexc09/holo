@@ -4,11 +4,11 @@
 // untranscribed recording scrolls only ~43 dp on the 683 dp phone, and
 // that's what brings the card's Transcribe above the fold.
 // - "Design review" isn't transcribed yet: the Transcript tab shows "Not
-//   transcribed yet" (Gemini 3.5 Transcribe, about its cost) and Transcribe.
+//   transcribed yet" (Gemini Transcribe 1, about its cost) and Transcribe.
 //   The finger holds Transcribe (1.1.8): "Transcribe with…" grows out of it
-//   (the speech models, today's Gemini 3.5 Transcribe ticked, the note
+//   (the speech models, today's Gemini Transcribe 1 ticked, the note
 //   "Also becomes the default in Settings › Models & defaults."), and it
-//   taps Gemini 3.5 Transcribe; the menu closes back into the button and the
+//   taps Gemini Transcribe 1; the menu closes back into the button and the
 //   recording transcribes as a tap would.
 // - "Any known speakers?" rises from below (trayOpen spring, over the
 //   strong scrim; Transcribe on the card has no origin to grow from), with
@@ -81,7 +81,7 @@ class NameSpeakersDemo extends StatelessWidget {
 
   static const semantics =
       'Animation: on a recording that isn’t transcribed yet, a finger holds Transcribe. Transcribe with… lists the '
-      'speech models; it taps Gemini 3.5 Transcribe. Any known speakers? asks '
+      'speech models; it taps Gemini Transcribe 1. Any known speakers? asks '
       'to tick anyone you’ve saved who speaks in this recording, and shows the saved people Sarah, Mike and '
       'Emily. It ticks Sarah and Mike, the cost line says how much more Gemini Flash adds, and it taps '
       'Transcribe. While it transcribes, Stop transcribing takes Transcribe’s place. The transcript comes back with '
@@ -103,7 +103,7 @@ abstract final class _Fixture {
   static const id = 'demo-design-review';
   static const title = 'Design review';
   static const duration = Duration(minutes: 18, seconds: 40);
-  static const model = AppConstants.transcriptionModelGemini;
+  static const model = AppConstants.defaultTranscriptionModel;
   static const provider = ApiProvider.gemini;
 
   static final lines = [

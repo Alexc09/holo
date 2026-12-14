@@ -561,7 +561,7 @@ void main() {
       await _flush();
       expect(h.settings.saved['voice'], 'gemini');
       expect(h.settings.saved['text'], 'gemini');
-      expect(h.settings.saved['transcription'], AppConstants.transcriptionModelGemini);
+      expect(h.settings.saved['transcription'], AppConstants.transcriptionModelGeminiTranscribe1);
       expect(h.settings.saved[PrefKeys.defaultChatModel], AppConstants.geminiFlashLite);
       expect(voiceModelFor(ApiProvider.openai), AppConstants.transcriptionModelDiarize);
     });

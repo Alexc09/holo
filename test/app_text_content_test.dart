@@ -70,6 +70,8 @@ void main() {
         'GPT-6 Luna runs in the cloud: this job will send the transcript to OpenAI. To use it, Where '
         'AI runs changes from On this phone to Both, so local or cloud models can be used.');
     expect(AppText.partStillCharged('OpenAI'), 'The part already sent is still charged by OpenAI.');
+    expect(AppText.partsStillCharged(2, 'Gemini'), 'The 2 parts sent are still charged by Gemini.');
+    expect(AppText.allPartsStillCharged('Gemini'), 'All parts were sent and are charged by Gemini.');
   });
 
   test('a bad edit is named and keeps the fallback', () {

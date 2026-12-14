@@ -73,6 +73,7 @@ const _modelKeys = {
   'cache',
   'priceChanges',
   'perMinute',
+  'maxChunkSeconds',
   'note',
 };
 
@@ -85,6 +86,7 @@ class ModelCatalog {
     this.phoneModels = const [],
     this.tokenPricing = const {},
     this.transcriptionPricing = const {},
+    this.speechChunkSeconds = const {},
     this.promptCachePricing = const {},
     this.automaticCacheModels = const {},
     this.priceChanges = const [],
@@ -120,6 +122,10 @@ class ModelCatalog {
 
   /// Per minute of audio, by model id.
   final Map<String, double> transcriptionPricing;
+
+  /// A speech model's own longest piece per request (`maxChunkSeconds`), by
+  /// model id; a model without one uses its provider's (providers.json).
+  final Map<String, int> speechChunkSeconds;
 
   /// (cache write, cache read) per 1M tokens, by model id.
   final Map<String, (double write, double read)> promptCachePricing;
@@ -275,6 +281,7 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
     phoneModels: List.unmodifiable(phone),
     tokenPricing: Map.unmodifiable({for (final e in p.tokenPricing.entries) e.key: Map<String, (double, double)>.unmodifiable(e.value)}),
     transcriptionPricing: Map.unmodifiable(p.perMinute),
+    speechChunkSeconds: Map.unmodifiable(p.chunkSeconds),
     promptCachePricing: Map.unmodifiable(p.cache),
     automaticCacheModels: Set.unmodifiable(p.automaticCache),
     priceChanges: List.unmodifiable(p.changes),
@@ -294,6 +301,7 @@ class _Parser {
   final unpriced = <String>[];
   final tokenPricing = <String, Map<String, (double, double)>>{};
   final perMinute = <String, double>{};
+  final chunkSeconds = <String, int>{};
   final cache = <String, (double, double)>{};
   final automaticCache = <String>{};
   final changes = <PriceChange>[];
@@ -397,6 +405,16 @@ class _Parser {
       if (rate != null) perMinute[id] = rate;
     }
     if (m['price'] == null && m['perMinute'] == null) unpriced.add(id);
+    final chunk = m['maxChunkSeconds'];
+    if (chunk != null) {
+      if (list != 'speechModels') {
+        report('$where: "maxChunkSeconds" is only for speechModels');
+      } else if (chunk is! int || chunk < 60) {
+        report('$where: "maxChunkSeconds" must be a whole number of 60 or more, not "$chunk"');
+      } else {
+        chunkSeconds[id] = chunk;
+      }
+    }
     final rawCache = m['cache'];
     if (rawCache != null) {
       final rates = pair(rawCache, 'write', 'read', '$where cache', extra: const {'automatic'});

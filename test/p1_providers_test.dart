@@ -1338,7 +1338,7 @@ void main() {
       expect(AppConstants.defaultTextModelFor(ApiProvider.gemini), AppConstants.geminiFlashLite);
       expect(AppConstants.defaultTextModelFor(ApiProvider.openrouter), AppConstants.openRouterDeepSeek);
       expect(AppConstants.defaultTextModelFor(ApiProvider.bedrock), 'global.anthropic.claude-haiku-5-5');
-      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.gemini), AppConstants.transcriptionModelGemini);
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.gemini), AppConstants.transcriptionModelGeminiTranscribe1);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.meta), AppConstants.transcriptionModelMuse);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.openrouter), AppConstants.defaultTranscriptionModel);
       final ids = AppConstants.availableModels.map((m) => m.id).toSet();

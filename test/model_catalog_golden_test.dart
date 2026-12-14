@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/model_catalog.dart' show modelCatalog;
 import 'package:holo/core/utils/pricing.dart';
 
 const _golden = 'test/fixtures/model_catalog_golden.json';
@@ -169,6 +170,7 @@ String _capture() {
     },
     'transcriptionPerMinute': ApiPricing.transcriptionPerMinute,
     'transcriptionPricing': _sorted(ApiPricing.transcriptionPricing, (v) => v),
+    'speechChunkSeconds': _sorted(modelCatalog.speechChunkSeconds, (v) => v),
     'geminiPricing': _sorted(ApiPricing.geminiPricing, _pair),
     'openrouterPricing': _sorted(ApiPricing.openrouterPricing, _pair),
     'openaiPricing': _sorted(ApiPricing.openaiPricing, _pair),

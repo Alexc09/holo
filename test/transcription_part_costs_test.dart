@@ -139,9 +139,9 @@ void main() {
     return c;
   }
 
-  Future<void> seedLong() async {
+  Future<void> seedLong({int durationMs = _durationMs}) async {
     final audio = File(p.join(tmp.path, 'a.m4a'))..writeAsBytesSync(List.filled(4096, 7));
-    await seedRecording(db, 'a', title: 'Planning with Megan', audioPath: audio.path, durationMs: _durationMs, fileSize: 4096);
+    await seedRecording(db, 'a', title: 'Planning with Megan', audioPath: audio.path, durationMs: durationMs, fileSize: 4096);
   }
 
   /// Recording "a", transcribed before (for Transcribe again).
@@ -349,6 +349,115 @@ void main() {
     expect((await db.getTranscriptForRecording('a'))?.fullText, 'Megan: The plan is ready.');
   });
 
+  // How many parts were sent decides the Stop's charge sentence (QA
+  // 2026-12-14: both parts of a 2-part recording were sent, and billed, but
+  // the toast said "The part already sent…"). Parts of 30 minutes; request n
+  // answers when [answer] says so.
+  group('the Stop toast names what is still charged', () {
+    late Set<int> answerAtOnce;
+    late Completer<void> hold;
+    setUp(() {
+      answerAtOnce = {};
+      hold = Completer<void>();
+      http.reset((r) async {
+        final n = http.requests.length;
+        if (!answerAtOnce.contains(n)) await hold.future;
+        return FakeReply.json(200, _answer(n));
+      });
+    });
+
+    /// Recording "a" in [parts] parts, [atOnce] sent at the same time.
+    Future<BackgroundTranscriptionManager> start(ProviderContainer Function() make,
+        {required int parts, required int atOnce, bool again = false}) async {
+      mockStorage(
+        prefs: {
+          PrefKeys.dataUseConsent: true,
+          PrefKeys.defaultTranscriptionModel: _deepgram,
+          PrefKeys.maxConcurrentChunks: atOnce,
+          'auto_tag': false,
+        },
+        keys: {'deepgram_api_key': 'dg-test-key-0123456789'},
+      );
+      final c = make();
+      await seedLong(durationMs: parts * 1800 * 1000);
+      if (again) {
+        await db.updateRecording(const RecordingsCompanion(id: Value('a'), isTranscribed: Value(true)));
+        await db.insertTranscript(const TranscriptsCompanion(
+            id: Value('t'), recordingId: Value('a'), fullText: Value('Megan: The plan is ready.')));
+        await RecordingActions(db, 'a', invalidate: c.invalidate).resetTranscription();
+      }
+      final m = c.read(backgroundTranscriptionProvider.notifier);
+      await m.startTranscription('a');
+      return m;
+    }
+
+    Future<String?> stopWhenSent(ProviderContainer c, BackgroundTranscriptionManager m, int requests) async {
+      await until(() => sent() == requests);
+      expect(sent(), requests);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await m.stopTranscription('a'), isTrue);
+      final sub = toasts(c).single.sub;
+      hold.complete();
+      await until(() async => (await loggedSeconds()).isNotEmpty);
+      await pumpEventQueue();
+      return sub;
+    }
+
+    test('1 of 2 parts on its way, the other never sent: the part already sent', () async {
+      late ProviderContainer c;
+      final m = await start(() => c = container(), parts: 2, atOnce: 1);
+      expect(await stopWhenSent(c, m, 1),
+          'The recording is kept. The part already sent is still charged by Deepgram.');
+      expect(sent(), 1, reason: 'part 2 is never sent');
+    });
+
+    test('2 of 3 parts on their way, 1 never sent: the 2 parts already sent', () async {
+      late ProviderContainer c;
+      final m = await start(() => c = container(), parts: 3, atOnce: 2);
+      expect(await stopWhenSent(c, m, 2),
+          'The recording is kept. The 2 parts sent are still charged by Deepgram.');
+      expect(sent(), 2, reason: 'part 3 is never sent');
+    });
+
+    test('both of 2 parts on their way: the whole recording', () async {
+      late ProviderContainer c;
+      final m = await start(() => c = container(), parts: 2, atOnce: 2);
+      expect(await stopWhenSent(c, m, 2),
+          'The recording is kept. All parts were sent and are charged by Deepgram.');
+      final logged = await loggedSeconds();
+      expect(logged.fold<int>(0, (a, b) => a + b!), 3600, reason: 'both parts answered and logged: $logged');
+    });
+
+    test('2 of 3 parts answered and the last on its way: the whole recording', () async {
+      answerAtOnce = {1, 2};
+      late ProviderContainer c;
+      final m = await start(() => c = container(), parts: 3, atOnce: 1);
+      expect(await stopWhenSent(c, m, 3),
+          'The recording is kept. All parts were sent and are charged by Deepgram.');
+    });
+
+    test('Transcribe again, both of 2 parts on their way: the old transcript is kept, the whole recording charged',
+        () async {
+      late ProviderContainer c;
+      final m = await start(() => c = container(), parts: 2, atOnce: 2, again: true);
+      expect(await stopWhenSent(c, m, 2),
+          'Your old transcript is kept. All parts were sent and are charged by Deepgram.');
+      expect((await db.getTranscriptForRecording('a'))?.fullText, 'Megan: The plan is ready.');
+    });
+
+    test('parts waiting out a rate limit are not on their way, so not counted', () {
+      String? note({required int inFlight, int rateLimited = 0, required int total, int answered = 0}) =>
+          stopChargeNote('Gemini', inFlight: inFlight, rateLimited: rateLimited, total: total, answered: answered);
+      expect(note(inFlight: 2, rateLimited: 1, total: 3), AppText.partStillCharged('Gemini'));
+      expect(note(inFlight: 3, rateLimited: 1, total: 3), AppText.partsStillCharged(2, 'Gemini'),
+          reason: 'the part waiting was never billed, so not every part');
+      expect(note(inFlight: 2, rateLimited: 1, total: 2), AppText.partStillCharged('Gemini'));
+      expect(note(inFlight: 2, rateLimited: 2, total: 2), isNull);
+      expect(note(inFlight: 1, total: 1), AppText.partStillCharged('Gemini'), reason: 'one request, the whole file');
+      expect(note(inFlight: 0, total: 3, answered: 2), isNull);
+    });
+  });
+
   test('Stop with nothing on its way (a part waiting out a rate limit): no charge sentence, nothing logged', () async {
     http.reset((r) => FakeReply(429, body: '{"err_msg":"Too many requests"}', headers: {'retry-after': '600'}));
     final c = container();
@@ -367,7 +476,7 @@ void main() {
     expect(await loggedSeconds(), isEmpty);
   });
 
-  // The toast's line in full, with and without the charge sentence, on a
+  // The toast's line in full, with and without the charge sentences, on a
   // 320 dp phone at text size 100 % and 170 %. (At 200 % the longer line
   // passes the toast's 4-line limit for it and ends in "…".)
   for (final scale in [1.0, 1.7]) {
@@ -375,6 +484,8 @@ void main() {
       AppText.recordingKept,
       '${AppText.recordingKept} ${AppText.partStillCharged('OpenAI')}',
       '${AppText.transcribeAgainKept} ${AppText.partStillCharged('OpenRouter')}',
+      '${AppText.transcribeAgainKept} ${AppText.allPartsStillCharged('OpenRouter')}',
+      '${AppText.transcribeAgainKept} ${AppText.partsStillCharged(12, 'OpenRouter')}',
     ]) {
       testWidgets('the stopped toast at text size ${scale * 100} % shows its whole line: $sub', (tester) async {
         await tester.runAsync(loadAppFonts);

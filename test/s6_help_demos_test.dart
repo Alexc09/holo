@@ -417,7 +417,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500)); // the untranscribed recording
       expect(find.text('Not transcribed yet'), findsOneWidget);
-      expect(find.textContaining('Gemini 3.5 Transcribe'), findsOneWidget);
+      expect(find.textContaining('Gemini Transcribe 1'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1300)); // 1800: the hold opened the menu
       await tester.pump();
       expect(find.text('Transcribe with…'), findsOneWidget);

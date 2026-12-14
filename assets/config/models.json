@@ -280,6 +280,16 @@
       "note": "Bills tokens: 25 audio tokens/s at $2.00 per 1M in, about 175 text tokens/min at $12.00 per 1M out = $0.0051/min. Checked 2026-11-07 on aistudio.google.com/docs/pricing."
     },
     {
+      "id": "gemini-transcribe-1",
+      "name": "Gemini Transcribe 1",
+      "provider": "gemini",
+      "description": "Newest · low cost",
+      "creature": "parrot",
+      "perMinute": 0.0032,
+      "maxChunkSeconds": 860,
+      "note": "Added 2026-12-14. Bills tokens: 25 audio tokens/s at $1.25 per 1M in, about 175 text tokens/min at $7.50 per 1M out = $0.0032/min, checked 2026-12-14 on ai.google.dev/gemini-api/docs/pricing (paid tier). Speaker labels only on audio up to 15 min per request (ai.google.dev/gemini-api/docs/models/gemini-transcribe-1, 2026-12-14), so parts are 860 s: with the 30 s single-request slack (app.json) no request is over 890 s."
+    },
+    {
       "id": "gpt-4o-transcribe-diarize",
       "name": "GPT-4o Transcribe",
       "provider": "openai",

@@ -18,6 +18,7 @@ import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_facts.dart' show speechChunkSecondsOf;
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/key_verifier.dart';
@@ -118,8 +119,9 @@ void main() {
       expect(plain.turnBreaks, isEmpty);
       expect(g.dio.options.headers['x-goog-api-key'], 'AIza-g');
       for (final m in AppConstants.transcriptionModels) {
+        // A model's own part length (models.json maxChunkSeconds) wins over its provider's.
         expect(ProviderRegistry.speech(m.id, keys).maxChunkSeconds,
-            ProviderRegistry.speechTraits(ProviderRegistry.speechProviderOf(m.id)!).maxChunkSeconds, reason: m.id);
+            speechChunkSecondsOf(ProviderRegistry.speechProviderOf(m.id)!, m.id), reason: m.id);
       }
     });
 
@@ -164,14 +166,14 @@ void main() {
       }
       expect({for (final p in ApiProvider.values) p: AppConstants.defaultTranscriptionModelFor(p)}, {
         ApiProvider.openai: 'gpt-4o-transcribe-diarize',
-        ApiProvider.anthropic: 'gemini-3.5-transcribe',
-        ApiProvider.gemini: 'gemini-3.5-transcribe',
-        ApiProvider.openrouter: 'gemini-3.5-transcribe',
-        ApiProvider.bedrock: 'gemini-3.5-transcribe',
+        ApiProvider.anthropic: 'gemini-transcribe-1',
+        ApiProvider.gemini: 'gemini-transcribe-1',
+        ApiProvider.openrouter: 'gemini-transcribe-1',
+        ApiProvider.bedrock: 'gemini-transcribe-1',
         ApiProvider.meta: 'muse-voice-transcribe-1.0',
         ApiProvider.deepgram: 'deepgram-nova-3-multi',
-        ApiProvider.openaiCompatible: 'gemini-3.5-transcribe',
-        ApiProvider.local: 'gemini-3.5-transcribe',
+        ApiProvider.openaiCompatible: 'gemini-transcribe-1',
+        ApiProvider.local: 'gemini-transcribe-1',
       });
     });
   });

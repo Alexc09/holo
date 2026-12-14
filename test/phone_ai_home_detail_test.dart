@@ -609,7 +609,7 @@ void main() {
         await open(tester, 'r1', RecordingTab.transcript,
             seed: _r1OnPhone(miss: true), overrides: _phoneOverrides(AiPlace.both));
         expect(find.text(LanguageMissCard.title), findsOneWidget);
-        expect(find.textContaining('Gemini 3.5 Transcribe · '), findsOneWidget);
+        expect(find.textContaining('Gemini Transcribe 1 · '), findsOneWidget);
         expect(find.bySemanticsLabel('X-ASR · on this phone, free'), findsNothing);
       } finally {
         await ScreenHarness.finish(tester);

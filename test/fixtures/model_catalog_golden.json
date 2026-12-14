@@ -462,6 +462,19 @@
       "forModel": "parrot"
     },
     {
+      "id": "gemini-transcribe-1",
+      "displayName": "Gemini Transcribe 1",
+      "provider": "gemini",
+      "strength": "Newest · low cost",
+      "creature": "parrot",
+      "notice": null,
+      "tier": 0,
+      "strengthLabel": "Newest · low cost",
+      "providerLabel": "Google Gemini",
+      "apiProvider": "gemini",
+      "forModel": "parrot"
+    },
+    {
       "id": "gpt-4o-transcribe-diarize",
       "displayName": "GPT-4o Transcribe",
       "provider": "openai",
@@ -594,7 +607,7 @@
     "transcriptionModelDeepgram": "deepgram-nova-3-multi",
     "transcriptionModelGemini": "gemini-3.5-transcribe",
     "openAiTranscriptionNotice": "Ends Feb 2027",
-    "defaultTranscriptionModel": "gemini-3.5-transcribe",
+    "defaultTranscriptionModel": "gemini-transcribe-1",
     "transcriptionModelLocal": "this-phone",
     "tagModelLocal": "this-phone-lfm",
     "roughNotesModelLocal": "this-phone-notes"
@@ -608,22 +621,22 @@
     "anthropic": {
       "text": "claude-haiku-5-5",
       "tag": "claude-haiku-5-5",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     },
     "gemini": {
       "text": "gemini-3.5-flash-lite",
       "tag": "gemini-3.5-flash-lite",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     },
     "openrouter": {
       "text": "deepseek/deepseek-v4.1-flash-1017",
       "tag": "deepseek/deepseek-v4.1-flash-1017",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     },
     "bedrock": {
       "text": "global.anthropic.claude-haiku-5-5",
       "tag": "global.anthropic.claude-haiku-5-5",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     },
     "meta": {
       "text": "muse-ember-1.0",
@@ -638,12 +651,12 @@
     "openai_compatible": {
       "text": "gemini-3.5-flash-lite",
       "tag": "gemini-3.5-flash-lite",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     },
     "local": {
       "text": "gemini-3.5-flash-lite",
       "tag": "gemini-3.5-flash-lite",
-      "transcription": "gemini-3.5-transcribe"
+      "transcription": "gemini-transcribe-1"
     }
   },
   "replacementModelId": {
@@ -672,6 +685,7 @@
     "muse-spark-1.3": "FALLBACK",
     "muse-ember-1.0": "FALLBACK",
     "gemini-3.5-transcribe": "FALLBACK",
+    "gemini-transcribe-1": "FALLBACK",
     "gpt-4o-transcribe-diarize": "gpt-6-luna",
     "muse-voice-transcribe-1.0": "FALLBACK",
     "deepgram-nova-3-multi": "FALLBACK",
@@ -742,6 +756,7 @@
     "muse-spark-1.3": "wolf",
     "muse-ember-1.0": "fox",
     "gemini-3.5-transcribe": "parrot",
+    "gemini-transcribe-1": "parrot",
     "gpt-4o-transcribe-diarize": "parrot",
     "muse-voice-transcribe-1.0": "parrot",
     "deepgram-nova-3-multi": "blob",
@@ -813,10 +828,14 @@
   "transcriptionPricing": {
     "deepgram-nova-3-multi": 0.0052,
     "gemini-3.5-transcribe": 0.0051,
+    "gemini-transcribe-1": 0.0032,
     "gpt-4o-transcribe": 0.006,
     "gpt-4o-transcribe-diarize": 0.006,
     "muse-voice-transcribe-1.0": 0.003,
     "this-phone": 0.0
+  },
+  "speechChunkSeconds": {
+    "gemini-transcribe-1": 860
   },
   "geminiPricing": {
     "gemini-3.1-flash-lite": [
@@ -3508,6 +3527,83 @@
       "menuBaseId": "gemini-3.5-transcribe",
       "billingModelServed": "requested-x",
       "billingModelRequested": "gemini-3.5-transcribe",
+      "chatRatesNow": null,
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": null,
+        "2026-11-30T23:59:59.000Z": null,
+        "2026-12-01T00:00:00.000Z": null,
+        "2026-12-31T23:59:59.000Z": null,
+        "2027-01-01T00:00:00.000Z": null,
+        "2027-06-01T00:00:00.000Z": null
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0,
+        "2026-11-30T23:59:59.000Z": 0.0,
+        "2026-12-01T00:00:00.000Z": 0.0,
+        "2026-12-31T23:59:59.000Z": 0.0,
+        "2027-01-01T00:00:00.000Z": 0.0,
+        "2027-06-01T00:00:00.000Z": 0.0
+      },
+      "chatCostNow": 0.0,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0,
+        "unknown": false,
+        "label": "≈ $0.00"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gemini-transcribe-1": {
+      "knownProvider": "gemini",
+      "getProvider": "gemini",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0,
+      "cacheCostWriteOnly": 0.0,
+      "transcriptionCostHour": 0.192,
+      "transcriptionCost37s": 0.0019733333333333334,
+      "costPerHour": 0.192,
+      "formatCostPerHour": "$0.19/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-transcribe-1",
+      "billingModelServed": "requested-x",
+      "billingModelRequested": "gemini-transcribe-1",
       "chatRatesNow": null,
       "chatRatesAt": {
         "2026-11-13T00:00:00.000Z": null,

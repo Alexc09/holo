@@ -99,7 +99,7 @@ class PhoneAiActions {
   }
 
   /// The cloud speech model a re-transcribe from the phone uses.
-  String get cloudSpeechModel => ref.read(cloudSpeechModelProvider).valueOrNull ?? AppConstants.transcriptionModelGemini;
+  String get cloudSpeechModel => ref.read(cloudSpeechModelProvider).valueOrNull ?? AppConstants.defaultTranscriptionModel;
 
   /// Re-transcribe in the cloud (the language-miss card): this recording only, on [cloudSpeechModel],
   /// with its key, "Any known speakers?" and the data-use agreement. Never

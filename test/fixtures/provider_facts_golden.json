@@ -254,7 +254,7 @@
       "text": true,
       "icon": "sun",
       "defaultTextModel": "gemini-3.5-flash-lite",
-      "defaultSpeechModel": "gemini-3.5-transcribe",
+      "defaultSpeechModel": "gemini-transcribe-1",
       "keyLabel": "Google Gemini API key",
       "keyPlaceholder": "AIza… or AQ.…",
       "keyHelp": "Used for transcription, summaries and chat. Recommended. Get a key at aistudio.google.com.",
@@ -1224,6 +1224,18 @@
       "3600": 3,
       "7200": 6,
       "7201": 7
+    },
+    "geminiTranscribe1PartsFor": {
+      "0": 1,
+      "60": 1,
+      "840": 1,
+      "890": 1,
+      "891": 2,
+      "960": 2,
+      "1720": 2,
+      "1721": 3,
+      "3600": 5,
+      "7200": 9
     },
     "geminiRateLimitWait": {
       "1": "900000 ms",

@@ -88,6 +88,7 @@ void main() {
   testWidgets('Not transcribed yet: each speech model names its provider once', (tester) async {
     const expected = {
       AppConstants.transcriptionModelGemini: 'Turn the audio into text with Google Gemini · Gemini 3.5 Transcribe.',
+      'gemini-transcribe-1': 'Turn the audio into text with Google Gemini · Gemini Transcribe 1.',
       AppConstants.transcriptionModelDiarize: 'Turn the audio into text with OpenAI · GPT-4o Transcribe.',
       AppConstants.transcriptionModelMuse: 'Turn the audio into text with Meta · Muse Voice Transcribe 1.0.',
       AppConstants.transcriptionModelDeepgram: 'Turn the audio into text with Deepgram Nova-3.',

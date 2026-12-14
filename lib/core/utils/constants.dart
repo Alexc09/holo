@@ -213,6 +213,12 @@ class AppConstants {
   /// automatic language detection, speaker diarization, word timestamps.
   static const String transcriptionModelGemini = 'gemini-3.5-transcribe';
 
+  /// Google's newer speech-to-text model, same request as
+  /// [transcriptionModelGemini] but speaker labels only on parts up to
+  /// 15 minutes (its own part length in models.json). The default since
+  /// 2026-12-14.
+  static const String transcriptionModelGeminiTranscribe1 = 'gemini-transcribe-1';
+
   /// The `notice` on OpenAI's transcription model in models.json.
   static String get openAiTranscriptionNotice => _noticeOf(transcriptionModelDiarize);
 
@@ -222,7 +228,7 @@ class AppConstants {
 
   /// For new installs. Existing installs that relied on the old OpenAI
   /// default are kept on it (SettingsNotifier.loadSettings).
-  static const String defaultTranscriptionModel = transcriptionModelGemini;
+  static const String defaultTranscriptionModel = transcriptionModelGeminiTranscribe1;
 
   // The phone's own models ([ApiProvider.local], models.json `phoneModels`).
   // holo's ids, stored in settings, summaries and usage rows: never change

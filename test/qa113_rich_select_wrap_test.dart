@@ -61,7 +61,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final rows = tester.widgetList<RichMenuRow<AIModel>>(find.byType(RichMenuRow<AIModel>)).toList();
-      expect(rows, hasLength(4));
+      expect(rows, hasLength(5));
       for (final r in rows) {
         await tester.ensureVisible(find.byWidget(r));
         await tester.pump();
@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final rows = tester.widgetList<RichMenuRow<AIModel>>(find.byType(RichMenuRow<AIModel>)).toList();
-    expect(rows, hasLength(6));
+    expect(rows, hasLength(7));
     expect(rows.first.item.group, kPhoneModelGroup);
     for (final r in rows) {
       await tester.ensureVisible(find.byWidget(r));

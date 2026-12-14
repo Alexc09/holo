@@ -69,7 +69,7 @@ class PhoneTranscribeCard extends ConsumerWidget {
         if (!isLocalTranscriptionModel(pick)) return cloud;
         // A phone pick while AI runs in the cloud (a restored backup): the
         // remembered cloud model runs, so the card names it and its cost.
-        final model = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.transcriptionModelGemini;
+        final model = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.defaultTranscriptionModel;
         final durationMs = ref.watch(recordingProvider(recordingId).select((r) => r.valueOrNull?.durationMs));
         final info = AppConstants.transcriptionModels.where((m) => m.id == model).firstOrNull;
         return TranscribeCta(
@@ -203,7 +203,7 @@ class _LanguageMiss extends ConsumerWidget {
     if (ref.watch(aiPlaceProvider) == AiPlace.phone) {
       return LanguageMissCard(onGetSenseVoice: getSenseVoice, onChangePlace: () => changeWhereAiRuns(context));
     }
-    final cloud = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.transcriptionModelGemini;
+    final cloud = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.defaultTranscriptionModel;
     final durationMs = ref.watch(recordingProvider(recordingId).select((r) => r.valueOrNull?.durationMs)) ?? 0;
     return LanguageMissCard(
       cloudLine: '${transcriptionModelName(cloud)} · ${transcriptionEstimate(durationMs, cloud)}',

@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart' show debugPrint, immutable;
 
 import '../api/speech_traits.dart';
+import '../utils/model_catalog.dart' show modelCatalog;
 import 'api_provider.dart';
 import 'config_file.dart';
 import 'config_reader.dart';
@@ -139,6 +140,13 @@ SpeechTraits speechFactsOf(ApiProvider p) {
   if (!p.speech) throw ArgumentError('${p.id} has no speech models');
   return _facts.of(p).speech ?? _fallbackSpeech;
 }
+
+/// The longest piece of a recording one request to the speech [model] of
+/// [p] takes: the model's own `maxChunkSeconds` in models.json when it has
+/// one (Gemini Transcribe 1 labels speakers only up to 15 minutes), else
+/// [p]'s ([speechFactsOf]).
+int speechChunkSecondsOf(ApiProvider p, String? model) =>
+    modelCatalog.speechChunkSeconds[model] ?? speechFactsOf(p).maxChunkSeconds;
 
 /// Reads [json] into [providerFacts]. A file that can't be read at all (not
 /// a JSON object, or any other failure) keeps the facts as they were, so a

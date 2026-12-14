@@ -212,6 +212,9 @@ Map<String, Object?> _speech() => {
       'geminiPartsFor': {
         for (final s in [0, 60, 1200, 1229, 1230, 1231, 2400, 2401, 3600, 7200, 7201]) '$s': GeminiClient.partsFor(s),
       },
+      'geminiTranscribe1PartsFor': {
+        for (final s in [0, 60, 840, 890, 891, 960, 1720, 1721, 3600, 7200]) '$s': GeminiClient.partsFor(s, model: 'gemini-transcribe-1'),
+      },
       'geminiRateLimitWait': {
         for (final parts in [1, 2, 3, 4, 5, 6, 10]) '$parts': _ms(GeminiClient(apiKey: 'k-golden', parts: parts).rateLimitWait),
       },

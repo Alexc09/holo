@@ -130,6 +130,7 @@ void main() {
       final items = modelSelectItems(AppConstants.transcriptionModels, groups: kSpeechModelGroups);
       expect([for (final i in items) (i.label, i.sub, i.meta)], [
         ('Gemini 3.5 Transcribe', 'Low cost', '\$0.31/hr'),
+        ('Gemini Transcribe 1', 'Newest · low cost', '\$0.19/hr'),
         ('GPT-4o Transcribe', 'Ends Feb 2027 · Most accurate', '\$0.36/hr'),
         ('Muse Voice Transcribe 1.0', 'Cheapest · quick drafts', '\$0.18/hr'),
         ('Deepgram Nova-3', 'Handles mixed languages', '\$0.31/hr'),
@@ -138,8 +139,8 @@ void main() {
       expect(items.map((i) => i.value.id), isNot(contains(AppConstants.transcriptionModelLocal)));
       expect(ApiPricing.formatCostPerHour(AppConstants.transcriptionModelLocal), ApiPricing.freeLabel);
       expect(ApiPricing.transcriptionPricing.keys, isNot(contains('gpt-transcribe')));
-      // Defaults are unchanged.
-      expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
+      // Gemini Transcribe 1 is the default; the other defaults are unchanged.
+      expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.openai), AppConstants.transcriptionModelDiarize);
       expect(AppConstants.defaultChatModel, AppConstants.geminiFlashLite);
     });
@@ -236,7 +237,7 @@ void main() {
       SharedPreferences.setMockInitialValues({PrefKeys.defaultTranscriptionModel: 'gpt-4o-transcribe'});
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);
-      expect((await c2.read(settingsProvider.future)).defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
+      expect((await c2.read(settingsProvider.future)).defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1);
     });
 
     test('a settings import with gpt-transcribe lands on GPT-4o Transcribe', () async {

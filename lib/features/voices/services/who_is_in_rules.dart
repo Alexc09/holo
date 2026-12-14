@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/provider_registry.dart';
 import '../../../core/config/api_provider.dart';
+import '../../../core/config/provider_facts.dart' show speechChunkSecondsOf;
 import '../../../core/local_ai/local_transcription_client.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
@@ -74,9 +75,11 @@ Future<bool> canNameSpeakers(ProviderContainer container, {String? model}) async
   return LocalTranscriptionClient.fromSetup(setup).speakersReady;
 }
 
-/// The longest piece of a recording one request to [p] takes (the same
-/// number as the client's own `maxChunkSeconds`).
-int speechChunkSecondsFor(ApiProvider p) => ProviderRegistry.speechTraits(p).maxChunkSeconds;
+/// The longest piece of a recording one request to [p] takes, through the
+/// speech [model] when given (a model can have its own, models.json
+/// `maxChunkSeconds`): the same number as the client's own
+/// `maxChunkSeconds`.
+int speechChunkSecondsFor(ApiProvider p, [String? model]) => speechChunkSecondsOf(p, model);
 
 /// What picking people does with [provider]'s speech model, the start of
 /// the cost line.
@@ -106,7 +109,7 @@ String whoIsInCostLine({
   // On the phone nothing is sent, so there is nothing to price.
   if (picked.isEmpty || voiceStrategyFor(provider) == VoiceStrategy.onPhone) return '$base.';
   if (ApiPricing.transcriptionPricing[model] == null) return '$base · cost unknown';
-  final chunk = speechChunkSecondsFor(provider);
+  final chunk = speechChunkSecondsFor(provider, model);
   final double extra;
   switch (voiceStrategyFor(provider)) {
     case VoiceStrategy.namesFromGeneralModel:

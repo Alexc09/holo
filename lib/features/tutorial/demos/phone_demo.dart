@@ -742,7 +742,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
         bottom: HoloSpace.s5,
         child: field<AIModel>(
           'Transcription',
-          byId(speech, AppConstants.transcriptionModelGemini) ?? speech.first,
+          byId(speech, AppConstants.defaultTranscriptionModel) ?? speech.first,
           _speechItems,
         ),
       ),

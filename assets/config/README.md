@@ -126,6 +126,15 @@ An id may appear only once across all lists.
   `askAcrossRecordings`). Ask uses it to send only as many picked
   recordings as fit. A model without it, and every custom model, uses
   app.json's `defaultMaxInputTokens`. Put the source in `note`.
+- `maxChunkSeconds` (optional, speech models): the longest piece of a
+  recording one request to this model takes, a whole number of 60 or more.
+  It replaces the provider's `speech.maxChunkSeconds` (providers.json) for
+  this model only. A recording up to this plus app.json's
+  `singleRequestSlackSeconds` (30 s) goes in one request, so keep the sum
+  under the model's own per-request limit. Gemini Transcribe 1 gives
+  speaker labels only on up to 15 minutes (900 s) per request: 860 + 30 =
+  890 s, with 10 s spare for rounding and cut points. Put the source in
+  `note`.
 - `price`: text models, in US dollars per 1 million tokens:
   `{"input": 2.00, "output": 10.00}` (output includes thinking). Only for
   openai, anthropic, gemini, openrouter, bedrock, meta and local models
@@ -257,7 +266,9 @@ speakers, bench 2026-11-11).
     data retention guide (docs.aws.amazon.com/bedrock/latest/userguide/
     data-retention.html).
 - `speech` (speech providers only):
-  - `maxChunkSeconds`: the longest piece of a recording per request.
+  - `maxChunkSeconds`: the longest piece of a recording per request. A
+    speech model's own `maxChunkSeconds` in models.json replaces it for
+    that model (Gemini Transcribe 1: 860).
   - `maxConcurrentRequests`, `maxUploadMiB` (1 MiB = 1,048,576 bytes): the
     provider's limits. OpenAI refuses uploads over 25 MB.
   - `voiceStrategy`: how picked people are sent: `leadIn` (their clips play

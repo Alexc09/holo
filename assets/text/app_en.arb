@@ -261,6 +261,21 @@
       }
     }
   },
+  "partsStillCharged": "The {count} parts sent are still charged by {provider}.",
+  "@partsStillCharged": {
+    "description": "The same, when two or more parts of a recording sent in parts were on their way at the Stop and at least one part was never sent.",
+    "placeholders": {
+      "count": {"description": "How many parts were on their way, 2 or more."},
+      "provider": {"description": "The AI provider’s name from providers.json, e.g. “Gemini”."}
+    }
+  },
+  "allPartsStillCharged": "All parts were sent and are charged by {provider}.",
+  "@allPartsStillCharged": {
+    "description": "The same, when every part of a recording sent in parts was already answered or on its way at the Stop, so the whole recording is billed.",
+    "placeholders": {
+      "provider": {"description": "The AI provider’s name from providers.json, e.g. “Gemini”."}
+    }
+  },
   "transcribeWith": "Transcribe with…",
   "@transcribeWith": {
     "description": "The recording page: title of the menu a long-press on Transcribe or Transcribe again opens. It lists every speech model; the pick becomes the default in Settings › Models & defaults, then this recording is transcribed with it."

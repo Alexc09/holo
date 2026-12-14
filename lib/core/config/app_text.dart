@@ -134,6 +134,14 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'transcriptionStopped': (placeholders: [], fallback: 'Transcription stopped'),
   'recordingKept': (placeholders: [], fallback: 'The recording is kept.'),
   'partStillCharged': (placeholders: ['provider'], fallback: 'The part already sent is still charged by {provider}.'),
+  'partsStillCharged': (
+    placeholders: ['count', 'provider'],
+    fallback: 'The {count} parts sent are still charged by {provider}.'
+  ),
+  'allPartsStillCharged': (
+    placeholders: ['provider'],
+    fallback: 'All parts were sent and are charged by {provider}.'
+  ),
   'transcribeWith': (placeholders: [], fallback: 'Transcribe with…'),
   'transcribeWithNote': (placeholders: [], fallback: 'Also becomes the default in Settings › Models & defaults.'),
   'transcribeWithHint': (placeholders: [], fallback: 'Long-press to pick the model'),
@@ -525,6 +533,14 @@ abstract final class AppText {
   /// After that toast's line, when a cloud part was on its way at the Stop:
   /// it still answers and [provider] (its name, "OpenAI") bills it.
   static String partStillCharged(String provider) => _fill('partStillCharged', {'provider': provider});
+
+  /// The same for [count] (2 or more) parts on their way, with a part never sent.
+  static String partsStillCharged(int count, String provider) =>
+      _fill('partsStillCharged', {'count': '$count', 'provider': provider});
+
+  /// The same when every part of a recording sent in parts was answered or
+  /// on its way: the whole recording is billed.
+  static String allPartsStillCharged(String provider) => _fill('allPartsStillCharged', {'provider': provider});
 
   /// Long-press on Transcribe / Transcribe again: the model menu's title,
   /// its note, and the buttons' screen-reader hint.

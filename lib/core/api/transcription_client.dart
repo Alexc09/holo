@@ -115,7 +115,7 @@ class TranscriptionStoppedException implements Exception {
   const TranscriptionStoppedException();
 
   @override
-  String toString() => 'TranscriptionStoppedException: stopped before sending';
+  String toString() => 'TranscriptionStoppedException: stopped, no new request sent';
 }
 
 /// Stops one transcription job between requests. [stop] wakes any [sleep]

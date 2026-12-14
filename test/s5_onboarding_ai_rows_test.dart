@@ -86,7 +86,7 @@ void main() {
       // GPT-4o Transcribe at $0.006/min, marked as ending; listed after Gemini.
       expect(_in(find.text('\$0.36/hr')), findsWidgets);
       expect(_in(find.text('Ends Feb 2027 · GPT-4o Transcribe')), findsOneWidget);
-      expect(tester.getRect(_in(find.text('Gemini 3.5 Transcribe'))).top,
+      expect(tester.getRect(_in(find.text('Gemini Transcribe 1'))).top,
           lessThan(tester.getRect(_in(find.text('Ends Feb 2027 · GPT-4o Transcribe'))).top));
       // Text rows: the summary/chat model and its hour price.
       for (final p in textProviders) {

@@ -33,7 +33,7 @@ typedef NamedTurn = ({String speaker, String text});
 typedef NamedTurns = ({List<NamedTurn> turns, int inputTokens, int outputTokens, int cacheReadTokens});
 
 /// [VoiceStrategy.namesFromGeneralModel] (Gemini). Two requests per piece:
-/// 1. [inner] (gemini-3.5-transcribe) transcribes the plain piece: text,
+/// 1. [inner] (the Gemini speech model) transcribes the plain piece: text,
 ///    times and speaker labels exactly as without voices.
 /// 2. A general model ([AppConstants.geminiFlash]) hears each person's
 ///    clips, labelled "Person 1", "Person 2"… ([labelFor]; their names never

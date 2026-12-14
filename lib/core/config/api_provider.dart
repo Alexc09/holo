@@ -33,7 +33,7 @@ enum ApiProvider {
     text: true,
     icon: HoloIcons.sun,
     defaultTextModel: AppConstants.geminiFlashLite,
-    defaultSpeechModel: AppConstants.transcriptionModelGemini,
+    defaultSpeechModel: AppConstants.transcriptionModelGeminiTranscribe1,
   ),
   openrouter(
     'openrouter',

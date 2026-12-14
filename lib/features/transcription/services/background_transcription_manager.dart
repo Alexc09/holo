@@ -95,8 +95,27 @@ class _Run {
   /// on their way, so not charged.
   int rateLimitedParts = 0;
 
-  /// A part is on its way: it still answers after a Stop, and is billed.
-  bool get partOnItsWay => (service?.partsInFlight ?? 0) > rateLimitedParts;
+  /// The Stop toast's sentence on what [provider] still bills ([stopChargeNote]).
+  String? stillCharged(String provider) => stopChargeNote(provider,
+      inFlight: service?.partsInFlight ?? 0,
+      rateLimited: rateLimitedParts,
+      total: service?.partsTotal ?? 0,
+      answered: service?.partsAnswered ?? 0);
+}
+
+/// What [provider] still bills after a Stop, from the run's parts: [total]
+/// in all, [answered] before the Stop, [inFlight] sent and not answered, of
+/// which [rateLimited] wait out Gemini's rate limit (not on their way, so
+/// not billed). Every part of a recording sent in parts sent: the whole
+/// recording; else the parts on their way, or the one part; null when
+/// nothing is on its way.
+String? stopChargeNote(String provider,
+    {required int inFlight, int rateLimited = 0, required int total, required int answered}) {
+  final onTheirWay = math.max(0, inFlight - rateLimited);
+  if (onTheirWay == 0) return null;
+  if (total >= 2 && answered + onTheirWay >= total) return AppText.allPartsStillCharged(provider);
+  if (onTheirWay == 1) return AppText.partStillCharged(provider);
+  return AppText.partsStillCharged(onTheirWay, provider);
 }
 
 class BackgroundTranscriptionManager extends StateNotifier<Map<String, TranscriptionTask>> {
@@ -508,7 +527,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             model,
             keys,
             SpeechOptions(
-              parts: GeminiClient.partsFor(audioSec),
+              parts: GeminiClient.partsFor(audioSec, model: model),
               onRateLimitWait: onRateLimitWait,
               stop: stop,
               turnBreaks: turnBreaks,
@@ -693,7 +712,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// ([_endStopped]): a part already on its way answers in the background,
   /// its answer thrown away and its cost logged ([logStoppedTranscriptionUsage]),
   /// like the parts answered before, and the toast says it is still charged
-  /// ([AppText.partStillCharged]). A phone job ends when the phone's
+  /// ([_Run.stillCharged]). A phone job ends when the phone's
   /// engine lets go (seconds). Transcribe again's old transcript, summary
   /// and tags come back ([keepOldTranscript]); a first transcription leaves
   /// the recording "Not transcribed". False when nothing was transcribing,
@@ -732,9 +751,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// provider still answers ([_Run.ended]).
   Future<void> _endStopped(String recordingId, _Run run) async {
     run.ended = true;
-    // A part on its way still answers, and is billed: the toast says so.
+    // Parts on their way still answer, and are billed: the toast says so.
     final provider = run.provider;
-    final charged = run.partOnItsWay && provider != null ? AppText.partStillCharged(provider) : null;
+    final charged = provider == null ? null : run.stillCharged(provider);
     if (identical(_stops[recordingId], run)) _stops.remove(recordingId);
     run.job.task.complete(error: 'Cancelled');
     state = Map.of(state)..remove(recordingId);
@@ -750,8 +769,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   }
 
   /// After a Stop tap: the old transcript back with "Your old transcript is
-  /// kept.", or "The recording is kept.", then [charged] when a cloud part
-  /// was on its way ("The part already sent is still charged by OpenAI.").
+  /// kept.", or "The recording is kept.", then [charged] when cloud parts
+  /// were on their way ([_Run.stillCharged]).
   Future<void> _sayStopped(String recordingId, {String? charged}) async {
     if (await keepOldTranscript(_ref, recordingId, stopped: true, note: charged)) return;
     try {

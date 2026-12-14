@@ -28,19 +28,19 @@ Future<String?> _savedModel() async =>
 void main() {
   group('defaults', () {
     test('Gemini is the default and listed first; OpenAI is marked "Ends Feb 2027"', () {
-      expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
-      expect(AppConstants.transcriptionModels.map((m) => m.provider).toList(), ['gemini', 'openai', 'meta', 'deepgram']);
+      expect(AppConstants.defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1);
+      expect(AppConstants.transcriptionModels.map((m) => m.provider).toList(), ['gemini', 'gemini', 'openai', 'meta', 'deepgram']);
       final openai = AppConstants.transcriptionModels.firstWhere((m) => m.provider == 'openai');
       expect(openai.notice, 'Ends Feb 2027');
       expect(AppConstants.transcriptionModels.where((m) => m.notice != null), [openai]);
       // Picking a provider still gives that provider's model.
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.openai), AppConstants.transcriptionModelDiarize);
-      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.gemini), AppConstants.transcriptionModelGemini);
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.gemini), AppConstants.transcriptionModelGeminiTranscribe1);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.meta), AppConstants.transcriptionModelMuse);
       expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.deepgram), AppConstants.transcriptionModelDeepgram);
-      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.anthropic), AppConstants.transcriptionModelGemini);
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.anthropic), AppConstants.transcriptionModelGeminiTranscribe1);
       // The phone has no default of its own: cloud stays the default (1.1.8).
-      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.local), AppConstants.transcriptionModelGemini);
+      expect(AppConstants.defaultTranscriptionModelFor(ApiProvider.local), AppConstants.transcriptionModelGeminiTranscribe1);
       // Text: Gemini 3.5 Flash-Lite for new installs; OpenAI's pick is still Luna.
       for (final id in [AppConstants.defaultChatModel, AppConstants.defaultSummaryModel, AppConstants.defaultTagModel]) {
         expect(id, AppConstants.geminiFlashLite);
@@ -51,7 +51,7 @@ void main() {
 
     test('the speech menu lists Gemini · OpenAI · Meta · Deepgram; text menus keep their order', () {
       final speech = modelSelectItems(AppConstants.transcriptionModels, groups: kSpeechModelGroups);
-      expect(speech.map((i) => i.group).toList(), ['Gemini', 'OpenAI', 'Meta', 'Deepgram']);
+      expect(speech.map((i) => i.group).toList(), ['Gemini', 'Gemini', 'OpenAI', 'Meta', 'Deepgram']);
       final text = modelSelectItems(AppConstants.availableModels);
       expect(text.first.group, 'OpenAI');
     });
@@ -64,11 +64,12 @@ void main() {
       expect(modelSubLine(gemini), gemini.strengthLabel);
       final items = modelSelectItems(AppConstants.transcriptionModels,
           groups: kSpeechModelGroups, needsKey: (m) => m.apiProvider != ApiProvider.gemini && m.apiProvider.needsKey);
-      expect({for (final i in items) i.value.provider: i.sub}, {
-        'gemini': gemini.strengthLabel,
-        'openai': 'Needs a key · Ends Feb 2027 · ${openai.strengthLabel}',
-        'meta': 'Needs a key · Cheapest · quick drafts',
-        'deepgram': 'Needs a key · Handles mixed languages',
+      expect({for (final i in items) i.value.id: i.sub}, {
+        AppConstants.transcriptionModelGemini: gemini.strengthLabel,
+        'gemini-transcribe-1': 'Newest · low cost',
+        AppConstants.transcriptionModelDiarize: 'Needs a key · Ends Feb 2027 · ${openai.strengthLabel}',
+        AppConstants.transcriptionModelMuse: 'Needs a key · Cheapest · quick drafts',
+        AppConstants.transcriptionModelDeepgram: 'Needs a key · Handles mixed languages',
       });
       // The phone's model never needs a key (it is in no menu yet).
       final phone = AppConstants.phoneModels.firstWhere((m) => m.id == AppConstants.transcriptionModelLocal);
@@ -138,7 +139,7 @@ void main() {
         prefs: {PrefKeys.installedBefore112: true, PrefKeys.onboardingComplete: true},
         keys: {'gemini_api_key': 'AIzaTEST000000000000000000000000000000'},
       );
-      expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
+      expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1);
       expect(s.defaultChatModel, AppConstants.geminiFlashLite);
       expect(await _savedModel(), isNull);
     });
@@ -172,7 +173,7 @@ void main() {
   group('new installs get Gemini', () {
     test('no keys yet: Gemini, nothing saved', () async {
       final s = await _load();
-      expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGemini);
+      expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1);
       expect(s.voiceProvider, ApiProvider.gemini);
       expect(s.defaultChatModel, AppConstants.geminiFlashLite);
       expect(s.defaultTagModel, AppConstants.geminiFlashLite);
@@ -191,7 +192,7 @@ void main() {
           {PrefKeys.installedBefore112: false, PrefKeys.onboardingComplete: true},
         ]) {
           final s = await _load(prefs: prefs, keys: keys);
-          expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGemini, reason: '$keys $prefs');
+          expect(s.defaultTranscriptionModel, AppConstants.transcriptionModelGeminiTranscribe1, reason: '$keys $prefs');
           expect(s.defaultChatModel, AppConstants.geminiFlashLite, reason: '$keys $prefs');
         }
       }

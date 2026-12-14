@@ -633,6 +633,14 @@ class TranscriptionService {
   int get partsInFlight => _partsInFlight;
   int _partsInFlight = 0;
 
+  /// The recording's parts in this run (1 when sent whole; 0 until split),
+  /// and how many have answered or were reused from [KeptChunkAnswers]. With
+  /// [partsInFlight] they tell the Stop's toast whether every part was sent.
+  int get partsTotal => _partsTotal;
+  int _partsTotal = 0;
+  int get partsAnswered => _partsAnswered;
+  int _partsAnswered = 0;
+
   /// Tries in all and the first backoff, doubling (app.json: 4 tries, 5/10/20 s).
   static int get _maxAttempts => appTuning.transcriptionRetryMaxAttempts;
   static Duration get _firstRetryDelay => appTuning.transcriptionRetryFirstDelay;
@@ -779,6 +787,7 @@ class TranscriptionService {
   }) async {
     bool uploadComplete = false;
     final stopwatch = Stopwatch()..start();
+    _partsTotal = 1;
 
     // "Uploading" only once there is something to send: a provider that
     // converts the file, or a voice lead-in put in front (FFmpeg, seconds
@@ -814,6 +823,7 @@ class TranscriptionService {
         },
       );
       answeredSeconds += durationSec;
+      _partsAnswered++;
     } finally {
       await prepared.dispose();
     }
@@ -867,6 +877,7 @@ class TranscriptionService {
       throw AudioPreparationException('Could not split the audio file into parts for upload.');
     }
 
+    _partsTotal = totalChunks;
     onProgress?.call(TranscriptionProgress(
       phase: TranscriptionPhase.splitting,
       progress: 1.0,
@@ -887,6 +898,7 @@ class TranscriptionService {
       final kept = keep?.answerFor(i, refs);
       if (kept != null) {
         reusedSeconds += partSeconds;
+        _partsAnswered++;
         completedChunks++;
         onProgress?.call(TranscriptionProgress(
           phase: TranscriptionPhase.processing,
@@ -952,6 +964,7 @@ class TranscriptionService {
         inFlight = false;
         keep?.keep(i, refs, result);
         answeredSeconds += partSeconds;
+        _partsAnswered++;
         activeChunks--;
         completedChunks++;
         onProgress?.call(TranscriptionProgress(

@@ -61,7 +61,8 @@ class ApiConfig {
   static String geminiGenerateUrl(String model) => fillTemplate(_gemini.path('generate'), {'model': model});
   static String geminiStreamUrl(String model) => fillTemplate(_gemini.path('stream'), {'model': model});
   static String get geminiModelsPath => _gemini.path('models');
-  // The Interactions API (beta) is the only way to call gemini-3.5-transcribe.
+  // The Interactions API (beta) is the only way to call the Gemini speech
+  // models (gemini-3.5-transcribe, gemini-transcribe-1).
   static String get geminiInteractionsPath => _gemini.path('interactions');
   static String get geminiApiRevision => _gemini.version;
   // Files API: audio chunks are uploaded here (resumable protocol), polled at
