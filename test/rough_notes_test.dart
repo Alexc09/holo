@@ -22,6 +22,7 @@ import 'package:holo/core/local_ai/local_model_store.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
+import 'package:holo/core/services/usage_logger.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/gist_style.dart' show kGistMaxChars;
 import 'package:holo/core/utils/script_hint.dart' show mainLanguage;
@@ -432,6 +433,26 @@ void main() {
       expect(t.summary, contains('Emily walks through the launch plan.'));
       expect(t.gist, 'Emily’s launch plan');
       expect(c.read(roughNotesProvider)['r'], isNull, reason: 'a finished run leaves the map');
+      // One usage row, like the phone tags' (Settings › Usage lists it).
+      final rows = await db.getAllUsageLogs();
+      expect(rows, hasLength(1));
+      expect(rows.single.operationType, UsageOp.summary.id);
+      expect(rows.single.model, AppConstants.roughNotesModelQwen);
+      expect(rows.single.provider, 'local');
+      expect(rows.single.costUsd, 0);
+      expect(rows.single.recordingId, 'r');
+      expect(rows.single.inputTokens, greaterThan(0));
+      expect(rows.single.outputTokens, greaterThan(0));
+    });
+
+    test('a cancelled or failed phone summary writes no usage row', () async {
+      final c = dbContainer(db, [
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+            run: () => (call: (p, max) async => throw StateError('broke'), cancel: () {}))),
+      ]);
+      addTearDown(c.dispose);
+      await c.read(roughNotesProvider.notifier).start('r');
+      expect(await db.getAllUsageLogs(), isEmpty);
     });
 
     test('Summarize with the phone\'s model (the menu pick) runs this job through the normal summary path', () async {

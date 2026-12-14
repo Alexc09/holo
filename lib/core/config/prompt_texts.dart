@@ -159,6 +159,9 @@ abstract final class Prompts {
       fallback: 'Write each tag you make up yourself in the same language as the text above.');
   static const tagsListAsWritten = PromptText('tags/list_tags_as_written',
       fallback: 'Copy tags from the list exactly as written, never translated.');
+  static const tagsLanguageRepair = PromptText('tags/language_repair',
+      tokens: ['language', 'extra_lines', 'items'],
+      fallback: 'Rewrite these tags and this gist in {{language}}.\n{{extra_lines}}Reply with the same JSON object shape.\n{{items}}');
   static const tagsGistReply = PromptText('tags/gist_reply',
       fallback: 'Reply with only a JSON object: {"tags": [the tags], "gist": "the sentence"}');
 
@@ -368,6 +371,7 @@ abstract final class Prompts {
     tagsNewSameLanguage,
     tagsListAsWritten,
     tagsGistReply,
+    tagsLanguageRepair,
     gistStyle,
     gistMixedLanguage,
     libraryGist,

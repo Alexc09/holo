@@ -36,7 +36,9 @@ Future<String?> showRenameTray(BuildContext context, {required String current, B
 
 /// Rename a speaker (legend chip, edit-mode name tap, ⋮ › Rename speakers).
 /// [onSaveVoice]: a "Save voice to a profile" row under the name; a tap
-/// closes the tray (null) and runs it. [matchedName]: the person this
+/// closes the tray (null) and runs it with the name typed in the field (null
+/// while it still shows the unnamed "Speaker B"), so the save flow starts
+/// from that name. [matchedName]: the person this
 /// speaker was named from, for "Add more of Sarah’s voice". [current] is the
 /// stored label, which is the speaker's id while unnamed, so it stands in
 /// for both ([TranscriptContext.nameFor]).
@@ -44,7 +46,7 @@ Future<String?> showSpeakerRenameTray(
   BuildContext context, {
   required String current,
   BuildContext? origin,
-  VoidCallback? onSaveVoice,
+  ValueChanged<String?>? onSaveVoice,
   String? matchedName,
 }) {
   return MorphingTray.show<String>(
@@ -56,7 +58,7 @@ Future<String?> showSpeakerRenameTray(
         speakerId: current,
         label: current,
         onDone: (v) => MorphingTray.of(ctx).close(v),
-        extra: onSaveVoice == null ? null : _SaveVoiceRow(matchedName: matchedName, onTap: onSaveVoice),
+        extra: onSaveVoice == null ? null : (typed) => _SaveVoiceRow(matchedName: matchedName, typed: typed, onTap: onSaveVoice),
       ),
     ),
   );
@@ -69,24 +71,33 @@ Widget _speakerNameStep({
   required String speakerId,
   required String label,
   required ValueChanged<String> onDone,
-  Widget? extra,
+  Widget Function(ValueGetter<String?> typed)? extra,
 }) {
   final shown = TranscriptContext.nameFor(speakerId, label);
+  // An unnamed speaker's field starts as "Speaker B": not a name to save.
+  final unnamed = shown != label.trim();
   return _TextStep(
     initial: shown,
     hint: 'Name',
     help: 'Used everywhere in this recording.',
     action: 'Rename',
     onDone: (v) => onDone(v == shown ? label : v),
-    extra: extra,
+    extra: extra == null
+        ? null
+        : (text) => extra(() {
+              final v = text.text.trim();
+              return v.isEmpty || (unnamed && v == shown) ? null : v;
+            }),
   );
 }
 
 /// "Save voice to a profile" in the Rename speaker tray (D1): closes the
-/// tray, then [onTap] starts the add-a-clip flow from this speaker.
+/// tray, then [onTap] starts the add-a-clip flow from this speaker with the
+/// name [typed] in the field (bug 2026-12-14: it was dropped).
 class _SaveVoiceRow extends StatelessWidget {
-  const _SaveVoiceRow({required this.onTap, this.matchedName});
-  final VoidCallback onTap;
+  const _SaveVoiceRow({required this.onTap, required this.typed, this.matchedName});
+  final ValueChanged<String?> onTap;
+  final ValueGetter<String?> typed;
   final String? matchedName;
 
   @override
@@ -98,8 +109,9 @@ class _SaveVoiceRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: HoloSpace.s3),
       child: HoloPressable(
         onTap: () {
+          final name = typed();
           MorphingTray.of(context).close();
-          onTap();
+          onTap(name);
         },
         semanticLabel: 'Save voice to a profile, $help',
         focusRadius: HoloRadius.control,
@@ -143,7 +155,7 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
   ValueListenable<String?>? previewing,
   ValueChanged<String>? onPreview,
   Map<String, String> matchedNames = const {},
-  ValueChanged<String>? onSaveVoice,
+  void Function(String speakerId, String? typedName)? onSaveVoice,
   BuildContext? origin,
 }) {
   return MorphingTray.show<({String speakerId, String name})>(
@@ -175,7 +187,8 @@ Future<({String speakerId, String name})?> showPickSpeakerTray(
                     onDone: (v) => MorphingTray.of(c2).close((speakerId: e.key, name: v)),
                     extra: onSaveVoice == null
                         ? null
-                        : _SaveVoiceRow(matchedName: matchedNames[e.key], onTap: () => onSaveVoice(e.key)),
+                        : (typed) => _SaveVoiceRow(
+                            matchedName: matchedNames[e.key], typed: typed, onTap: (name) => onSaveVoice(e.key, name)),
                   ),
                 )),
               ),
@@ -487,8 +500,9 @@ class _TextStep extends StatefulWidget {
   final String hint;
   final String? help;
 
-  /// Shown under the field, above the action (Save voice to a profile).
-  final Widget? extra;
+  /// Shown under the field, above the action (Save voice to a profile);
+  /// gets the field's text.
+  final Widget Function(TextEditingController text)? extra;
   final String action;
   final ValueChanged<String> onDone;
 
@@ -533,7 +547,7 @@ class _TextStepState extends State<_TextStep> {
             const SizedBox(height: HoloSpace.s2),
             Text(widget.help!, style: holo.textStyles.caption),
           ],
-          ?widget.extra,
+          ?widget.extra?.call(_controller),
           const SizedBox(height: HoloSpace.s4),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,

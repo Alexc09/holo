@@ -527,7 +527,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       current: current,
       origin: origin,
       matchedName: VoiceMatches.decode(data.transcript.voiceMatches).matched[speakerId]?.name,
-      onSaveVoice: () => _saveVoice(data, speakerId, origin: origin),
+      onSaveVoice: (typed) => _saveVoice(data, speakerId, typedName: typed, origin: origin),
     );
     if (name == null || name == current || !mounted) return;
     await _applySpeakerRename(data, speakerId, current, name);
@@ -538,12 +538,15 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
   /// "Save voice to a profile" (Rename speaker tray) or, with [segmentIds],
   /// "Save as voice clip" (select mode): the add-a-clip flow, then holo asks
   /// whether to rename the speaker to the person ([AfterVoiceSave]).
-  Future<void> _saveVoice(TranscriptData data, String speakerId, {List<int>? segmentIds, BuildContext? origin}) async {
+  /// [typedName]: the name typed in the Rename speaker field; the flow starts
+  /// from it.
+  Future<void> _saveVoice(TranscriptData data, String speakerId,
+      {List<int>? segmentIds, String? typedName, BuildContext? origin}) async {
     final saved = await showAddClipFlow(
       context,
       ref,
       start: segmentIds == null
-          ? AddClipFromSpeaker(recordingId: widget.recordingId, speakerId: speakerId)
+          ? AddClipFromSpeaker(recordingId: widget.recordingId, speakerId: speakerId, typedName: typedName)
           : AddClipFromSegments(recordingId: widget.recordingId, speakerId: speakerId, segmentIds: segmentIds),
       origin: origin != null && origin.mounted ? origin : null,
       showSavedToast: false,
@@ -619,7 +622,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
       colorFor: _speakerColorFor(data),
       unlinked: links?.unlinked.toSet() ?? const {},
       matchedNames: {for (final e in matched.entries) e.key: e.value.name},
-      onSaveVoice: (id) => _saveVoice(data, id, origin: origin),
+      onSaveVoice: (id, typed) => _saveVoice(data, id, typedName: typed, origin: origin),
       // Only recordings transcribed in parts have joins to check.
       matchStep: links == null || links.boundaries.isEmpty ? null : _matchStep(data, links),
       previewing: _preview?.speaker,

@@ -10,7 +10,9 @@
 //   "no OpenCL" or "old GPU"; Detect again lifts a "crashed" verdict (the
 //   native marker catches a real crash on the next GPU job).
 // - A check whose channel call threw (not attached) changes nothing.
-// - A tags job whose GPU run failed (LocalLlm.gpuFallbacks) marks it failed.
+// - A tags job whose GPU run failed (LocalLlm.gpuFallbacks) marks the GPU
+//   failed for that model file only (GpuInfo.failedModels): the other local
+//   model keeps the GPU, and "run on" stays as the user set it.
 import 'dart:async';
 import 'dart:convert';
 
@@ -71,6 +73,10 @@ class GpuCheckState {
   final int tagsMovedToCpu;
 
   bool get canUseGpu => phase == GpuCheckPhase.ok;
+
+  /// The GPU can run the model file [file]: [canUseGpu] and that model's
+  /// own GPU run never failed here.
+  bool canUseGpuFor(String? file) => canUseGpu && !(file != null && (info?.failedModels.containsKey(file) ?? false));
 
   GpuCheckState copyWith({
     bool? loaded,
@@ -195,6 +201,12 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
     if (info.available && before != null && before.failedBefore && !(again && before.reason == kGpuCrashedReason)) {
       info = info.copyWith(available: false, reason: before.reason);
     }
+    // So does each model's own failure (the native side keeps them too).
+    final kept = {
+      for (final MapEntry(:key, :value) in (before?.failedModels ?? const <String, String>{}).entries)
+        if (!(again && value == kGpuCrashedReason)) key: value,
+    };
+    if (kept.isNotEmpty) info = info.copyWith(failedModels: {...kept, ...info.failedModels});
     return _apply(info);
   }
 
@@ -233,11 +245,21 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
     await _check(again: false);
   }
 
-  /// A tags job's GPU run failed (it ran on the CPU): failed from now on.
-  Future<void> markFailed() async {
+  /// A tags job's GPU run of the model file [file] failed (it ran on the
+  /// CPU): that model runs on the CPU from now on; the GPU stays for the
+  /// others, and "run on" isn't changed. Without [file] (unknown model):
+  /// failed for every model.
+  Future<void> markFailed({String? file}) async {
     await _loading;
-    final info = (state.info ?? GpuInfo.none).copyWith(available: false, reason: kGpuFailedReason);
-    await _apply(info);
+    final before = state.info ?? GpuInfo.none;
+    if (file == null) {
+      await _apply(before.copyWith(available: false, reason: kGpuFailedReason));
+      return;
+    }
+    final info = before.copyWith(failedModels: {...before.failedModels, file: kGpuFailedReason});
+    final at = _now();
+    await _save(info, at);
+    if (mounted) state = state.copyWith(info: info, checkedAt: at);
   }
 }
 
@@ -246,7 +268,7 @@ class LocalGpuNotifier extends StateNotifier<GpuCheckState> {
 final localGpuCheckProvider = StateNotifierProvider<LocalGpuNotifier, GpuCheckState>((ref) {
   final llm = LocalLlm.instance;
   final n = LocalGpuNotifier(engine: llm.engine, settings: () => ref.read(localAiSettingsProvider.notifier));
-  final fallbacks = llm.gpuFallbacks.listen((_) => unawaited(n.markFailed()));
+  final fallbacks = llm.gpuFallbacks.listen((e) => unawaited(n.markFailed(file: e.file)));
   ref.onDispose(fallbacks.cancel);
   return n;
 });

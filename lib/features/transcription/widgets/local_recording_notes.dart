@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
+import '../../local_ai/providers/ai_place.dart' show AiPlace, aiPlaceProvider;
 import '../../local_ai/providers/local_ai_settings_provider.dart' show localAiSettingsProvider;
 import '../../local_ai/providers/local_gpu.dart' show localGpuCheckProvider;
 import '../../local_ai/providers/local_models_provider.dart';
@@ -19,7 +20,7 @@ import '../../local_ai/providers/local_notes.dart';
 import '../../../core/config/phone_model_facts.dart' show phoneModelFacts;
 import '../../local_ai/services/local_ai.dart' show localTagModelFor, localTextModelFor, localTextPackFor;
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
-import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels, openLocalInference;
+import '../../settings/screens/phone/local_model_lines.dart' show downloadLocalModels, localTextModelFile, openLocalInference;
 import 'transcript_states.dart';
 
 /// The wording, shared with the Help page.
@@ -55,15 +56,22 @@ class LocalRecordingNotes extends ConsumerWidget {
   /// takes less memory there (phone_models.json gpuSavesMemory).
   Widget _interrupted(WidgetRef ref) {
     final onCpu = !(ref.watch(localAiSettingsProvider.select((s) => s?.tagsOnGpu)) ?? false);
-    final gpuOk = ref.watch(localGpuCheckProvider.select((g) => g.canUseGpu));
     final tagPick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTagModel));
-    final saves = (localTextModelFor(tagPick) ?? phoneModelFacts.defaultTextModel)?.gpuSavesMemory ?? false;
+    final tagModel = localTextModelFor(tagPick) ?? phoneModelFacts.defaultTextModel;
+    // Not when this model's own GPU run failed here.
+    final gpuOk = ref.watch(localGpuCheckProvider.select((g) => g.canUseGpuFor(localTextModelFile(tagModel))));
+    final saves = tagModel?.gpuSavesMemory ?? false;
+    // On this phone: a cloud model can't run without the switch to Both,
+    // so the hint says so instead of offering it plainly.
+    final phoneOnly = ref.watch(aiPlaceProvider) == AiPlace.phone;
+    final gpuHint = phoneOnly ? AppText.tagsInterruptedHintGpuPhoneOnly : AppText.tagsInterruptedHintGpu;
+    final cloudHint = phoneOnly ? AppText.tagsInterruptedHintCloudPhoneOnly : AppText.tagsInterruptedHintCloud;
     final notes = ref.read(localNotesProvider.notifier);
     final retag = onRetag;
     return _Note(
       key: const ValueKey('note-tags-interrupted'),
       text: '${AppText.tagsInterrupted} '
-          '${onCpu && gpuOk && saves ? AppText.tagsInterruptedHintGpu : AppText.tagsInterruptedHintCloud}',
+          '${onCpu && gpuOk && saves ? gpuHint : cloudHint}',
       action: Wrap(
         alignment: WrapAlignment.end,
         spacing: HoloSpace.s2,

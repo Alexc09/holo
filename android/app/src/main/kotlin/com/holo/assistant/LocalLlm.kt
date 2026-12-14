@@ -38,8 +38,9 @@ import java.util.concurrent.Executors
 /// - Every job gets a fresh Engine and Conversation, closed after it: LFM
 ///   carries state between conversations on one engine in 0.19.1
 ///   (LiteRT-LM #3165).
-/// - CPU: Backend.CPU(threads). GPU: FP32 activations, never FP16 (FP16
-///   garbles digits on the Adreno 740, #4001).
+/// - CPU: Backend.CPU(threads), the library's default activation type (fp16
+///   by its own log). GPU: FP32 activations, never FP16 (FP16 garbles digits
+///   on the Adreno 740, #4001).
 /// - The XNNPack weight cache is written only with the model's size + 1 GB
 ///   free (TFLite aborts the whole process when that write hits a full disk);
 ///   one already written is always used.
@@ -53,19 +54,33 @@ import java.util.concurrent.Executors
 ///   "Detect again" (clearCrash) lifts a "crashed" verdict; the marker around
 ///   the next GPU job catches a real crash again. A GPU error (loading or
 ///   writing) reruns that job on the CPU and is remembered as "failed".
+///   Both verdicts are kept per model file (gpu_unusable_<file>), so one
+///   model's GPU failure leaves the GPU to the other.
 /// - Cancel (rough notes) ends the message being written: LiteRT-LM reports
 ///   a CancellationException. A cancelled job returns {text: "", cancelled:
 ///   true}; it is never a GPU failure and never reruns on the CPU.
 @OptIn(ExperimentalApi::class)
 object LocalLlm {
     private const val TAG = "LocalLlm"
+    private const val UNUSABLE_PREFIX = "gpu_unusable_"
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "holo-local-llm") }
     private val main = Handler(Looper.getMainLooper())
     private var cacheDir = ""
     private var stateDir: File? = null
 
     private fun marker() = File(stateDir, "gpu_loading")
+
+    /// A GPU verdict for every model: only "crashed" or "failed" from builds
+    /// before 2026-12-14, which didn't know the model. Still honoured.
     private fun unusable() = File(stateDir, "gpu_unusable")
+
+    /// The GPU verdict for one model file ("failed" or "crashed"): a GPU
+    /// failure of one model doesn't take the GPU from another.
+    private fun unusable(model: String) = File(stateDir, "$UNUSABLE_PREFIX$model")
+    private fun modelVerdicts(): Map<String, String> =
+        stateDir?.listFiles()?.filter { it.isFile && it.name.startsWith(UNUSABLE_PREFIX) }
+            ?.associate { f -> f.name.removePrefix(UNUSABLE_PREFIX) to (runCatching { f.readText().trim() }.getOrNull() ?: "").ifBlank { "failed" } }
+            ?: emptyMap()
 
     /// Leftover markers in a row whose process exit reason wasn't known.
     private fun strikes() = File(stateDir, "gpu_strikes")
@@ -78,7 +93,9 @@ object LocalLlm {
         stateDir = dir
         cacheDir = context.applicationContext.cacheDir.path
         if (marker().exists()) {
-            if (crashedLastTime(context)) markUnusable("crashed")
+            // Line 2: the model file whose GPU job it was (none from older builds).
+            val model = runCatching { marker().readLines().getOrNull(1)?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            if (crashedLastTime(context)) markUnusable("crashed", model)
             marker().delete()
         }
     }
@@ -87,7 +104,7 @@ object LocalLlm {
     /// its exit reason (REASON_CRASH_NATIVE / REASON_CRASH). Older, or no
     /// record of it: only the second leftover marker in a row counts.
     private fun crashedLastTime(context: Context): Boolean {
-        val pid = runCatching { marker().readText().trim().toInt() }.getOrNull()
+        val pid = runCatching { marker().readLines().first().trim().toInt() }.getOrNull()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pid != null && pid > 1) {
             val exit = runCatching {
                 context.getSystemService(ActivityManager::class.java)
@@ -149,10 +166,20 @@ object LocalLlm {
                 if (id != null && id == runningCall) active?.let { runCatching { it.cancelProcess() } }
                 result.success(null)
             }
+            // A deleted model: its XNNPack caches go. On the worker, so it waits
+            // for a job in progress and never deletes a cache in use.
+            "dropCaches" -> {
+                val file = call.argument<String>("file")
+                worker.execute {
+                    val n = if (file.isNullOrBlank()) 0 else dropCaches(file)
+                    main.post { result.success(n) }
+                }
+            }
             // Detect again: a "crashed" verdict is lifted (a real "failed"
             // one stays); the marker around the next GPU job re-marks a crash.
             "clearCrash" -> {
                 runCatching { if (unusable().readText().trim() == "crashed") unusable().delete() }
+                modelVerdicts().filterValues { it == "crashed" }.keys.forEach { unusable(it).delete() }
                 strikes().delete()
                 result.success(null)
             }
@@ -160,13 +187,36 @@ object LocalLlm {
         }
     }
 
-    private fun markUnusable(reason: String) {
-        runCatching { unusable().writeText(reason) }
+    /// LiteRT-LM 0.19.1's XNNPack cache name for a model file:
+    /// <file>_<mtime s>_<size>.xnnpack_cache.
+    private val cacheName = Regex("""^(.+)_\d+_\d+\.xnnpack_cache$""")
+
+    /// Deletes the XNNPack caches of the model file [fileName] in the cache
+    /// dir, except [keep] (the one the job starting now uses). Only on the
+    /// worker thread: no job runs meanwhile, so no cache in use goes.
+    /// Returns how many went.
+    private fun dropCaches(fileName: String, keep: String? = null): Int {
+        var n = 0
+        File(cacheDir).listFiles()?.forEach { f ->
+            val owner = cacheName.matchEntire(f.name)?.groupValues?.get(1)
+            if (f.isFile && owner == fileName && f.name != keep && f.delete()) n++
+        }
+        if (n > 0) Log.i(TAG, "Dropped $n old weight cache(s) of $fileName")
+        return n
     }
 
-    /// {available, reason}: reason is null when available, else "noOpenCl",
-    /// "oldGpu", or why an earlier GPU load failed.
-    private fun gpuStatus(): Map<String, Any?> {
+    /// Remembers [reason] for the model file [model] (for every model when
+    /// it isn't known: a marker from an older build).
+    private fun markUnusable(reason: String, model: String?) {
+        runCatching { (if (model == null) unusable() else unusable(model)).writeText(reason) }
+    }
+
+    /// {available, reason, failedModels}: reason is null when available, else
+    /// "noOpenCl", "oldGpu", or why an earlier GPU load failed for every
+    /// model. failedModels: model file → "failed" / "crashed", the models
+    /// whose own GPU run failed (the rest may still use the GPU). With
+    /// [model], available also needs that model's GPU run not to have failed.
+    private fun gpuStatus(model: String? = null): Map<String, Any?> {
         val broken = runCatching { unusable().takeIf { it.exists() }?.readText() }.getOrNull()
         val reason = when {
             broken != null -> broken.ifBlank { "failed" }
@@ -174,7 +224,9 @@ object LocalLlm {
             isOldGpu() -> "oldGpu"
             else -> null
         }
-        return mapOf("available" to (reason == null), "reason" to reason)
+        val failed = modelVerdicts()
+        val ok = reason == null && (model == null || model !in failed)
+        return mapOf("available" to ok, "reason" to reason, "failedModels" to failed)
     }
 
     /// What the Local inference page names: the GPU renderer ("Adreno (TM)
@@ -280,6 +332,9 @@ object LocalLlm {
         // without it every prefill size packs its own weights (2.6–2.9 GB RSS,
         // killed for low memory). A new one needs the model's size + 1 GB free.
         val cached = File(cacheDir, "${model.name}_${model.lastModified() / 1000}_${model.length()}.xnnpack_cache")
+        // Caches of an older file of this model (another mtime or size) are
+        // never read again: they go (Qwen's is about 760 MB).
+        dropCaches(model.name, keep = cached.name)
         val useCache = (cached.isFile && cached.length() > 0) ||
             File(cacheDir).usableSpace > model.length() + (1L shl 30)
         fun config(gpu: Boolean) = EngineConfig(
@@ -287,7 +342,11 @@ object LocalLlm {
             backend = if (gpu) Backend.GPU() else Backend.CPU(threadCount = threads.takeIf { it > 0 }),
             maxNumTokens = maxTokens,
             cacheDir = if (useCache) cacheDir else ":nocache",
-            // FP32 on the GPU (the default there is FP16, #4001); the CPU's default is FP32.
+            // FP32 on the GPU (the default there is FP16, #4001). The CPU is left
+            // unset: 0.19.1 then logs "System's default activation type for Text
+            // decoder is fp16" (text in liblitertlm_jni.so). Whether XNNPack
+            // really computes in FP16 depends on the CPU; not confirmed here.
+            // Every CPU eval and phone test ran with this default.
             activationDataType = if (gpu) ActivationDataType.FLOAT32 else null,
         )
 
@@ -349,10 +408,10 @@ object LocalLlm {
         )
         // Cancelled before it started: nothing loads.
         if (cancelRequested) return cancelledReply()
-        if (call.argument<String>("backend") == "gpu" && gpuStatus()["available"] == true) {
-            // The marker (this process's id) covers the whole GPU job,
-            // loading and writing.
-            runCatching { marker().writeText("${android.os.Process.myPid()}") }
+        if (call.argument<String>("backend") == "gpu" && gpuStatus(model.name)["available"] == true) {
+            // The marker (this process's id, then the model file) covers the
+            // whole GPU job, loading and writing.
+            runCatching { marker().writeText("${android.os.Process.myPid()}\n${model.name}") }
             try {
                 out = run(gpu = true)
                 strikes().delete()
@@ -360,7 +419,7 @@ object LocalLlm {
                 if (cancelled(t)) return cancelledReply()
                 Log.e(TAG, "GPU job failed, using the CPU", t)
                 gpuError = "${t.javaClass.simpleName}: ${t.message}"
-                markUnusable("failed")
+                markUnusable("failed", model.name)
             } finally {
                 marker().delete()
             }

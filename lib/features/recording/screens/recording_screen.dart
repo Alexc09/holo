@@ -27,6 +27,7 @@ import '../../home/widgets/record_dock.dart' show RecordPillFace;
 import '../providers/recorder_sheet_provider.dart';
 import '../providers/recording_provider.dart';
 import '../services/headless_recording_controller.dart';
+import '../services/recording_pieces.dart' show piecesKeptLine;
 import '../services/stop_recording.dart';
 import '../widgets/recorder_controls.dart';
 import '../widgets/recorder_format.dart';
@@ -57,6 +58,13 @@ class RecordingScreen extends ConsumerStatefulWidget {
 
 /// Half sheet = 70 % of the screen.
 const double _halfDetent = 0.7;
+
+/// The half sheet on a phone held sideways ([recorderSideways]): at 0.7 its
+/// 411 dp height left the recorder 84 dp between the header and the
+/// controls, too little for the timer.
+const double _sidewaysHalfDetent = 0.9;
+
+double _halfFor(Size size) => recorderSideways(size) ? _sidewaysHalfDetent : _halfDetent;
 
 class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerProviderStateMixin {
   final SpringSheetController _sheet = SpringSheetController();
@@ -140,7 +148,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     _ghostFrom = origin;
     // Wide screens: the half-height sheet is as wide as the content column.
     final side = HoloLayout.sideInset(size.width);
-    _ghostTo = Rect.fromLTWH(side, size.height * (1 - _halfDetent), size.width - 2 * side, size.height * _halfDetent);
+    final half = _halfFor(size);
+    _ghostTo = Rect.fromLTWH(side, size.height * (1 - half), size.width - 2 * side, size.height * half);
     _morphIn = true;
     _sheetReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.sheetReveal);
     _contentReveal = CurvedAnimation(parent: _ghost, curve: RecorderGhost.contentReveal);
@@ -241,7 +250,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
         toasts.show('Recording deleted', kind: ToastKind.delete);
       case RecordingEndKind.failed:
       case RecordingEndKind.saved:
-        toasts.show('Couldn’t save the recording', kind: ToastKind.error, sub: 'Nothing was recorded.');
+        toasts.show('Couldn’t save the recording',
+            kind: ToastKind.error, sub: end!.piecesKept ? piecesKeptLine(end.freeUpBytes) : 'Nothing was recorded.');
       case null:
         // No outcome reported: say nothing rather than something wrong.
         break;
@@ -426,7 +436,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     final h = context.holo;
     final mq = MediaQuery.of(context);
     final screenH = mq.size.height;
-    final span = screenH * (1 - _halfDetent);
+    final half = _halfFor(mq.size);
+    final span = screenH * (1 - half);
     final safeTop = mq.padding.top;
     // Large text takes the room: the orb ring drops to its small size first.
     final small = screenH < 800 || MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
@@ -488,9 +499,60 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
       ),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
+    // A phone held sideways (about 891 × 411 dp): the column (title, ring,
+    // timer, status) is taller than the half sheet, so the timer fell off
+    // the bottom and the ring ran into the controls (open since 1.1.3). There
+    // the ring sits beside the text. Tablets and portrait keep the column.
+    final sideways = recorderSideways(mq.size);
     final statusText = recorderStatusText(paused: paused, freeBytes: ref.watch(deviceStorageProvider).valueOrNull?.freeBytes);
 
+    Widget sidewaysContent(double box) {
+      // The ring fits the half sheet's height, and at full height grows by
+      // half at most, as far as the taller box allows.
+      final fit = ((box - 2 * HoloSpace.s3) / ringExtent).clamp(0.5, 1.0);
+      final grow = ((box + span - 2 * HoloSpace.s3) / (ringExtent * fit) - 1).clamp(0.0, 0.5);
+      final ring = fit >= 1
+          ? orbRing
+          : SizedBox.square(
+              dimension: ringExtent * fit,
+              child: FittedBox(child: SizedBox.square(dimension: ringExtent, child: orbRing)),
+            );
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Grows toward the outside edge, away from the text.
+          _Follow(
+            expansion: _sheet.expansion,
+            alignment: AlignmentDirectional.centerEnd.resolve(Directionality.of(context)),
+            transform: (f) => _scale(1 + grow * f),
+            child: ring,
+          ),
+          const SizedBox(width: HoloSpace.s8),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RecorderTitleField(
+                    key: ValueKey(_session),
+                    initialTitle: _initialTitle,
+                    onChanged: (t) => ref.read(headlessRecordingProvider.notifier).updateTitle(t),
+                  ),
+                  const SizedBox(height: HoloSpace.s2),
+                  _Timer(style: timerStyle),
+                  const SizedBox(height: HoloSpace.s1),
+                  _StatusLine(paused: paused),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     Widget content(double box, double width) {
+      if (sideways) return sidewaysContent(box);
       // Large text at the half-height sheet (QA, font scale 2.0): the
       // title, timer and status keep the system size and the ring shrinks
       // (to half at most) so the status line isn't cut at the bottom edge.
@@ -623,7 +685,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
                 opacity: _sheetReveal,
                 child: SpringSheet(
                 controller: _sheet,
-                detents: const [_halfDetent, 1.0],
+                detents: [half, 1.0],
                 // From the pill the ghost is the motion: the sheet sits at
                 // rest and fades in under it (no second, sliding animation).
                 animateIn: !_morphIn,
@@ -745,6 +807,11 @@ class _StatusLine extends ConsumerWidget {
 /// and status line fit in [box] at their system text size (QA, font scale
 /// 2.0: the status line was cut at the half-height sheet's edge).
 @visibleForTesting
+/// A phone held sideways: wider than tall and under 600 dp on its short side
+/// (a 10" tablet is 800), so the half sheet is too short for the recorder's
+/// column.
+bool recorderSideways(Size size) => size.width > size.height && size.shortestSide < 600;
+
 double recorderRingFit({
   required double box,
   required double width,

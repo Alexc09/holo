@@ -547,24 +547,56 @@ class MainActivity : FlutterActivity() {
         }
         Thread {
             val dir = File(File(cacheDir, "picked"), System.nanoTime().toString())
+            // Sizes the providers report (null when one doesn't): checked
+            // against the free space first, and named if the copy fails.
+            val sizes = uris.map { pickedSize(it) }
+            val needed = if (sizes.all { it != null }) sizes.sumOf { it!! } else null
+            var current: String? = null
             try {
+                if (needed != null && needed > cacheDir.usableSpace) throw noSpace()
                 dir.mkdirs()
-                val picked = uris.map { copyPicked(it, dir) }
+                val picked = uris.map { uri -> copyPicked(uri, dir) { current = it } }
                 runOnUiThread { result.success(picked) }
             } catch (e: Exception) {
                 dir.deleteRecursively()
-                runOnUiThread { result.error("COPY_FAILED", e.message, null) }
+                // Dart's DocumentPicker turns these into a toast that says
+                // what happened (not enough space: how much it needs and has).
+                val details = mapOf("name" to current, "needed" to needed, "free" to cacheDir.usableSpace)
+                val code = if (isNoSpace(e)) "NO_SPACE" else "COPY_FAILED"
+                runOnUiThread { result.error(code, e.message, details) }
             }
         }.start()
+    }
+
+    private fun noSpace() = java.io.IOException("ENOSPC (No space left on device)")
+
+    /// A full disk: ENOSPC from the write, anywhere in the cause chain.
+    private fun isNoSpace(e: Throwable): Boolean {
+        var t: Throwable? = e
+        while (t != null) {
+            if (t is android.system.ErrnoException && t.errno == android.system.OsConstants.ENOSPC) return true
+            if (t.message?.contains("ENOSPC") == true || t.message?.contains("No space left") == true) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    /// The size the provider reports for [uri], or null when it doesn't say.
+    private fun pickedSize(uri: Uri): Long? = try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+    } catch (e: Exception) {
+        null // The copy below finds out what is wrong, or copies it anyway.
     }
 
     /// Copies [uri] into [dir] under its display name ("name (1).m4a" when two
     /// share one). Both streams are closed by use {}, so no provider
     /// reference outlives the copy.
-    private fun copyPicked(uri: Uri, dir: File): Map<String, Any> {
+    private fun copyPicked(uri: Uri, dir: File, onName: (String) -> Unit): Map<String, Any> {
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             ?.takeIf { it.isNotBlank() } ?: "file"
+        onName(name)
         val safe = name.replace('/', '_').replace('\u0000', '_')
         var out = File(dir, safe)
         var n = 1

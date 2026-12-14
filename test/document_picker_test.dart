@@ -1,7 +1,8 @@
 // The native document picker that replaced file_picker's pickFiles
 // (file_picker 8.3.7 leaks the provider's input stream; Android then kills
 // holo when android.process.media dies). Dart side, with the channel mocked:
-// cancel, one file, several files, a failed copy, clean-up, and the restore
+// cancel, one file, several files, a failed copy (and the toast saying
+// why), clean-up, and the restore
 // and settings import still reading from a path on disk (never bytes).
 import 'dart:io';
 
@@ -75,9 +76,86 @@ void main() {
     expect(files!.map((f) => (f.name, f.path)), [('Lecture 4.mp3', a.path), ('meeting.m4a', b.path)]);
   });
 
-  test('a copy that failed natively comes back as nothing picked', () async {
-    reply = (_) => throw PlatformException(code: 'COPY_FAILED', message: 'gone');
-    expect(await DocumentPicker.pick(), isNull);
+  group('a copy that failed natively: nothing picked, and the reason is said', () {
+    late List<PickCopyFailure> said;
+    setUp(() {
+      said = [];
+      DocumentPicker.onCopyFailed = said.add;
+    });
+    tearDown(() => DocumentPicker.onCopyFailed = null);
+
+    test('a full phone, with the sizes Android reported', () async {
+      reply = (_) => throw PlatformException(
+          code: 'NO_SPACE',
+          message: 'ENOSPC (No space left on device)',
+          details: {'name': 'Team call.m4a', 'needed': 1200000000, 'free': 300000000});
+      expect(await DocumentPicker.pick(type: 'audio/*', multiple: true), isNull);
+      expect(DocumentPicker.busy, isFalse);
+      expect([for (final f in said) (f.title, f.sub)], [
+        ('Not enough free space on this phone',
+            'The file you picked needs 1.20 GB and 300 MB is free. Free up space, then pick it again.'),
+      ]);
+    });
+
+    test('a full phone without sizes (the iPhone)', () async {
+      reply = (_) => throw PlatformException(code: 'NO_SPACE', message: 'out of space');
+      expect(await DocumentPicker.pickOne(mimeTypes: ['application/zip']), isNull);
+      expect(said.single.sub, 'holo copies a file you pick before using it. Free up space, then pick it again.');
+    });
+
+    test('another copy failure names the file', () async {
+      reply = (_) => throw PlatformException(code: 'COPY_FAILED', message: 'gone', details: {'name': 'Lecture 4.mp3'});
+      expect(await DocumentPicker.pick(), isNull);
+      expect((said.single.title, said.single.sub), (
+        'Couldn’t copy the file you picked',
+        'holo couldn’t read “Lecture 4.mp3” from where it’s stored. Try again, or save it on this phone first.',
+      ));
+      reply = (_) => throw PlatformException(code: 'COPY_FAILED', message: 'gone');
+      await DocumentPicker.pick();
+      expect(said.last.sub, 'holo couldn’t read it from where it’s stored. Try again, or save it on this phone first.');
+    });
+
+    test('other channel errors (picker already open) stay quiet', () async {
+      reply = (_) => throw PlatformException(code: 'BUSY', message: 'The file picker is already open');
+      expect(await DocumentPicker.pick(), isNull);
+      expect(said, isEmpty);
+    });
+
+    test('the app shows every failure as an error toast', () {
+      final app = File('lib/app.dart').readAsStringSync();
+      expect(app, contains('DocumentPicker.onCopyFailed = (f) => ref.read(glassToastsProvider).show(f.title, kind: ToastKind.error, sub: f.sub);'));
+    });
+  });
+
+  testWidgets('import on a full phone: the toast says so, and nothing is imported', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    reply = (_) => throw PlatformException(
+        code: 'NO_SPACE', message: 'ENOSPC', details: {'name': 'Team call.m4a', 'needed': 1200000000, 'free': 300000000});
+    final db = memoryDb();
+    late BuildContext ctx;
+    late WidgetRef wref;
+    await tester.pumpWidget(testApp(
+      Consumer(builder: (c, ref, _) {
+        ctx = c;
+        wref = ref;
+        return const SizedBox();
+      }),
+      overrides: [databaseProvider.overrideWithValue(db)],
+    ));
+    final toasts = ProviderScope.containerOf(tester.element(find.byType(Scaffold))).read(glassToastsProvider);
+    // As app.dart wires it.
+    DocumentPicker.onCopyFailed = (f) => toasts.show(f.title, kind: ToastKind.error, sub: f.sub);
+    addTearDown(() => DocumentPicker.onCopyFailed = null);
+    await tester.runAsync(() => runAudioImport(ctx, wref));
+    await tester.pump();
+    expect(toasts.toasts.map((t) => (t.message, t.sub, t.kind)), [
+      ('Not enough free space on this phone',
+          'The file you picked needs 1.20 GB and 300 MB is free. Free up space, then pick it again.', ToastKind.error),
+    ]);
+    expect(await tester.runAsync(() => db.select(db.recordings).get()), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+    await tester.runAsync(db.close);
   });
 
   test('discard deletes the copy and its folder once empty, never anything else', () async {

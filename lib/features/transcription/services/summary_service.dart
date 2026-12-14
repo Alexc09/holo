@@ -530,13 +530,7 @@ class SummaryLanguageRepair {
 
     final target = language ?? mainLanguage(strip([s.overview, ...s.points, ...s.decisions].join('\n')));
     if (target == null) return null;
-    final want = _detectorName(target);
-    bool differs(String text) {
-      final t = strip(text);
-      if (wordUnits(t) < minUnits) return false;
-      final lang = mainLanguage(t, minHits: minHits);
-      return lang != null && !_same(lang, want);
-    }
+    bool differs(String text) => differsFrom(strip(text), target);
 
     final actions = [
       for (var i = 0; i < s.actions.length; i++)
@@ -546,8 +540,18 @@ class SummaryLanguageRepair {
     return actions.isEmpty && !gist ? null : (language: target, actions: actions, gist: gist);
   }
 
+  /// True when [text] is clearly in another language than [target] (a
+  /// picked language or a detector's name): at least [minUnits] word-like
+  /// units, placed by the detectors with [minHits]. Also used for the gist of
+  /// a tagging reply (TagLanguageRepair).
+  static bool differsFrom(String text, String target) {
+    if (wordUnits(text) < minUnits) return false;
+    final lang = mainLanguage(text, minHits: minHits);
+    return lang != null && !sameLanguage(lang, detectorName(target));
+  }
+
   /// The picked Summary language as the detectors name it.
-  static String _detectorName(String language) => switch (language) {
+  static String detectorName(String language) => switch (language) {
     'Simplified Chinese' => 'Chinese',
     'Russian' => 'Russian or another Cyrillic-script language',
     'Hindi' => 'Hindi or another Devanagari-script language',
@@ -556,7 +560,7 @@ class SummaryLanguageRepair {
 
   /// Kanji-only Japanese reads as Chinese, so those two never count as a
   /// clear mismatch.
-  static bool _same(String a, String b) => a == b || {a, b}.containsAll(const {'Chinese', 'Japanese'});
+  static bool sameLanguage(String a, String b) => a == b || {a, b}.containsAll(const {'Chinese', 'Japanese'});
 
   /// The rewrite request: only the mismatched values, as JSON, and the reply
   /// shape. "Same as the recording" also quotes the overview, since a

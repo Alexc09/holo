@@ -361,8 +361,9 @@ void main() {
     final both = 'Using ${formatModelSize(vadDisk + xasrDisk)} on this phone.';
     final xasrOnly = 'Using ${formatModelSize(xasrDisk)} on this phone.';
     expect(size(_vad), '0.6 MB', reason: 'the catalog size differs from the 1.5 MB on disk');
-    expect(inRow(_vad, '1.5 MB · Ready'), findsOneWidget);
-    expect(inRow(_xasr, '2.0 MB · Ready'), findsOneWidget);
+    // An older file than the pinned one: still Ready, with Update offered.
+    expect(inRow(_vad, '1.5 MB · Ready · Update available'), findsOneWidget);
+    expect(inRow(_xasr, '2.0 MB · Ready · Update available'), findsOneWidget);
     expect(f.models.state.isReady(_vad), isTrue);
     expect(find.text(both), findsOneWidget);
 
@@ -382,7 +383,7 @@ void main() {
     await tester.pump();
     await pumpFor(tester);
     expect(f.models.state.isReady(_vad), isTrue);
-    expect(inRow(_vad, '1.5 MB · Ready'), findsOneWidget);
+    expect(inRow(_vad, '1.5 MB · Ready · Update available'), findsOneWidget);
     expect(find.text(both), findsOneWidget);
     expect(vadDir.existsSync(), isTrue);
 
@@ -530,6 +531,30 @@ void main() {
     });
     await tester.pump();
     expect(subs(), ['The default · about 2 GB of memory', 'About twice the memory · faster on long texts']);
+  });
+
+  testWidgets('one model\'s GPU run failed: its GPU line and the note say so; the other model\'s GPU line is unchanged',
+      (tester) async {
+    final qwenFile = phoneModelFacts.textPackForPick(AppConstants.tagModelQwen)!.files.single.name;
+    final f = await pump(
+      tester,
+      settings: const LocalAiSettings(tagsOnGpu: true),
+      gpu: GpuCheckState(
+          loaded: true,
+          phase: GpuCheckPhase.ok,
+          info: _adreno.copyWith(failedModels: {qwenFile: 'failed'}),
+          checkedAt: DateTime.now(),
+          checkedThisSession: true),
+    );
+    List<String?> subs() => [
+          for (final i in tester.widget<RichSelect<bool>>(find.byKey(const ValueKey('local-tags-backend'))).items) i.sub
+        ];
+    final line = AppText.gpuModelFellBackLine('Qwen3.5 0.8B (fine-tuned)');
+    expect(subs().last, line);
+    expect(find.textContaining(line), findsWidgets, reason: 'the note under the menu says it too');
+    await tester.runAsync(() => f.c.read(settingsProvider.notifier).saveTagModel(AppConstants.tagModelLocal));
+    await tester.pump();
+    expect(subs().last, 'About twice the memory · faster on long texts', reason: 'LFM2.5 keeps the GPU');
   });
 
   testWidgets('no GPU: says so, GPU greyed out; a check that moves tags shows a toast', (tester) async {

@@ -174,6 +174,44 @@ void main() {
     settings.dispose();
   });
 
+  test('a GPU job of one model that fell back: only that model moves to the CPU; the setting and the other model keep the GPU',
+      () async {
+    final settings = LocalAiSettingsNotifier();
+    await settings.update((s) => s.copyWith(tagsOnGpu: true));
+    final engine = _Engine(adreno);
+    final n = make(engine, settings: settings);
+    await n.detect();
+    await n.markFailed(file: 'Qwen.litertlm');
+    expect(n.state.phase, GpuCheckPhase.ok);
+    expect(n.state.canUseGpuFor('Qwen.litertlm'), isFalse);
+    expect(n.state.canUseGpuFor('LFM.litertlm'), isTrue);
+    expect(settings.state!.tagsOnGpu, isTrue, reason: '"run on" stays as the user set it');
+    expect(n.state.tagsMovedToCpu, 0, reason: 'nothing moved for every model');
+
+    // Kept across a restart and a check (the native side forgets nothing
+    // either, but a check that doesn't list it still keeps it).
+    final again = make(engine, settings: settings);
+    await loaded(again);
+    expect(again.state.canUseGpuFor('Qwen.litertlm'), isFalse);
+    await again.detect();
+    expect(again.state.canUseGpuFor('Qwen.litertlm'), isFalse, reason: 'a real failure stays');
+    n.dispose();
+    again.dispose();
+    settings.dispose();
+  });
+
+  test('Detect again lifts a model\'s crash verdict, not a real failure', () async {
+    final engine = _Engine(const GpuInfo(available: true, failedModels: {'A.litertlm': 'crashed', 'B.litertlm': 'failed'}));
+    final n = make(engine);
+    await n.checkForSetup();
+    expect(n.state.canUseGpuFor('A.litertlm'), isFalse);
+    engine.info = const GpuInfo(available: true, failedModels: {'B.litertlm': 'failed'});
+    await n.detect();
+    expect(n.state.canUseGpuFor('A.litertlm'), isTrue);
+    expect(n.state.canUseGpuFor('B.litertlm'), isFalse);
+    n.dispose();
+  });
+
   test('iPhone "not tested yet" is no failure: Tags, gists and summaries run on stays, no move toast, nothing kept', () async {
     const iphone = GpuInfo(available: false, reason: GpuInfo.iphoneNotTested, renderer: 'Apple A16 GPU');
     expect(iphone.failedBefore, isFalse);

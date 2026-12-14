@@ -173,6 +173,10 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
       // Noted before the model starts: a kill from here on is told at the
       // next start.
       await markPhoneJob(PhoneJobKind.tags, recordingId, running: true);
+      // Stopped while the note was written: [stop] may have cleared it first.
+      if (me.stop.isStopped && _jobs[recordingId] == me) {
+        await markPhoneJob(PhoneJobKind.tags, recordingId, running: false);
+      }
       return await job(onProgress, me.stop);
     } finally {
       me.ended.complete();
@@ -197,6 +201,9 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
     final s = _jobs[recordingId]?.stop;
     final p = state[recordingId];
     if (s == null || s.isStopped) return false;
+    // The user stopped it: an app kill while it is "Stopping…" is no
+    // interruption to tell at the next start.
+    unawaited(markPhoneJob(PhoneJobKind.tags, recordingId, running: false));
     if (p != null) {
       final now = LocalTagProgress(p.done, p.total, stopping: true, mergeRequest: p.mergeRequest);
       _set(recordingId, now);

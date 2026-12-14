@@ -97,6 +97,14 @@ final class LocalLlm {
         try? conversation?.cancel()
       }
       result(nil)
+    case "dropCaches":
+      // A deleted model: its XNNPack caches go. On the worker, so it waits
+      // for a job in progress and never deletes a cache in use.
+      let file = args["file"] as? String ?? ""
+      worker.async {
+        let n = file.isEmpty ? 0 : self.dropCaches(file, keep: nil)
+        DispatchQueue.main.async { result(n) }
+      }
     case "clearCrash":
       try? FileManager.default.removeItem(at: stopped)
       result(nil)
@@ -112,6 +120,23 @@ final class LocalLlm {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// Deletes the XNNPack caches (<file>_<mtime s>_<size>.xnnpack_cache) of
+  /// the model file [fileName], except [keep]. Only on [worker]: no job runs
+  /// meanwhile, so no cache in use goes. Returns how many went.
+  private func dropCaches(_ fileName: String, keep: String?) -> Int {
+    let fm = FileManager.default
+    let prefix = fileName + "_"
+    let suffix = ".xnnpack_cache"
+    var n = 0
+    for f in (try? fm.contentsOfDirectory(atPath: cacheDir.path)) ?? [] {
+      guard f.hasPrefix(prefix), f.hasSuffix(suffix), f != keep else { continue }
+      let middle = f.dropFirst(prefix.count).dropLast(suffix.count).split(separator: "_")
+      guard middle.count == 2, middle.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { continue }
+      if (try? fm.removeItem(at: cacheDir.appendingPathComponent(f))) != nil { n += 1 }
+    }
+    return n
   }
 
   /// {available: false, reason: "iphoneNotTested"} plus what the page names:
@@ -173,6 +198,9 @@ final class LocalLlm {
     let mtime = Int64((attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
     let name = (modelPath as NSString).lastPathComponent
     let cached = cacheDir.appendingPathComponent("\(name)_\(mtime)_\(size).xnnpack_cache")
+    // Caches of an older file of this model (another mtime or size) are
+    // never read again: they go.
+    _ = dropCaches(name, keep: cached.lastPathComponent)
     let cachedSize = ((try? fm.attributesOfItem(atPath: cached.path))?[.size] as? NSNumber)?.int64Value ?? 0
     let freeDisk = (try? cacheDir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
       .volumeAvailableCapacityForImportantUsage ?? 0

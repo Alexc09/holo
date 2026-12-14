@@ -6,6 +6,53 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/app_text.dart';
+import '../local_ai/local_model_store.dart' show formatModelSize;
+
+/// A picked file the native side couldn't copy into holo's cache (Android's
+/// MainActivity `onDocumentsPicked`, the iPhone's AppDelegate): the phone is
+/// full, or the file couldn't be read where it is stored.
+class PickCopyFailure {
+  const PickCopyFailure({required this.noSpace, this.name, this.neededBytes, this.freeBytes});
+
+  /// From the channel's error: code NO_SPACE or COPY_FAILED, details
+  /// {name, needed, free} (Android; each may be missing). Null for any other
+  /// error (no picker on the phone, one already open).
+  static PickCopyFailure? fromError(PlatformException e) {
+    if (e.code != 'NO_SPACE' && e.code != 'COPY_FAILED') return null;
+    final d = e.details is Map ? e.details as Map : const {};
+    int? bytes(Object? v) => v is num ? v.toInt() : null;
+    return PickCopyFailure(
+      noSpace: e.code == 'NO_SPACE',
+      name: d['name'] as String?,
+      neededBytes: bytes(d['needed']),
+      freeBytes: bytes(d['free']),
+    );
+  }
+
+  final bool noSpace;
+  final String? name;
+
+  /// What the picked files take (null when a provider didn't say).
+  final int? neededBytes;
+  final int? freeBytes;
+
+  /// The toast's title.
+  String get title => noSpace ? AppText.pickNoSpaceTitle : AppText.pickCopyFailedTitle;
+
+  /// The line under it.
+  String get sub {
+    if (noSpace) {
+      final (needed, free) = (neededBytes, freeBytes);
+      return needed != null && free != null
+          ? AppText.pickNoSpaceSub(formatModelSize(needed), formatModelSize(free))
+          : AppText.pickNoSpaceSubUnknown;
+    }
+    final n = name;
+    return n == null ? AppText.pickCopyFailedSubUnknown : AppText.pickCopyFailedSub(n);
+  }
+}
+
 /// Android's document picker (ACTION_OPEN_DOCUMENT, MainActivity
 /// `pickDocuments`): the picked files are copied into holo's cache
 /// (`cache/picked/<n>/<name>`) with both streams closed, and come back as
@@ -25,10 +72,28 @@ class DocumentPicker {
   /// `BackupService.deleteStaleBackups`).
   static const folderName = 'picked';
 
+  static int _pending = 0;
+  static final _held = <String>{};
+
+  /// True while a [pick] is open or its files are still being copied into
+  /// the cache (the native side answers only once every copy is complete,
+  /// so a path is never handed out half-copied). Restore waits for it, and
+  /// the cache sweep leaves the picked folder alone meanwhile.
+  static bool get busy => _pending > 0;
+
+  /// True for a copy [pick] handed out that hasn't been [discard]ed yet (a
+  /// restore may be reading it): the cache sweep keeps it.
+  static bool holds(String path) => _held.contains(path);
+
+  /// Says a failed copy on screen (the app's toasts, set in app.dart), so
+  /// every screen that picks a file tells the user why nothing came in.
+  static void Function(PickCopyFailure failure)? onCopyFailed;
+
   /// Opens the picker for [type] (a MIME type, "audio/*" or "*/*"), narrowed
   /// to [mimeTypes] when given. Null when cancelled, or when the file couldn't
-  /// be read (nothing is left behind then).
+  /// be copied (nothing is left behind then, and [onCopyFailed] says why).
   static Future<List<PlatformFile>?> pick({String type = '*/*', List<String>? mimeTypes, bool multiple = false}) async {
+    _pending++;
     try {
       final list = await _channel.invokeListMethod<Map<Object?, Object?>>('pickDocuments', {
         'type': type,
@@ -36,13 +101,19 @@ class DocumentPicker {
         'multiple': multiple,
       });
       if (list == null || list.isEmpty) return null;
-      return [
+      final files = [
         for (final m in list)
           PlatformFile(name: m['name']! as String, size: (m['size']! as num).toInt(), path: m['path']! as String),
       ];
+      _held.addAll([for (final f in files) f.path!]);
+      return files;
     } on PlatformException catch (e) {
       if (kDebugMode) debugPrint('[DocumentPicker] ${e.code}: ${e.message}');
+      final failure = PickCopyFailure.fromError(e);
+      if (failure != null) onCopyFailed?.call(failure);
       return null;
+    } finally {
+      _pending--;
     }
   }
 
@@ -70,6 +141,7 @@ class DocumentPicker {
   /// Deletes a copy [pick] made, and its folder once empty. Quiet on failure.
   static Future<void> discard(String? path) async {
     if (path == null) return;
+    _held.remove(path);
     try {
       final file = File(path);
       if (await file.exists()) await file.delete();

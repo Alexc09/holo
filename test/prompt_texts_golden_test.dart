@@ -285,16 +285,21 @@ void main() {
       String? summary,
       bool withGist = false,
       String? language,
-    }) =>
-        sent(() => TagService().generateTags(transcript,
-            model: _compat.id,
-            keys: _keys,
-            allowedTags: allowed,
-            customPrompt: customPrompt,
-            allowAiSuggestedTags: suggest,
-            summary: summary,
-            withGist: withGist,
-            language: language));
+      bool withRepair = false,
+    }) async {
+      final all = await sent(() => TagService().generateTags(transcript,
+          model: _compat.id,
+          keys: _keys,
+          allowedTags: allowed,
+          customPrompt: customPrompt,
+          allowAiSuggestedTags: suggest,
+          summary: summary,
+          withGist: withGist,
+          language: language));
+      // The tagging request; a reply in another script than asked for also
+      // sends the language repair (TagLanguageRepair), pinned on its own.
+      return withRepair ? all : all.take(1).toList();
+    }
 
     test('gist instructions', () {
       check('tags/gistInstruction', TagService.gistInstruction);
@@ -318,6 +323,8 @@ void main() {
       check('tags/sent/suggest-chinese-hint', await tags(suggest: true, transcript: _chineseTranscript));
       check('tags/sent/suggest-gist-language',
           await tags(customPrompt: SettingsState.defaultTagPromptWithSuggestions, suggest: true, withGist: true, language: 'Korean'));
+      // "meeting" for a Korean pick: the tagging request, then the rewrite.
+      check('tags/sent/language-repair', await tags(suggest: true, language: 'Korean', withRepair: true));
     });
 
     test('custom prompts', () async {

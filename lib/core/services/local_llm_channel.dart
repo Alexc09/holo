@@ -9,7 +9,8 @@
 //   ([PhoneJobLane]).
 // - CPU with LocalAiSettings' threads, or the GPU (FP32) when picked and the
 //   phone's GPU can run it; a GPU that fails falls back to the CPU and is
-//   remembered by the native side (GpuInfo.reason), and [LocalLlm.gpuFallbacks]
+//   remembered by the native side for that model file only
+//   (GpuInfo.failedModels), and [LocalLlm.gpuFallbacks]
 //   tells the app.
 // - The model reads at most `phoneAi.llm.contextTokens` (4,096), so callers
 //   cut long texts with [localExcerpt].
@@ -164,6 +165,7 @@ class GpuInfo {
     this.socName,
     this.cpuCores,
     this.fastCores,
+    this.failedModels = const {},
   });
 
   /// The native check's answer: OpenCL loads, not an old Mali / Tensor GPU,
@@ -196,6 +198,13 @@ class GpuInfo {
   final int? cpuCores;
   final int? fastCores;
 
+  /// Model file → 'failed' / 'crashed': the local text models whose own GPU
+  /// run failed here. They run on the CPU; the others keep the GPU.
+  final Map<String, String> failedModels;
+
+  /// The GPU can run the model file [file] (null: any model).
+  bool canRun(String? file) => available && (file == null || !failedModels.containsKey(file));
+
   static const none = GpuInfo(available: false, reason: noOpenCl);
 
   /// An earlier GPU load failed here (so the CPU is used instead).
@@ -208,7 +217,8 @@ class GpuInfo {
   /// No GPU holo can use at all (no OpenCL): "No GPU found on this phone".
   bool get noGpu => reason == noOpenCl;
 
-  GpuInfo copyWith({bool? available, String? reason, bool clearReason = false}) => GpuInfo(
+  GpuInfo copyWith({bool? available, String? reason, bool clearReason = false, Map<String, String>? failedModels}) =>
+      GpuInfo(
         available: available ?? this.available,
         reason: clearReason ? null : (reason ?? this.reason),
         renderer: renderer,
@@ -217,6 +227,7 @@ class GpuInfo {
         socName: socName,
         cpuCores: cpuCores,
         fastCores: fastCores,
+        failedModels: failedModels ?? this.failedModels,
       );
 
   Map<String, Object?> toJson() => {
@@ -228,6 +239,7 @@ class GpuInfo {
         'socName': socName,
         'cpuCores': cpuCores,
         'fastCores': fastCores,
+        if (failedModels.isNotEmpty) 'failedModels': failedModels,
       };
 
   /// The native map ([LocalLlmEngine.gpuStatus]) or a saved [toJson].
@@ -244,14 +256,25 @@ class GpuInfo {
       socName: text('socName') ?? phoneModelFacts.socName(soc),
       cpuCores: whole('cpuCores'),
       fastCores: whole('fastCores'),
+      failedModels: {
+        if (m['failedModels'] case final Map<Object?, Object?> f)
+          for (final MapEntry(:key, :value) in f.entries)
+            if (key is String && key.isNotEmpty) key: value is String && value.isNotEmpty ? value : 'failed',
+      },
     );
   }
 
-  @override
-  bool operator ==(Object other) => other is GpuInfo && mapEquals(other.toJson(), toJson());
+  /// [toJson] without the nested map, which [mapEquals] compares by identity.
+  Map<String, Object?> get _flat => toJson()..remove('failedModels');
 
   @override
-  int get hashCode => Object.hashAll(toJson().values);
+  bool operator ==(Object other) =>
+      other is GpuInfo && mapEquals(other._flat, _flat) && mapEquals(other.failedModels, failedModels);
+
+  @override
+  int get hashCode => Object.hash(
+      Object.hashAll(_flat.values),
+      Object.hashAllUnordered([for (final e in failedModels.entries) Object.hash(e.key, e.value)]));
 }
 
 /// "Adreno (TM) 740" → "Adreno 740"; null stays null.
@@ -346,6 +369,23 @@ Future<String?> takeStoppedLocalJob({Future<String?> Function()? take}) async {
 
 Future<String?> _takeStoppedJob() => ChannelLocalLlmEngine.channel.invokeMethod<String>('takeStoppedJob');
 
+/// Deletes the XNNPack weight caches of the local model file [fileName]
+/// (`<file>_<mtime s>_<size>.xnnpack_cache` in the app cache dir; Qwen's is
+/// about 760 MB). The native side runs it after the job in progress, so a
+/// cache in use never goes. Off Android and iPhone, or not attached: nothing.
+Future<void> dropLocalModelCaches(String fileName) async {
+  if (!_isAndroid()) return;
+  try {
+    await ChannelLocalLlmEngine.channel.invokeMethod<int>('dropCaches', {'file': fileName});
+  } on MissingPluginException catch (e) {
+    // Not attached (a background engine): the next job start drops stale ones.
+    debugPrint('[LocalLlm] dropCaches not delivered: $e');
+  } on PlatformException catch (e) {
+    // Left on disk; Android may clear the cache dir itself when space runs low.
+    debugPrint('[LocalLlm] dropCaches failed: $e');
+  }
+}
+
 /// A language-model failure on the phone, worded for a toast or the Tags
 /// page.
 class LocalLlmException implements Exception {
@@ -373,11 +413,11 @@ class LocalLlmCancelled extends LocalLlmException {
 typedef LocalLlmReply = ({String text, int inputTokens, int outputTokens, String billedModel});
 
 /// A job asked for the GPU and the GPU failed (the native side then never
-/// offers it again). [jobFinished]: the job ran on the CPU instead (the app
-/// tells the user); false when it was cancelled after the GPU had failed.
-/// [model]: the name of the local text model that ran ("Qwen3.5 0.8B
-/// (fine-tuned)").
-typedef LocalGpuFallback = ({bool jobFinished, String? error, String model});
+/// offers it to that model again). [jobFinished]: the job ran on the CPU
+/// instead (the app tells the user); false when it was cancelled after the
+/// GPU had failed. [model]: the name of the local text model that ran
+/// ("Qwen3.5 0.8B (fine-tuned)"); [file]: its model file, the failure's key.
+typedef LocalGpuFallback = ({bool jobFinished, String? error, String model, String file});
 
 /// Runs one on-device job when its turn comes: speech to text and the
 /// language model each want most of the phone, so they never run together.
@@ -481,7 +521,9 @@ class LocalLlm {
       throw const LocalLlmException(LocalLlmException.notDownloadedMessage, notDownloaded: true);
     }
     final settings = await _settings();
-    final gpu = settings.tagsOnGpu && await _gpuAvailable();
+    final file = pack.files.single.name;
+    // Another model's GPU failure leaves this one the GPU.
+    final gpu = settings.tagsOnGpu && await _gpuAvailable(file);
     final Map<String, Object?> r;
     try {
       r = await engine.generate({
@@ -516,12 +558,14 @@ class LocalLlm {
     // Cancel: not a failure. A GPU that failed before the cancel is still
     // reported, as not finished (no toast).
     if (r['cancelled'] == true) {
-      if (fellBackToCpu) _gpuFallbacks.add((jobFinished: false, error: r['gpuError'] as String?, model: pack.name));
+      if (fellBackToCpu) {
+        _gpuFallbacks.add((jobFinished: false, error: r['gpuError'] as String?, model: pack.name, file: file));
+      }
       throw const LocalLlmCancelled();
     }
     if (fellBackToCpu) {
       debugPrint('[LocalLlm] GPU failed, ran on the CPU: ${r['gpuError']}');
-      _gpuFallbacks.add((jobFinished: true, error: r['gpuError'] as String?, model: pack.name));
+      _gpuFallbacks.add((jobFinished: true, error: r['gpuError'] as String?, model: pack.name, file: file));
     }
     final text = (r['text'] as String?) ?? '';
     return (
@@ -532,10 +576,11 @@ class LocalLlm {
     );
   }
 
-  /// A GPU check that can't answer means the CPU.
-  Future<bool> _gpuAvailable() async {
+  /// The GPU can run the model file [file]; a GPU check that can't answer
+  /// means the CPU.
+  Future<bool> _gpuAvailable(String file) async {
     try {
-      return (await engine.gpuStatus()).available;
+      return (await engine.gpuStatus()).canRun(file);
     } on Exception catch (e) {
       debugPrint('[LocalLlm] GPU check failed, using the CPU: $e');
       return false;

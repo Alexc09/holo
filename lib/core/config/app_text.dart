@@ -44,6 +44,34 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
         'reloads afterwards so it can show it.'
   ),
   'restoreDoneIphone': (placeholders: [], fallback: 'holo reloads to show your backup.'),
+  'stillCopyingPicked': (placeholders: [], fallback: 'Still copying the file you picked'),
+  'restoreStartsWhenCopied': (placeholders: [], fallback: 'The restore starts once it’s copied'),
+  'tryAgainWhenDone': (placeholders: [], fallback: 'Try again when it’s done'),
+  // A picked file (import, Restore, settings or voice file) that couldn't be
+  // copied into holo's cache (DocumentPicker).
+  'transcribePartUncut': (
+    placeholders: ['from', 'to'],
+    fallback: 'Couldn’t cut the audio from {from} to {to} into a part for upload, so nothing was sent. '
+        'The file may be damaged there.'
+  ),
+  'pickNoSpaceTitle': (placeholders: [], fallback: 'Not enough free space on this phone'),
+  'pickNoSpaceSub': (
+    placeholders: ['needed', 'free'],
+    fallback: 'The file you picked needs {needed} and {free} is free. Free up space, then pick it again.'
+  ),
+  'pickNoSpaceSubUnknown': (
+    placeholders: [],
+    fallback: 'holo copies a file you pick before using it. Free up space, then pick it again.'
+  ),
+  'pickCopyFailedTitle': (placeholders: [], fallback: 'Couldn’t copy the file you picked'),
+  'pickCopyFailedSub': (
+    placeholders: ['name'],
+    fallback: 'holo couldn’t read “{name}” from where it’s stored. Try again, or save it on this phone first.'
+  ),
+  'pickCopyFailedSubUnknown': (
+    placeholders: [],
+    fallback: 'holo couldn’t read it from where it’s stored. Try again, or save it on this phone first.'
+  ),
   'reloadHolo': (placeholders: [], fallback: 'Reload holo'),
   // iPhone: recordings always stay in holo's own storage (recordingsFolderFixed).
   'recordingsFolderIphone': (
@@ -78,6 +106,10 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'localJobStoppedSub': (
     placeholders: ['model'],
     fallback: 'holo closed while {model} was running. Try again, or use a cloud model.'
+  ),
+  'localJobStoppedSubPhoneOnly': (
+    placeholders: ['model'],
+    fallback: 'holo closed while {model} was running. Try again, or switch Where AI runs to Both (Settings › Models & defaults) to use a cloud model.'
   ),
   'gpuNotOnIphone': (placeholders: [], fallback: 'Not available on iPhone yet. Tags, gists and summaries run on the CPU.'),
   'localInferenceRowIphone': (placeholders: [], fallback: 'Phone models and CPU'),
@@ -182,6 +214,22 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'recordingActivityStop': (placeholders: [], fallback: 'Stop'),
   'recordingActivityDelete': (placeholders: [], fallback: 'Delete'),
   'recordingActivityPaused': (placeholders: ['time'], fallback: 'Paused  {time}'),
+  // A recording saved in pieces (recording_pieces.dart).
+  'recordingPiecesKept': (
+    placeholders: [],
+    fallback: 'Its audio is kept. holo will try to put it together again the next time it opens.'
+  ),
+  'recordingPiecesNoSpace': (
+    placeholders: ['size'],
+    fallback: 'The phone is full. Its audio is kept: free up {size}, then open holo again.'
+  ),
+  'recordingRecoveredTitle': (placeholders: ['length', 'title'], fallback: 'Recovered {length} of {title}'),
+  'recordingRecoveredLostEnd': (
+    placeholders: ['minutes'],
+    fallback: 'holo was closed while recording, so up to the last {minutes} min were lost.'
+  ),
+  'recordingRecoveredWhole': (placeholders: [], fallback: 'holo was closed before it finished saving. Nothing was lost.'),
+  'recordingJoinFailedTitle': (placeholders: ['title'], fallback: 'Couldn’t put {title} back together'),
   'setupDoneFoldersSpoken': (
     placeholders: [],
     fallback: 'New recordings are saved to Default. Change it in Settings, or manage folders with the Open library button on Home.'
@@ -270,6 +318,27 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     placeholders: [],
     fallback: 'Phones often close apps to free memory. A cloud model for tags uses less of it.'
   ),
+  'tagsInterruptedHintGpuPhoneOnly': (
+    placeholders: [],
+    fallback: 'Phones often close apps to free memory. Tags on the GPU (Settings › Local inference) use less of it.'
+  ),
+  'tagsInterruptedHintCloudPhoneOnly': (
+    placeholders: [],
+    fallback: 'Phones often close apps to free memory. A cloud model for tags uses less of it, once Where AI runs is Both (Settings › Models & defaults).'
+  ),
+  'gpuModelFellBackTitle': (placeholders: ['model'], fallback: '{model} moved to the CPU'),
+  'gpuModelFellBackSub': (
+    placeholders: [],
+    fallback: 'Its run on the GPU failed on this phone. Other local models still use the GPU.'
+  ),
+  'gpuModelFellBackLine': (
+    placeholders: ['model'],
+    fallback: '{model} runs on the CPU: its run on the GPU failed on this phone. Other local models still use the GPU.'
+  ),
+  'localModelUpdateAvailable': (placeholders: [], fallback: 'Update available'),
+  'localModelUpdateFailed': (placeholders: ['error'], fallback: 'Update failed: {error}'),
+  'localModelUpdate': (placeholders: [], fallback: 'Update'),
+  'localModelUpdateSemantic': (placeholders: ['model', 'size'], fallback: 'Update {model}, {size}'),
   'tagsInterruptedRetag': (placeholders: [], fallback: 'Retag'),
   'tagsInterruptedDismiss': (placeholders: [], fallback: 'Dismiss'),
   'jobStoppedAppClosed': (placeholders: [], fallback: 'Stopped when the app closed. Tap Retry to start again.'),
@@ -406,6 +475,42 @@ abstract final class AppText {
   /// iPhone, "Restore complete": the line under it and its one button.
   static String get restoreDoneIphone => _fill('restoreDoneIphone', const {});
 
+  /// Settings › Storage & backup: Restore or Import settings tapped while the
+  /// file picked a moment ago is still being copied into holo's cache.
+  static String get stillCopyingPicked => _fill('stillCopyingPicked', const {});
+
+  /// Its line when that file is the backup being restored.
+  static String get restoreStartsWhenCopied => _fill('restoreStartsWhenCopied', const {});
+
+  /// Its line when it is another file (a settings file).
+  static String get tryAgainWhenDone => _fill('tryAgainWhenDone', const {});
+
+  /// A transcription that stopped before sending anything: one part of the
+  /// recording ("10:00" to "20:00") couldn't be cut out for upload.
+  static String transcribePartUncut(String from, String to) =>
+      _fill('transcribePartUncut', {'from': from, 'to': to});
+
+  /// Toast: a picked file couldn't be copied into holo's cache because the
+  /// phone is full (DocumentPicker).
+  static String get pickNoSpaceTitle => _fill('pickNoSpaceTitle', const {});
+
+  /// Its line, with the sizes when the phone reported them ("1.20 GB", "300 MB").
+  static String pickNoSpaceSub(String needed, String free) =>
+      _fill('pickNoSpaceSub', {'needed': needed, 'free': free});
+
+  /// Its line when the size isn't known.
+  static String get pickNoSpaceSubUnknown => _fill('pickNoSpaceSubUnknown', const {});
+
+  /// Toast: a picked file couldn't be copied for another reason (a cloud file
+  /// that won't download, a provider that went away).
+  static String get pickCopyFailedTitle => _fill('pickCopyFailedTitle', const {});
+
+  /// Its line, naming the file.
+  static String pickCopyFailedSub(String name) => _fill('pickCopyFailedSub', {'name': name});
+
+  /// Its line when the file's name isn't known.
+  static String get pickCopyFailedSubUnknown => _fill('pickCopyFailedSubUnknown', const {});
+
   static String get reloadHolo => _fill('reloadHolo', const {});
 
   /// iPhone, Settings › Storage & backup › Recordings folder: the line under
@@ -450,6 +555,10 @@ abstract final class AppText {
   /// working (LocalLlm.swift takeStoppedJob).
   static String get localJobStoppedTitle => _fill('localJobStoppedTitle', const {});
   static String localJobStoppedSub(String model) => _fill('localJobStoppedSub', {'model': model});
+
+  /// [localJobStoppedSub] while Where AI runs is On this phone: a cloud
+  /// model needs the switch to Both first.
+  static String localJobStoppedSubPhoneOnly(String model) => _fill('localJobStoppedSubPhoneOnly', {'model': model});
 
   /// iPhone, Settings › Local inference › Tags, gists and summaries run on: the line under the
   /// greyed-out GPU choice.
@@ -628,6 +737,30 @@ abstract final class AppText {
   static String get recordingActivityPause => _fill('recordingActivityPause', const {});
   static String get recordingActivityResume => _fill('recordingActivityResume', const {});
   static String get recordingActivityStop => _fill('recordingActivityStop', const {});
+
+  /// A recording saved in pieces whose pieces couldn't be joined: the line
+  /// under "Couldn’t save the recording" (at Stop) and under
+  /// [recordingJoinFailedTitle] (at the next start).
+  static String get recordingPiecesKept => _fill('recordingPiecesKept', const {});
+
+  /// [recordingPiecesKept] when the join failed for lack of space: [size]
+  /// "120 MB", how much to free.
+  static String recordingPiecesNoSpace(String size) => _fill('recordingPiecesNoSpace', {'size': size});
+
+  /// The toast at start after a recording cut off when holo was closed was
+  /// put back together from its pieces: [length] "35:00", [title] in quotes.
+  static String recordingRecoveredTitle(String length, String title) =>
+      _fill('recordingRecoveredTitle', {'length': length, 'title': title});
+
+  /// Its line: the piece being written was lost ([minutes]: app.json
+  /// `recording.pieceMinutes`, the most that can be lost).
+  static String recordingRecoveredLostEnd(int minutes) => _fill('recordingRecoveredLostEnd', {'minutes': '$minutes'});
+
+  /// Its line when every piece was kept.
+  static String get recordingRecoveredWhole => _fill('recordingRecoveredWhole', const {});
+
+  /// The toast at start when the pieces couldn't be joined (kept for the next start).
+  static String recordingJoinFailedTitle(String title) => _fill('recordingJoinFailedTitle', {'title': title});
   static String get recordingActivityDelete => _fill('recordingActivityDelete', const {});
   /// [time]: "01:23".
   static String recordingActivityPaused(String time) => _fill('recordingActivityPaused', {'time': time});
@@ -713,6 +846,26 @@ abstract final class AppText {
   static String get tagsInterrupted => _fill('tagsInterrupted', const {});
   static String get tagsInterruptedHintGpu => _fill('tagsInterruptedHintGpu', const {});
   static String get tagsInterruptedHintCloud => _fill('tagsInterruptedHintCloud', const {});
+
+  /// The two hints while Where AI runs is On this phone: no cloud model
+  /// without the switch to Both, so the hint says that.
+  static String get tagsInterruptedHintGpuPhoneOnly => _fill('tagsInterruptedHintGpuPhoneOnly', const {});
+  static String get tagsInterruptedHintCloudPhoneOnly => _fill('tagsInterruptedHintCloudPhoneOnly', const {});
+  /// A local text model's own GPU run failed (it ran on the CPU, and does
+  /// from now on; the other local model keeps the GPU): the toast's title
+  /// and line, and Settings › Local inference's line while GPU is picked.
+  static String gpuModelFellBackTitle(String model) => _fill('gpuModelFellBackTitle', {'model': model});
+  static String get gpuModelFellBackSub => _fill('gpuModelFellBackSub', const {});
+  static String gpuModelFellBackLine(String model) => _fill('gpuModelFellBackLine', {'model': model});
+
+  /// Settings › Local inference, a model row whose file is older than the
+  /// one holo pins now: the line's end, the line after a failed update, its
+  /// button and the button's screen-reader label.
+  static String get localModelUpdateAvailable => _fill('localModelUpdateAvailable', const {});
+  static String localModelUpdateFailed(String error) => _fill('localModelUpdateFailed', {'error': error});
+  static String get localModelUpdate => _fill('localModelUpdate', const {});
+  static String localModelUpdateSemantic(String model, String size) =>
+      _fill('localModelUpdateSemantic', {'model': model, 'size': size});
   static String get tagsInterruptedRetag => _fill('tagsInterruptedRetag', const {});
   static String get tagsInterruptedDismiss => _fill('tagsInterruptedDismiss', const {});
 

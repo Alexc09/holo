@@ -21,6 +21,7 @@ import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/local_ai/providers/ai_place.dart';
 import 'package:holo/features/local_ai/providers/local_notes.dart';
 import 'package:holo/features/transcription/providers/local_tag_jobs.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
@@ -141,6 +142,45 @@ void main() {
     gate.complete();
   });
 
+  group('the note’s hint names what really works in each mode', () {
+    Future<String> hint(WidgetTester tester, AiPlace place) async {
+      late ProviderContainer c;
+      await tester.runAsync(() async {
+        c = dbContainer(db, [aiPlaceProvider.overrideWith((ref) => AiPlaceNotifier.fixed(place))]);
+        addTearDown(c.dispose);
+        await c.read(localNotesProvider.notifier).set('r', LocalNote.tagsInterrupted, true);
+      });
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.fromMode(HoloThemeId.pastel),
+          home: const Scaffold(body: LocalRecordingNotes(recordingId: 'r')),
+        ),
+      ));
+      await tester.pump();
+      final text = find.textContaining(AppText.tagsInterrupted);
+      expect(text, findsOneWidget);
+      return tester.widget<Text>(text).data!;
+    }
+
+    testWidgets('On this phone: a cloud model is said to need Both, never offered plainly', (tester) async {
+      final line = await hint(tester, AiPlace.phone);
+      expect(line, contains(AppText.tagsInterruptedHintCloudPhoneOnly));
+      expect(line, contains('Where AI runs is Both'));
+      expect(line, isNot(contains(AppText.tagsInterruptedHintCloud)));
+    });
+
+    testWidgets('Both: the plain cloud hint', (tester) async {
+      final line = await hint(tester, AiPlace.both);
+      expect(line, contains(AppText.tagsInterruptedHintCloud));
+    });
+
+    test('the phone-only GPU hint offers no cloud model', () {
+      expect(AppText.tagsInterruptedHintGpuPhoneOnly, isNot(contains('cloud')));
+      expect(AppText.localJobStoppedSubPhoneOnly('Qwen3.5 0.8B'), contains('Both'));
+    });
+  });
+
   test('a new tag run clears the note as it starts', () async {
     final c = container();
     final notes = c.read(localNotesProvider.notifier);
@@ -180,6 +220,26 @@ void main() {
       await expectLater(run, throwsA(isA<LocalLlmCancelled>()));
       await pumpEventQueue();
       await expectNothingNext();
+    });
+
+    test('Stop tagging, then killed while "Stopping…": no note at the next start', () async {
+      final c = container();
+      final jobs = c.read(localTagJobsProvider.notifier);
+      final gate = Completer<void>();
+      // The model is still reading its part when Android closes holo: the
+      // job never ends.
+      unawaited(jobs.run('r', title: 'Launch sync', job: (onProgress, stop) async {
+        onProgress(1, 4);
+        await gate.future;
+        return 0;
+      }).then((_) {}, onError: (Object _) {}));
+      await _until(() => c.read(localTagJobsProvider)['r']?.done == 1);
+      expect(await _marked(PhoneJobKind.tags), ['r']);
+      unawaited(jobs.stop('r'));
+      await pumpEventQueue();
+      expect(c.read(localTagJobsProvider)['r']?.stopping, isTrue, reason: 'still "Stopping…"');
+      await expectNothingNext();
+      gate.complete();
     });
 
     test('failed', () async {
@@ -243,6 +303,28 @@ void main() {
       final t = (await db.getTranscriptForRecording('r'))!;
       expect((t.summaryStatus, t.summaryError), (SummaryStatus.failed, AppText.jobStoppedAppClosed));
       expect(AppText.jobStoppedAppClosed, 'Stopped when the app closed. Tap Retry to start again.');
+      gate.complete();
+    });
+
+    test('Stop, then killed before the run ended: no "stopped when the app closed" at the next start', () async {
+      final gate = Completer<void>();
+      final c = dbContainer(db, [roughNotesProvider.overrideWith((ref) => manager(ref, gate.future))]);
+      addTearDown(c.dispose);
+      final notifier = c.read(roughNotesProvider.notifier);
+      unawaited(notifier.start('r'));
+      for (var i = 0; i < 200 && (await _marked(PhoneJobKind.summary)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      expect(await _marked(PhoneJobKind.summary), ['r']);
+      // The fake call ignores the cancel: the run is still going when holo dies.
+      notifier.cancel('r');
+      await pumpEventQueue();
+      expect(c.read(roughNotesProvider)['r']!.isRunning, isTrue);
+      expect(await _marked(PhoneJobKind.summary), isEmpty);
+
+      await nextStart();
+      final t = (await db.getTranscriptForRecording('r'))!;
+      expect((t.summaryStatus, t.summaryError), isNot((SummaryStatus.failed, AppText.jobStoppedAppClosed)));
       gate.complete();
     });
 

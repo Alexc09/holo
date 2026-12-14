@@ -292,7 +292,23 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     return blocked != null;
   }
 
+  /// True while the backup this page picked is still being copied into the
+  /// cache (DocumentPicker answers only once the copy is complete).
+  bool _restoreCopying = false;
+
+  /// Restore or Import settings tapped while a file picked a moment ago is
+  /// still being copied (a big backup takes a while, with nothing on screen
+  /// yet): a toast says so and nothing else starts, so two restores never
+  /// run at once and no picker opens over the copy.
+  bool _stillCopying() {
+    if (!DocumentPicker.busy) return false;
+    showHoloToast(context, AppText.stillCopyingPicked,
+        sub: _restoreCopying ? AppText.restoreStartsWhenCopied : AppText.tryAgainWhenDone);
+    return true;
+  }
+
   Future<void> _restoreBackup() async {
+    if (_stillCopying()) return;
     if (await _restoreBlocked() || !mounted) return;
     final ok = await showConfirmDialog(
       context,
@@ -309,9 +325,17 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     // Never bytes: a 440 MB backup in memory crashed the app. The picker
     // copies the zip into holo's cache (DocumentPicker), and the restore
     // streams that copy from disk.
-    final path = (await DocumentPicker.pickOne(mimeTypes: ['application/zip']))?.path;
+    if (_stillCopying()) return; // picked meanwhile from a second tap's dialog
+    final String? path;
+    _restoreCopying = true;
+    try {
+      path = (await DocumentPicker.pickOne(mimeTypes: ['application/zip']))?.path;
+    } finally {
+      _restoreCopying = false;
+    }
     if (path == null) return;
-    if (!mounted) {
+    // Never reset (and so start over) a restore that is running.
+    if (!mounted || ref.read(backupProvider).isRunning) {
       await DocumentPicker.discard(path);
       return;
     }
@@ -387,6 +411,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
   }
 
   Future<void> _importSettings() async {
+    if (_stillCopying()) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Import settings?',
@@ -394,7 +419,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
       confirmLabel: 'Choose file',
       icon: HoloIcons.upload,
     );
-    if (!ok) return;
+    if (!ok || _stillCopying()) return;
     final path = (await DocumentPicker.pickOne(mimeTypes: ['application/json']))?.path;
     if (path == null) return;
     if (!mounted) {

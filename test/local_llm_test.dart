@@ -267,8 +267,33 @@ void main() {
       engine.result = {'text': '', 'cancelled': true, 'backend': null, 'fellBackToCpu': true, 'gpuError': 'boom'};
       await expectLater(llm.complete('p', system: 's', model: _local), throwsA(isA<LocalLlmCancelled>()));
       await pumpEventQueue();
-      final lfm = phoneModelFacts.textPackForPick(_local)!.name;
-      expect(events, [(jobFinished: true, error: 'boom', model: lfm), (jobFinished: false, error: 'boom', model: lfm)]);
+      final lfm = phoneModelFacts.textPackForPick(_local)!;
+      final file = lfm.files.single.name;
+      expect(events, [
+        (jobFinished: true, error: 'boom', model: lfm.name, file: file),
+        (jobFinished: false, error: 'boom', model: lfm.name, file: file),
+      ]);
+    });
+
+    test('a GPU failure of one model keeps the GPU for the other (per model file)', () async {
+      final qwenFile = phoneModelFacts.textPackForPick(AppConstants.tagModelQwen)!.files.single.name;
+      final engine = _FakeEngine(gpu: GpuInfo(available: true, failedModels: {qwenFile: 'failed'}));
+      final llm = llmWith(engine, settings: const LocalAiSettings(threads: 1, tagsOnGpu: true));
+      await llm.complete('p', system: 's', model: _local);
+      expect(engine.calls.single['backend'], 'gpu', reason: 'LFM2.5 keeps the GPU');
+      expect(engine.gpu.canRun(qwenFile), isFalse);
+      expect(engine.gpu.canRun(phoneModelFacts.textPackForPick(_local)!.files.single.name), isTrue);
+    });
+
+    test('the native failedModels map is read and saved', () {
+      final info = GpuInfo.fromJson({
+        'available': true,
+        'failedModels': {'Qwen.litertlm': 'crashed', 'odd': ''},
+      });
+      expect(info.failedModels, {'Qwen.litertlm': 'crashed', 'odd': 'failed'});
+      expect(GpuInfo.fromJson(info.toJson()), info);
+      expect(const GpuInfo(available: true).toJson().containsKey('failedModels'), isFalse,
+          reason: 'saved checks without failures stay as they were');
     });
 
     test('runs in the lane it is given; onStart fires when its turn comes', () async {

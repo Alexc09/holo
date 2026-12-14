@@ -218,6 +218,37 @@ void main() {
       await ready(lines);
     });
 
+    // Emulator QA 2026-12-14: Rename speaker › type "Sarah" › Save voice to
+    // a profile showed "Speaker A’s passages" and an empty New person.
+    test('From a speaker with a typed name: the passages and Save to start from it', () async {
+      await seedRecording();
+      final emily = controller();
+      await emily.begin(const AddClipFromSpeaker(recordingId: 'r1', speakerId: 'B', typedName: ' Emily '));
+      expect((emily.passagesTitle, emily.target, emily.isNew, emily.name), ('Emily’s passages', 'new', true, 'Emily'));
+      emily.source = AddClipSource.recording;
+      emily.prepare();
+      await ready(emily);
+      expect(emily.trimSourceName, 'Emily · 1 passage');
+      await emily.trimNext(tray);
+      expect(tray.moves, ['go saveTo'], reason: 'Save to still shows, with New person filled in');
+
+      // A saved person of that name (any case) is offered as that person.
+      final sarah = await seedPerson('Sarah', [5000]);
+      final picked = controller();
+      await picked.begin(const AddClipFromSpeaker(recordingId: 'r1', speakerId: 'B', typedName: 'sarah'));
+      expect((picked.target, picked.isNew, picked.name), (sarah, false, ''));
+      picked.source = AddClipSource.recording;
+      picked.prepare();
+      await ready(picked);
+      await picked.trimNext(tray);
+      expect(tray.moves, ['go saveTo', 'go saveTo'], reason: 'asks, never saves straight to Sarah');
+
+      // No typed name: as before.
+      final plain = controller();
+      await plain.begin(const AddClipFromSpeaker(recordingId: 'r1', speakerId: 'B'));
+      expect((plain.passagesTitle, plain.target, plain.name), ('Speaker B’s passages', null, ''));
+    });
+
     test('a deleted recording or clip: nothing to show', () async {
       expect(await controller().begin(const AddClipFromSpeaker(recordingId: 'nope', speakerId: 'A')), isNull);
       expect(await controller().begin(const AddClipTrimExisting(clipId: 'nope')), isNull);

@@ -41,6 +41,7 @@ class LocalModelStatus {
     this.onMobileData = false,
     this.error,
     this.diskBytes = 0,
+    this.updateAvailable = false,
   });
 
   final LocalModelPhase phase;
@@ -61,6 +62,11 @@ class LocalModelStatus {
   /// folder (0: not read; the catalog size stands in). An older file can
   /// differ from today's catalog size.
   final int diskBytes;
+
+  /// Ready, but its file isn't the one phone_models.json pins now (an older
+  /// version): the row offers Update. The old file works until then.
+  /// [error]: why the last update failed.
+  final bool updateAvailable;
 
   /// 0..1 of the download.
   double get fraction => totalBytes <= 0 ? 0 : (doneBytes / totalBytes).clamp(0.0, 1.0);
@@ -84,10 +90,11 @@ class LocalModelStatus {
       other.totalBytes == totalBytes &&
       other.onMobileData == onMobileData &&
       other.error == error &&
-      other.diskBytes == diskBytes;
+      other.diskBytes == diskBytes &&
+      other.updateAvailable == updateAvailable;
 
   @override
-  int get hashCode => Object.hash(phase, doneBytes, totalBytes, onMobileData, error, diskBytes);
+  int get hashCode => Object.hash(phase, doneBytes, totalBytes, onMobileData, error, diskBytes, updateAvailable);
 }
 
 /// Where a set of models stands, for one status line (setup's Download
@@ -183,6 +190,7 @@ class LocalModelsState {
     this.useMobileData = false,
     this.onWifi = true,
     this.readyPacks = const {},
+    this.outdatedPacks = const {},
     this.partialBytes = const {},
     this.diskBytes = const {},
     this.jobs = const {},
@@ -207,6 +215,10 @@ class LocalModelsState {
   /// Ids of models downloaded and checked (a pending delete still counts
   /// here; [isReady] doesn't).
   final Set<String> readyPacks;
+
+  /// Ids of ready models whose file isn't the pinned one
+  /// ([LocalModelStore.isOutdated]): Update is offered; they keep working.
+  final Set<String> outdatedPacks;
 
   /// Pack id → bytes of a stopped download.
   final Map<String, int> partialBytes;
@@ -238,8 +250,14 @@ class LocalModelsState {
     final job = jobs[p.id];
     if (job != null) return job;
     if (readyPacks.contains(p.id)) {
+      final update = outdatedPacks.contains(p.id);
       return LocalModelStatus(
-          phase: LocalModelPhase.ready, doneBytes: total, totalBytes: total, diskBytes: diskBytes[p.id] ?? 0);
+          phase: LocalModelPhase.ready,
+          doneBytes: total,
+          totalBytes: total,
+          diskBytes: diskBytes[p.id] ?? 0,
+          updateAvailable: update,
+          error: update ? errors[p.id] : null);
     }
     final part = partialBytes[p.id] ?? 0;
     final error = errors[p.id];
@@ -259,6 +277,12 @@ class LocalModelsState {
   /// [isReady] by pack id.
   bool isReadyId(String? packId) =>
       packId != null && readyPacks.contains(packId) && !pendingDelete.contains(packId);
+
+  /// Ready with an older file: a Download updates it ([outdatedPacks]).
+  bool isOutdated(PhoneModelPack p) => isReady(p) && outdatedPacks.contains(p.id);
+
+  /// [isReady] and nothing to update: a Download has nothing to do.
+  bool isCurrent(PhoneModelPack p) => isReady(p) && !outdatedPacks.contains(p.id);
 
   /// Speech to text can run on the phone with [model]: every pack of
   /// [phoneSpeechPackIds] is ready (Silero VAD, that model and both speaker
@@ -370,6 +394,7 @@ class LocalModelsState {
     bool? useMobileData,
     bool? onWifi,
     Set<String>? readyPacks,
+    Set<String>? outdatedPacks,
     Map<String, int>? partialBytes,
     Map<String, int>? diskBytes,
     Map<String, LocalModelStatus>? jobs,
@@ -384,6 +409,7 @@ class LocalModelsState {
         useMobileData: useMobileData ?? this.useMobileData,
         onWifi: onWifi ?? this.onWifi,
         readyPacks: readyPacks ?? this.readyPacks,
+        outdatedPacks: outdatedPacks ?? this.outdatedPacks,
         partialBytes: partialBytes ?? this.partialBytes,
         diskBytes: diskBytes ?? this.diskBytes,
         jobs: jobs ?? this.jobs,

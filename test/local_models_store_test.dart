@@ -94,6 +94,71 @@ void main() {
     expect(store.dirOf(p).existsSync(), isFalse);
   });
 
+  group('an older model file (Qwen before 2026-12-06): found and updated, the old one working meanwhile', () {
+    // The old file as an older holo left it: same name, another size, and a
+    // marker that held only a time.
+    Future<(LocalModelStore, PhoneModelPack)> oldOnPhone({bool sameSize = false}) async {
+      final store = LocalModelStore(root);
+      final p = pack();
+      await store.dirOf(p).create(recursive: true);
+      final old = sameSize ? (Uint8List.fromList(body)..[0] ^= 1) : body.sublist(0, body.length - 1000);
+      File(store.pathOf(p, 'model.onnx')).writeAsBytesSync(old);
+      File('${store.dirOf(p).path}/.ok').writeAsStringSync('2026-11-28T10:00:00.000');
+      return (store, p);
+    }
+
+    test('an older marker and another size: ready but outdated', () async {
+      final (store, p) = await oldOnPhone();
+      expect(store.isReady(p), isTrue, reason: 'the old file keeps working');
+      expect(store.isOutdated(p), isTrue);
+      expect(store.staleFiles(p), {'model.onnx'});
+    });
+
+    test('an older marker at the pinned size: taken as current (no 1 GB re-hash)', () async {
+      final (store, p) = await oldOnPhone(sameSize: true);
+      expect(store.isOutdated(p), isFalse);
+    });
+
+    test('a fresh download pins the SHA-256, so a later change of the pinned file is found', () async {
+      final store = LocalModelStore(root);
+      await store.download(pack(), noProgress);
+      expect(store.isOutdated(pack()), isFalse);
+      expect(store.isOutdated(pack(sha: 'a' * 64)), isTrue, reason: 'same size, another SHA-256');
+    });
+
+    test('Download updates it: fetched beside the old file, which stays until the new one is checked', () async {
+      final (store, p) = await oldOnPhone();
+      final old = File(store.pathOf(p, 'model.onnx'));
+      final oldLength = old.lengthSync();
+      final seen = <int>[];
+      await store.download(p, (phase, done, total) {
+        // While fetching, the old file is untouched and the model still ready.
+        if (phase == 'Downloading') seen.add(old.lengthSync());
+        expect(store.isReady(p), isTrue);
+      });
+      expect(seen, isNotEmpty);
+      expect(seen.toSet(), {oldLength});
+      expect(old.readAsBytesSync(), body);
+      expect(store.isOutdated(p), isFalse);
+      expect(File('${old.path}.new').existsSync(), isFalse);
+    });
+
+    test('a damaged update leaves the old file and its marker as they were', () async {
+      final (store, p0) = await oldOnPhone();
+      final p = pack(sha: 'f' * 64);
+      final before = File(store.pathOf(p0, 'model.onnx')).readAsBytesSync();
+      await expectLater(store.download(p, noProgress), throwsA(isA<LocalModelException>()));
+      expect(File(store.pathOf(p, 'model.onnx')).readAsBytesSync(), before);
+      expect(store.isReady(p), isTrue);
+      expect(store.isOutdated(p), isTrue);
+    });
+
+    test('the space check counts an update in full', () async {
+      final (store, p) = await oldOnPhone();
+      expect(store.bytesNeededForAll([p]), greaterThanOrEqualTo(body.length));
+    });
+  });
+
   test('a damaged download is deleted and not marked ready', () async {
     final store = LocalModelStore(root);
     final p = pack(sha: 'f' * 64);

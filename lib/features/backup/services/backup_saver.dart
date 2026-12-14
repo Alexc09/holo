@@ -116,11 +116,14 @@ class BackupSaver {
           await f.delete();
         }
       }
+      // Not while a pick is still copying (its half-written file would be
+      // deleted under it), nor a copy handed out and not yet discarded (a
+      // restore may be reading it).
       final picked = Directory(p.join(cache.path, DocumentPicker.folderName));
-      if (picked.existsSync()) {
+      if (picked.existsSync() && !DocumentPicker.busy) {
         for (final f in picked.listSync(recursive: true).whereType<File>()) {
           final lower = f.path.toLowerCase();
-          if (lower.endsWith('.zip') || lower.endsWith('.json')) await f.delete();
+          if ((lower.endsWith('.zip') || lower.endsWith('.json')) && !DocumentPicker.holds(f.path)) await f.delete();
         }
       }
     } catch (_) {

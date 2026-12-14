@@ -42,7 +42,7 @@
       {
         "icon": "history",
         "title": "If holo gets closed",
-        "text": "If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played.",
+        "text": "holo saves a recording in pieces as it goes. If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”, with all but its last few minutes.",
         "trick": null
       }
     ]
@@ -553,7 +553,7 @@
       {
         "icon": "cpu",
         "title": "GPU or CPU",
-        "text": "In Settings › Local inference, “Tags, gists and summaries run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). Speech to text always uses the CPU. holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
+        "text": "In Settings › Local inference, “Tags, gists and summaries run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). Speech to text always uses the CPU. holo checks the GPU once; to check it again, tap Detect again. If one local model fails on the GPU, only that model moves to the CPU. More CPU cores isn’t always faster.",
         "trick": null
       },
       {
@@ -655,7 +655,7 @@
       {
         "icon": "alert",
         "title": "If Android closes holo",
-        "text": "Android sometimes closes holo to free memory. If tags were being made on the phone, the recording then says “Tagging stopped because holo was closed”; tap Retag. A cloud tags model, or Qwen on the GPU, uses less memory.",
+        "text": "Android sometimes closes holo to free memory. If tags were being made on the phone, the recording then says “Tagging stopped because holo was closed”; tap Retag. A cloud tags model (with Where AI runs set to Both), or Qwen on the GPU, uses less memory.",
         "trick": null
       },
       {

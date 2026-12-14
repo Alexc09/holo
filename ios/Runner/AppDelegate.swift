@@ -289,7 +289,11 @@ final class HoloChannel: NSObject, UIDocumentPickerDelegate {
       }
       result(picked)
     } catch {
-      result(FlutterError(code: "pick_failed", message: error.localizedDescription, details: nil))
+      // DocumentPicker (Dart) shows a toast naming the cause; a full disk
+      // gets the same code as on Android.
+      let full = (error as NSError).domain == NSCocoaErrorDomain
+        && (error as NSError).code == NSFileWriteOutOfSpaceError
+      result(FlutterError(code: full ? "NO_SPACE" : "COPY_FAILED", message: error.localizedDescription, details: nil))
     }
   }
 

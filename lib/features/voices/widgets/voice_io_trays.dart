@@ -14,6 +14,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -92,7 +93,9 @@ String voicePickButton(String verb, int people) => people == 0 ? verb : '$verb $
 // Export
 
 class _ExportFlow extends ChangeNotifier {
-  _ExportFlow(this.people, this.archive, this.toasts) : picked = {for (final p in people) p.id};
+  _ExportFlow(this.people, this.archive, this.toasts) : picked = {for (final p in people) p.id} {
+    _measure();
+  }
 
   final List<VoicePerson> people;
   final VoiceArchive archive;
@@ -112,8 +115,28 @@ class _ExportFlow extends ChangeNotifier {
 
   List<VoicePerson> get chosen => [for (final p in people) if (picked.contains(p.id)) p];
 
+  /// The picked people's file size ([VoiceArchive.exportBytes]); null while
+  /// it is measured.
+  int? estimate;
+  int _measuring = 0;
+
+  Future<void> _measure() async {
+    final gen = ++_measuring;
+    estimate = null;
+    try {
+      final bytes = await archive.exportBytes(chosen);
+      if (gen != _measuring) return;
+      estimate = bytes;
+      notifyListeners();
+    } catch (e) {
+      // The line just leaves the size out.
+      if (kDebugMode) debugPrint('[VoiceExport] size not measured: $e');
+    }
+  }
+
   void toggle(String? id) {
     togglePick(picked, [for (final p in people) p.id], id);
+    unawaited(_measure());
     notifyListeners();
   }
 
@@ -307,7 +330,7 @@ class _ExportPickBody extends StatelessWidget {
                 voicePickSummary(
                   people: chosen.length,
                   totalMs: chosen.fold(0, (n, p) => n + p.totalMs),
-                  bytes: VoiceArchive.exportBytes(chosen),
+                  bytes: flow.estimate,
                 ),
               ),
               const SizedBox(height: HoloSpace.s3),

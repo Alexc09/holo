@@ -84,6 +84,49 @@
   "@restoreDoneIphone": {
     "description": "iPhone only. The line under “Restore complete”, above the Reload holo button."
   },
+  "stillCopyingPicked": "Still copying the file you picked",
+  "@stillCopyingPicked": {
+    "description": "Toast. Settings › Storage & backup: Restore from backup (or Import settings) tapped again while the file picked a moment ago is still being copied into holo’s cache (a big backup takes a while)."
+  },
+  "restoreStartsWhenCopied": "The restore starts once it’s copied",
+  "@restoreStartsWhenCopied": {
+    "description": "The line under “Still copying the file you picked” when that file is the backup: the first restore goes on by itself."
+  },
+  "tryAgainWhenDone": "Try again when it’s done",
+  "@tryAgainWhenDone": {
+    "description": "The line under “Still copying the file you picked” when that file is not the backup (a settings file)."
+  },
+  "transcribePartUncut": "Couldn’t cut the audio from {from} to {to} into a part for upload, so nothing was sent. The file may be damaged there.",
+  "@transcribePartUncut": {
+    "description": "Why a transcription failed (the recording’s error line and the failure toast): a long recording is sent in parts, and one part couldn’t be cut out of the file. Nothing was uploaded or charged.",
+    "placeholders": {"from": {"description": "Where the part starts in the recording, “10:00”, “1:02:07”."}, "to": {"description": "Where it ends."}}
+  },
+  "pickNoSpaceTitle": "Not enough free space on this phone",
+  "@pickNoSpaceTitle": {
+    "description": "Error toast. A file the user picked (Import, Restore from backup, Import settings, a voice clip or voice profile file) couldn’t be copied into holo’s cache because the phone is full. Nothing was imported."
+  },
+  "pickNoSpaceSub": "The file you picked needs {needed} and {free} is free. Free up space, then pick it again.",
+  "@pickNoSpaceSub": {
+    "description": "The line under “Not enough free space on this phone” when the sizes are known.",
+    "placeholders": {"needed": {"description": "The picked file’s size (all picked files together), “1.20 GB”."}, "free": {"description": "The free space on the phone, “300 MB”."}}
+  },
+  "pickNoSpaceSubUnknown": "holo copies a file you pick before using it. Free up space, then pick it again.",
+  "@pickNoSpaceSubUnknown": {
+    "description": "The same line when the phone didn’t report the sizes."
+  },
+  "pickCopyFailedTitle": "Couldn’t copy the file you picked",
+  "@pickCopyFailedTitle": {
+    "description": "Error toast. A picked file couldn’t be copied into holo’s cache for another reason than a full phone (a cloud file that won’t download, a storage app that closed). Nothing was imported."
+  },
+  "pickCopyFailedSub": "holo couldn’t read “{name}” from where it’s stored. Try again, or save it on this phone first.",
+  "@pickCopyFailedSub": {
+    "description": "The line under “Couldn’t copy the file you picked”.",
+    "placeholders": {"name": {"description": "The picked file’s name, “Team call.m4a”."}}
+  },
+  "pickCopyFailedSubUnknown": "holo couldn’t read it from where it’s stored. Try again, or save it on this phone first.",
+  "@pickCopyFailedSubUnknown": {
+    "description": "The same line when the file’s name isn’t known."
+  },
   "reloadHolo": "Reload holo",
   "@reloadHolo": {
     "description": "iPhone only. The one button on “Restore complete”: holo loads the restored data and opens Home."
@@ -137,6 +180,11 @@
   "localJobStoppedSub": "holo closed while {model} was running. Try again, or use a cloud model.",
   "@localJobStoppedSub": {
     "description": "iPhone only. The line under that toast’s title.",
+    "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B, or “the local model” when the file isn’t one holo knows."}}
+  },
+  "localJobStoppedSubPhoneOnly": "holo closed while {model} was running. Try again, or switch Where AI runs to Both (Settings › Models & defaults) to use a cloud model.",
+  "@localJobStoppedSubPhoneOnly": {
+    "description": "iPhone only. The line under that toast’s title while Where AI runs is On this phone: a cloud model needs the switch to Both first.",
     "placeholders": {"model": {"description": "The local model’s name, such as Qwen3.5 0.8B, or “the local model” when the file isn’t one holo knows."}}
   },
   "gpuNotOnIphone": "Not available on iPhone yet. Tags, gists and summaries run on the CPU.",
@@ -663,6 +711,46 @@
   "@tagsInterruptedHintCloud": {
     "description": "The second line of that note when the GPU isn’t a choice (already on the GPU, no usable GPU, or an iPhone)."
   },
+  "tagsInterruptedHintGpuPhoneOnly": "Phones often close apps to free memory. Tags on the GPU (Settings › Local inference) use less of it.",
+  "@tagsInterruptedHintGpuPhoneOnly": {
+    "description": "tagsInterruptedHintGpu while Where AI runs is On this phone: no cloud model is offered, since it can’t run without switching to Both."
+  },
+  "tagsInterruptedHintCloudPhoneOnly": "Phones often close apps to free memory. A cloud model for tags uses less of it, once Where AI runs is Both (Settings › Models & defaults).",
+  "@tagsInterruptedHintCloudPhoneOnly": {
+    "description": "tagsInterruptedHintCloud while Where AI runs is On this phone: says a cloud model needs Where AI runs set to Both first."
+  },
+  "gpuModelFellBackTitle": "{model} moved to the CPU",
+  "@gpuModelFellBackTitle": {
+    "description": "Toast title after a tags, gist or summary job on the GPU failed for this local model and ran on the CPU. Only this model uses the CPU from now on; the other local model keeps the GPU, and “Tags, gists and summaries run on” stays as set.",
+    "placeholders": {"model": {"description": "The local model’s name, e.g. Qwen3.5 0.8B (fine-tuned)."}}
+  },
+  "gpuModelFellBackSub": "Its run on the GPU failed on this phone. Other local models still use the GPU.",
+  "@gpuModelFellBackSub": {
+    "description": "That toast’s line."
+  },
+  "gpuModelFellBackLine": "{model} runs on the CPU: its run on the GPU failed on this phone. Other local models still use the GPU.",
+  "@gpuModelFellBackLine": {
+    "description": "Settings › Local inference › Tags, gists and summaries run on: the GPU choice’s line and the note under the menu, while the picked local model’s own GPU run failed here.",
+    "placeholders": {"model": {"description": "The local model’s name, e.g. Qwen3.5 0.8B (fine-tuned)."}}
+  },
+  "localModelUpdateAvailable": "Update available",
+  "@localModelUpdateAvailable": {
+    "description": "Settings › Local inference: the end of a ready model’s line (“890 MB · Ready · Update available”) when its file on the phone is older than the one holo pins now. The old one keeps working until the update is downloaded and checked."
+  },
+  "localModelUpdateFailed": "Update failed: {error}",
+  "@localModelUpdateFailed": {
+    "description": "That line’s end after an update download failed; the old model still works.",
+    "placeholders": {"error": {"description": "Why, as the download says it, e.g. Download interrupted. Check your connection and try again."}}
+  },
+  "localModelUpdate": "Update",
+  "@localModelUpdate": {
+    "description": "The button under that row: downloads the newer file (Wi-Fi only unless mobile data is allowed), like Download."
+  },
+  "localModelUpdateSemantic": "Update {model}, {size}",
+  "@localModelUpdateSemantic": {
+    "description": "Screen-reader label of that button.",
+    "placeholders": {"model": {"description": "The model’s name."}, "size": {"description": "The download size, e.g. 890 MB."}}
+  },
   "tagsInterruptedRetag": "Retag",
   "@tagsInterruptedRetag": {
     "description": "That note’s button: runs the tag run again (the same as the Retag chip)."
@@ -762,5 +850,36 @@
   "@recordingActivityPaused": {
     "description": "iPhone only: shown in the Live Activity instead of the running timer while paused (two spaces, as on Android).",
     "placeholders": {"time": {"description": "The time recorded so far, “01:23”, “1:02:03”."}}
+  },
+  "recordingPiecesKept": "Its audio is kept. holo will try to put it together again the next time it opens.",
+  "@recordingPiecesKept": {
+    "description": "A recording is saved as several pieces (a new file every few minutes) and joined at Stop. When the join fails: the line under “Couldn’t save the recording” after Stop, and under recordingJoinFailedTitle at the next start."
+  },
+  "recordingPiecesNoSpace": "The phone is full. Its audio is kept: free up {size}, then open holo again.",
+  "@recordingPiecesNoSpace": {
+    "description": "Instead of recordingPiecesKept when the pieces couldn’t be joined because the phone lacks space for the joined file (it is as big as the pieces, which stay until it is written).",
+    "placeholders": {"size": {"description": "How much space to free, “120 MB”, “1.20 GB”."}}
+  },
+  "recordingRecoveredTitle": "Recovered {length} of {title}",
+  "@recordingRecoveredTitle": {
+    "description": "Toast at app start after a recording cut off when holo was closed (crash, Android ending holo) was put back together from its saved pieces.",
+    "placeholders": {
+      "length": {"description": "How much audio was kept, “35:00”, “1:02:07”."},
+      "title": {"description": "The recording’s name in curly quotes."}
+    }
+  },
+  "recordingRecoveredLostEnd": "holo was closed while recording, so up to the last {minutes} min were lost.",
+  "@recordingRecoveredLostEnd": {
+    "description": "The line under recordingRecoveredTitle when the piece being written as holo closed couldn’t be kept.",
+    "placeholders": {"minutes": {"description": "app.json recording.pieceMinutes (5): the most that can be lost."}}
+  },
+  "recordingRecoveredWhole": "holo was closed before it finished saving. Nothing was lost.",
+  "@recordingRecoveredWhole": {
+    "description": "The line under recordingRecoveredTitle when every piece was kept."
+  },
+  "recordingJoinFailedTitle": "Couldn’t put {title} back together",
+  "@recordingJoinFailedTitle": {
+    "description": "Toast at app start when a recording’s pieces couldn’t be joined. Every piece is kept and holo tries again at the next start; recordingPiecesKept is the line under it.",
+    "placeholders": {"title": {"description": "The recording’s name in curly quotes."}}
   }
 }

@@ -79,13 +79,18 @@ void main() {
             'usage': {'prompt_tokens': 50, 'completion_tokens': 9},
           });
       final svc = TagService(chatService: ChatService());
-      String sent() => ((http.requests.last.json['messages'] as List).last as Map)['content'] as String;
+      // The tagging request of the last call (an English reply for a Chinese
+      // transcript is followed by its language repair).
+      var from = 0;
+      String sent() => ((http.requests[from].json['messages'] as List).last as Map)['content'] as String;
+      from = http.requests.length;
       await svc.generateTags(_zh,
           model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'), withGist: true, language: 'English');
       expect(sent(), endsWith(TagService.gistInstructionIn('English')));
       expect(sent(), contains('Write it in English.'));
       expect(sent(), isNot(contains('mainly in')));
       expect(sent(), isNot(contains('same language as the text above')));
+      from = http.requests.length;
       await svc.generateTags(_zh, model: AppConstants.openAiTextModel, keys: const ProviderKeys(openai: 'sk-t'), withGist: true);
       expect(sent(), contains(TagService.gistInstruction));
       expect(sent(), endsWith('The transcript is mainly in Chinese; write the gist in that language.'));

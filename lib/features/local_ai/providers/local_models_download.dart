@@ -124,7 +124,9 @@ mixin _LocalModelDownloads on StateNotifier<LocalModelsState> {
           nextRetryDelay *= 2;
         }
       }
-      if (mounted) state = state.copyWith(readyPacks: {...state.readyPacks, p.id});
+      if (mounted) {
+        state = state.copyWith(readyPacks: {...state.readyPacks, p.id}, outdatedPacks: {...state.outdatedPacks}..remove(p.id));
+      }
     } on LocalDownloadCancelled {
       // Paused or deleted: the partial file stays (a delete removes it).
     } on LocalModelException catch (e) {

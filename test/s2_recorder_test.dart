@@ -19,6 +19,8 @@ import 'package:holo/features/recording/services/headless_recording_controller.d
 import 'package:holo/features/recording/widgets/recorder_format.dart';
 import 'package:holo/features/recording/widgets/recorder_ghost.dart';
 import 'package:holo/features/widgets/services/widget_data_service.dart';
+import 'package:holo/core/widgets/orb_ring_painter.dart' show OrbRing;
+import 'package:holo/features/recording/widgets/recorder_controls.dart';
 import 'support/app_harness.dart';
 
 /// The real controller's state machine without the microphone, files or the
@@ -341,6 +343,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RecordingScreen), findsOneWidget);
       expect(find.bySemanticsLabel('Expand recorder to full screen'), findsOneWidget);
+    });
+
+    // Open since 1.1.3: a phone held sideways (2340 × 1080 px at 420 dpi ≈
+    // 891 × 411 dp) pushed the timer below the screen and the ring into the
+    // controls. Both detents: the timer and the whole ring show, above the
+    // controls and below the header.
+    testWidgets('phone sideways: the timer shows and the ring fits, at half and full height', (tester) async {
+      await _pump(tester);
+      tester.view.physicalSize = const Size(891, 411);
+      await tester.pumpAndSettle();
+      await _open(tester);
+      for (final full in [false, true]) {
+        if (full) {
+          await tester.tap(find.bySemanticsLabel('Expand recorder to full screen'));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+        const screen = Rect.fromLTWH(0, 0, 891, 411);
+        final controls = tester.getRect(find.byType(RecorderControls));
+        final header = tester.getRect(find.text('RECORDING'));
+        final timer = tester.getRect(find.bySemanticsLabel('Elapsed 1 minute 5 seconds'));
+        final ring = tester.getRect(find.byType(OrbRing));
+        for (final (what, r) in [('timer', timer), ('ring', ring)]) {
+          expect(screen.intersect(r), r, reason: '$what inside the screen (full: $full)');
+          expect(r.bottom, lessThanOrEqualTo(controls.top), reason: '$what above the controls (full: $full)');
+          expect(r.top, greaterThan(header.bottom), reason: '$what below the header (full: $full)');
+        }
+        expect(ring.right, lessThan(timer.left), reason: 'the ring sits beside the text');
+      }
+    });
+
+    testWidgets('portrait phones and a 10" tablet either way keep the ring above the timer', (tester) async {
+      expect([for (final s in const [Size(891, 411), Size(780, 360)]) recorderSideways(s)], [true, true]);
+      expect([for (final s in const [Size(412, 900), Size(1280, 800), Size(800, 1280)]) recorderSideways(s)],
+          [false, false, false]);
+      await _pump(tester);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      await _open(tester);
+      final timer = tester.getRect(find.bySemanticsLabel('Elapsed 1 minute 5 seconds'));
+      final ring = tester.getRect(find.byType(OrbRing));
+      expect(ring.bottom, lessThanOrEqualTo(timer.top));
+      expect(ring.center.dx, closeTo(640, 1));
+    });
+
+    testWidgets('turning the phone while the recorder is open moves the half sheet', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+      tester.view.physicalSize = const Size(891, 411);
+      await tester.pumpAndSettle();
+      final timer = tester.getRect(find.bySemanticsLabel('Elapsed 1 minute 5 seconds'));
+      expect(timer.bottom, lessThanOrEqualTo(tester.getRect(find.byType(RecorderControls)).top));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('worst case: long names, 12 h, small screen, largest font', (tester) async {

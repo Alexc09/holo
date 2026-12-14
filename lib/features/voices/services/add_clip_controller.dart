@@ -44,11 +44,14 @@ class AddClipPickSource extends AddClipStart {
   final bool newPersonOnly;
 }
 
-/// "Save voice to a profile" on a speaker of a recording.
+/// "Save voice to a profile" on a speaker of a recording. [typedName]: the
+/// name typed in the Rename speaker field: the passages title and Save to
+/// start from it (that saved person picked, else New person filled in).
 class AddClipFromSpeaker extends AddClipStart {
-  const AddClipFromSpeaker({required this.recordingId, required this.speakerId});
+  const AddClipFromSpeaker({required this.recordingId, required this.speakerId, this.typedName});
   final String recordingId;
   final String speakerId;
+  final String? typedName;
 }
 
 /// "Save as voice clip" from selected transcript lines of one speaker.
@@ -183,6 +186,13 @@ class AddClipController extends ChangeNotifier {
   String? forProfileId;
   bool newOnly = false;
   String? target; // 'new' or a profile id
+
+  /// [target] came from a typed name, not a person page: Save to still
+  /// shows, with it picked.
+  bool _targetSuggested = false;
+
+  /// The name typed before the flow (Rename speaker), for the passages title.
+  String? typedName;
   String name = '';
   String? nameError;
   List<VoicePerson> people = const [];
@@ -270,9 +280,10 @@ class AddClipController extends ChangeNotifier {
         target = this.forProfileId ?? (newOnly ? 'new' : null);
         recordings = await _loadRecordings();
         return AddClipStep.source;
-      case AddClipFromSpeaker(:final recordingId, :final speakerId):
+      case AddClipFromSpeaker(:final recordingId, :final speakerId, :final typedName):
         if (!await _loadRecording(recordingId)) return null;
         pickSpeaker(speakerId);
+        _startFromName(typedName);
         return AddClipStep.passages;
       case AddClipFromSegments(:final recordingId, :final speakerId, :final segmentIds):
         if (!await _loadRecording(recordingId)) return null;
@@ -354,6 +365,21 @@ class AddClipController extends ChangeNotifier {
         ),
     ];
   }
+
+  /// A typed name picks the saved person of that name (any case), else
+  /// fills in New person.
+  void _startFromName(String? typed) {
+    final v = typed?.trim() ?? '';
+    if (v.isEmpty) return;
+    typedName = v;
+    final twin = people.where((x) => x.name.trim().toLowerCase() == v.toLowerCase()).firstOrNull;
+    target = twin?.id ?? 'new';
+    name = twin == null ? v : '';
+    _targetSuggested = true;
+  }
+
+  /// "Sarah’s passages": the typed name, else the speaker's.
+  String get passagesTitle => '${typedName ?? speakerName(speakerId ?? '')}’s passages';
 
   String speakerName(String id) {
     final s = segments.where((x) => x.speakerId == id).firstOrNull;
@@ -525,7 +551,7 @@ class AddClipController extends ChangeNotifier {
             ? '${voiceClipName(c)} · ${_len(c.sourceStartMs!)}'
             : voiceClipName(c);
       case AddClipSource.recording:
-        return '${speakerName(speakerId ?? '')} · ${_plural(picked.length, 'passage')}';
+        return '${typedName ?? speakerName(speakerId ?? '')} · ${_plural(picked.length, 'passage')}';
       case AddClipSource.file:
         return pickedName ?? 'Audio file';
       case AddClipSource.live:
@@ -611,7 +637,7 @@ class AddClipController extends ChangeNotifier {
     await stopPlay();
     if (source == AddClipSource.existing) {
       await _saveTrim();
-    } else if (target != null && target != 'new') {
+    } else if (target != null && target != 'new' && !_targetSuggested) {
       await _afterTarget();
     } else {
       tray.go(step(AddClipStep.saveTo));

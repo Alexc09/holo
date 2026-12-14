@@ -57,6 +57,8 @@ class AppTuning {
     required this.recordingSampleRateHz,
     required this.recordingQualities,
     required this.voiceTake,
+    required this.recordingPieceLength,
+    required this.recordingPiecesOnIphone,
     required this.blockRecordingBelowBytes,
     required this.lowStorageBytes,
     required this.transcriptionJobsAtOnce,
@@ -97,6 +99,15 @@ class AppTuning {
 
   /// A voice clip recorded in the add-a-clip flow.
   final AudioFormat voiceTake;
+
+  /// The recorder starts a new file this often (recording time, pauses not
+  /// counted) and joins the files at Stop, so a recording cut off by a
+  /// process kill loses at most this much.
+  final Duration recordingPieceLength;
+
+  /// iPhone records in pieces too (off: one file, as before; starting a new
+  /// recorder while holo is in the background isn't tested there yet).
+  final bool recordingPiecesOnIphone;
 
   /// Free space below this blocks a new recording.
   final int blockRecordingBelowBytes;
@@ -178,7 +189,7 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
   final estimate = root.object('chatQuestionEstimate')..onlyKeys({'charsPerToken', 'promptOverheadTokens', 'answerTokens'});
   final ask = _ask(root.object('askAcrossRecordings'));
 
-  final rec = root.object('recording')..onlyKeys({'sampleRateHz', 'qualities', 'voiceTake'});
+  final rec = root.object('recording')..onlyKeys({'sampleRateHz', 'qualities', 'voiceTake', 'pieceMinutes', 'piecesOnIphone'});
   AudioFormat format(ConfigReader f) {
     f.onlyKeys({'channels', 'bitRate'});
     return (channels: f.whole('channels', fallback: 1, min: 1), bitRate: f.whole('bitRate', fallback: 64000, min: 8000));
@@ -212,6 +223,8 @@ AppTuning parseAppTuning(String json, {void Function(String problem)? problem}) 
       for (final id in qualities.keys) id: format(qualities.object(id)),
     }),
     voiceTake: format(rec.object('voiceTake')),
+    recordingPieceLength: Duration(minutes: rec.whole('pieceMinutes', fallback: 5, min: 1)),
+    recordingPiecesOnIphone: rec.flag('piecesOnIphone', fallback: false),
     blockRecordingBelowBytes: storage.whole('blockRecordingBelowMB', fallback: 200) * 1000 * 1000,
     lowStorageBytes: storage.whole('lowAtOrBelowGB', fallback: 2) * 1000 * 1000 * 1000,
     transcriptionJobsAtOnce: job.whole('jobsAtOnce', fallback: 1, min: 1),

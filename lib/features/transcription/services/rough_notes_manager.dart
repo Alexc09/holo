@@ -23,7 +23,8 @@ import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
-import '../../../core/services/local_llm_channel.dart' show LocalLlmCancelled, LocalLlmException;
+import '../../../core/services/local_llm_channel.dart' show LocalLlmCancelled, LocalLlmException, localTokenEstimate;
+import '../../../core/services/usage_logger.dart';
 import '../../../core/utils/constants.dart';
 import '../../chat/services/library_ask.dart' show LibraryAsk;
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
@@ -139,6 +140,8 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       // Noted while it works: a kill shows the summary as stopped when the
       // app closed at the next start, like a cloud summary.
       await markPhoneJob(PhoneJobKind.summary, recordingId, running: true);
+      // Cancelled while the note was written: [cancel] may have cleared it first.
+      if (task.cancelled) await markPhoneJob(PhoneJobKind.summary, recordingId, running: false);
       final settings = await _ref.read(settingsProvider.future);
       // The Summaries pick's local model (Qwen or LFM), else the default
       // one: it writes, and the summary is saved under it.
@@ -148,11 +151,21 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       final transcript = await db.getTranscriptForRecording(recordingId);
       if (transcript == null) throw StateError('No transcript for recording $recordingId');
       final segments = await db.getSegments(transcript.id);
+      // Token counts for the usage row, estimated as PhoneText does for the
+      // phone tags' rows (system line + prompt in, answer out).
+      var inputTokens = 0, outputTokens = 0;
+      Future<String> counted(String prompt, int maxOutputTokens) async {
+        final text = await run.call(prompt, maxOutputTokens);
+        inputTokens += localTokenEstimate('${Prompts.phoneRoughNotesSystem.text}\n$prompt');
+        outputTokens += localTokenEstimate(text);
+        return text;
+      }
+
       final notes = await writeRoughNotes(
         segments,
         instruction: settings.roughNotesPrompt,
         language: aiNotesLanguageFor(settings.summaryLanguage, model: writer),
-        call: run.call,
+        call: counted,
         cancelled: () => task.cancelled,
         progress: (part, parts) {
           task
@@ -172,6 +185,10 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       final gist = notes.gist == null ? null : LibraryAsk.cleanGist(notes.gist!);
       // A gist the tags already wrote stays, as with cloud summaries.
       if (gist != null) await db.saveGistIfEmpty(transcript.id, gist);
+      // One usage row, like the phone tags': nothing billed (cost 0), so
+      // Settings › Usage lists phone summaries too.
+      await UsageLogger.text(db, UsageOp.summary,
+          billedModel: writer, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
       _ref.invalidate(transcriptProvider(recordingId));
       unawaited(JobNotifications.summaryReady(recordingId, title));
     } on RoughNotesCancelled {
@@ -199,6 +216,9 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     if (task == null || !task.isRunning) return;
     task.cancelled = true;
     state = {...state};
+    // The user stopped it: an app kill before the run ends is no
+    // interruption to tell at the next start.
+    unawaited(markPhoneJob(PhoneJobKind.summary, recordingId, running: false));
     _runs[recordingId]?.cancel();
   }
 

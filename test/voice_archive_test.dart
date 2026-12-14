@@ -3,6 +3,7 @@
 // Undo, and telling a voices file from a full backup or any other zip.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -130,6 +131,41 @@ void main() {
     expect(await bytesOf(repo2, people.last), [
       [7]
     ]);
+  });
+
+  // The size shown before Export ("about 218 KB") was clip length × 64 kbps,
+  // about 5 % under the real file: an m4a carries its own headers and runs a
+  // little over its bitrate. Clips here are 5 % over, as real ones are.
+  test('the size shown before Export is the real file’s, within 1 %', () async {
+    final random = math.Random(7);
+    Future<VoicePerson> withClips(String name, List<int> lengthsMs) async {
+      final row = await repo.createPerson(name);
+      for (final ms in lengthsMs) {
+        final bytes = List<int>.generate((ms * 8 * 1.05).round(), (_) => random.nextInt(256));
+        await repo.addClip(row.id, audioPath: await audio(bytes), durationMs: ms, source: VoiceClipSource.live);
+      }
+      return (await repo.getPerson(row.id))!;
+    }
+
+    final sarah = await withClips('Sarah', [4200, 9800, 12000]);
+    final mike = await withClips('Mike', [2500]);
+    final emily = await withClips('Emily', [30000]);
+    for (final people in [
+      [mike],
+      [sarah, mike],
+      [sarah, mike, emily],
+    ]) {
+      final estimate = await archive.exportBytes(people);
+      final real = await File(await archive.exportPeople([for (final x in people) x.id])).length();
+      expect((estimate - real).abs() / real, lessThan(0.01),
+          reason: '${people.map((x) => x.name)}: estimate $estimate, real $real');
+    }
+
+    // A clip whose file is gone isn't in the file, nor in the size.
+    await File(await repo.clipPath(sarah.clips.first)).delete();
+    final estimate = await archive.exportBytes([sarah]);
+    final real = await File(await archive.exportPeople([sarah.id])).length();
+    expect((estimate - real).abs() / real, lessThan(0.01), reason: 'estimate $estimate, real $real');
   });
 
   test('Keep both saves the file\'s Sarah as "Sarah 2"; Undo removes only her', () async {

@@ -16,6 +16,7 @@ import 'package:holo/core/local_ai/local_pipeline.dart';
 import 'package:holo/core/local_ai/local_speech_engine.dart';
 import 'package:holo/core/local_ai/local_transcription_client.dart';
 import 'package:holo/features/transcription/services/reference_extractor.dart';
+import 'package:holo/features/transcription/services/transcription_failures.dart' show describeTranscriptionError;
 import 'package:holo/features/transcription/services/transcription_service.dart';
 import 'package:holo/features/voices/services/voice_audio.dart';
 import 'package:holo/features/voices/services/voice_lead_in.dart';
@@ -102,6 +103,15 @@ class _Parts implements TranscriptionClient {
   int get maxUploadBytes => 1 << 30;
 }
 
+/// Answers each part with its own file name, at 0 s within the part.
+class _Named extends _Parts {
+  @override
+  Future<TranscriptionResult> transcribe(String filePath, {void Function(double progress)? onUploadProgress}) async {
+    final name = p.basename(filePath);
+    return TranscriptionResult(fullText: name, segments: [TranscriptionSegment(speaker: 'A', start: 0, end: 1, text: name)]);
+  }
+}
+
 /// A phone speech engine that only notes the PCM file it was given.
 class _PcmEngine implements LocalSpeechEngine {
   String? pcmPath;
@@ -165,12 +175,37 @@ void main() {
     ]);
   });
 
-  test('chunk split: a part that fails both ways is left out', () async {
-    ffmpeg.fails = (a) => a[2] == '60';
+  test('chunk split: a part whose seek fails both ways is cut by decoding up to it; every part keeps its time',
+      () async {
+    ffmpeg.fails = (a) => a[1] == '-ss' && a[2] == '60';
     final seen = <String>[];
-    final client = _Parts();
-    await TranscriptionService().transcribe(src, _RecordingClient(client, seen), durationMs: 150000);
-    expect(seen.map(p.basename).toList()..sort(), ['chunk_0.m4a', 'chunk_2.m4a']);
+    final out = await TranscriptionService().transcribe(src, _RecordingClient(_Named(), seen), durationMs: 150000);
+    final dir = p.dirname(ffmpeg.runs.first.last);
+    expect(ffmpeg.runs.where((a) => a.last.endsWith('chunk_1.m4a')).last,
+        ['-y', '-i', src, '-ss', '60', '-t', '60', '-c:a', 'aac', '-b:a', '128k', p.join(dir, 'chunk_1.m4a')]);
+    expect(seen.map(p.basename).toList()..sort(), ['chunk_0.m4a', 'chunk_1.m4a', 'chunk_2.m4a']);
+    // Each part's words at its own place in the recording (the old split
+    // left part 2 out and put part 3's words at 1:00).
+    expect([for (final s in out.segments) (s.start, s.text)],
+        [(0.0, 'chunk_0.m4a'), (60.0, 'chunk_1.m4a'), (120.0, 'chunk_2.m4a')]);
+  });
+
+  test('chunk split: a part that can\'t be cut at all stops the job before anything is sent, and says where', () async {
+    for (final (part, from, to) in [('chunk_1.m4a', '1:00', '2:00'), ('chunk_2.m4a', '2:00', '2:30')]) {
+      ffmpeg.fails = (a) => a.last.endsWith(part);
+      final seen = <String>[];
+      final error = await TranscriptionService()
+          .transcribe(src, _RecordingClient(_Parts(), seen), durationMs: 150000)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      expect(error, isA<AudioPreparationException>());
+      expect(seen, isEmpty, reason: 'no part is sent (or charged)');
+      expect(describeTranscriptionError(error!, providerLabel: 'OpenAI'),
+          'Couldn’t cut the audio from $from to $to into a part for upload, so nothing was sent. '
+          'The file may be damaged there.');
+      // The parts cut before it are deleted with the run's folder.
+      expect(Directory(p.dirname(ffmpeg.runs.first.last)).existsSync(), isFalse);
+      ffmpeg.runs.clear();
+    }
   });
 
   test('speaker references: one span is a -c copy cut; several are cut and joined with the concat demuxer', () async {

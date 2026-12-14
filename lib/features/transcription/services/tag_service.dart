@@ -16,6 +16,7 @@ import '../../chat/services/chat_service.dart';
 import '../../chat/services/library_ask.dart';
 import '../../local_ai/services/local_ai.dart' show isLocalTagModel, localTextPackOrDefault;
 import '../../settings/providers/settings_state.dart' show SettingsState;
+import 'summary_service.dart' show SummaryLanguageRepair;
 import 'local_long_tags.dart';
 
 export 'local_long_tags.dart' show LocalJobStop, localTagText;
@@ -234,14 +235,54 @@ class TagService {
     );
 
     final reply = parseTagReply(result.text, allowedTags: allowAiSuggestedTags ? null : allowedTags);
+    var tags = reply.tags;
+    var gist = withGist ? reply.gist : null;
+    var inputTokens = result.inputTokens;
+    var outputTokens = result.outputTokens;
+    var cacheWriteTokens = result.cacheWriteTokens;
+    var cacheReadTokens = result.cacheReadTokens;
+
+    // New tags or the gist clearly in another language than asked for (Groq
+    // tagged a Spanish recording in English, QA 1.1.5): one rewrite call, on
+    // every cloud provider. Its tokens go on this call's usage line; any
+    // failure keeps the reply as it came.
+    final plan = TagLanguageRepair.plan(
+      tags: tags,
+      gist: gist,
+      listTags: allowedTags ?? const [],
+      language: language,
+      source: src.text,
+    );
+    if (plan != null) {
+      try {
+        final fix = await _chatService.sendMessage(
+          TagLanguageRepair.prompt(tags: tags, gist: gist, plan: plan, source: src.text),
+          '',
+          [],
+          model: model,
+          keys: keys,
+        );
+        if (result.promptTokens > 0) {
+          inputTokens += fix.inputTokens;
+          cacheWriteTokens += fix.cacheWriteTokens;
+          cacheReadTokens += fix.cacheReadTokens;
+        }
+        if (outputTokens > 0) outputTokens += fix.outputTokens;
+        final fixed = TagLanguageRepair.apply(tags: tags, gist: gist, plan: plan, reply: fix.text);
+        if (fixed != null) (tags, gist) = fixed;
+      } catch (e) {
+        // Best effort: never fail tagging over its language repair.
+        if (kDebugMode) debugPrint('[Tags] language repair failed: $e');
+      }
+    }
     return (
-      tags: reply.tags,
-      gist: withGist ? reply.gist : null,
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
+      tags: tags,
+      gist: gist,
+      inputTokens: inputTokens,
+      outputTokens: outputTokens,
       billedModel: result.billedModel,
-      cacheWriteTokens: result.cacheWriteTokens,
-      cacheReadTokens: result.cacheReadTokens,
+      cacheWriteTokens: cacheWriteTokens,
+      cacheReadTokens: cacheReadTokens,
     );
   }
 
@@ -574,5 +615,126 @@ class TagService {
       tags = tags.where((t) => allowedLower.contains(t)).toList();
     }
     return tags;
+  }
+}
+
+/// The cloud tagging reply's language check (QA 1.1.5: Groq tagged a Spanish
+/// recording in English, and nothing noticed). Like [SummaryLanguageRepair],
+/// the reply is checked on the phone, and when it is clearly in another
+/// language than the one asked for, ONE more call rewrites just those values.
+///
+/// The target is Settings › Language for AI notes, else the language of the
+/// text that was tagged (the summary or transcript, [mainLanguage]); null
+/// there means no repair. What counts as off:
+/// - the gist: [SummaryLanguageRepair.differsFrom] (a sentence, so the
+///   function-word detectors can place it);
+/// - new tags (not from the user's list, which stay as written): when the
+///   gist is off (the same reply, so they almost always are too), or when
+///   their script differs from the target's ("meeting" for Chinese,
+///   "会议" for Spanish). Two English words against Spanish can't be told
+///   apart on their own, so a reply without a gist is only checked by script.
+class TagLanguageRepair {
+  TagLanguageRepair._();
+
+  static ({String language, List<int> tags, bool gist})? plan({
+    required List<String> tags,
+    required String? gist,
+    required List<String> listTags,
+    required String? language,
+    required String source,
+  }) {
+    final target = language ?? mainLanguage(source);
+    if (target == null) return null;
+    final listed = {for (final t in listTags) t.toLowerCase().trim()};
+    final fresh = [
+      for (var i = 0; i < tags.length; i++)
+        if (!listed.contains(tags[i].toLowerCase().trim())) i,
+    ];
+    final gistOff = gist != null && SummaryLanguageRepair.differsFrom(gist, target);
+    final tagsOff = fresh.isNotEmpty && (gistOff || _scriptDiffers([for (final i in fresh) tags[i]].join(' '), target));
+    if (!gistOff && !tagsOff) return null;
+    return (language: target, tags: tagsOff ? fresh : const <int>[], gist: gistOff);
+  }
+
+  /// Script names the detectors give ([dominantScriptLanguage]).
+  static const _scriptLanguages = {
+    'Chinese',
+    'Japanese',
+    'Korean',
+    'Arabic',
+    'Hebrew',
+    'Russian or another Cyrillic-script language',
+    'Hindi or another Devanagari-script language',
+    'Thai',
+    'Greek',
+  };
+
+  /// [text]'s script names another language than [target]: a non-Latin
+  /// target written in Latin letters (or another script), or a Latin-script
+  /// target written in a non-Latin script.
+  static bool _scriptDiffers(String text, String target) {
+    final want = SummaryLanguageRepair.detectorName(target);
+    final got = dominantScriptLanguage(text);
+    if (_scriptLanguages.contains(want)) {
+      return got == null ? latinShare(text) >= kScriptHintShare : !SummaryLanguageRepair.sameLanguage(got, want);
+    }
+    return got != null;
+  }
+
+  /// The rewrite request: only the values that are off, as JSON.
+  static String prompt({
+    required List<String> tags,
+    required String? gist,
+    required ({String language, List<int> tags, bool gist}) plan,
+    required String source,
+  }) {
+    final items = {
+      if (plan.tags.isNotEmpty) 'tags': [for (final i in plan.tags) tags[i]],
+      if (plan.gist) 'gist': gist,
+    };
+    final extra = StringBuffer();
+    if (plan.language.contains(' or another ')) {
+      // The detector's name isn't exact: quote the text's own language.
+      final excerpt = source.length > 300 ? source.substring(0, 300) : source;
+      extra.writeln(Prompts.summaryLanguageRepairOverview.fill({'overview': excerpt}));
+    }
+    if (plan.gist) extra.writeln(Prompts.summaryLanguageRepairGist.fill({'gist_style': LibraryAsk.gistStyle}));
+    return Prompts.tagsLanguageRepair.fill({
+      'language': plan.language,
+      'extra_lines': extra.toString(),
+      'items': jsonEncode(items),
+    });
+  }
+
+  /// The tags and gist with the rewritten values from [reply], or null when
+  /// the reply isn't the JSON asked for (a missing key, a different number
+  /// of tags, an empty value).
+  static (List<String>, String?)? apply({
+    required List<String> tags,
+    required String? gist,
+    required ({String language, List<int> tags, bool gist}) plan,
+    required String reply,
+  }) {
+    final decoded = TagService._decodeReply(TagService._unfence(reply));
+    if (decoded is! Map) return null;
+    final out = [...tags];
+    if (plan.tags.isNotEmpty) {
+      final fixed = decoded['tags'];
+      if (fixed is! List || fixed.length != plan.tags.length) return null;
+      final cleaned = [for (final t in fixed) t is String ? t.toLowerCase().trim() : ''];
+      if (cleaned.any((t) => t.isEmpty || t.length > 40)) return null;
+      for (var k = 0; k < plan.tags.length; k++) {
+        out[plan.tags[k]] = cleaned[k];
+      }
+    }
+    var newGist = gist;
+    if (plan.gist) {
+      final g = decoded['gist'];
+      if (g is! String || g.trim().isEmpty) return null;
+      newGist = LibraryAsk.cleanGist(g);
+    }
+    // Two tags may now read the same.
+    final seen = <String>{};
+    return ([for (final t in out) if (seen.add(t)) t], newGist);
   }
 }

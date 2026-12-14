@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/app_text.dart';
+import 'core/config/app_tuning.dart';
+import 'core/services/job_notifications.dart';
 import 'core/local_ai/phone_ai_support.dart';
 import 'core/services/background_work_keeper.dart';
+import 'core/services/document_picker.dart';
 import 'core/services/local_llm_channel.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/holo_theme_ext.dart';
@@ -15,12 +18,14 @@ import 'core/widgets/toast_host.dart';
 import 'core/widgets/glass_toasts.dart';
 import 'core/router/app_router.dart';
 import 'core/motion/holo_scroll_behavior.dart';
-import 'features/local_ai/providers/ai_place.dart' show aiPlaceProvider;
+import 'features/local_ai/providers/ai_place.dart' show AiPlace, aiPlaceProvider, loadAiPlace;
 import 'features/local_ai/providers/local_gpu.dart' show localGpuCheckProvider;
 import 'features/local_ai/providers/local_models_provider.dart' show localModelsProvider;
+import 'features/home/widgets/home_formatting.dart' show formatDuration;
 import 'features/recording/screens/open_recorder.dart';
 import 'features/recording/services/headless_recording_controller.dart';
 import 'features/recording/services/recording_journal.dart';
+import 'features/recording/services/recording_pieces.dart' show piecesKeptLine;
 import 'features/recording/services/widget_toggle_service.dart';
 import 'features/transcription/services/background_transcription_manager.dart';
 import 'features/recording/services/stop_recording.dart';
@@ -46,6 +51,9 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     _toggleService.registerToggleHandler(_onRecordToggle);
     _toggleService.registerOpenRecordingHandler(_onOpenRecording);
     _setupNotificationNavigation();
+    // A file picked anywhere (Import, Restore, a voice file) that couldn't be
+    // copied in says why, instead of nothing happening.
+    DocumentPicker.onCopyFailed = (f) => ref.read(glassToastsProvider).show(f.title, kind: ToastKind.error, sub: f.sub);
     // Once per start: recordings left "transcribing" by a killed app become
     // "failed + Retry" before any screen reads them (D2).
     // Then a foreground service left running by the killed process (its
@@ -56,8 +64,9 @@ class _HoloAppState extends ConsumerState<HoloApp> {
         .then((_) => BackgroundWorkKeeper.stopLeftoverService())
         .ignore();
     // A recording cut off by a dead process: its audio joins the library as
-    // "… (recovered)" (RecordingJournal), never an orphan file.
-    ref.read(interruptedRecordingsRecoveryProvider.future).ignore();
+    // "… (recovered)" (RecordingJournal), never an orphan file. One saved in
+    // pieces says how much of it was kept.
+    ref.read(interruptedRecordingsRecoveryProvider.future).then(_sayRecovered).ignore();
     // The Recent recordings widget otherwise only updates when a recording
     // stops; renames, deletes and imports since then show on the next start.
     ref.read(widgetDataServiceProvider).syncRecentRecordings().ignore();
@@ -78,15 +87,22 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     // run never finished (crash, memory kill or swipe-away) is said once.
     if (localAiOnIphone()) {
       final model = await takeStoppedLocalJob();
+      // On this phone: a cloud model needs the switch to Both, so say so.
+      final phoneOnly = model != null && await loadAiPlace() == AiPlace.phone;
       if (model != null && mounted) {
-        ref.read(glassToastsProvider).show(AppText.localJobStoppedTitle, kind: ToastKind.info, sub: AppText.localJobStoppedSub(model));
+        ref.read(glassToastsProvider).show(AppText.localJobStoppedTitle,
+            kind: ToastKind.info,
+            sub: phoneOnly ? AppText.localJobStoppedSubPhoneOnly(model) : AppText.localJobStoppedSub(model));
       }
       return;
     }
-    // The GPU failed in a tags job, which then ran on the CPU (once: the GPU
-    // isn't offered again; Settings › Local inference keeps saying so).
+    // A model's GPU run failed in a tags job, which then ran on the CPU (once:
+    // that model isn't offered the GPU again, the other one keeps it;
+    // Settings › Local inference keeps saying so).
     _gpuFallbacks = LocalLlm.instance.gpuFallbacks.where((e) => e.jobFinished).listen((e) {
-      ref.read(glassToastsProvider).show('Tags, gists and summaries moved to the CPU', kind: ToastKind.info, sub: 'This phone’s GPU can’t run ${e.model}.');
+      ref
+          .read(glassToastsProvider)
+          .show(AppText.gpuModelFellBackTitle(e.model), kind: ToastKind.info, sub: AppText.gpuModelFellBackSub);
     });
   }
 
@@ -94,6 +110,27 @@ class _HoloAppState extends ConsumerState<HoloApp> {
   void dispose() {
     unawaited(_gpuFallbacks?.cancel());
     super.dispose();
+  }
+
+  void _sayRecovered(List<RecoveredPieces> results) {
+    if (!mounted) return;
+    final toasts = ref.read(glassToastsProvider);
+    for (final r in results) {
+      final title = JobNotifications.quote(r.title);
+      final id = r.id;
+      if (r.joinFailed || id == null) {
+        toasts.show(AppText.recordingJoinFailedTitle(title), kind: ToastKind.error, sub: piecesKeptLine(r.freeUpBytes));
+        continue;
+      }
+      toasts.show(
+        AppText.recordingRecoveredTitle(formatDuration(r.keptMs), title),
+        kind: r.lostEnd ? ToastKind.info : ToastKind.success,
+        sub: r.lostEnd
+            ? AppText.recordingRecoveredLostEnd(appTuning.recordingPieceLength.inMinutes)
+            : AppText.recordingRecoveredWhole,
+        action: ToastAction('Open', () => appRouter.push(HoloRoutes.transcript(id))),
+      );
+    }
   }
 
   void _onOpenRecording(String recordingId) {

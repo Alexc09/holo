@@ -20,11 +20,13 @@ import '../../../local_ai/providers/local_models_provider.dart';
 /// The line under a model: "175 MB · Ready", "175 MB · Downloading 42%"
 /// (+ " on mobile data"), "175 MB · Waiting for Wi-Fi", "175 MB · Paused at
 /// 86 MB", "175 MB · Not downloaded", or the error. Ready: the size its
-/// files really take on the phone ([LocalModelStatus.diskBytes]) when read.
+/// files really take on the phone ([LocalModelStatus.diskBytes]) when read,
+/// and "· Update available" when its file is older than the pinned one.
 String localModelLine(PhoneModelPack p, LocalModelStatus s) {
   final size = formatModelSize(p.installedBytes);
   return switch (s.phase) {
-    LocalModelPhase.ready => '${s.diskBytes > 0 ? formatModelSize(s.diskBytes) : size} · Ready',
+    LocalModelPhase.ready => '${s.diskBytes > 0 ? formatModelSize(s.diskBytes) : size} · Ready'
+        '${!s.updateAvailable ? '' : ' · ${s.error == null ? AppText.localModelUpdateAvailable : AppText.localModelUpdateFailed(s.error!)}'}',
     LocalModelPhase.waitingForWifi => '$size · Waiting for Wi-Fi',
     LocalModelPhase.downloading => s.totalBytes <= 0
         ? '$size · Downloading…'
@@ -78,6 +80,10 @@ String? localPickMissing(LocalModelsState state, Iterable<PhoneModelPack> packs)
 /// model [m] (the tags pick's, else the default; phone_models.json `onCpu`):
 /// "The default · about 4.5 GB of memory".
 String tagsOnCpuLine(PhoneTextModel? m) => m == null || m.onCpu.isEmpty ? 'The default' : 'The default · ${m.onCpu}';
+
+/// The model file of the local text model [m] (the key of a GPU failure,
+/// GpuInfo.failedModels); null when [m] or its pack is unknown.
+String? localTextModelFile(PhoneTextModel? m) => m == null ? null : phoneModelFacts.pack(m.packId)?.files.firstOrNull?.name;
 
 /// The GPU line for [m] once its GPU check passed (`onGpu`): "About 2 GB of
 /// memory · much faster"; null when the file says nothing.

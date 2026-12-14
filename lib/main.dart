@@ -15,6 +15,7 @@ import 'core/config/app_tuning.dart';
 import 'core/config/custom_models.dart';
 import 'core/config/phone_model_facts.dart';
 import 'core/services/document_picker.dart';
+import 'core/services/foreground_clipboard.dart';
 import 'core/services/local_llm_channel.dart';
 import 'core/theme/holo_theme_ext.dart';
 import 'core/widgets/in_place_reload.dart';
@@ -108,7 +109,8 @@ void _registerPhoneAiLicenses() {
 }
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  // Flutter's binding, but no clipboard reads while holo isn't in front.
+  HoloBinding.ensureInitialized();
   try {
     HomeWidget.setAppGroupId('HomeWidgetPreferences');
   } catch (_) {

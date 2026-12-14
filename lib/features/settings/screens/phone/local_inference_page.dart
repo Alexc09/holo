@@ -280,11 +280,16 @@ class _TagsPanel extends ConsumerWidget {
         localTextModelFor(tagPick) ?? localTextModelFor(summaryPick) ?? phoneModelFacts.defaultTextModel;
     final cpuName = info?.socName;
     final gpuName = iphone ? null : (none ? 'None found' : info?.renderer);
+    // This model's own GPU run failed here: it runs on the CPU; the GPU stays
+    // for the other local model (and the setting as the user set it).
+    final modelFellBack =
+        !iphone && gpu.phase == GpuCheckPhase.ok && !gpu.canUseGpuFor(localTextModelFile(textModel));
+    final textModelName = textModel?.name ?? model;
     final gpuSub = iphone ? AppText.gpuNotOnIphone : switch (gpu.phase) {
       GpuCheckPhase.failed => none ? 'This phone has no GPU holo can use.' : 'This phone’s GPU can’t run $model.',
       GpuCheckPhase.checking => 'Checking this phone’s GPU…',
       GpuCheckPhase.unknown => 'Not checked yet · tap Detect GPU below',
-      GpuCheckPhase.ok => tagsOnGpuLine(textModel),
+      GpuCheckPhase.ok => modelFellBack ? AppText.gpuModelFellBackLine(textModelName) : tagsOnGpuLine(textModel),
     };
     final onGpu = !iphone && settings.tagsOnGpu && gpu.phase != GpuCheckPhase.failed;
     // Long recordings (Settings, exported); null until the settings load.
@@ -319,7 +324,9 @@ class _TagsPanel extends ConsumerWidget {
                 unawaited(ref.read(localAiSettingsProvider.notifier).update((x) => x.copyWith(tagsOnGpu: v))),
             note: gpu.phase == GpuCheckPhase.checking && !iphone
                 ? 'Checking this phone’s GPU…'
-                : 'Speech to text always uses the CPU.',
+                : onGpu && modelFellBack
+                    ? '${AppText.gpuModelFellBackLine(textModelName)} Speech to text always uses the CPU.'
+                    : 'Speech to text always uses the CPU.',
           ),
           if (!iphone) ...[
             const SizedBox(height: HoloSpace.s4),

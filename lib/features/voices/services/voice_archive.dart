@@ -151,9 +151,9 @@ class VoiceArchive {
   static const _folder = 'voices';
   static const _uuid = Uuid();
 
-  /// Clip audio is 64 kbps AAC (VoiceAudio): 8 bytes per ms.
-  static const _bytesPerMs = 8;
-  static const _clipOverhead = 1024, _personOverhead = 512, _fileOverhead = 1024;
+  /// A zip's own bytes: per file a local header (30 + name) and a central
+  /// directory entry (46 + name); the end record (22) once.
+  static const _localHeader = 30, _centralHeader = 46, _endRecord = 22;
 
   // ---- Export ----
 
@@ -173,7 +173,8 @@ class VoiceArchive {
         people,
         repo.store,
         addAudio: (audio, name) async => _addFromDisk(zip, audio, name),
-        addJson: (name, bytes) async => zip.addArchiveFile(ArchiveFile(name, bytes.length, bytes)),
+        // Stored like the audio, so [exportBytes] knows its size exactly.
+        addJson: (name, bytes) async => zip.addArchiveFile(ArchiveFile.noCompress(name, bytes.length, bytes)),
       );
       await zip.close();
     } catch (_) {
@@ -185,15 +186,19 @@ class VoiceArchive {
     return path;
   }
 
-  /// About how big the export of [people] will be ("about 218 KB"), from
-  /// the clips' lengths.
-  static int exportBytes(List<VoicePerson> people) => people.fold(
-        _fileOverhead,
-        (n, person) =>
-            n +
-            _personOverhead +
-            person.clips.fold<int>(0, (m, c) => m + c.durationMs * _bytesPerMs + _clipOverhead),
-      );
+  /// How big [exportPeople]'s file for [people] will be ("about 218 KB"):
+  /// the clip files as they are on disk, voices.json and the zip's headers,
+  /// all stored. It was clip length × 64 kbps, about 5 % low: an m4a has its
+  /// own headers and the encoder runs a little over its bitrate.
+  Future<int> exportBytes(List<VoicePerson> people) async {
+    final c = await _contents(people, repo.store);
+    int entry(String name, int size) => _localHeader + _centralHeader + 2 * utf8.encode(name).length + size;
+    var n = _endRecord + entry(jsonEntry, c.json.length);
+    for (final (audio, name) in c.audio) {
+      n += entry(name, await audio.length());
+    }
+    return n;
+  }
 
   /// The voices part of a full backup: voices.json and every clip, for
   /// everyone saved (an empty list when nobody is). Written by the backup's
@@ -216,6 +221,19 @@ class VoiceArchive {
     required Future<void> Function(File audio, String name) addAudio,
     required Future<void> Function(String name, List<int> bytes) addJson,
   }) async {
+    final c = await _contents(people, store);
+    for (final (audio, name) in c.audio) {
+      await addAudio(audio, name);
+    }
+    await addJson(jsonEntry, c.json);
+  }
+
+  /// What a file of [people] holds: each clip's audio file and its name in
+  /// the zip (in order; a clip whose file is gone is left out), and
+  /// voices.json.
+  static Future<({List<(File, String)> audio, List<int> json})> _contents(
+      List<VoicePerson> people, VoiceClipStore store) async {
+    final audioFiles = <(File, String)>[];
     final usedFolders = <String>{};
     final entries = <Map<String, Object?>>[];
     for (final person in people) {
@@ -226,7 +244,7 @@ class VoiceArchive {
         final audio = File(await store.absolute(c.fileName));
         if (!await audio.exists()) continue;
         final file = '$_folder/$folder/${++n}.m4a';
-        await addAudio(audio, file);
+        audioFiles.add((audio, file));
         clips.add({
           'id': c.id,
           'file': file,
@@ -246,7 +264,7 @@ class VoiceArchive {
       'createdAt': DateTime.now().toIso8601String(),
       'people': entries,
     }));
-    await addJson(jsonEntry, json);
+    return (audio: audioFiles, json: json);
   }
 
   /// The person's sanitized name, "_1", "_2"… when taken (case ignored:

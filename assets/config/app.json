@@ -28,7 +28,9 @@
       "standard": {"channels": 1, "bitRate": 64000},
       "high": {"channels": 2, "bitRate": 128000}
     },
-    "voiceTake": {"channels": 1, "bitRate": 96000}
+    "voiceTake": {"channels": 1, "bitRate": 96000},
+    "pieceMinutes": 5,
+    "piecesOnIphone": false
   },
   "storage": {"blockRecordingBelowMB": 200, "lowAtOrBelowGB": 2},
   "transcription": {

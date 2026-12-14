@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/ai_http.dart';
@@ -232,14 +232,19 @@ class GeminiClient implements TranscriptionClient {
   }
 
   /// A word offset as the API writes it ("12.345s", "12.345", "1:02.5") → seconds.
-  static double parseOffset(Object? value) {
+  static double parseOffset(Object? value) => offsetOrNull(value) ?? 0;
+
+  /// [parseOffset], or null when [value] is missing or not a time.
+  static double? offsetOrNull(Object? value) {
     if (value is num) return value.toDouble();
     var text = value?.toString().trim() ?? '';
-    if (text.isEmpty) return 0;
+    if (text.isEmpty) return null;
     if (text.endsWith('s')) text = text.substring(0, text.length - 1);
     double total = 0;
     for (final part in text.split(':')) {
-      total = total * 60 + (double.tryParse(part.trim()) ?? 0);
+      final n = double.tryParse(part.trim());
+      if (n == null) return null;
+      total = total * 60 + n;
     }
     return total;
   }
@@ -249,6 +254,13 @@ class GeminiClient implements TranscriptionClient {
   /// speaker changes, or a word starts at or after one of [breaks] that the
   /// previous word started before). Without annotations the whole text is
   /// one segment.
+  ///
+  /// A word without a readable `start_offset` starts where the word before
+  /// it ended (it used to read as 0:00, so a turn starting with it jumped
+  /// back to the start of the recording). Turns are returned in time order:
+  /// when the provider wrote a turn before an earlier one (seen once as
+  /// 0:00, 0:05, 0:02), the turns are sorted by start (stable, the words in
+  /// each turn untouched) and that is logged.
   static TranscriptionResult parseTranscript(Map<String, dynamic> json, {List<double> breaks = const []}) {
     final steps = json['steps'] as List? ?? const [];
     final texts = <String>[];
@@ -302,14 +314,15 @@ class GeminiClient implements TranscriptionClient {
     var lastStart = 0.0;
     for (final (w, b) in words) {
       final s = (w['speaker'] as String?) ?? '';
-      final wordStart = parseOffset(w['start_offset']);
+      final wordStart = offsetOrNull(w['start_offset']) ?? (prev == null ? 0.0 : end);
       if (buffer.isNotEmpty && (s != speaker || breaks.any((t) => lastStart < t && wordStart >= t))) flush();
       if (buffer.isEmpty) {
         speaker = s;
         start = wordStart;
       }
       lastStart = wordStart;
-      end = parseOffset(w['end_offset']);
+      final wordEnd = offsetOrNull(w['end_offset']);
+      end = wordEnd == null || wordEnd < wordStart ? wordStart : wordEnd;
       final text = (w['text'] as String).trim();
       if (last != null) {
         // Google's own text says whether a space sits between two words:
@@ -330,8 +343,26 @@ class GeminiClient implements TranscriptionClient {
     flush();
     return TranscriptionResult(
       fullText: fullText.isNotEmpty ? fullText : joinTokens(segments.map((s) => s.text)),
-      segments: segments,
+      segments: inTimeOrder(segments),
     );
+  }
+
+  /// [segments] sorted by start time, keeping the given order among equal
+  /// starts; the same list when it already is in order. Logs once per call
+  /// when it was not.
+  static List<TranscriptionSegment> inTimeOrder(List<TranscriptionSegment> segments) {
+    var ordered = true;
+    for (var i = 1; i < segments.length && ordered; i++) {
+      if (segments[i].start < segments[i - 1].start) ordered = false;
+    }
+    if (ordered) return segments;
+    if (kDebugMode) debugPrint('[Gemini] turns came back out of time order; sorted by start time');
+    final indexed = [...segments.indexed]
+      ..sort((a, b) {
+        final byStart = a.$2.start.compareTo(b.$2.start);
+        return byStart != 0 ? byStart : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, s) in indexed) s];
   }
 
   /// [tokens] joined the way the language writes them: a space between

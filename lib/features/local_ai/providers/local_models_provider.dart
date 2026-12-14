@@ -44,6 +44,7 @@ import '../../../core/config/phone_model_facts.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/local_ai/local_model_store.dart';
 import '../../../core/services/background_work_keeper.dart';
+import '../../../core/services/local_llm_channel.dart' show dropLocalModelCaches;
 import '../../../core/services/recording_host.dart';
 import '../services/local_ai.dart' show localModelStoreProvider;
 import 'local_ai_settings_provider.dart';
@@ -66,6 +67,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
     this.networkSettle = const Duration(seconds: 3),
     int? quietRetries,
     Duration? retryFirstDelay,
+    this.dropCaches,
   })  : _clock = clock ?? DateTime.now,
         _storeFor = store,
         _wifi = wifi ?? PluginWifiSource(),
@@ -94,6 +96,10 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
 
   /// The Speech model pick a delete may move (null in tests).
   final LocalAiSettingsNotifier Function()? settings;
+
+  /// Deletes a local text model file's XNNPack weight caches
+  /// ([dropLocalModelCaches]; null in tests: nothing).
+  final Future<void> Function(String fileName)? dropCaches;
 
   List<PhoneModelPack> get packs => state.catalog;
 
@@ -202,6 +208,11 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
     state = state.copyWith(
       loaded: true,
       readyPacks: ready,
+      // Ready with a file that isn't the pinned one: Update is offered.
+      outdatedPacks: {
+        for (final p in packs)
+          if (ready.contains(p.id) && store.isOutdated(p)) p.id,
+      },
       partialBytes: {for (final p in packs) p.id: store.partialBytes(p)},
       // The real size of each ready model (an older file can differ from
       // the catalog's), for its Ready line and Delete's "freed" toast.
@@ -237,7 +248,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
     }
     if (!mounted) return;
     final ids = {for (final id in saved) ...(_legacyIds[id] ?? [id])};
-    final todo = packs.where((p) => ids.contains(p.id) && !state.isReady(p) && !_jobs.containsKey(p.id));
+    final todo = packs.where((p) => ids.contains(p.id) && !state.isCurrent(p) && !_jobs.containsKey(p.id));
     for (final p in todo) {
       if (mounted) _enqueue(p);
     }
@@ -351,8 +362,9 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
     }
   }
 
-  /// The one entry point: downloads [models] (the ones not on the phone yet;
-  /// a paused one resumes, a failed one starts again, one inside a delete's
+  /// The one entry point: downloads [models] (the ones not on the phone yet,
+  /// or on it with an older file: an update, the old file working until the
+  /// new one is checked; a paused one resumes, a failed one starts again, one inside a delete's
   /// Undo window is just kept), all at once. Call it only from a tap. A
   /// speech model brings both speaker packs along when they're missing
   /// ([withSpeakerPacks]; user, 2026-11-22): phone transcription needs them.
@@ -367,7 +379,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
             want.contains(p.id) &&
             !_jobs.containsKey(p.id) &&
             !_pendingDeletes.containsKey(p.id) &&
-            !(state.loaded && state.isReady(p)))
+            !(state.loaded && state.isCurrent(p)))
         .toList();
     if (fresh.isNotEmpty) {
       String? problem;
@@ -403,7 +415,7 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
         waits.add(existing.done.future);
         continue;
       }
-      if (state.loaded && state.isReady(p)) continue;
+      if (state.loaded && state.isCurrent(p)) continue;
       waits.add(_enqueue(p).done.future);
       changed = true;
     }
@@ -561,11 +573,21 @@ class LocalModelsNotifier extends StateNotifier<LocalModelsState> with _LocalMod
       // The folder stays; refresh below shows what is really there.
       if (kDebugMode) debugPrint('[LocalModels] delete ${p.id} failed: $e');
     }
+    // Its weight caches go too (a text model's run leaves one per file).
+    final drop = dropCaches;
+    if (drop != null) {
+      for (final f in p.files) {
+        if (f.name.endsWith(_textModelSuffix)) await drop(f.name);
+      }
+    }
     if (!mounted) return;
     state = state.copyWith(pendingDelete: {...state.pendingDelete}..remove(p.id));
     await refresh();
   }
 }
+
+/// A local text model's file (LiteRT-LM); only these leave weight caches.
+const _textModelSuffix = '.litertlm';
 
 /// The phone model downloads. App-wide and kept alive: a download runs on
 /// while the user is elsewhere (app.dart creates it at start on a phone
@@ -574,5 +596,6 @@ final localModelsProvider = StateNotifierProvider<LocalModelsNotifier, LocalMode
   (ref) => LocalModelsNotifier(
     store: () => ref.read(localModelStoreProvider.future),
     settings: () => ref.read(localAiSettingsProvider.notifier),
+    dropCaches: dropLocalModelCaches,
   ),
 );

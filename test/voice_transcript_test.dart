@@ -195,6 +195,26 @@ void main() {
       });
     });
 
+    // Emulator QA 2026-12-14: the typed name was lost on "Save voice to a profile".
+    testWidgets('Save voice to a profile carries the typed name into the flow', (tester) async {
+      await page(tester, (h) async {
+        await h.tap(lookAlike);
+        await tester.enterText(find.byType(TextField).last, 'Emily');
+        await h.settle(200);
+        await h.tapText('Save voice to a profile', settleMs: 900);
+        expect(find.text('Emily’s passages'), findsOneWidget);
+        expect(find.text('Speaker B’s passages'), findsNothing);
+      });
+    });
+
+    testWidgets('Save voice to a profile with the field untouched keeps “Speaker B’s passages”', (tester) async {
+      await page(tester, (h) async {
+        await h.tap(lookAlike);
+        await h.tapText('Save voice to a profile', settleMs: 900);
+        expect(find.text('Speaker B’s passages'), findsOneWidget);
+      });
+    });
+
     testWidgets('“Rename it” opens the look-alike speaker’s rename; renaming clears the note', (tester) async {
       await page(tester, (h) async {
         await h.tap(lookAlike);

@@ -349,7 +349,11 @@ with `UPDATE_GOLDENS=1` and check the diff.
 - `recording`: `sampleRateHz` for every recording; `qualities` (`standard`,
   `high`: Settings › Recording quality) and `voiceTake` (a clip recorded
   for a voice) each with `channels` and `bitRate` (bits per second, AAC).
-  Existing recordings are never re-encoded.
+  Existing recordings are never re-encoded. `pieceMinutes`: the recorder
+  starts a new file this often (recording time, pauses not counted) and
+  joins them into one at Stop without re-encoding, so a recording cut off
+  when holo is closed loses at most this much. `piecesOnIphone`: whether
+  the iPhone records in pieces too (false: one file, as before).
 - `storage`: free space below `blockRecordingBelowMB` blocks a new
   recording; at or below `lowAtOrBelowGB` it's shown as low. Decimal, like
   Android's storage screen.

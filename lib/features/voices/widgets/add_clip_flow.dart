@@ -109,7 +109,7 @@ TrayStep _speakerStep(AddClipController f) => TrayStep(
     );
 
 TrayStep _passagesStep(AddClipController f) => TrayStep(
-      title: '${f.speakerName(f.speakerId ?? '')}’s passages',
+      title: f.passagesTitle,
       builder: (ctx) => _PassagesBody(flow: f),
       footer: (ctx) => ListenableBuilder(
         listenable: f,

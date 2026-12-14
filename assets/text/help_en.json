@@ -46,7 +46,7 @@
         },
         {
           "title": "If holo gets closed",
-          "text": "If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played.",
+          "text": "holo saves a recording in pieces as it goes. If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”, with all but its last few minutes.",
           "ios": {
             "text": "If holo is closed mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played."
           },
@@ -80,7 +80,7 @@
         },
         {
           "title": "If holo closes mid-job",
-          "text": "If holo closes while a local model is working, it says “Last local AI job didn’t finish” when you open it again. Try again, or use a cloud model.",
+          "text": "If holo closes while a local model is working, it says “Last local AI job didn’t finish” when you open it again. Try again, or use a cloud model (with Where AI runs set to Both).",
           "iosOnly": true,
           "icon": "alert"
         },
@@ -516,7 +516,7 @@
         },
         {
           "title": "GPU or CPU",
-          "text": "In Settings › Local inference, “Tags, gists and summaries run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). Speech to text always uses the CPU. holo checks the GPU once; to check it again, tap Detect again. More CPU cores isn’t always faster.",
+          "text": "In Settings › Local inference, “Tags, gists and summaries run on” picks the phone’s graphics chip (GPU) or its main processor (CPU). Speech to text always uses the CPU. holo checks the GPU once; to check it again, tap Detect again. If one local model fails on the GPU, only that model moves to the CPU. More CPU cores isn’t always faster.",
           "ios": {
             "text": "In Settings › Local inference, “Tags, gists and summaries run on” uses the iPhone’s main processor (CPU). The GPU choice stays greyed out until it’s tested on iPhone. More CPU cores isn’t always faster."
           },
@@ -611,7 +611,7 @@
         },
         {
           "title": "If Android closes holo",
-          "text": "Android sometimes closes holo to free memory. If tags were being made on the phone, the recording then says “Tagging stopped because holo was closed”; tap Retag. A cloud tags model, or Qwen on the GPU, uses less memory.",
+          "text": "Android sometimes closes holo to free memory. If tags were being made on the phone, the recording then says “Tagging stopped because holo was closed”; tap Retag. A cloud tags model (with Where AI runs set to Both), or Qwen on the GPU, uses less memory.",
           "ios": {"hidden": true},
           "icon": "alert"
         },

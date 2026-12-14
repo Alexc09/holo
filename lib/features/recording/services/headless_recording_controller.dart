@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/audio/audio_tools.dart';
@@ -17,6 +19,7 @@ import 'ios_recording_activity.dart';
 import 'recording_host.dart';
 import 'recording_journal.dart';
 import 'recording_notification.dart';
+import 'recording_pieces.dart';
 import 'stop_recording.dart';
 import '../../../core/services/recordings_folder.dart';
 
@@ -31,8 +34,16 @@ enum RecordingEndKind { saved, discarded, failed }
 /// (the open recorder, after a stop from the notification or the widget)
 /// knows the outcome instead of guessing it.
 class RecordingEnd {
-  const RecordingEnd(this.kind, {this.id, this.folder = 'Default', this.transcribing = false});
+  const RecordingEnd(this.kind,
+      {this.id, this.folder = 'Default', this.transcribing = false, this.piecesKept = false, this.freeUpBytes});
   final RecordingEndKind kind;
+
+  /// [RecordingEndKind.failed] only: the audio was recorded, but its pieces
+  /// couldn't be joined; they are kept and joined at the next start.
+  final bool piecesKept;
+
+  /// With [piecesKept]: the phone lacked this much space for the join.
+  final int? freeUpBytes;
 
   /// The saved recording's id ([RecordingEndKind.saved] only).
   final String? id;
@@ -82,6 +93,16 @@ class HeadlessRecordingState {
   }
 }
 
+/// A recording whose pieces couldn't be joined at Stop; [message] (shown as
+/// is) says they are kept for the next start.
+class RecordingPiecesKeptException implements Exception {
+  const RecordingPiecesKeptException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// A recording that couldn't start; [message] is shown to the user as is.
 class RecordingStartException implements Exception {
   const RecordingStartException(this.message);
@@ -100,8 +121,18 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   int _lastNotifiedSecond = -1;
   DateTime? _startedAt;
 
+  /// This recording's later pieces (recording_pieces.dart); null: one file.
+  String? _piecesDir;
+
+  /// The Stop running now: a second Stop (notification, widget, the
+  /// recorder, a failed piece) during a long join gets its result instead
+  /// of joining the same pieces again.
+  Future<String?>? _stopping;
+
   HeadlessRecordingController(this._audioService, this._db, this._widgetService)
       : super(const HeadlessRecordingState()) {
+    // The microphone wouldn't start the next piece: save what was recorded.
+    _audioService.onPieceFailed = () => unawaited(handleStopAction());
     FlutterForegroundTask.addTaskDataCallback(_onNotificationAction);
     // iPhone: the Live Activity's buttons, same ids and paths as Android's
     // notification buttons.
@@ -149,6 +180,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (!await startRecordingNotification()) {
       throw const RecordingStartException('Android didn’t allow the recording notification, so nothing was recorded.');
     }
+    _piecesDir = recordsInPieces() ? await newPiecesDir(startedAt) : null;
+    _audioService.piecesDir = _piecesDir;
     try {
       await _audioService.start(path);
     } catch (_) {
@@ -208,19 +241,72 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
   /// Stops and saves. [transcribing] only goes into the outcome
   /// ([RecordingEnd.transcribing]) for the open recorder's toast; callers
-  /// queue the job ([stopRecordingAndTranscribe]).
-  Future<String?> stopRecording({bool transcribing = false}) async {
-    if (!state.isActive) return null;
+  /// queue the job ([stopRecordingAndTranscribe]). One Stop at a time: a
+  /// Stop while one runs returns that one's result.
+  Future<String?> stopRecording({bool transcribing = false}) {
+    final running = _stopping;
+    if (running != null) return running;
+    if (!state.isActive) return Future.value(null);
+    final stop = _stopRecording(transcribing: transcribing);
+    _stopping = stop;
+    stop.whenComplete(() => _stopping = null).ignore();
+    return stop;
+  }
+
+  Future<String?> _stopRecording({required bool transcribing}) async {
 
     await stopRecordingNotification();
     _stopElapsedTimer();
     final elapsed = _stopwatch.elapsed;
     _stopwatch.stop();
 
-    final path = await _audioService.stop();
-    if (path == null) {
+    final first = await _audioService.stop();
+    if (first == null) {
       state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed));
       return null;
+    }
+
+    // Recorded in pieces: the finished ones (a piece whose stop failed has
+    // no index and can't be joined) are joined into one file (no
+    // re-encoding) that takes the recording's name, next to the first
+    // piece, never in the pieces folder (deleted after the join). Not
+    // joined: every piece and the note stay, and the next start tries again
+    // (RecordingJournal).
+    var path = first;
+    final pieces = _audioService.extraPieces;
+    final all = [first, ...pieces];
+    final parts = pieces.isEmpty ? all : all.where(pieceIsComplete).toList();
+    final joinedPieces = parts.length > 1 ? parts.length : 0;
+    final piecesDir = _piecesDir ?? (pieces.isEmpty ? null : p.dirname(pieces.first));
+    if (parts.isNotEmpty && !(parts.length == 1 && parts.single == first)) {
+      final joined = await joinRecordingPieces(
+        pieces: parts,
+        piecesDir: piecesDir!,
+        outputDir: p.dirname(state.recordingPath ?? first),
+        title: state.title,
+        beforeJoin: (out) => _note(joining: out),
+        afterJoin: (out) async {
+          await RecordingJournal.add(
+            InProgressRecording(path: out, title: state.title, folder: state.folder, startedAt: _startedAt ?? DateTime.now()),
+          );
+          await RecordingJournal.remove(first);
+        },
+      );
+      final joinedPath = joined.path;
+      if (joinedPath == null) {
+        state = HeadlessRecordingState(
+            lastEnd: RecordingEnd(RecordingEndKind.failed, piecesKept: true, freeUpBytes: joined.freeUpBytes));
+        _widgetService.syncRecordingState(false);
+        throw RecordingPiecesKeptException(piecesKeptLine(joined.freeUpBytes));
+      }
+      path = joinedPath;
+    }
+    if (pieces.isNotEmpty) {
+      // What's left: a piece that wasn't finished (it can't be played).
+      for (final f in all) {
+        if (f != path && await File(f).exists()) await File(f).delete();
+      }
+      await deletePiecesDir(piecesDir);
     }
 
     final file = File(path);
@@ -229,6 +315,10 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     var durationMs = elapsed.inMilliseconds;
     // Probe actual file duration (more accurate than stopwatch for display)
     final fileDuration = await _probeFileDuration(path);
+    if (kDebugMode && joinedPieces > 0) {
+      debugPrint('[Recording] $joinedPieces pieces joined: audio ${fileDuration}ms, '
+          'stopwatch ${elapsed.inMilliseconds}ms, missing ${elapsed.inMilliseconds - fileDuration}ms');
+    }
     if (fileDuration > 0) {
       durationMs = fileDuration;
     }
@@ -272,7 +362,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   }
 
   Future<void> cancelRecording() async {
-    if (!state.isActive) return;
+    // Never while a Stop is saving it.
+    if (!state.isActive || _stopping != null) return;
 
     await stopRecordingNotification();
     _stopElapsedTimer();
@@ -284,6 +375,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (path != null) {
       final file = File(path);
       if (await file.exists()) await file.delete();
+      await deletePiecesDir(_piecesDir);
       await RecordingJournal.remove(path);
     }
 
@@ -306,12 +398,18 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   /// Notes (or re-notes) the running recording with its current title and
   /// folder, so one recovered after the process died keeps what the user
   /// typed or picked, not what it started with.
-  Future<void> _note() async {
+  /// [joining]: the file the pieces are being joined into at Stop.
+  Future<void> _note({String? joining}) async {
     final path = state.recordingPath;
     if (path == null) return;
-    await RecordingJournal.add(
-      InProgressRecording(path: path, title: state.title, folder: state.folder, startedAt: _startedAt ?? DateTime.now()),
-    );
+    await RecordingJournal.add(InProgressRecording(
+      path: path,
+      title: state.title,
+      folder: state.folder,
+      startedAt: _startedAt ?? DateTime.now(),
+      piecesDir: _piecesDir,
+      joining: joining,
+    ));
   }
 
   void _startElapsedTimer() {

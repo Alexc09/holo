@@ -147,14 +147,14 @@ void main() {
             PromptPlaceholders.toDisplay(Prompts.phoneTagsDefault.text, PromptPlaceholders.tagging));
         expect(tagWarning, findsNothing, reason: 'default text');
 
-        // The Tags and gists pick is a cloud model: the default local model (Qwen) counts.
+        // The Tags and gists pick is a cloud model: the local prompt isn't used, so no warning.
         await tester.ensureVisible(localTagField());
         await tester.enterText(localTagField(), 'Pick 2 tags. {allowed_tags} {transcript}');
         await h.settle(1200);
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getString(PrefKeys.localTagPrompt), 'Pick 2 tags. {{allowed_tags}} {{transcript}}');
         expect(prefs.getString(PrefKeys.tagPrompt), isNot(contains('Pick 2 tags')), reason: 'the cloud box is apart');
-        expect(find.text(_qwenWarning), findsOneWidget);
+        expect(find.text(_qwenWarning), findsNothing, reason: 'a cloud pick never reads the local prompt');
 
         // LFM picked: no warning.
         await tester.runAsync(() => h.container.read(settingsProvider.notifier).saveTagModel(AppConstants.tagModelLocal));
@@ -189,7 +189,7 @@ void main() {
       }
     });
 
-    testWidgets('the summary warning: edited with Qwen (or a cloud pick) yes, with LFM no', (tester) async {
+    testWidgets('the summary warning: edited with Qwen yes, with LFM or a cloud pick no', (tester) async {
       await loadAppFonts();
       try {
         final h = await open(tester);
@@ -197,11 +197,7 @@ void main() {
         final n = h.container.read(settingsProvider.notifier);
         await tester.runAsync(() => n.setRoughNotesPrompt('Three points about what Sarah decided.'));
         await h.settle(300);
-        expect(
-            find.text('Qwen3.5 0.8B (fine-tuned) learned the default prompt. Changing it can make local summaries worse. '
-                'Reset to default anytime.'),
-            findsOneWidget,
-            reason: 'a cloud Summaries pick: the default local model (Qwen) writes local summaries');
+        expect(summaryWarning, findsNothing, reason: 'a cloud Summaries pick never reads the local prompt');
         await tester.runAsync(() => n.saveModel(PrefKeys.defaultSummaryModel, AppConstants.roughNotesModelLocal));
         await h.settle(300);
         expect(summaryWarning, findsNothing);

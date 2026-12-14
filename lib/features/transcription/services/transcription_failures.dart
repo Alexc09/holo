@@ -10,6 +10,7 @@ import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/local_transcription_client.dart' show LocalTranscriptionException;
 import '../../../core/services/job_notifications.dart';
+import '../../../core/utils/duration_formatter.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../local_ai/providers/local_notes.dart' show LocalNote, localNotesProvider;
@@ -223,6 +224,11 @@ String describeTranscriptionError(Object error, {required String providerLabel})
     return '$providerLabel returned an error ($code). Try again.';
   }
   if (e is AudioPreparationException) {
+    final part = e.part;
+    if (part != null) {
+      return AppText.transcribePartUncut(DurationFormat.length(Duration(seconds: part.from)),
+          DurationFormat.length(Duration(seconds: part.to)));
+    }
     return 'Couldn’t prepare the audio for upload. The file may be damaged.';
   }
   if (e is FileSystemException) return 'The audio file is missing from this phone.';

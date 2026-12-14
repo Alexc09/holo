@@ -243,6 +243,13 @@ class _SpringSheetState extends State<SpringSheet> with TickerProviderStateMixin
       (old.controller ?? _ownController)?._state = null;
       _controller._state = this;
     }
+    // New detents (the recorder's half sheet when the phone turns): a
+    // resting sheet moves to its detent's new place.
+    if (!listEquals(old.detents, widget.detents) && _height > 0 && !_dragging && !_closing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_dragging && !_closing) _y.value = _yFor(_detentIndex);
+      });
+    }
   }
 
   @override

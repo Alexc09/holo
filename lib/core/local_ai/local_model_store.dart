@@ -1,6 +1,9 @@
 // The store of the models AI on the phone runs (1.1.8, from holo v2): one
 // folder per pack, `<app support>/local_models/<pack id>/`, marked ready by
-// a `.ok` file once every file's SHA-256 matched. The same paths as holo v2,
+// a `.ok` file once every file's SHA-256 matched. The marker names each
+// file's SHA-256 and size, so a file that isn't the one phone_models.json
+// pins now (an older Qwen) is found ([LocalModelStore.isOutdated]) and can
+// be updated by a Download while the old one keeps working. The same paths as holo v2,
 // so models already on a phone are found. What each pack holds (addresses,
 // sizes, SHA-256s) is assets/config/phone_models.json (phoneModelFacts).
 //
@@ -9,6 +12,7 @@
 // One download() is one attempt: the caller decides about retries
 // (`phoneAi.downloads.quietRetries`).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -153,8 +157,45 @@ class LocalModelStore {
   String onlyFileOf(PhoneModelPack p) => pathOf(p, p.files.single.name);
   File _okFile(PhoneModelPack p) => File('${dirOf(p).path}/.ok');
 
-  /// Downloaded and checked.
+  /// Downloaded and checked (maybe an older file: [isOutdated]).
   bool isReady(PhoneModelPack p) => _okFile(p).existsSync();
+
+  /// Ready, but a file isn't the one phone_models.json pins now: offer the
+  /// update. Until it is downloaded and checked the old file stays in use.
+  bool isOutdated(PhoneModelPack p) => isReady(p) && staleFiles(p).isNotEmpty;
+
+  /// The files of ready [p] that differ from the pinned ones: by SHA-256
+  /// when the marker names them, else (a marker from before 2026-12-14,
+  /// which held only a time) by size, so no 1 GB file is hashed again.
+  Set<String> staleFiles(PhoneModelPack p) {
+    final pinned = _markedShas(p);
+    final dir = dirOf(p);
+    return {
+      for (final f in p.files)
+        if (_lengthOf(File('${dir.path}/${f.name}')) != f.bytes || (pinned != null && pinned[f.name] != f.sha256))
+          f.name,
+    };
+  }
+
+  static int _lengthOf(File f) => f.existsSync() ? f.lengthSync() : -1;
+
+  /// File name → SHA-256 from the marker, or null for an older marker.
+  Map<String, String>? _markedShas(PhoneModelPack p) {
+    try {
+      final raw = jsonDecode(_okFile(p).readAsStringSync());
+      if (raw is! Map || raw['files'] is! Map) return null;
+      return {
+        for (final MapEntry(:key, :value) in (raw['files'] as Map).entries)
+          if (value is Map && value['sha256'] is String) '$key': value['sha256'] as String,
+      };
+    } on FormatException {
+      // A marker from before 2026-12-14: only a time.
+      return null;
+    } on FileSystemException {
+      // Gone meanwhile: nothing pinned.
+      return null;
+    }
+  }
 
   /// Bytes on disk for [p], partial downloads included.
   int diskBytes(PhoneModelPack p) {
@@ -167,10 +208,17 @@ class LocalModelStore {
     return n;
   }
 
-  /// Bytes of a stopped download waiting to resume (0 when none).
+  /// Bytes of a stopped download waiting to resume (0 when none); for an
+  /// update, what its new files hold so far.
   int partialBytes(PhoneModelPack p) {
-    if (isReady(p)) return 0;
-    return diskBytes(p);
+    if (!isReady(p)) return diskBytes(p);
+    var n = 0;
+    for (final name in staleFiles(p)) {
+      final f = File('${dirOf(p).path}/$name$_updateSuffix');
+      final part = File('${f.path}.part');
+      n += f.existsSync() ? f.lengthSync() : (part.existsSync() ? part.lengthSync() : 0);
+    }
+    return n;
   }
 
   /// Phones that downloaded holo v2's old two-model speaker pack ('diar'
@@ -203,9 +251,13 @@ class LocalModelStore {
   /// [spareBytes].
   int bytesNeeded(PhoneModelPack p) {
     final dir = dirOf(p);
+    // An update fetches its stale files again (only a partial one counts).
+    final stale = isReady(p) ? staleFiles(p) : const <String>{};
     int have(String name) {
-      final f = File('${dir.path}/$name');
-      final part = File('${dir.path}/$name.part');
+      // An update fetches to [_updateSuffix] files beside the old one.
+      final target = stale.contains(name) ? '$name$_updateSuffix' : name;
+      final f = File('${dir.path}/$target');
+      final part = File('${dir.path}/$target.part');
       if (f.existsSync()) return f.lengthSync();
       return part.existsSync() ? part.lengthSync() : 0;
     }
@@ -228,7 +280,7 @@ class LocalModelStore {
   int bytesNeededForAll(Iterable<PhoneModelPack> packs) {
     var n = 0;
     for (final p in {...packs}) {
-      if (!isReady(p)) n += bytesNeeded(p) - spareBytes;
+      if (!isReady(p) || isOutdated(p)) n += bytesNeeded(p) - spareBytes;
     }
     return n + spareBytes;
   }
@@ -256,12 +308,23 @@ class LocalModelStore {
 
   static const _archiveName = 'download.tar.bz2';
 
-  /// The marker's content (when it was written) is for people reading the
-  /// folder; only its presence counts.
-  Future<void> _markReady(PhoneModelPack p) => _okFile(p).writeAsString(DateTime.now().toIso8601String());
+  /// An update's new file, beside the old one until it is checked.
+  static const _updateSuffix = '.new';
+
+  /// The marker: each file's pinned SHA-256 and size (for [staleFiles]) and
+  /// when it was written. Its presence means ready.
+  Future<void> _markReady(PhoneModelPack p) => _okFile(p).writeAsString(jsonEncode({
+        'files': {
+          for (final f in p.files) f.name: {'sha256': f.sha256, 'bytes': f.bytes},
+        },
+        'at': DateTime.now().toIso8601String(),
+      }));
 
   /// Downloads [p] (files already there at their size are only checked),
-  /// checks SHA-256 and marks it ready. One attempt. Throws
+  /// checks SHA-256 and marks it ready. An outdated pack ([isOutdated]) is
+  /// updated: its stale files are fetched to `.part` files next to the old
+  /// ones, which stay in use (marker and all) until each new one is checked
+  /// and renamed over it. One attempt. Throws
   /// [LocalModelException] with a sentence for the user (`network` for a
   /// dropped or stalled connection; the .part stays for a resume), or
   /// [LocalDownloadCancelled]. [onClient] gets each file's [HttpClient], so a
@@ -270,7 +333,8 @@ class LocalModelStore {
   /// data ([fetchUrl] leaves that to the caller's Wi-Fi watch).
   Future<void> download(PhoneModelPack p, LocalDownloadProgress onProgress,
       {bool Function()? cancelled, void Function(HttpClient client)? onClient, bool allowCellular = false}) async {
-    if (isReady(p)) return;
+    final stale = isReady(p) ? staleFiles(p) : const <String>{};
+    if (isReady(p) && stale.isEmpty) return;
     await checkSpace(p.name, [p]);
     final dir = dirOf(p);
     await dir.create(recursive: true);
@@ -280,7 +344,8 @@ class LocalModelStore {
         await _downloadArchive(p, archive, dir, onProgress,
             cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       } else {
-        await _downloadFiles(p, dir, onProgress, cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
+        await _downloadFiles(p, dir, onProgress,
+            stale: stale, cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       }
     } on FileSystemException catch (e) {
       // ENOSPC while writing: the space check above can be beaten by another
@@ -339,6 +404,7 @@ class LocalModelStore {
     PhoneModelPack p,
     Directory dir,
     LocalDownloadProgress onProgress, {
+    Set<String> stale = const {},
     bool Function()? cancelled,
     void Function(HttpClient client)? onClient,
     required bool allowCellular,
@@ -348,12 +414,17 @@ class LocalModelStore {
     for (final f in p.files) {
       final out = File('${dir.path}/${f.name}');
       final base = before;
-      if (!out.existsSync() || out.lengthSync() != f.bytes) {
-        await _fetch(f.url, out, f.bytes, (d) => onProgress('Downloading', base + d, total),
+      // An update: the new file is fetched and checked beside the old one,
+      // which stays in use until the new one replaces it in one rename.
+      final update = stale.contains(f.name);
+      final target = update ? File('${out.path}$_updateSuffix') : out;
+      if (!target.existsSync() || target.lengthSync() != f.bytes) {
+        await _fetch(f.url, target, f.bytes, (d) => onProgress('Downloading', base + d, total),
             cancelled: cancelled, onClient: onClient, allowCellular: allowCellular);
       }
       onProgress('Checking', base + f.bytes, total);
-      await _verify(out, f);
+      await _verify(target, f);
+      if (update) await target.rename(out.path);
       before += f.bytes;
     }
   }

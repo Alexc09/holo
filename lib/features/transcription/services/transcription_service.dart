@@ -493,7 +493,13 @@ class SpeakerAwareChunkRunner {
 /// The audio couldn't be read or split before anything was uploaded.
 class AudioPreparationException implements Exception {
   final String message;
-  AudioPreparationException(this.message);
+
+  /// The part that couldn't be cut out of the recording (seconds from its
+  /// start), when the split failed there ([TranscriptionService] then sends
+  /// nothing: a part left out would shift every later part's times).
+  final ({int from, int to})? part;
+
+  AudioPreparationException(this.message, {this.part});
 
   @override
   String toString() => 'AudioPreparationException: $message';
@@ -876,6 +882,13 @@ class TranscriptionService {
     if (totalChunks == 0) {
       throw AudioPreparationException('Could not split the audio file into parts for upload.');
     }
+    // Part i must start at i * chunkSec: its times, its length and its
+    // place in the transcript all come from that. A shorter list would put
+    // every later part at the wrong time and leave a stretch untranscribed.
+    final expectedChunks = (durationSec / chunkSec).ceil();
+    if (totalChunks != expectedChunks) {
+      throw AudioPreparationException('Split gave $totalChunks parts, expected $expectedChunks.');
+    }
 
     _partsTotal = totalChunks;
     onProgress?.call(TranscriptionProgress(
@@ -1075,24 +1088,39 @@ class TranscriptionService {
     final numChunks = (durationSec / chunkSec).ceil();
     final chunks = <String>[];
 
-    for (int i = 0; i < numChunks; i++) {
-      final startSec = i * chunkSec;
-      final outputPath = '${chunksDir.path}/chunk_$i.m4a';
+    try {
+      for (int i = 0; i < numChunks; i++) {
+        final startSec = i * chunkSec;
+        final outputPath = '${chunksDir.path}/chunk_$i.m4a';
 
-      // -ss BEFORE -i seeks via the container index instead of demuxing and
-      // discarding everything up to the start point, so splitting stays linear
-      // in file length instead of quadratic in the number of chunks.
-      final command = '-y -ss $startSec -i "$filePath" -t $chunkSec -c copy "$outputPath"';
-      if (await AudioTools.instance.ffmpeg(command)) {
-        chunks.add(outputPath);
-      } else {
-        // If copy fails, try re-encoding
-        final reencodeCommand =
-            '-y -ss $startSec -i "$filePath" -t $chunkSec -c:a aac -b:a 128k "$outputPath"';
-        if (await AudioTools.instance.ffmpeg(reencodeCommand)) {
-          chunks.add(outputPath);
+        // -ss BEFORE -i seeks via the container index instead of demuxing and
+        // discarding everything up to the start point, so splitting stays linear
+        // in file length instead of quadratic in the number of chunks.
+        // A failed copy re-encodes; a failed seek (a damaged index) last
+        // decodes from the start up to the part (-ss after -i): slow, but it
+        // doesn't need the index.
+        final attempts = [
+          '-y -ss $startSec -i "$filePath" -t $chunkSec -c copy "$outputPath"',
+          '-y -ss $startSec -i "$filePath" -t $chunkSec -c:a aac -b:a 128k "$outputPath"',
+          '-y -i "$filePath" -ss $startSec -t $chunkSec -c:a aac -b:a 128k "$outputPath"',
+        ];
+        var cut = false;
+        for (final command in attempts) {
+          cut = await AudioTools.instance.ffmpeg(command);
+          if (cut) break;
         }
+        // Never left out: every later part would get this one's times.
+        if (!cut) {
+          final endSec = (startSec + chunkSec).clamp(startSec, durationSec);
+          throw AudioPreparationException('Could not cut part ${i + 1} of $numChunks (${startSec}s-${endSec}s).',
+              part: (from: startSec, to: endSec));
+        }
+        chunks.add(outputPath);
       }
+    } on AudioPreparationException {
+      // Nothing is sent, so the parts cut so far go too.
+      if (await chunksDir.exists()) await chunksDir.delete(recursive: true);
+      rethrow;
     }
 
     return chunks;

@@ -220,6 +220,20 @@ class LocalModelRowView extends StatelessWidget {
                       semanticsLabel: '${pack.name} download',
                     ),
                   ),
+                // An older file: Update fetches the pinned one (the old one
+                // keeps working until it is checked).
+                if (s.ready && s.updateAvailable && loaded)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: HoloButton(
+                      key: ValueKey('local-model-update-${pack.id}'),
+                      label: AppText.localModelUpdate,
+                      kind: HoloButtonKind.text,
+                      minHeight: HoloSpace.touchTargetMin,
+                      semanticLabel: AppText.localModelUpdateSemantic(pack.name, formatModelSize(pack.downloadBytes)),
+                      onTap: onDownload,
+                    ),
+                  ),
                 if (s.phase == LocalModelPhase.waitingForWifi)
                   Align(
                     alignment: AlignmentDirectional.centerEnd,

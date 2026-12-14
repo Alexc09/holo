@@ -499,6 +499,52 @@ void main() {
     n.dispose();
   });
 
+  test('delete drops the text model file\'s weight caches once the files go; a speech pack asks for none',
+      () async {
+    bodies['m.litertlm'] = bodies['a.bin']!;
+    final m = pack('m.litertlm');
+    final dropped = <String>[];
+    final n = LocalModelsNotifier(
+      networkSettle: Duration.zero,
+      quietRetries: 0,
+      retryFirstDelay: Duration.zero,
+      store: () async => LocalModelStore(root, idleTimeout: const Duration(seconds: 30)),
+      wifi: wifi,
+      packs: [a, m],
+      dropCaches: (f) async => dropped.add(f),
+    );
+    await n.download([a, m]);
+    n.delete(m, undoWindow: const Duration(milliseconds: 30));
+    expect(dropped, isEmpty, reason: 'nothing goes inside the Undo window');
+    await until(() => dropped.isNotEmpty);
+    expect(dropped, ['m.litertlm']);
+    n.delete(a, undoWindow: const Duration(milliseconds: 10));
+    await until(() => !LocalModelStore(root).dirOf(a).existsSync());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(dropped, ['m.litertlm'], reason: 'a.bin is no text model');
+    n.dispose();
+  });
+
+  test('an older file on the phone: Ready with Update available; Download updates it and it stays ready throughout',
+      () async {
+    final store = LocalModelStore(root);
+    await store.dirOf(a).create(recursive: true);
+    File(store.pathOf(a, 'a.bin')).writeAsBytesSync(bodies['a.bin']!.sublist(1));
+    File('${store.dirOf(a).path}/.ok').writeAsStringSync('2026-11-28T10:00:00.000');
+    final n = make();
+    await until(() => n.state.loaded);
+    expect(n.state.isReady(a), isTrue, reason: 'the old file keeps working');
+    expect(n.state.status(a).updateAvailable, isTrue);
+    expect(n.state.requested, isEmpty, reason: 'no Home notice for an update');
+    final run = n.download([a]);
+    expect(n.state.isReady(a), isTrue, reason: 'jobs keep using the old file while it downloads');
+    await run;
+    expect(phase(n, a), LocalModelPhase.ready);
+    expect(n.state.status(a).updateAvailable, isFalse);
+    expect(File(store.pathOf(a, 'a.bin')).readAsBytesSync(), bodies['a.bin']);
+    n.dispose();
+  });
+
   test('a stalled connection fails as "Download interrupted" after the idle timeout', () async {
     stallAt = 512 * 1024;
     final n = make(idleTimeout: const Duration(milliseconds: 200));
@@ -841,7 +887,10 @@ void main() {
     });
 
     test('a speaker model already on the phone is kept; the tags model alone brings none', () async {
-      File('${LocalModelStore(root).dirOf(campplus).path}/.ok').createSync(recursive: true);
+      final store = LocalModelStore(root);
+      File('${store.dirOf(campplus).path}/.ok').createSync(recursive: true);
+      // Its file too: a marker without its file is no model (it would be fetched again).
+      File(store.pathOf(campplus, campplus.files.single.name)).writeAsBytesSync(bodies[campplus.files.single.name]!);
       final n = coupled();
       await until(() => n.state.loaded);
       await n.download([lfm]);

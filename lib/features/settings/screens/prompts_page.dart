@@ -15,7 +15,7 @@ import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/prompt_editor.dart';
-import '../../local_ai/services/local_ai.dart' show localTextPackOrDefault;
+import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTagModel, localTextPackOrDefault;
 import '../../local_ai/services/rough_notes.dart' show roughPointsForSeconds;
 import '../providers/settings_provider.dart';
 import '../widgets/prompt_reset_tray.dart';
@@ -41,14 +41,31 @@ const double _tenMinutesSeconds = 600;
 String defaultTagPromptFor(SettingsState s) => s.defaultTagPromptForSwitch;
 
 /// The warning under a local box: shown when its text isn't the default and
-/// the local model the job runs ([pack], the job's pick or else the default
-/// local model) learned the default prompt (`strictListPrompt`); else null.
+/// the local model the job runs ([pack]) learned the default prompt
+/// (`strictListPrompt`); else null. [pack] is null when the job's pick is a
+/// cloud model: the local prompt then feeds nothing the job runs.
 String? localPromptWarning({
   required bool edited,
   required PhoneModelPack? pack,
   required String Function(String model) wording,
 }) =>
     edited && pack != null && pack.strictListPrompt ? wording(pack.name) : null;
+
+/// The Local tagging prompt's warning for [s]: only while the Tags and gists
+/// pick is a local model (review note, 2026-11-26).
+String? localTagPromptWarningFor(SettingsState s) => localPromptWarning(
+      edited: !SettingsState.isDefaultLocalTagPrompt(s.localTagPrompt),
+      pack: isLocalTagModel(s.defaultTagModel) ? localTextPackOrDefault(s.defaultTagModel) : null,
+      wording: AppText.localTagPromptWarning,
+    );
+
+/// The Local summary prompt's warning for [s]: only while the Summaries pick
+/// is a local model.
+String? localSummaryPromptWarningFor(SettingsState s) => localPromptWarning(
+      edited: s.roughNotesPrompt.trim().isNotEmpty && s.roughNotesPrompt != SettingsState.defaultRoughNotesPrompt,
+      pack: isLocalSummaryModel(s.defaultSummaryModel) ? localTextPackOrDefault(s.defaultSummaryModel) : null,
+      wording: AppText.localSummaryPromptWarning,
+    );
 
 class PromptsPage extends ConsumerWidget {
   const PromptsPage({super.key});
@@ -65,16 +82,8 @@ class PromptsPage extends ConsumerWidget {
 
     void resetToast(String title, VoidCallback undo) =>
         showHoloToast(context, '$title reset to default', kind: ToastKind.success, undo: undo);
-    final localTagWarning = localPromptWarning(
-      edited: !SettingsState.isDefaultLocalTagPrompt(s.localTagPrompt),
-      pack: localTextPackOrDefault(s.defaultTagModel),
-      wording: AppText.localTagPromptWarning,
-    );
-    final localSummaryWarning = localPromptWarning(
-      edited: s.roughNotesPrompt.trim().isNotEmpty && s.roughNotesPrompt != SettingsState.defaultRoughNotesPrompt,
-      pack: localTextPackOrDefault(s.defaultSummaryModel),
-      wording: AppText.localSummaryPromptWarning,
-    );
+    final localTagWarning = localTagPromptWarningFor(s);
+    final localSummaryWarning = localSummaryPromptWarningFor(s);
 
     return SettingsSubPageScaffold(
       page: SettingsPage.prompts,
