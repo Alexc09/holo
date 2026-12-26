@@ -1,0 +1,675 @@
+{
+  "pages": [
+    {
+      "id": "record",
+      "title": "Grabar",
+      "tips": [
+        {
+          "title": "Empezar a grabar",
+          "text": "Toca Grabar y la grabación empieza al momento. Sigue en segundo plano, incluso con la pantalla apagada.",
+          "icon": "mic",
+          "trick": "record"
+        },
+        {
+          "title": "Agrandar la grabadora",
+          "text": "Arrastra hacia arriba el asa de la grabadora, o toca el botón de ampliar, para ocupar toda la pantalla.",
+          "icon": "expand"
+        },
+        {
+          "title": "Ocultar la grabadora",
+          "text": "Arrastra el asa hacia abajo o pulsa Atrás. Sigue grabando, y la barra sobre Grabar la recupera. Pulsa Atrás otra vez para salir de la app sin dejar de grabar.",
+          "ios": {
+            "text": "Arrastra el asa hacia abajo. Sigue grabando, y la barra sobre Grabar la recupera."
+          },
+          "icon": "collapse"
+        },
+        {
+          "title": "Pausar, detener o descartar",
+          "text": "Detener y guardar deja la grabación en la carpeta elegida. Descartar pregunta antes.",
+          "icon": "pause"
+        },
+        {
+          "title": "Desde la notificación",
+          "text": "Mientras grabas, la notificación muestra el tiempo con Pausa, Detener y Descartar. Su botón Descartar borra la grabación al momento, sin preguntar. Toca la notificación para volver.",
+          "ios": {
+            "text": "Mientras grabas, la pantalla de bloqueo y Dynamic Island muestran el tiempo con Pausa, Detener y Descartar. Descartar ahí borra la grabación al momento, sin preguntar. Tócala para volver."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Widgets de inicio",
+          "text": "Añade el widget Grabar o Grabaciones recientes de holo a tu pantalla de inicio. Grabar inicia o detiene la grabación; toca una grabación para abrirla.",
+          "ios": {
+            "text": "Añade el widget Grabar o Grabaciones recientes de holo a tu pantalla de inicio. Grabar inicia o detiene la grabación sin abrir holo; si no puede (por ejemplo, aún no hay permiso para el micrófono), abre holo. Toca una grabación para abrirla."
+          },
+          "icon": "mic"
+        },
+        {
+          "title": "Si holo se cierra",
+          "text": "holo guarda la grabación por partes mientras avanza. Si Android cierra holo a media grabación, la grabación aparece igualmente, marcada “(recuperada)”, con todo menos sus últimos minutos.",
+          "ios": {
+            "text": "Si holo se cierra a media grabación, la grabación aparece igualmente, marcada “(recuperada)”. Normalmente su audio no se puede reproducir."
+          },
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "on-this-phone",
+      "title": "En este teléfono",
+      "tips": [
+        {
+          "title": "Teléfono, nube o ambos",
+          "text": "En los teléfonos que pueden usar IA, la configuración pregunta dónde funciona: En este teléfono, En la nube (lo predeterminado) o Ambos. Cámbialo en Ajustes › Modelos y predeterminados.",
+          "icon": "merge"
+        },
+        {
+          "title": "Combina teléfono y nube",
+          "text": "En Ambos, voz a texto, etiquetas y descripciones, y resúmenes tienen cada uno su modelo, del teléfono o de la nube. Cambiar a Ambos no modifica ninguno. Si eliges un modelo que tu ajuste no permite, holo pregunta antes ¿Cambiar a Ambos?.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Descarga los modelos",
+          "text": "No se descarga nada hasta que tocas Descargar, en la configuración o en Ajustes › IA local: unos 1.06 GB por wifi, salvo que Usar datos móviles esté activado. Puedes pausar o reanudar cualquier modelo. Un modelo de voz trae los dos modelos de Detección de hablantes; las transcripciones necesitan los tres.",
+          "icon": "download"
+        },
+        {
+          "title": "Qué hace el teléfono",
+          "text": "Transcripciones con hablantes, etiquetas, descripciones y resúmenes, gratis y sin conexión. Qwen3.5 0.8B (fine-tuned) es el mejor modelo local; LFM2.5 1.2B es otra opción que puedes descargar en Ajustes › IA local. El chat y Preguntar siempre funcionan en la nube.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Si holo se cierra a medias",
+          "text": "Si holo se cierra mientras trabaja un modelo local, al abrirlo dice “La última tarea de IA local no terminó”. Inténtalo de nuevo o usa un modelo en la nube (con Dónde funciona la IA en Ambos).",
+          "iosOnly": true,
+          "icon": "alert"
+        },
+        {
+          "title": "Personas guardadas en el teléfono",
+          "text": "Si marcas personas guardadas antes de transcribir en el teléfono, holo compara él mismo sus clips con cada voz. ¿Algún hablante conocido? indica Identificado en este teléfono · gratis: no se envía nada.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Buscar una grabación",
+      "tips": [
+        {
+          "title": "Desliza hacia abajo para buscar",
+          "text": "En Inicio, tira de la lista hacia abajo hasta que diga Suelta para buscar y suelta. Encuentra títulos y palabras de las transcripciones.",
+          "icon": "search",
+          "trick": "pullToSearch"
+        },
+        {
+          "title": "Ordenar y filtrar",
+          "text": "Cambia el orden junto a TODAS LAS GRABACIONES, o toca Etiquetas para ver solo las grabaciones con todas las etiquetas elegidas. Al buscar, Hablante muestra solo las grabaciones en las que habla esa persona.",
+          "icon": "sort"
+        },
+        {
+          "title": "Crea una carpeta",
+          "text": "Toca + Nueva carpeta al final de las carpetas y escribe un nombre. Se abre al momento. ¿Has cambiado de idea? Toca Deshacer.",
+          "icon": "plus",
+          "trick": "newFolderChip"
+        },
+        {
+          "title": "La línea bajo cada título",
+          "text": "La línea corta bajo el título de cada grabación es su descripción: de qué trata en pocas palabras."
+        },
+        {
+          "title": "De dónde sale la descripción",
+          "text": "El modelo de etiquetas y descripciones la escribe tras cada transcripción, a partir del resumen o de la transcripción (un modelo local no usa un resumen escrito en el teléfono). Ajustes › Etiquetas › Reetiquetar todas las grabaciones la reescribe. Los resúmenes solo completan las que faltan.",
+          "icon": "info"
+        },
+        {
+          "title": "Grabaciones largas en el teléfono",
+          "text": "Con Etiquetas en grabaciones largas en Toda la grabación (lo predeterminado), se etiqueta cada parte de unos 15 minutos. Después, Qwen3.5 0.8B (fine-tuned) escribe etiquetas y una sola descripción para toda la grabación; LFM2.5 1.2B se queda con las etiquetas más repetidas y la descripción de una parte.",
+          "icon": "tag"
+        },
+        {
+          "title": "Etiquetas más rápidas",
+          "text": "Solo los primeros 15 minutos tarda menos de un minuto en una grabación de 2 horas, en vez de 6–10, pero las etiquetas y descripciones pueden perder temas posteriores, sobre todo en grabaciones de 3 horas o más y en chino.",
+          "icon": "tag"
+        },
+        {
+          "title": "Detener un etiquetado largo",
+          "text": "Con Toda la grabación, la página de una grabación larga muestra Etiquetando parte 3 de 20 y Detener etiquetado; la notificación de holo también. Al detenerlo, esa grabación conserva sus etiquetas y descripción. Ajustes › Etiquetas › Reetiquetar todas las grabaciones tiene Detener reetiquetado.",
+          "ios": {
+            "text": "Con Toda la grabación, la página de una grabación larga muestra Etiquetando parte 3 de 20 y Detener etiquetado. Al detenerlo, esa grabación conserva sus etiquetas y descripción. Ajustes › Etiquetas › Reetiquetar todas las grabaciones tiene Detener reetiquetado."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Transcrita en el teléfono",
+          "text": "Una grabación transcrita en el teléfono dice En este teléfono tras la fecha y la duración. Si la IA funciona solo en el teléfono, la lista no lo muestra, porque lo dirían todas.",
+          "icon": "check"
+        },
+        {
+          "title": "Modelos descargándose",
+          "text": "Mientras se descargan los modelos del teléfono, Inicio muestra el progreso. Toca Ver para abrir Ajustes › IA local y ver cada modelo.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "hold-swipe",
+      "title": "Mantener o deslizar",
+      "tips": [
+        {
+          "title": "Mantén pulsado: menú",
+          "text": "Mantén pulsada una grabación para abrir su menú: Seleccionar, Cambiar nombre, Mover a carpeta, Etiquetas, Compartir y Eliminar. Desliza hasta una opción y suelta, o suelta primero y toca.",
+          "icon": "more",
+          "trick": "slideToPick"
+        },
+        {
+          "title": "Desliza a la derecha: renombrar",
+          "text": "Desliza una grabación del todo a la derecha para cambiar su nombre y el de su audio. Un deslizamiento corto deja Cambiar nombre a la vista. Toca la grabación para cerrarlo.",
+          "icon": "rename",
+          "trick": "swipeRename"
+        },
+        {
+          "title": "Desliza a la izquierda: borrar",
+          "text": "Desliza una grabación del todo a la izquierda para eliminarla. Toca Deshacer si fue sin querer. Eliminar, en el menú, funciona igual.",
+          "icon": "trash",
+          "trick": "swipeDelete"
+        },
+        {
+          "title": "Selecciona varias",
+          "text": "Elige Seleccionar en el menú y toca más grabaciones para moverlas, etiquetarlas o eliminarlas juntas.",
+          "icon": "select"
+        },
+        {
+          "title": "Etiqueta varias a la vez",
+          "text": "Con varias grabaciones seleccionadas, Etiqueta añade una a todas. Si solo la tienen algunas, muestra “1 de 2”; toca × para quitarla de todas.",
+          "icon": "tag"
+        },
+        {
+          "title": "Arrástralas a una carpeta",
+          "text": "Mantén pulsada una grabación seleccionada y arrástralas todas a una carpeta. Suéltalas sobre otra grabación y todas van a una carpeta nueva con ella. Deshacer lo revierte.",
+          "icon": "folderMove"
+        },
+        {
+          "title": "Carpetas",
+          "text": "Mantén pulsada una carpeta para cambiar su nombre o eliminarla. La carpeta Predeterminada siempre se queda.",
+          "icon": "folder"
+        },
+        {
+          "title": "Etiquetas",
+          "text": "Tras transcribir, holo puede añadir etiquetas. Cámbialas con Etiquetas en el menú: elige una, escribe una nueva o toca × para quitarla. Prefiere tus etiquetas de Ajustes › Etiquetas, y usa solo esas si Permitir que la IA sugiera etiquetas nuevas está desactivado.",
+          "icon": "tag"
+        },
+        {
+          "title": "Listas largas de etiquetas",
+          "text": "El modelo local está ajustado para hasta unas 40 etiquetas en Ajustes › Etiquetas. Si hay más, recibe igualmente la lista completa.",
+          "icon": "tag"
+        }
+      ]
+    },
+    {
+      "id": "inside-recording",
+      "title": "Dentro de una grabación",
+      "tips": [
+        {
+          "title": "Las tres pestañas",
+          "text": "Resumen, Transcripción y Chat están bajo el reproductor. Toca una o desliza hacia los lados.",
+          "icon": "captions",
+          "trick": "recordingTabs"
+        },
+        {
+          "title": "Reproduce desde una línea",
+          "text": "Toca una línea para reproducir desde ese momento. La línea que suena queda resaltada.",
+          "icon": "play",
+          "trick": "tapLine"
+        },
+        {
+          "title": "El reproductor",
+          "text": "Salta 10 segundos adelante o atrás, o arrastra por la onda de sonido. Toca la velocidad para elegir de 0.5× a 2×, o mantenla pulsada para un control de 0.1× a 3× y desliza a cualquier velocidad. Si el audio falta o no se puede leer, holo lo indica.",
+          "icon": "rewind10",
+          "trick": "speedSlider"
+        },
+        {
+          "title": "Editar y copiar",
+          "text": "Toca Editar para corregir texto y dividir o unir líneas. Mantén pulsada una línea para elegir líneas y copiarlas con los nombres.",
+          "icon": "edit"
+        },
+        {
+          "title": "Más opciones",
+          "text": "Toca ⋮ arriba para renombrar, mover o etiquetar la grabación, cambiar nombres de hablantes, rehacer el resumen o la transcripción, ver detalles y coste, borrar el chat o eliminarla.",
+          "icon": "more",
+          "trick": "moreMenu"
+        },
+        {
+          "title": "Volver a transcribir",
+          "text": "⋮ › Volver a transcribir crea una nueva transcripción. Si hay resumen, elige Solo transcribir para conservarlo, marcado como Creado a partir de la transcripción anterior, con Volver a resumir para crear otro. O elige Transcribir y resumir.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Elige el modelo de voz",
+          "text": "Mantén pulsado Transcribir o Volver a transcribir para ver Transcribir con…: todos los modelos de voz, en la nube y en este teléfono. Transcribe con el que elijas, que pasa a ser el predeterminado en Ajustes › Modelos y predeterminados.",
+          "icon": "waveform",
+          "trick": "holdTranscribe"
+        },
+        {
+          "title": "Detener una transcripción",
+          "text": "Mientras se hace, Transcribir cambia a Detener transcripción; la notificación de holo también lo tiene. Si detienes una nueva transcripción, se conserva la anterior; si detienes la primera, la grabación queda sin transcribir.",
+          "ios": {
+            "text": "Mientras se hace, Transcribir cambia a Detener transcripción. Si detienes una nueva transcripción, se conserva la anterior; si detienes la primera, la grabación queda sin transcribir."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Compartir o exportar",
+          "text": "Toca el icono de compartir para copiar la transcripción o el resumen, o exportar texto, subtítulos SubRip o WebVTT, un PDF o el audio. Antes de transcribir, comparte el audio.",
+          "icon": "share"
+        },
+        {
+          "title": "Hecha en el teléfono",
+          "text": "Sobre una transcripción hecha en el teléfono lo indica una línea como X-ASR · en este teléfono · Gratis.",
+          "icon": "check"
+        },
+        {
+          "title": "Otro idioma",
+          "text": "Si el teléfono no entendió una grabación, puede que esté en otro idioma. Toca Volver a transcribir en la nube, u Obtener SenseVoice para japonés, coreano y cantonés. Con la IA solo en el teléfono, ofrece Cambiar dónde funciona la IA.",
+          "icon": "globe"
+        },
+        {
+          "title": "No se ha detectado voz",
+          "text": "Una grabación en la que nadie habla dice No se ha detectado voz. Si alguien sí habló, toca Volver a transcribir.",
+          "icon": "info"
+        }
+      ]
+    },
+    {
+      "id": "speakers",
+      "title": "Hablantes",
+      "tips": [
+        {
+          "title": "Escucha quién es",
+          "text": "Mantén pulsado el nombre de un hablante para oír 5 segundos de su voz. Toca para parar antes.",
+          "icon": "play",
+          "trick": "speakerPreview"
+        },
+        {
+          "title": "Cambia un nombre",
+          "text": "Toca un nombre para cambiarlo en todas partes. Si das el mismo nombre a dos hablantes, holo propone unirlos.",
+          "icon": "rename",
+          "trick": "renameMerge"
+        },
+        {
+          "title": "Escucha antes un fragmento",
+          "text": "Al guardar una voz, toca ▶ junto a un fragmento para oírlo antes de marcarlo. Toca ■ para parar. Después, Quedarte con lo mejor recorta lo elegido.",
+          "icon": "play"
+        },
+        {
+          "title": "Voces mezcladas",
+          "text": "Si una grabación larga dice Los hablantes de las partes siguientes podrían no coincidir, toca Revisar. Responde Es correcto, Misma persona o Intercambiar nombres, o elige quién es una voz nueva.",
+          "icon": "users",
+          "trick": "matchSpeakers"
+        },
+        {
+          "title": "Un anillo de puntos",
+          "text": "Un anillo de puntos en el círculo de un hablante significa que holo no está seguro de que esa voz de una parte posterior sea de alguien anterior. Toca Revisar sobre la transcripción y elige quién es o mantenlas separadas. El anillo pasa a ser continuo.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "voice-profiles",
+      "title": "Perfiles de voz",
+      "tips": [
+        {
+          "title": "Qué es un perfil de voz",
+          "text": "Un nombre y hasta 30 segundos de la voz de esa persona, guardados en Ajustes › Perfiles de voz. Al transcribir, holo lo usa para poner su nombre en sus líneas.",
+          "icon": "users"
+        },
+        {
+          "title": "Guarda una voz desde el texto",
+          "text": "Toca el nombre de un hablante y elige Guardar voz en un perfil, o mantén pulsadas líneas de un mismo hablante y toca Guardar como clip de voz. Luego holo pregunta si quieres poner a ese hablante el nombre de la persona. Deshacer revierte el cambio.",
+          "icon": "voiceMark",
+          "trick": "saveVoice"
+        },
+        {
+          "title": "Tres formas de añadir un clip",
+          "text": "Toca Añadir persona, o Añadir clip en la página de una persona, luego De una grabación, Grabar ahora o Importar un archivo, y quédate solo con la parte más clara. No se pueden guardar clips de menos de 2 segundos.",
+          "icon": "plus"
+        },
+        {
+          "title": "Varios clips cortos",
+          "text": "Un perfil puede tener varios clips. Unos pocos cortos de distintas grabaciones funcionan mejor que uno largo. Si un clip nuevo no cabe en los 30 segundos, holo pregunta cuál quitar.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Pásalos a otro teléfono",
+          "text": "Exportar, en Ajustes › Perfiles de voz, guarda las personas que elijas. Importar las añade en otro teléfono, o recupera a alguien que borraste, que sigue marcado en sus grabaciones. Restaurar una copia de seguridad las sustituye todas, salvo que su archivo de voces no se pueda leer.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "name-speakers",
+      "title": "Poner nombres",
+      "tips": [
+        {
+          "title": "Elige hablantes conocidos",
+          "text": "Antes de transcribir, marca las personas guardadas que hablan, o toca Nadie que haya guardado. No pasa nada si hay otras voces: siguen como Hablante A, B, etc.",
+          "icon": "captions",
+          "trick": "whoIsIn"
+        },
+        {
+          "title": "Límite de OpenAI",
+          "text": "OpenAI admite hasta 4 personas. Desmarca a alguien o toca Cambiar modelo para usar otro modelo de voz a texto.",
+          "icon": "users"
+        },
+        {
+          "title": "Con la transcripción automática",
+          "text": "Al dejar de grabar, holo pregunta “¿Algún hablante conocido?” Marca personas, Omitir o No preguntar más. El interruptor Preguntar por hablantes conocidos de Ajustes › Modelos y predeterminados lo recupera. Si no hay perfiles de voz, no pregunta.",
+          "icon": "mic"
+        },
+        {
+          "title": "Cómo sabe quién es quién",
+          "text": "En la nube, holo envía con la grabación un clip corto de cada persona marcada, y la IA pone nombre a cada voz. En este teléfono, holo compara los clips él mismo: gratis y sin enviar nada.",
+          "picture": "howItKnows"
+        },
+        {
+          "title": "Si holo tiene dudas",
+          "text": "Si holo no está seguro, el hablante queda sin nombre y una línea bajo los nombres dice a quién sonaba: toca Cambiar el nombre. ¿Nombre equivocado? Cambia o une hablantes, o usa Volver a transcribir para elegir otras personas.",
+          "icon": "rename"
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "tips": [
+        {
+          "title": "Pregunta sobre una grabación",
+          "text": "Pregunta lo que quieras sobre esta grabación. Toca un número de la respuesta para saltar al momento del que viene. holo muestra el razonamiento del modelo si su proveedor lo comparte.",
+          "icon": "chat",
+          "trick": "chatCitations"
+        },
+        {
+          "title": "Empieza un chat nuevo",
+          "text": "Nuevo chat borra la conversación para empezar de cero. ¿Has cambiado de idea? Toca Deshacer.",
+          "icon": "plus",
+          "trick": "newChat"
+        },
+        {
+          "title": "Ahorra al seguir preguntando",
+          "text": "Con un modelo Claude, toca el nombre del modelo sobre el cuadro de mensaje. Ahorrar en preguntas de seguimiento (activado de forma predeterminada) hace que las preguntas en un plazo de 5 minutos cuesten mucho menos, aquí y en Preguntar en todas las grabaciones.",
+          "icon": "clock"
+        },
+        {
+          "title": "Volver a transcribir",
+          "text": "Tu chat se mantiene. Una línea marca las respuestas que usaron la transcripción anterior; las preguntas nuevas no las ven y usan solo la nueva. Si la detienes o no termina, se conserva la anterior.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Si una pregunta falla",
+          "text": "Sin clave o sin conexión, la pregunta queda marcada como Sin respuesta. Toca Reintentar cuando esté resuelto.",
+          "icon": "refresh"
+        },
+        {
+          "title": "Denuncia una mala respuesta",
+          "text": "¿Respuesta o resumen de la IA ofensivo o dañino? Toca Denunciar debajo y elige un motivo. Tu app de correo abre un borrador para {{aiReportEmail}} que tú envías.",
+          "icon": "alert"
+        }
+      ]
+    },
+    {
+      "id": "ask-across",
+      "title": "Preguntar en todas las grabaciones",
+      "tips": [
+        {
+          "title": "Pregunta a todas",
+          "text": "Escribe una pregunta en el buscador y toca Preguntar a holo: “…”. Pregunta al momento. Toca una fuente para abrir la grabación en esa línea. Solo “…” pregunta únicamente a la mejor coincidencia.",
+          "icon": "library",
+          "trick": "askAcross"
+        },
+        {
+          "title": "Se mantienen los filtros",
+          "text": "Preguntar a holo consulta solo la Carpeta, Hablante o Etiqueta que pusiste al buscar. Toca Todo para preguntar a todo. Antes de escribir, Preguntar a holo abre una página en blanco.",
+          "icon": "tag"
+        },
+        {
+          "title": "Elige dónde busca",
+          "text": "Elige Todo, Carpeta, Etiqueta o los últimos 7 o 30 días. Una carpeta y una etiqueta se combinan. La línea de abajo dice en cuántas busca. ¿Ninguna? Toca ✕ para quitar un filtro.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Qué ha leído",
+          "text": "La línea de arriba, como Leídas 4 de 12 grabaciones, muestra cuántas leyó holo. Tócala para ver cuáles. Las preguntas de seguimiento usan las mismas.",
+          "icon": "info"
+        },
+        {
+          "title": "Cómo las elige",
+          "text": "holo lee todas las grabaciones si caben. Si no, elige hasta 5 a partir de una línea de cada una (título, fecha, etiquetas, hablantes, descripción, visión general del resumen) y las lee enteras, o las que quepan, y lo indica.",
+          "icon": "info"
+        },
+        {
+          "title": "Pregunta nueva o seguimiento",
+          "text": "Nueva pregunta empieza de cero y vuelve a buscar, así que también cuentan las grabaciones nuevas. Para seguir con las mismas, haz una pregunta de seguimiento.",
+          "icon": "plus"
+        },
+        {
+          "title": "Preguntas anteriores",
+          "text": "Preguntas anteriores, o Tus preguntas sobre las grabaciones en el buscador, muestra lo que preguntaste. Toca una para seguirla. Mantén pulsada una para seleccionar varias y eliminarlas.",
+          "icon": "history"
+        },
+        {
+          "title": "Prepara grabaciones antiguas",
+          "text": "Las grabaciones sin resumen ni descripción pueden mostrar la tarjeta Preparar grabaciones antiguas. Preparar… muestra antes el coste. Detener preparación conserva las ya hechas.",
+          "icon": "stop"
+        }
+      ]
+    },
+    {
+      "id": "long-transcripts",
+      "title": "Transcripciones largas",
+      "tips": [
+        {
+          "title": "Salta al principio o al final",
+          "text": "Desplaza rápido una transcripción o un chat largo y aparece una flecha. Tócala para saltar arriba o abajo.",
+          "icon": "arrowUp",
+          "trick": "jumpButton"
+        },
+        {
+          "title": "Busca en una transcripción",
+          "text": "Busca una palabra en la pestaña Transcripción. Solo quedan las líneas que la tienen, con el número de coincidencias.",
+          "icon": "search"
+        }
+      ]
+    },
+    {
+      "id": "models-costs",
+      "title": "Modelos y costes",
+      "tips": [
+        {
+          "title": "Precio de un modelo",
+          "text": "En cualquier lista de modelos, mantén pulsado uno para ver su precio. Suelta para cerrarlo.",
+          "icon": "cpu",
+          "trick": "holdModelPrice"
+        },
+        {
+          "title": "Cuánto costó una grabación",
+          "text": "El enlace “gastado” junto al reproductor muestra cuánto ha costado esta grabación hasta ahora, tarea por tarea. Lo hecho en el teléfono aparece como Gratis.",
+          "icon": "chart",
+          "trick": "costLink"
+        },
+        {
+          "title": "Coste del resumen",
+          "text": "Antes de crear un resumen, eliges el modelo y ves el coste estimado."
+        },
+        {
+          "title": "Tus claves",
+          "text": "Una sola clave de Google Gemini sirve para transcripciones, resúmenes y chat. También valen las de OpenAI, Anthropic, OpenRouter, Bedrock, Meta y Deepgram. Las claves se guardan cifradas en este teléfono.",
+          "icon": "key"
+        },
+        {
+          "title": "Avisos de los modelos",
+          "text": "Un modelo con Falta la clave aparece en gris hasta que añadas la clave de ese proveedor. Toca Añadir clave a su lado. Una fecha como Termina en feb. 2027 indica que el proveedor lo retira entonces. ¿Quitaste una clave sin querer? Toca Deshacer.",
+          "icon": "info"
+        },
+        {
+          "title": "Sin clave para tu elección",
+          "text": "En Ambos, si el modelo de resúmenes o etiquetas no tiene clave, Resumen y Sugerir etiquetas dicen cuál falta, con Añadir clave, y ofrecen el modelo del teléfono para esa grabación. Tu elección no cambia.",
+          "icon": "key"
+        },
+        {
+          "title": "GPU o CPU",
+          "text": "En Ajustes › IA local, “Procesar etiquetas, descripciones y resúmenes en” elige el chip gráfico del teléfono (GPU) o su procesador principal (CPU). Voz a texto siempre usa la CPU. holo comprueba la GPU una vez; para repetirlo, toca Detectar de nuevo. Si un modelo local falla en la GPU, solo ese pasa a la CPU. Más núcleos de CPU no siempre es más rápido.",
+          "ios": {
+            "text": "En Ajustes › IA local, “Procesar etiquetas, descripciones y resúmenes en” usa el procesador principal del iPhone (CPU). La opción GPU sigue en gris hasta que se pruebe en iPhone. Más núcleos de CPU no siempre es más rápido."
+          },
+          "icon": "cpu"
+        },
+        {
+          "title": "Idiomas",
+          "text": "No hay que elegir idioma: la transcripción lo detecta. En la nube, Gemini (el predeterminado) conoce 85+ idiomas, Meta 25, Deepgram unos 55 y OpenAI unos 57. Deepgram además sigue un cambio de idioma a media grabación. En el teléfono: mandarín e inglés, y SenseVoice añade japonés, coreano y cantonés. El chat responde en el idioma en que preguntas.",
+          "icon": "globe"
+        },
+        {
+          "title": "Notas en un solo idioma",
+          "text": "Ajustes › Modelos y predeterminados › Idioma de las notas de IA fija el idioma de los nuevos resúmenes, descripciones y etiquetas; las de tu lista quedan como están. Los modelos locales ofrecen menos idiomas; LFM2.5 1.2B lo ignora en etiquetas nuevas. Regenerar rehace un resumen anterior.",
+          "icon": "file"
+        },
+        {
+          "title": "Idiomas en el teléfono",
+          "text": "Qwen3.5 0.8B (fine-tuned) escribe descripciones y resúmenes en inglés, chino (simplificado), coreano, japonés, español y francés. LFM2.5 1.2B escribe además en árabe y alemán. Mientras uno esté elegido, los demás idiomas salen en gris en Idioma de las notas de IA.",
+          "icon": "globe"
+        },
+        {
+          "title": "Envío de datos",
+          "text": "Activa o desactiva Enviar datos a proveedores de IA en Ajustes › Información y privacidad. Desactivado, nada sale de este teléfono, y Transcribir o Resumir preguntan antes.",
+          "icon": "shield"
+        },
+        {
+          "title": "Modelos personalizados",
+          "text": "Añade un modelo de Bedrock u OpenRouter en Ajustes › Modelos personalizados para resúmenes, chat y etiquetas. Escribe sus precios para que holo calcule el coste. OpenRouter los rellena.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Otros servicios de IA",
+          "text": "Para usar Groq, Together, Fireworks, Mistral, DeepSeek o tu servidor, añade un modelo personalizado y elige Compatible con OpenAI. Escribe su URL base (solo https://), Clave de API e ID del modelo, y toca Probar conexión.",
+          "icon": "globe"
+        },
+        {
+          "title": "Coste desconocido",
+          "text": "Si dejas vacíos los precios de un modelo compatible con OpenAI, su coste aparece como Coste desconocido, no como $0.",
+          "icon": "chart"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "Instrucciones",
+      "tips": [
+        {
+          "title": "Mantén un marcador",
+          "text": "Bajo una instrucción, mantén pulsado un botón como + {speakers} para ver en qué se convierte, por ejemplo “Hannah, Marcus”. Tócalo para añadirlo.",
+          "icon": "plus",
+          "trick": "holdPlaceholder"
+        },
+        {
+          "title": "Para qué sirven",
+          "text": "Ajustes › Instrucciones tiene una Instrucción para resúmenes, sobre qué incluyen, y una Instrucción para etiquetas, sobre cómo se eligen, ambas para modelos en la nube. En las etiquetas, {transcript} es el resumen si existe.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Instrucciones locales",
+          "text": "En un teléfono que puede usar IA, los modelos locales tienen su propia Instrucción local para etiquetas e Instrucción local para resúmenes: lo que se le pide al modelo local en cada parte de una grabación.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Mejor la predeterminada",
+          "text": "Qwen3.5 0.8B (fine-tuned) aprendió las instrucciones locales predeterminadas, así que si cambias una sale un aviso: las etiquetas, descripciones o resúmenes pueden empeorar. Toca Restablecer para volver.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Se guarda al escribir",
+          "text": "Los cambios se guardan solos, y Guardado aparece poco después de que dejes de escribir. Toca Ampliar para editar una instrucción larga a pantalla completa.",
+          "icon": "check"
+        },
+        {
+          "title": "Volver a la predeterminada",
+          "text": "Toca Restablecer bajo una instrucción para volver a la predeterminada. holo muestra antes qué cambiará, y Deshacer recupera tu versión.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "away",
+      "title": "Mientras no estás",
+      "tips": [
+        {
+          "title": "El trabajo sigue",
+          "text": "Las respuestas, transcripciones, resúmenes, etiquetas e importaciones siguen aunque cambies de app, bloquees el teléfono, pulses Atrás o cierres holo deslizando. La notificación muestra el progreso.",
+          "ios": {
+            "text": "Las transcripciones, resúmenes, etiquetas e importaciones siguen si cambias de app o bloqueas el teléfono, y iOS muestra el progreso, con un botón para detener. Si cierras holo deslizando, se paran; abre holo y toca Reintentar."
+          },
+          "icon": "bell",
+          "trick": "backgroundWork"
+        },
+        {
+          "title": "Si Android cierra holo",
+          "text": "A veces Android cierra holo para liberar memoria. Si se estaban creando etiquetas en el teléfono, la grabación dice después “Etiquetado detenido porque se cerró holo”; toca Reetiquetar. Un modelo de etiquetas en la nube (con Dónde funciona la IA en Ambos), o Qwen en la GPU, usa menos memoria.",
+          "ios": {
+            "hidden": true
+          },
+          "icon": "alert"
+        },
+        {
+          "title": "Cuando termina",
+          "text": "Una notificación Transcripción lista te avisa. Tócala para abrir la grabación. Si se omitieron el resumen o las etiquetas por falta de clave, lo dice.",
+          "icon": "check"
+        },
+        {
+          "title": "Activa las notificaciones",
+          "text": "¿Notificaciones desactivadas? Toca Permitir cuando holo lo ofrezca. En Android 12 y anteriores, eso abre los ajustes de notificaciones de holo.",
+          "ios": {
+            "text": "¿Notificaciones desactivadas? Toca Permitir cuando holo lo ofrezca."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Valores predeterminados",
+          "text": "En Ajustes › Modelos y predeterminados, elige los modelos predeterminados y qué se hace solo después de grabar.",
+          "icon": "gear"
+        },
+        {
+          "title": "Copia de seguridad",
+          "text": "En Ajustes › Almacenamiento y copia de seguridad, exporta todo a un archivo. Las claves de API nunca se incluyen. Si algún audio no se puede leer, holo lo deja fuera y dice cuántos.",
+          "icon": "storage"
+        },
+        {
+          "title": "Guardar en el teléfono",
+          "text": "Tras guardar la primera vez, holo ofrece la misma carpeta para copias de seguridad, archivos de ajustes y de voces; Elegir otra carpeta la cambia. Android 11 y posteriores no permiten usar la propia carpeta Descargas: elige Documentos o una de sus subcarpetas.",
+          "ios": {
+            "text": "Cada vez que guardes una copia de seguridad, un archivo de ajustes o de voces, elige dónde guardarlo en Archivos."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Restaurar",
+          "text": "No se puede restaurar mientras holo graba, importa o transcribe, ni mientras se descarga un modelo; holo dice por qué. En Android antiguo, mantén pulsado el archivo de copia y toca Abrir.",
+          "ios": {
+            "text": "No se puede restaurar mientras holo graba, importa o transcribe, ni mientras se descarga un modelo; holo dice por qué."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Carpeta de grabaciones",
+          "text": "En Ajustes › Almacenamiento y copia de seguridad, elige una carpeta para las grabaciones nuevas, como una dentro de Descargas. Si holo no puede guardar ahí, dice por qué y las deja en su propio almacenamiento. Importar ajustes nunca la cambia.",
+          "ios": {
+            "text": "En iPhone, holo siempre guarda las grabaciones en su propio almacenamiento. Para tener una copia en otro sitio, usa Exportar copia de seguridad en Ajustes › Almacenamiento y copia de seguridad."
+          },
+          "icon": "folder"
+        },
+        {
+          "title": "Calidad de grabación",
+          "text": "Ajustes › Almacenamiento y copia de seguridad › Calidad de grabación: Estándar guarda audio mono, unos 29 MB por hora. Alta guarda estéreo y ocupa el doble. Solo cambian las grabaciones nuevas.",
+          "icon": "mic"
+        }
+      ]
+    }
+  ]
+}

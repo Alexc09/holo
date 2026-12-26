@@ -22,6 +22,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/rendering.dart' show SemanticsRole;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion/motion.dart';
@@ -43,10 +44,12 @@ import 'morphing_tray.dart';
 /// );
 /// if (ok) await repo.delete(id);
 /// ```
+/// [liveMessage] replaces [message] when the text changes while it is open.
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
   String? message,
+  ValueListenable<String>? liveMessage,
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   bool destructive = false,
@@ -57,6 +60,7 @@ Future<bool> showConfirmDialog(
       context,
       title: title,
       message: message,
+      liveMessage: liveMessage,
       confirmLabel: confirmLabel,
       cancelLabel: cancelLabel,
       destructive: destructive,
@@ -74,6 +78,7 @@ Future<bool?> showConfirmDialogAnswer(
   BuildContext context, {
   required String title,
   String? message,
+  ValueListenable<String>? liveMessage,
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   bool destructive = false,
@@ -88,6 +93,7 @@ Future<bool?> showConfirmDialogAnswer(
         child: ConfirmDialog(
           title: title,
           message: message,
+          liveMessage: liveMessage,
           confirmLabel: confirmLabel,
           cancelLabel: cancelLabel,
           destructive: destructive,
@@ -464,6 +470,7 @@ class ConfirmDialog extends StatelessWidget {
     super.key,
     required this.title,
     this.message,
+    this.liveMessage,
     required this.confirmLabel,
     this.cancelLabel = 'Cancel',
     this.destructive = false,
@@ -472,6 +479,7 @@ class ConfirmDialog extends StatelessWidget {
 
   final String title;
   final String? message;
+  final ValueListenable<String>? liveMessage;
   final String confirmLabel;
   final String cancelLabel;
   final bool destructive;
@@ -485,6 +493,12 @@ class ConfirmDialog extends StatelessWidget {
       Navigator.of(context).pop(true);
     }
 
+    final live = liveMessage;
+    if (live == null) return _panel(message, cancel, confirm);
+    return ValueListenableBuilder(valueListenable: live, builder: (_, text, _) => _panel(text, cancel, confirm));
+  }
+
+  Widget _panel(String? message, VoidCallback cancel, VoidCallback confirm) {
     return _DialogPanel(
       title: title,
       message: message,

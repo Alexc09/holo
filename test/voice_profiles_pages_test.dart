@@ -10,6 +10,7 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/toast_host.dart';
 import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/providers/voice_providers.dart';
+import 'package:holo/features/home/widgets/tray_pieces.dart';
 import 'package:holo/features/voices/screens/voice_profile_screen.dart';
 import 'package:holo/features/voices/screens/voice_profiles_page.dart';
 
@@ -96,6 +97,25 @@ void main() {
       expect(find.text('Delete this person'), findsOneWidget);
     });
   }
+
+  testWidgets('Rename: the shared rename window, and its empty error', (tester) async {
+    await _pump(tester, const VoiceProfileScreen(profileId: 'vp-sarah'), _people, HoloThemeId.light, const Size(360, 780));
+    await tester.tap(find.bySemanticsLabel(RegExp('Rename')).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final step = find.byType(TrayRenameStep);
+    for (final t in ['Name', 'Cancel', 'Save']) {
+      expect(find.descendant(of: step, matching: find.text(t)), findsOneWidget, reason: t);
+    }
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Enter a name.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(step, findsNothing);
+  });
 
   testWidgets('a deleted person', (tester) async {
     await _pump(tester, const VoiceProfileScreen(profileId: 'gone'), _people, HoloThemeId.light, const Size(360, 780));

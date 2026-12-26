@@ -24,6 +24,7 @@ import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../providers/local_tag_jobs.dart';
 import 'background_summary_manager.dart';
+import 'rough_notes_manager.dart' show roughNotesProvider;
 import 'tag_service.dart';
 import 'tagging_action.dart';
 
@@ -231,6 +232,9 @@ class AutoFollowUps {
       final keys = await loadProviderKeys();
       if (!ChatService.hasKeyFor(model, keys)) return;
 
+      // The old transcript's summary on the phone may still be ending
+      // (Transcribe again stopped it): one summary at a time.
+      await _ref.read(roughNotesProvider.notifier).stopped(recordingId);
       await _ref.read(backgroundSummaryProvider.notifier).startSummary(recordingId, modelId: model);
     } catch (e) {
       if (kDebugMode) debugPrint('[Transcription] auto-summary not started: $e');

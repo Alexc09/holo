@@ -42,8 +42,8 @@ class TranscriptionTask {
   /// Finished, but the transcript has no words in it ("No speech found").
   bool noSpeech = false;
 
-  /// Stop transcribing was tapped: no new request goes out, and a request
-  /// already on its way is waited for and thrown away ("Stopping…").
+  /// Stop transcribing was tapped ("Stopping…"): a running or waiting job is
+  /// over at once; one still being set up ends as soon as it is in the line.
   bool stopRequested = false;
 
   final List<TranscriptionSegment> _partial = [];

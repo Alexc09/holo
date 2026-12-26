@@ -50,12 +50,15 @@ String _tidy(String s) => s.replaceFirst(RegExp(r'^[.\s]+'), '').replaceFirst(Re
 
 /// The first free path for [title] in [dir]: "Title.ext", "Title (1).ext"…
 /// [self] (the file being renamed) never counts as taken, so a name it
-/// already has (in any letter case) comes back as is.
-Future<String> freeAudioPath(String dir, String title, String ext, {String? self}) async {
+/// already has (in any letter case) comes back as is. [taken]: paths in lower
+/// case that are never chosen, file or not.
+Future<String> freeAudioPath(String dir, String title, String ext,
+    {String? self, Set<String> taken = const {}}) async {
   final base = audioFileBaseName(title);
   for (var n = 0;; n++) {
     final path = p.join(dir, n == 0 ? '$base$ext' : '$base ($n)$ext');
     if (self != null && path == self) return path;
+    if (taken.contains(path.toLowerCase())) continue;
     if (await FileSystemEntity.type(path, followLinks: false) == FileSystemEntityType.notFound) return path;
     // Case-insensitive storage (/storage/emulated) finds the file itself under
     // another letter case; case-sensitive storage may hold a different file.

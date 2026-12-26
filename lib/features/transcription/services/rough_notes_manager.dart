@@ -48,12 +48,14 @@ typedef RoughRun = ({RoughCall call, void Function() cancel});
 /// through [ProviderRegistry.text] (a one-off request, the system line from
 /// phone/rough_notes_system.md). The registry's phone client ([PhoneText])
 /// runs each call in the one-job-at-a-time phone lane; its cancel ends only
-/// this run's call, also one still waiting its turn.
-RoughRun phoneRoughRun({String model = AppConstants.roughNotesModelQwen}) {
+/// this run's call, also one still waiting its turn. [onStart] runs each
+/// time a call's turn comes.
+RoughRun phoneRoughRun({String model = AppConstants.roughNotesModelQwen, void Function()? onStart}) {
   final client = ProviderRegistry.text(model, ProviderKeys.none);
   if (client is! PhoneText) {
     throw StateError('$model must route to PhoneText, got ${client.runtimeType}');
   }
+  client.onStart = onStart;
   return (
     call: (prompt, maxOutputTokens) async {
       try {
@@ -86,8 +88,13 @@ class RoughNotesTask {
   /// Part [part] of [parts] is being read; [part] > [parts] = the overview.
   int part = 0;
   int parts = 0;
+
+  /// Its first turn in the phone's job line hasn't come: another phone job
+  /// runs, or a stopped one still winds down.
+  bool isWaiting = false;
   bool cancelled = false;
   bool done = false;
+  final _ended = Completer<void>();
 
   /// Why it didn't finish, in words for the user (not set when cancelled).
   String? error;
@@ -103,7 +110,7 @@ String get roughNotesFailedMessage => AppText.phoneSummaryFailed;
 
 /// Where [task] is, in words: "Waiting for the phone", "Part 3 of 9" or
 /// "Overview" (the Summary tab and the notification).
-String phoneSummaryStep(RoughNotesTask task) => task.parts == 0
+String phoneSummaryStep(RoughNotesTask task) => task.isWaiting || task.parts == 0
     ? AppText.phoneSummaryWaiting
     : task.part > task.parts
         ? AppText.phoneSummaryOverviewStep
@@ -146,7 +153,21 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       // The Summaries pick's local model (Qwen or LFM), else the default
       // one: it writes, and the summary is saved under it.
       final writer = localSummaryModelFor(model ?? settings.defaultSummaryModel);
-      final run = _runs[recordingId] = _testRun?.call() ?? phoneRoughRun(model: writer);
+      void showStep() {
+        if (mounted) state = {...state};
+        unawaited(BackgroundWorkKeeper.update(jobId, AppText.phoneSummaryNoticeStep(phoneSummaryStep(task))));
+      }
+
+      task.isWaiting = _testRun == null;
+      final run = _runs[recordingId] = _testRun?.call() ??
+          phoneRoughRun(
+            model: writer,
+            onStart: () {
+              if (!task.isWaiting) return;
+              task.isWaiting = false;
+              showStep();
+            },
+          );
       title = (await db.getRecording(recordingId))?.title ?? '';
       final transcript = await db.getTranscriptForRecording(recordingId);
       if (transcript == null) throw StateError('No transcript for recording $recordingId');
@@ -171,8 +192,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
           task
             ..part = part
             ..parts = parts;
-          if (mounted) state = {...state};
-          unawaited(BackgroundWorkKeeper.update(jobId, AppText.phoneSummaryNoticeStep(phoneSummaryStep(task))));
+          showStep();
         },
       );
       final summary = roughNotesSummary(notes);
@@ -190,7 +210,7 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       await UsageLogger.text(db, UsageOp.summary,
           billedModel: writer, inputTokens: inputTokens, outputTokens: outputTokens, recordingId: recordingId);
       _ref.invalidate(transcriptProvider(recordingId));
-      unawaited(JobNotifications.summaryReady(recordingId, title));
+      if (!task.cancelled) unawaited(JobNotifications.summaryReady(recordingId, title));
     } on RoughNotesCancelled {
       // Stopped by the user: nothing saved, nothing to say.
     } catch (e) {
@@ -206,11 +226,13 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
       if (mounted) state = task.error == null ? ({...state}..remove(recordingId)) : {...state};
       unawaited(BackgroundWorkKeeper.end(jobId));
       unawaited(markPhoneJob(PhoneJobKind.summary, recordingId, running: false));
+      task._ended.complete();
     }
   }
 
-  /// Stops [recordingId]'s run, including the call in progress; nothing is
-  /// saved.
+  /// Stops [recordingId]'s run at once; nothing is saved. The phone's model
+  /// may still wind down unseen (LocalLlm.complete): the next phone job waits
+  /// for it in the lane.
   void cancel(String recordingId) {
     final task = state[recordingId];
     if (task == null || !task.isRunning) return;
@@ -220,6 +242,13 @@ class RoughNotesManager extends StateNotifier<Map<String, RoughNotesTask>> {
     // interruption to tell at the next start.
     unawaited(markPhoneJob(PhoneJobKind.summary, recordingId, running: false));
     _runs[recordingId]?.cancel();
+  }
+
+  /// Completes once a run stopped by [cancel] is over, so that the next
+  /// summary can start; at once when none is ending.
+  Future<void> stopped(String recordingId) async {
+    final task = state[recordingId];
+    if (task != null && task.isRunning && task.cancelled) await task._ended.future;
   }
 
   /// Clears a failed run's message.

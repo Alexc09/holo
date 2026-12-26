@@ -59,6 +59,7 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
   void dispose() {
     _x.dispose();
     _fade.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -106,6 +107,13 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
     _turn(dir, velocity: v);
   }
 
+  final _scroll = ScrollController();
+
+  /// A new page opens at its top, not as far down as the last one was read.
+  void _toTop() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
   Future<void> _turn(int dir, {double velocity = 0}) async {
     final next = _index + dir;
     if (next < 0 || next >= _count) return;
@@ -113,6 +121,7 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
     HoloHaptics.selection();
     if (context.reduceMotion) {
       setState(() => _index = next);
+      _toTop();
       _fade.forward(from: 0);
       return;
     }
@@ -126,6 +135,7 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
       _index = next;
       _phase = _Phase.entering;
     });
+    _toTop();
     _x.set(dir * _enterDistance);
     await _x.to(0, spring: _settleSpring, velocity: 0);
     if (mounted && token == _turnToken) setState(() => _phase = _Phase.idle);
@@ -176,6 +186,7 @@ class _TutorialScreenState extends State<TutorialScreen> with TickerProviderStat
     return SettingsScaffold(
       barTitle: 'How to use holo',
       padded: false,
+      controller: _scroll,
       footer: footer,
       children: [
         LayoutBuilder(

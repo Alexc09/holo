@@ -7,6 +7,8 @@ import 'package:dio/dio.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 
+export 'package:dio/dio.dart' show CancelToken;
+
 /// What every AI client throws for a failed request. The provider classes
 /// (`OpenAIException`, `AnthropicException`, `BedrockException`,
 /// `GeminiException`) extend it, so `describeAiError` and retries need one
@@ -21,6 +23,10 @@ abstract class AiProviderException implements Exception {
   /// The server's `Retry-After`, when a client reads it.
   final Duration? retryAfter;
 
+  /// The model declined to answer: the request worked, and sending it again
+  /// won't help.
+  final bool isRefusal;
+
   /// Who answered (or failed to).
   final ApiProvider provider;
 
@@ -30,6 +36,7 @@ abstract class AiProviderException implements Exception {
     this.statusCode,
     this.isRetryable = false,
     this.retryAfter,
+    this.isRefusal = false,
   });
 }
 
@@ -83,26 +90,86 @@ class AiHttp {
   }
 }
 
+/// Cancels one request and all its retries, and knows whether the provider
+/// had it at that moment.
+class RequestCancel extends CancelToken {
+  bool _isOut = false;
+
+  /// An attempt is on its way (its prompt is billed), not refused and
+  /// waiting for the next try. Keeps its value once cancelled.
+  bool get isOut => _isOut;
+}
+
 /// Sends [send] until it succeeds, or until a failure that [onError] maps to
 /// a non-retryable error, or [policy]'s last attempt; then throws that error.
 /// Only Dio failures are retried: anything else [send] throws (a refusal,
-/// an empty answer) goes straight out.
+/// an empty answer) goes straight out. A [RequestCancel] hears whether an
+/// attempt is out or refused. Once [cancel] is cancelled nothing is sent
+/// again: a wait for the next try ends at once with the last error.
 Future<T> withRetry<T>(
   Future<T> Function() send, {
   required FutureOr<AiProviderException> Function(DioException e) onError,
   RetryPolicy policy = RetryPolicy.chat,
+  CancelToken? cancel,
 }) async {
   var attempt = 0;
   while (true) {
     attempt++;
+    if (cancel is RequestCancel) cancel._isOut = true;
     try {
       return await send();
     } on DioException catch (e) {
+      if (cancel is RequestCancel && !cancel.isCancelled) cancel._isOut = false;
       final error = await onError(e);
       if (!error.isRetryable || attempt >= policy.maxAttempts) throw error;
-      await Future.delayed(policy.delay(attempt));
+      await _waitUnlessCancelled(policy.delay(attempt), cancel);
+      if (cancel?.isCancelled ?? false) throw error;
     }
   }
+}
+
+/// Ends after [wait], or as soon as [cancel] is cancelled.
+Future<void> _waitUnlessCancelled(Duration wait, CancelToken? cancel) async {
+  final done = Completer<void>();
+  final timer = Timer(wait, done.complete);
+  unawaited(cancel?.whenCancel.then((_) {
+    timer.cancel();
+    if (!done.isCompleted) done.complete();
+  }));
+  await done.future;
+}
+
+/// The stream [open] makes, whose requests carry the token it is given
+/// ([token], else a new one): cancelling the subscription aborts them at
+/// once. An `async*` alone runs on to its next event first, minutes away
+/// (and billed) while a model thinks in silence. A [RequestCancel] is out
+/// from the moment the stream is listened to.
+Stream<T> abortOnCancel<T>(Stream<T> Function(CancelToken cancel) open, {CancelToken? token}) {
+  final cancel = token ?? CancelToken();
+  final source = open(cancel);
+  StreamSubscription<T>? events;
+  var isDone = false;
+  late final StreamController<T> out;
+  out = StreamController<T>(
+    onListen: () {
+      if (cancel is RequestCancel) cancel._isOut = true;
+      events = source.listen(out.add, onError: out.addError, onDone: () {
+        isDone = true;
+        unawaited(out.close());
+      });
+    },
+    onPause: () => events?.pause(),
+    onResume: () => events?.resume(),
+    onCancel: () {
+      // Runs after a normal end too.
+      if (isDone) return;
+      cancel.cancel();
+      // The abort ends the source with an error, which is not a failure:
+      // nobody listens any more.
+      events?.cancel().ignore();
+    },
+  );
+  return out.stream;
 }
 
 /// Whether a failure with [statusCode] (null: no answer at all) is worth

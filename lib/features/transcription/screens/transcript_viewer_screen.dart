@@ -43,6 +43,7 @@ import '../providers/recording_page_providers.dart';
 import '../providers/transcription_provider.dart';
 import '../services/background_summary_manager.dart';
 import '../services/background_transcription_manager.dart';
+import '../services/rough_notes_manager.dart' show roughNotesProvider;
 import '../services/summary_service.dart';
 import '../widgets/audio_player_bar.dart';
 import '../widgets/export_format_sheet.dart';
@@ -450,6 +451,8 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     // Before the reset, so a cancel or a Decline keeps the old transcript.
     final ids = await _beforeTranscribing(origin: origin != null && origin.mounted ? origin : null);
     if (ids == null || !mounted) return;
+    // A summary the phone writes is of the transcript that goes.
+    ref.read(roughNotesProvider.notifier).cancel(widget.recordingId);
     await _actions.resetTranscription(summary: summary);
     if (mounted) await _runTranscription(ids);
   }
@@ -905,7 +908,10 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
     final isChat = _tabs.index == RecordingTab.chat.index;
     final hasTranscript = data != null;
     final isTranscribing = status.state == TranscriptionState.transcribing || status.state == TranscriptionState.importing;
-    final summarizing = (summaryTask != null && !summaryTask.isComplete) || live?.summaryStatus == SummaryStatus.running;
+    // In the cloud, or on the phone (stopped on the Summary tab).
+    final summarizing = (summaryTask != null && !summaryTask.isComplete) ||
+        live?.summaryStatus == SummaryStatus.running ||
+        ref.watch(roughNotesProvider.select((m) => m[widget.recordingId]?.isRunning ?? false));
     // Only the chat fields this page shows: a streamed answer chunk changes
     // none of them, so it rebuilds the chat alone, not the page and every
     // opened tab (E5). The chat tab watches the whole state itself.
@@ -1035,7 +1041,7 @@ class _TranscriptViewerScreenState extends ConsumerState<TranscriptViewerScreen>
                             ctaEstimate: ctaEstimate,
                             voiceMatches: VoiceMatches.decode(data?.transcript.voiceMatches),
                             recordingId: widget.recordingId,
-                            onTranscribeInCloud: recording == null ? null : (b) => _phone.transcribeInCloud(recording, origin: b),
+                            onTranscribeInCloud: recording == null || summarizing ? null : (b) => _phone.transcribeInCloud(recording, origin: b),
                             onStopTranscribing: () =>
                                 ref.read(backgroundTranscriptionProvider.notifier).stopTranscription(widget.recordingId),
                             onPickModel: (o) => _transcribeWith(o, recording, hasTranscript),

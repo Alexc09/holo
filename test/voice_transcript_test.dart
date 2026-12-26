@@ -182,7 +182,7 @@ void main() {
         await h.tap(find.bySemanticsLabel(RegExp('^Speaker Sarah, matched from')).first);
         await tester.enterText(find.byType(TextField).last, 'Sara');
         await h.settle(200);
-        await h.tapText('Rename', settleMs: 900);
+        await h.tapText('Save', settleMs: 900);
         expect(find.text(matchedNote), findsNothing);
         expect(find.bySemanticsLabel(RegExp(r'^Speaker Sara\. Tap to rename')), findsOneWidget);
         expect((await tester.runAsync(() => _stored(h.db)))!.isMatched('A'), isFalse);
@@ -222,7 +222,7 @@ void main() {
         expect(find.text('Save voice to a profile'), findsOneWidget);
         await tester.enterText(find.byType(TextField).last, 'Mike');
         await h.settle(200);
-        await h.tapText('Rename', settleMs: 900);
+        await h.tapText('Save', settleMs: 900);
         expect(lookAlike, findsNothing);
         expect((await tester.runAsync(() => _stored(h.db)))!.lookAlike, isEmpty);
       });

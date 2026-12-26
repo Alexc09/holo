@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -126,6 +128,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
 
   @override
   void dispose() {
+    _justSent?.cancel();
     _focus.removeListener(_onFocus);
     _ownFocus?.dispose();
     _controller.dispose();
@@ -142,7 +145,19 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     final text = _controller.text.trim();
     if (text.isEmpty || widget.isSending || !_enabled || !widget.canSend) return;
     _controller.clear();
+    _justSent?.cancel();
+    _justSent = Timer(_doubleTap, () {});
     widget.onSend(text);
+  }
+
+  /// Send turns into Stop under the finger, so the second tap of a double
+  /// tap on Send would stop the question just sent: Stop waits this long.
+  static const _doubleTap = Duration(milliseconds: 500);
+  Timer? _justSent;
+
+  void _stop() {
+    if (_justSent?.isActive ?? false) return;
+    widget.onStop();
   }
 
   bool get _enabled => widget.enabled && widget.cloudLock == null;
@@ -232,7 +247,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     sending: widget.isSending,
                     enabled: _enabled && widget.canSend && v.text.trim().isNotEmpty,
                     onSend: _send,
-                    onStop: widget.onStop,
+                    onStop: _stop,
                   ),
                 ),
               ],

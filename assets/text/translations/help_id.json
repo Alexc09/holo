@@ -1,0 +1,675 @@
+{
+  "pages": [
+    {
+      "id": "record",
+      "title": "Rekam",
+      "tips": [
+        {
+          "title": "Mulai merekam",
+          "text": "Ketuk Rekam dan rekaman langsung dimulai. Rekaman terus berjalan di latar belakang, bahkan saat layar mati.",
+          "icon": "mic",
+          "trick": "record"
+        },
+        {
+          "title": "Perbesar",
+          "text": "Tarik gagang perekam ke atas, atau ketuk tombol perluas, untuk memenuhi layar.",
+          "icon": "expand"
+        },
+        {
+          "title": "Sembunyikan perekam",
+          "text": "Tarik gagang ke bawah atau tekan Kembali. Rekaman terus berjalan, dan bilah di atas Rekam memunculkannya lagi. Tekan Kembali sekali lagi untuk keluar dari aplikasi sambil tetap merekam.",
+          "ios": {
+            "text": "Tarik gagang ke bawah. Rekaman terus berjalan, dan bilah di atas Rekam memunculkannya lagi."
+          },
+          "icon": "collapse"
+        },
+        {
+          "title": "Jeda, berhenti, atau buang",
+          "text": "Berhenti & simpan menaruh rekaman di folder yang Anda pilih. Buang bertanya dulu.",
+          "icon": "pause"
+        },
+        {
+          "title": "Dari notifikasi",
+          "text": "Saat Anda merekam, notifikasi menampilkan waktu beserta Jeda, Berhenti, dan Buang. Buang di sana langsung menghapus rekaman, tanpa bertanya. Ketuk notifikasi untuk kembali.",
+          "ios": {
+            "text": "Saat Anda merekam, layar kunci dan Dynamic Island menampilkan waktu beserta Jeda, Berhenti, dan Buang. Buang di sana langsung menghapus rekaman, tanpa bertanya. Ketuk untuk kembali."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Widget layar utama",
+          "text": "Tambahkan widget Rekam atau Rekaman terbaru dari holo ke layar utama. Rekam memulai atau menghentikan rekaman; ketuk rekaman untuk membukanya.",
+          "ios": {
+            "text": "Tambahkan widget Rekam atau Rekaman terbaru dari holo ke layar utama. Rekam memulai atau menghentikan rekaman tanpa membuka holo; jika tidak bisa (misalnya, mikrofon belum diizinkan), holo akan dibuka. Ketuk rekaman untuk membukanya."
+          },
+          "icon": "mic"
+        },
+        {
+          "title": "Jika holo tertutup",
+          "text": "holo menyimpan rekaman per bagian selagi berjalan. Jika Android menutup holo di tengah rekaman, rekaman tetap muncul, ditandai “(dipulihkan)”, hanya tanpa beberapa menit terakhir.",
+          "ios": {
+            "text": "Jika holo tertutup di tengah rekaman, rekaman tetap muncul, ditandai “(dipulihkan)”. Audionya biasanya tidak bisa diputar."
+          },
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "on-this-phone",
+      "title": "Di ponsel ini",
+      "tips": [
+        {
+          "title": "Ponsel, cloud, atau keduanya",
+          "text": "Di ponsel yang bisa menjalankan AI, penyiapan menanyakan tempat AI berjalan: Di ponsel ini, Di cloud (default), atau Keduanya. Ubah di Setelan › Model & default.",
+          "icon": "merge"
+        },
+        {
+          "title": "Campur ponsel dan cloud",
+          "text": "Di mode Keduanya, ucapan ke teks, tag dan inti, serta ringkasan masing-masing punya model sendiri, ponsel atau cloud. Beralih ke Keduanya tidak mengubah pilihan itu. Jika Anda memilih model yang tidak diizinkan setelan Anda, holo bertanya dulu Ubah ke Keduanya?.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Download model",
+          "text": "Tidak ada yang didownload sampai Anda mengetuk Download, saat penyiapan atau di Setelan › AI lokal: sekitar 1.06 GB lewat Wi-Fi, kecuali Gunakan data seluler aktif. Jeda atau lanjutkan model mana pun. Model suara menyertakan kedua model Deteksi pembicara; transkrip memerlukan ketiganya.",
+          "icon": "download"
+        },
+        {
+          "title": "Yang dikerjakan ponsel",
+          "text": "Transkrip dengan pembicara, tag, inti, dan ringkasan, gratis dan offline. Qwen3.5 0.8B (fine-tuned) adalah model lokal yang lebih baik; LFM2.5 1.2B pilihan kedua yang bisa didownload di Setelan › AI lokal. Chat dan Tanya selalu berjalan di cloud.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Jika holo tertutup saat bekerja",
+          "text": "Jika holo tertutup saat model lokal bekerja, saat dibuka lagi muncul “Tugas AI lokal terakhir tidak selesai”. Coba lagi, atau pakai model cloud (dengan Tempat AI berjalan diatur ke Keduanya).",
+          "iosOnly": true,
+          "icon": "alert"
+        },
+        {
+          "title": "Orang tersimpan di ponsel",
+          "text": "Saat Anda mencentang orang tersimpan sebelum transkripsi di ponsel, holo sendiri membandingkan klip mereka dengan tiap suara. Ada pembicara yang dikenal? menampilkan Dicocokkan di ponsel ini · gratis: tidak ada yang dikirim.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Temukan rekaman",
+      "tips": [
+        {
+          "title": "Tarik ke bawah untuk mencari",
+          "text": "Di Beranda, tarik daftar ke bawah sampai muncul Lepas untuk mencari, lalu lepaskan. Pencarian menemukan judul dan kata di dalam transkrip.",
+          "icon": "search",
+          "trick": "pullToSearch"
+        },
+        {
+          "title": "Urutkan dan saring",
+          "text": "Ubah urutan di samping SEMUA REKAMAN, atau ketuk Tag untuk melihat hanya rekaman yang punya semua tag pilihan Anda. Dalam pencarian, Pembicara hanya menampilkan rekaman tempat orang itu berbicara.",
+          "icon": "sort"
+        },
+        {
+          "title": "Buat folder",
+          "text": "Ketuk + Folder baru di ujung deretan chip folder dan ketik namanya. Folder langsung terbuka. Berubah pikiran? Ketuk Urungkan.",
+          "icon": "plus",
+          "trick": "newFolderChip"
+        },
+        {
+          "title": "Baris di bawah judul",
+          "text": "Baris pendek di bawah judul tiap rekaman adalah intinya: isinya dalam beberapa kata."
+        },
+        {
+          "title": "Asal inti",
+          "text": "Model tag dan inti menulisnya setelah tiap transkripsi, dari ringkasan atau transkrip (model lokal melewati ringkasan yang ditulis di ponsel). Setelan › Tag › Beri tag ulang semua rekaman menulisnya ulang. Ringkasan hanya mengisi yang kosong.",
+          "icon": "info"
+        },
+        {
+          "title": "Rekaman panjang di ponsel",
+          "text": "Jika Tag pada rekaman panjang diatur ke Seluruh rekaman (default), tiap bagian sekitar 15 menit diberi tag. Qwen3.5 0.8B (fine-tuned) lalu menulis tag dan satu inti untuk seluruh rekaman; LFM2.5 1.2B menyimpan tag yang paling sering dan inti dari satu bagian.",
+          "icon": "tag"
+        },
+        {
+          "title": "Tag lebih cepat",
+          "text": "Hanya 15 menit pertama butuh kurang dari semenit untuk rekaman 2 jam, bukan 6–10 menit, tetapi tag dan inti bisa melewatkan topik di bagian akhir, terutama pada rekaman 3 jam atau lebih dan dalam bahasa Mandarin.",
+          "icon": "tag"
+        },
+        {
+          "title": "Hentikan tag lokal yang lama",
+          "text": "Dengan Seluruh rekaman, halaman rekaman panjang menampilkan Memberi tag bagian 3 dari 20 dan Hentikan pemberian tag; notifikasi holo juga. Jika dihentikan, tag dan inti lama rekaman itu tetap ada. Setelan › Tag › Beri tag ulang semua rekaman punya Hentikan tag ulang.",
+          "ios": {
+            "text": "Dengan Seluruh rekaman, halaman rekaman panjang menampilkan Memberi tag bagian 3 dari 20 dan Hentikan pemberian tag. Jika dihentikan, tag dan inti lama rekaman itu tetap ada. Setelan › Tag › Beri tag ulang semua rekaman punya Hentikan tag ulang."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Ditranskripsikan di ponsel",
+          "text": "Rekaman yang ditranskripsikan di ponsel bertuliskan Di ponsel ini setelah tanggal dan durasinya. Jika AI hanya berjalan di ponsel, tulisan itu tidak ditampilkan di daftar, karena semuanya sama.",
+          "icon": "check"
+        },
+        {
+          "title": "Model ponsel sedang didownload",
+          "text": "Selagi model ponsel didownload, Beranda menampilkan kemajuannya. Ketuk Lihat untuk membuka Setelan › AI lokal dan melihat tiap model.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "hold-swipe",
+      "title": "Tekan lama atau geser",
+      "tips": [
+        {
+          "title": "Tekan lama untuk menu",
+          "text": "Tekan lama rekaman untuk membuka menunya: Pilih, Ganti nama, Pindahkan ke folder, Tag, Bagikan, dan Hapus. Geser ke salah satu lalu lepas, atau lepas dulu lalu ketuk.",
+          "icon": "more",
+          "trick": "slideToPick"
+        },
+        {
+          "title": "Geser ke kanan untuk ganti nama",
+          "text": "Geser rekaman sampai ujung kanan untuk mengganti namanya, beserta file audionya. Geser sedikit akan memunculkan Ganti nama. Ketuk rekaman untuk menutupnya.",
+          "icon": "rename",
+          "trick": "swipeRename"
+        },
+        {
+          "title": "Geser ke kiri untuk hapus",
+          "text": "Geser rekaman sampai ujung kiri untuk menghapusnya. Ketuk Urungkan jika tidak sengaja. Hapus di menu sama saja.",
+          "icon": "trash",
+          "trick": "swipeDelete"
+        },
+        {
+          "title": "Pilih beberapa",
+          "text": "Pilih Pilih di menu, lalu ketuk rekaman lain untuk memindahkan, memberi tag, atau menghapusnya sekaligus.",
+          "icon": "select"
+        },
+        {
+          "title": "Beri tag sekaligus",
+          "text": "Saat beberapa rekaman dipilih, Tag menambahkan tag ke semuanya. Tag yang hanya ada di sebagian menampilkan “1 dari 2”; ketuk × untuk menghapusnya dari semua.",
+          "icon": "tag"
+        },
+        {
+          "title": "Seret ke folder",
+          "text": "Tekan lama rekaman yang dipilih dan seret semuanya ke chip folder. Jatuhkan di rekaman lain dan semuanya masuk ke folder baru bersamanya. Urungkan membatalkannya.",
+          "icon": "folderMove"
+        },
+        {
+          "title": "Folder",
+          "text": "Tekan lama chip folder untuk mengganti nama atau menghapusnya. Folder Default selalu ada.",
+          "icon": "folder"
+        },
+        {
+          "title": "Tag",
+          "text": "Setelah transkripsi, holo bisa menambahkan tag. Ubah lewat Tag di menu: pilih tag, ketik yang baru, atau ketuk × untuk menghapus. holo mengutamakan tag Anda di Setelan › Tag, dan hanya memakai itu jika Izinkan AI menyarankan tag baru nonaktif.",
+          "icon": "tag"
+        },
+        {
+          "title": "Daftar tag panjang",
+          "text": "Model lokal disesuaikan untuk sekitar 40 tag di Setelan › Tag. Jika lebih, model tetap menerima seluruh daftar Anda.",
+          "icon": "tag"
+        }
+      ]
+    },
+    {
+      "id": "inside-recording",
+      "title": "Di dalam rekaman",
+      "tips": [
+        {
+          "title": "Tiga tab",
+          "text": "Ringkasan, Transkrip, dan Chat ada di bawah pemutar. Ketuk salah satu, atau geser ke samping.",
+          "icon": "captions",
+          "trick": "recordingTabs"
+        },
+        {
+          "title": "Putar dari sebuah baris",
+          "text": "Ketuk baris untuk memutar dari momen itu. Baris yang diputar tetap disorot.",
+          "icon": "play",
+          "trick": "tapLine"
+        },
+        {
+          "title": "Pemutar",
+          "text": "Lompat 10 detik ke depan atau belakang, atau seret di gelombang suara. Ketuk kecepatan untuk 0.5× sampai 2×, atau tekan lama untuk penggeser 0.1× sampai 3× dan pilih kecepatan apa pun. Jika audio hilang atau tidak bisa dibaca, holo memberi tahu.",
+          "icon": "rewind10",
+          "trick": "speedSlider"
+        },
+        {
+          "title": "Edit dan salin",
+          "text": "Ketuk Edit untuk memperbaiki teks, memisah atau menggabung baris. Tekan lama sebuah baris untuk memilih baris dan menyalinnya beserta nama pembicara.",
+          "icon": "edit"
+        },
+        {
+          "title": "Opsi lainnya",
+          "text": "Ketuk ⋮ di atas untuk mengganti nama, memindahkan, atau memberi tag rekaman, mengganti nama pembicara, membuat ulang ringkasan atau transkrip, melihat detail dan biaya, mengosongkan chat, atau menghapusnya.",
+          "icon": "more",
+          "trick": "moreMenu"
+        },
+        {
+          "title": "Transkripsikan lagi",
+          "text": "⋮ › Transkripsikan lagi membuat transkrip baru. Jika sudah ada ringkasan, pilih Transkripsikan saja untuk menyimpannya, ditandai Dibuat dari transkrip sebelumnya, dengan Ringkas lagi untuk yang baru. Atau pilih Transkripsikan dan ringkas.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Pilih model suara",
+          "text": "Tekan lama Transkripsikan atau Transkripsikan lagi untuk Transkripsikan dengan…: semua model suara, di cloud dan di ponsel ini. Transkripsi memakai pilihan Anda, yang juga menjadi default di Setelan › Model & default.",
+          "icon": "waveform",
+          "trick": "holdTranscribe"
+        },
+        {
+          "title": "Hentikan transkripsi",
+          "text": "Selagi berjalan, Transkripsikan berubah menjadi Hentikan transkripsi; notifikasi holo juga punya Hentikan transkripsi. Transkripsi ulang yang dihentikan tetap menyimpan transkrip lama; transkripsi pertama yang dihentikan membuat rekaman tetap tanpa transkrip.",
+          "ios": {
+            "text": "Selagi berjalan, Transkripsikan berubah menjadi Hentikan transkripsi. Transkripsi ulang yang dihentikan tetap menyimpan transkrip lama; transkripsi pertama yang dihentikan membuat rekaman tetap tanpa transkrip."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Bagikan atau ekspor",
+          "text": "Ketuk ikon bagikan untuk menyalin transkrip atau ringkasan, atau mengekspor teks, teks film SubRip atau WebVTT, PDF, atau audio. Sebelum transkripsi, yang dibagikan adalah audionya.",
+          "icon": "share"
+        },
+        {
+          "title": "Dibuat di ponsel",
+          "text": "Di atas transkrip yang dibuat di ponsel, ada baris seperti X-ASR · di ponsel ini · Gratis.",
+          "icon": "check"
+        },
+        {
+          "title": "Bahasa lain",
+          "text": "Jika ponsel tidak bisa memahami rekaman, mungkin bahasanya lain. Ketuk Transkripsikan ulang di cloud, atau Dapatkan SenseVoice untuk bahasa Jepang, Korea, dan Kanton. Jika AI hanya di ponsel, yang ditawarkan adalah Ubah tempat AI berjalan.",
+          "icon": "globe"
+        },
+        {
+          "title": "Tidak ada ucapan",
+          "text": "Rekaman tanpa percakapan bertuliskan Tidak ada ucapan. Jika ada yang berbicara, ketuk Transkripsikan lagi.",
+          "icon": "info"
+        }
+      ]
+    },
+    {
+      "id": "speakers",
+      "title": "Pembicara",
+      "tips": [
+        {
+          "title": "Dengar siapa itu",
+          "text": "Tekan lama nama pembicara untuk mendengar 5 detik suaranya. Ketuk untuk berhenti lebih awal.",
+          "icon": "play",
+          "trick": "speakerPreview"
+        },
+        {
+          "title": "Ganti nama pembicara",
+          "text": "Ketuk nama untuk mengganti nama pembicara itu di semua tempat. Beri dua pembicara nama yang sama dan holo menawarkan untuk menggabungkannya.",
+          "icon": "rename",
+          "trick": "renameMerge"
+        },
+        {
+          "title": "Dengarkan bagiannya dulu",
+          "text": "Saat menyimpan suara, ketuk ▶ di samping sebuah bagian untuk mendengarnya sebelum dicentang. Ketuk ■ untuk berhenti. Lalu Simpan bagian terbaik memangkas pilihan Anda.",
+          "icon": "play"
+        },
+        {
+          "title": "Perbaiki suara tertukar",
+          "text": "Jika rekaman panjang menampilkan Pembicara di bagian berikutnya mungkin tidak cocok, ketuk Periksa. Jawab Sudah benar, Orang yang sama, atau Tukar nama, atau pilih siapa suara baru itu.",
+          "icon": "users",
+          "trick": "matchSpeakers"
+        },
+        {
+          "title": "Lingkaran putus-putus",
+          "text": "Lingkaran putus-putus pada ikon pembicara berarti holo tidak yakin suara di bagian berikutnya ini adalah orang dari bagian sebelumnya. Ketuk Periksa di atas transkrip, lalu pilih siapa dia atau tetap pisahkan. Lingkarannya menjadi utuh.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "voice-profiles",
+      "title": "Profil suara",
+      "tips": [
+        {
+          "title": "Apa itu profil suara",
+          "text": "Nama plus hingga 30 detik suara orang itu, disimpan di Setelan › Profil suara. Saat transkripsi, holo memakainya untuk memberi nama pada barisnya.",
+          "icon": "users"
+        },
+        {
+          "title": "Simpan suara dari transkrip",
+          "text": "Ketuk nama pembicara lalu pilih Simpan suara ke profil, atau tekan lama baris dari satu pembicara lalu ketuk Simpan sebagai klip suara. Kemudian holo bertanya apakah nama pembicara itu diganti dengan nama orangnya. Urungkan membatalkan penggantian nama.",
+          "icon": "voiceMark",
+          "trick": "saveVoice"
+        },
+        {
+          "title": "Tiga cara menambah klip",
+          "text": "Ketuk Tambah orang, atau Tambah klip di halaman seseorang, lalu Dari rekaman, Rekam sekarang, atau Impor file, dan simpan hanya bagian yang paling jelas. Klip di bawah 2 detik tidak bisa disimpan.",
+          "icon": "plus"
+        },
+        {
+          "title": "Beberapa klip pendek",
+          "text": "Satu profil bisa berisi beberapa klip. Beberapa klip pendek dari rekaman berbeda lebih baik daripada satu klip panjang. Jika klip baru tidak muat dalam 30 detik, holo bertanya mana yang dihapus.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Pindahkan ke ponsel lain",
+          "text": "Ekspor di Setelan › Profil suara menyimpan orang yang Anda pilih. Impor menambahkan mereka di ponsel lain, atau mengembalikan orang yang Anda hapus, yang tetap terpilih di rekamannya. Pemulihan cadangan mengganti semuanya, kecuali file suaranya tidak terbaca.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "name-speakers",
+      "title": "Beri nama pembicara",
+      "tips": [
+        {
+          "title": "Pilih pembicara yang dikenal",
+          "text": "Sebelum transkripsi, centang orang tersimpan yang berbicara di rekaman, atau ketuk Tak ada yang saya simpan. Suara lain tidak masalah: tetap sebagai Pembicara A, B, dan seterusnya.",
+          "icon": "captions",
+          "trick": "whoIsIn"
+        },
+        {
+          "title": "Batas OpenAI",
+          "text": "OpenAI menerima hingga 4 orang. Hapus centang seseorang, atau ketuk Ganti model untuk memakai model suara ke teks lain.",
+          "icon": "users"
+        },
+        {
+          "title": "Saat Transkripsi otomatis aktif",
+          "text": "Saat Anda berhenti merekam, holo bertanya “Ada pembicara yang dikenal?” Centang orangnya, Lewati, atau Jangan tanya lagi. Tombol Tanyakan pembicara yang dikenal di Setelan › Model & default mengembalikannya. Jika belum ada profil suara, holo tidak bertanya.",
+          "icon": "mic"
+        },
+        {
+          "title": "Cara holo mengenali suara",
+          "text": "Di cloud, holo mengirim klip pendek tiap orang yang Anda centang bersama rekaman, lalu AI memberi nama tiap suara. Di ponsel ini, holo mencocokkan klipnya sendiri: gratis, tidak ada yang dikirim.",
+          "picture": "howItKnows"
+        },
+        {
+          "title": "Saat holo tidak yakin",
+          "text": "Jika holo tidak yakin, pembicara tetap tanpa nama dan satu baris di bawah nama-nama menyebut suaranya mirip siapa: ketuk Ganti namanya. Nama salah? Ganti nama atau gabungkan pembicara, atau Transkripsikan lagi untuk memilih orang lain.",
+          "icon": "rename"
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "tips": [
+        {
+          "title": "Tanya tentang rekaman",
+          "text": "Tanyakan apa saja tentang rekaman ini. Ketuk angka di jawaban untuk lompat ke momen asalnya. holo menampilkan proses berpikir model jika penyedianya membagikannya.",
+          "icon": "chat",
+          "trick": "chatCitations"
+        },
+        {
+          "title": "Mulai chat baru",
+          "text": "Chat baru mengosongkan percakapan agar Anda bisa mulai dari awal. Berubah pikiran? Ketuk Urungkan.",
+          "icon": "plus",
+          "trick": "newChat"
+        },
+        {
+          "title": "Hemat untuk pertanyaan lanjutan",
+          "text": "Pada model Claude, ketuk nama model di atas kotak pesan. Hemat untuk pertanyaan lanjutan (aktif secara default) membuat pertanyaan dalam 5 menit jauh lebih murah, di sini dan di Tanya lintas rekaman.",
+          "icon": "clock"
+        },
+        {
+          "title": "Transkripsikan lagi",
+          "text": "Chat Anda tetap ada. Sebuah garis menandai jawaban yang memakai transkrip lama; pertanyaan baru tidak melihatnya dan hanya memakai transkrip baru. Jika Anda menghentikannya atau tidak selesai, transkrip lama tetap disimpan.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Jika pertanyaan gagal",
+          "text": "Tanpa kunci atau koneksi, pertanyaan tetap ditandai Belum terjawab. Ketuk Coba lagi setelah diperbaiki.",
+          "icon": "refresh"
+        },
+        {
+          "title": "Laporkan jawaban buruk",
+          "text": "Jawaban atau ringkasan AI menyinggung atau berbahaya? Ketuk Laporkan di bawahnya dan pilih alasan. Aplikasi email membuka draf ke {{aiReportEmail}} untuk Anda kirim.",
+          "icon": "alert"
+        }
+      ]
+    },
+    {
+      "id": "ask-across",
+      "title": "Tanya lintas rekaman",
+      "tips": [
+        {
+          "title": "Tanya semua rekaman Anda",
+          "text": "Ketik pertanyaan di pencarian dan ketuk Tanya holo: “…”. Pertanyaan langsung diajukan. Ketuk sumber untuk membuka rekaman di baris itu. Opsi Hanya “…” cuma menanyai rekaman yang paling cocok.",
+          "icon": "library",
+          "trick": "askAcross"
+        },
+        {
+          "title": "Filter pencarian ikut terbawa",
+          "text": "Tanya holo hanya menanyai Folder, Pembicara, atau Tag yang Anda atur di pencarian. Ketuk Semua untuk menanyai semuanya. Sebelum Anda mengetik, Tanya holo membuka halaman kosong.",
+          "icon": "tag"
+        },
+        {
+          "title": "Pilih tempat mencari",
+          "text": "Pilih Semua, Folder, Tag, atau 7 atau 30 hari terakhir. Folder dan tag berlaku bersamaan. Baris di bawah menyebut berapa yang dicari. Tidak ada? Ketuk ✕ untuk menghapus filter.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Apa yang dibaca",
+          "text": "Baris di atas, seperti Membaca 4 dari 12 rekaman, menunjukkan berapa yang dibaca holo. Ketuk untuk melihat yang mana. Pertanyaan lanjutan memakai rekaman yang sama.",
+          "icon": "info"
+        },
+        {
+          "title": "Cara holo memilih",
+          "text": "holo membaca semua rekaman jika muat. Jika tidak, holo memilih hingga 5 dari satu baris tiap rekaman (judul, tanggal, tag, pembicara, inti, gambaran ringkasan) dan membacanya penuh, atau sebanyak yang muat, dan memberitahukannya.",
+          "icon": "info"
+        },
+        {
+          "title": "Pertanyaan baru atau lanjutan",
+          "text": "Pertanyaan baru mulai dari awal dan mencari lagi, jadi rekaman baru ikut dihitung. Untuk tetap memakai rekaman yang sama, ajukan pertanyaan lanjutan.",
+          "icon": "plus"
+        },
+        {
+          "title": "Pertanyaan sebelumnya",
+          "text": "Pertanyaan sebelumnya, atau Pertanyaan lintas rekaman Anda di pencarian, mencantumkan yang pernah Anda tanyakan. Ketuk untuk melanjutkan. Tekan lama untuk memilih beberapa dan menghapusnya.",
+          "icon": "history"
+        },
+        {
+          "title": "Siapkan rekaman lama",
+          "text": "Rekaman tanpa ringkasan atau inti bisa memunculkan kartu Siapkan rekaman lama. Siapkan… menampilkan biaya dulu. Hentikan penyiapan tetap menyimpan yang sudah selesai.",
+          "icon": "stop"
+        }
+      ]
+    },
+    {
+      "id": "long-transcripts",
+      "title": "Transkrip panjang",
+      "tips": [
+        {
+          "title": "Lompat ke atas atau akhir",
+          "text": "Gulir cepat transkrip atau chat yang panjang dan panah akan muncul. Ketuk untuk lompat ke atas atau bawah.",
+          "icon": "arrowUp",
+          "trick": "jumpButton"
+        },
+        {
+          "title": "Cari dalam transkrip",
+          "text": "Cari kata di tab Transkrip. Hanya baris yang memuatnya yang ditampilkan, beserta jumlah yang cocok.",
+          "icon": "search"
+        }
+      ]
+    },
+    {
+      "id": "models-costs",
+      "title": "Model dan biaya",
+      "tips": [
+        {
+          "title": "Lihat harga model",
+          "text": "Di daftar model mana pun, tekan lama model untuk melihat harganya. Lepas untuk menutup.",
+          "icon": "cpu",
+          "trick": "holdModelPrice"
+        },
+        {
+          "title": "Biaya sebuah rekaman",
+          "text": "Tautan “terpakai” di samping pemutar menunjukkan biaya rekaman ini sejauh ini, per tugas. Pekerjaan di ponsel tampil sebagai Gratis.",
+          "icon": "chart",
+          "trick": "costLink"
+        },
+        {
+          "title": "Biaya ringkasan",
+          "text": "Sebelum ringkasan dibuat, Anda memilih model dan melihat perkiraan biaya."
+        },
+        {
+          "title": "Kunci Anda",
+          "text": "Satu kunci Google Gemini cukup untuk transkrip, ringkasan, dan chat. Kunci OpenAI, Anthropic, OpenRouter, Bedrock, Meta, dan Deepgram juga bisa. Kunci disimpan terenkripsi di ponsel ini.",
+          "icon": "key"
+        },
+        {
+          "title": "Label model",
+          "text": "Model bertanda Perlu kunci berwarna abu-abu sampai Anda menambahkan kunci penyedia itu. Ketuk Tambah kunci di sampingnya. Tanggal seperti “Berakhir Feb 2027” berarti penyedia menghentikan model itu saat itu. Tidak sengaja menghapus kunci? Ketuk Urungkan.",
+          "icon": "info"
+        },
+        {
+          "title": "Pilihan tanpa kunci",
+          "text": "Di mode Keduanya, jika model ringkasan atau tag tidak punya kunci, Ringkasan dan Sarankan tag menyebut kunci yang kurang, dengan Tambah kunci, dan menawarkan model ponsel untuk rekaman itu. Pilihan Anda tidak berubah.",
+          "icon": "key"
+        },
+        {
+          "title": "GPU atau CPU",
+          "text": "Di Setelan › AI lokal, “Tag, inti, dan ringkasan berjalan di” memilih chip grafis (GPU) atau prosesor utama (CPU) ponsel. Ucapan ke teks selalu memakai CPU. holo memeriksa GPU sekali; untuk memeriksa lagi, ketuk Deteksi lagi. Jika satu model lokal gagal di GPU, hanya model itu yang pindah ke CPU. Lebih banyak inti CPU tidak selalu lebih cepat.",
+          "ios": {
+            "text": "Di Setelan › AI lokal, “Tag, inti, dan ringkasan berjalan di” memakai prosesor utama (CPU) iPhone. Pilihan GPU tetap abu-abu sampai diuji di iPhone. Lebih banyak inti CPU tidak selalu lebih cepat."
+          },
+          "icon": "cpu"
+        },
+        {
+          "title": "Bahasa",
+          "text": "Tidak perlu mengatur bahasa: transkripsi mengenalinya. Di cloud, Gemini (default) mengenal 85+ bahasa, Meta 25, Deepgram sekitar 55, dan OpenAI sekitar 57. Deepgram juga mengikuti pergantian bahasa di tengah rekaman. Di ponsel: Mandarin dan Inggris, dan SenseVoice menambah Jepang, Korea, dan Kanton. Chat menjawab dalam bahasa yang Anda pakai.",
+          "icon": "globe"
+        },
+        {
+          "title": "Satu bahasa untuk catatan AI",
+          "text": "Setelan › Model & default › Bahasa catatan AI mengatur bahasa ringkasan, inti, dan tag baru; tag dari daftar tetap seperti ditulis. Model lokal menawarkan lebih sedikit bahasa; LFM2.5 1.2B mengabaikannya untuk tag baru. Buat ulang memperbarui ringkasan lama.",
+          "icon": "file"
+        },
+        {
+          "title": "Bahasa di ponsel",
+          "text": "Qwen3.5 0.8B (fine-tuned) menulis inti dan ringkasan dalam bahasa Inggris, Mandarin (Sederhana), Korea, Jepang, Spanyol, dan Prancis. LFM2.5 1.2B juga menulis Arab dan Jerman. Selagi salah satunya dipilih, bahasa lain berwarna abu-abu di Bahasa catatan AI.",
+          "icon": "globe"
+        },
+        {
+          "title": "Pengiriman data",
+          "text": "Aktifkan atau nonaktifkan Kirim data ke penyedia AI di Setelan › Tentang & privasi. Saat nonaktif, tidak ada yang keluar dari ponsel ini, dan Transkripsikan atau Ringkas bertanya dulu.",
+          "icon": "shield"
+        },
+        {
+          "title": "Model kustom",
+          "text": "Tambahkan model Bedrock atau OpenRouter di Setelan › Model kustom untuk ringkasan, chat, dan tag. Isi harganya agar holo bisa melacak biaya. OpenRouter mengisinya otomatis.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Layanan AI lain",
+          "text": "Untuk memakai Groq, Together, Fireworks, Mistral, DeepSeek, atau server sendiri, tambahkan model kustom dan pilih Kompatibel dengan OpenAI. Isi URL dasar (hanya https://), Kunci API, dan ID model, lalu ketuk Uji koneksi.",
+          "icon": "globe"
+        },
+        {
+          "title": "Biaya tidak diketahui",
+          "text": "Jika harga model yang kompatibel dengan OpenAI dikosongkan, biayanya tampil sebagai Biaya tidak diketahui, bukan $0.",
+          "icon": "chart"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "Prompt",
+      "tips": [
+        {
+          "title": "Tekan lama placeholder",
+          "text": "Di bawah prompt, tekan lama tombol seperti + {speakers} untuk melihat hasilnya, misalnya “Hannah, Marcus”. Ketuk untuk menambahkannya ke prompt.",
+          "icon": "plus",
+          "trick": "holdPlaceholder"
+        },
+        {
+          "title": "Fungsi prompt",
+          "text": "Setelan › Prompt punya Prompt ringkasan untuk isi ringkasan dan Prompt tag untuk cara memilih tag, keduanya untuk model cloud. Untuk tag, {transcript} berarti ringkasan jika ada.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Prompt lokal",
+          "text": "Di ponsel yang bisa menjalankan AI, model lokal punya Prompt tag lokal dan Prompt ringkasan lokal sendiri: perintah untuk model lokal pada tiap bagian rekaman.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Model lokal cocok dengan default",
+          "text": "Qwen3.5 0.8B (fine-tuned) mempelajari prompt lokal default, jadi prompt yang diubah menampilkan peringatan: tag, inti, atau ringkasan bisa memburuk. Ketuk Reset untuk kembali.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Tersimpan saat mengetik",
+          "text": "Perubahan tersimpan otomatis, dan Tersimpan muncul sesaat setelah Anda berhenti mengetik. Ketuk Perluas untuk mengedit prompt panjang layar penuh.",
+          "icon": "check"
+        },
+        {
+          "title": "Kembali ke default",
+          "text": "Ketuk Reset di bawah prompt untuk kembali ke default. holo menampilkan apa yang akan berubah dulu, dan Urungkan mengembalikan versi Anda.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "away",
+      "title": "Saat Anda pergi",
+      "tips": [
+        {
+          "title": "Tugas tetap berjalan",
+          "text": "Jawaban, transkrip, ringkasan, tag, dan impor tetap berjalan saat Anda pindah aplikasi, mengunci ponsel, menekan Kembali, atau menggeser holo hingga tertutup. Notifikasi menampilkan kemajuan.",
+          "ios": {
+            "text": "Transkrip, ringkasan, tag, dan impor tetap berjalan saat Anda pindah aplikasi atau mengunci ponsel, dan iOS menampilkan kemajuannya, dengan tombol berhenti. Jika holo digeser hingga tertutup, semuanya berhenti; buka holo dan ketuk Coba lagi."
+          },
+          "icon": "bell",
+          "trick": "backgroundWork"
+        },
+        {
+          "title": "Jika Android menutup holo",
+          "text": "Android kadang menutup holo untuk mengosongkan memori. Jika tag sedang dibuat di ponsel, rekaman akan menampilkan “Pemberian tag berhenti karena holo tertutup”; ketuk Beri tag ulang. Model tag cloud (dengan Tempat AI berjalan diatur ke Keduanya), atau Qwen di GPU, memakai lebih sedikit memori.",
+          "ios": {
+            "hidden": true
+          },
+          "icon": "alert"
+        },
+        {
+          "title": "Saat selesai",
+          "text": "Notifikasi Transkrip siap memberi tahu Anda. Ketuk untuk membuka rekaman. Jika ringkasan atau tag dilewati karena kunci tidak ada, notifikasi menyebutkannya.",
+          "icon": "check"
+        },
+        {
+          "title": "Aktifkan notifikasi",
+          "text": "Notifikasi mati? Ketuk Izinkan saat holo menawarkannya. Di Android 12 ke bawah, ini membuka setelan notifikasi holo.",
+          "ios": {
+            "text": "Notifikasi mati? Ketuk Izinkan saat holo menawarkannya."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Default",
+          "text": "Di Setelan › Model & default, pilih model default dan apa yang berjalan otomatis setelah Anda merekam.",
+          "icon": "gear"
+        },
+        {
+          "title": "Cadangan",
+          "text": "Di Setelan › Penyimpanan & cadangan, ekspor semuanya ke satu file. Kunci API tidak pernah disertakan. Jika ada audio yang tidak bisa dibaca, holo melewatinya dan menyebut jumlahnya.",
+          "icon": "storage"
+        },
+        {
+          "title": "Simpan ke ponsel",
+          "text": "Setelah penyimpanan pertama, holo menawarkan folder yang sama untuk cadangan, file setelan, dan file suara; Pilih folder lain untuk mengubahnya. Android 11 ke atas tidak mengizinkan aplikasi memakai folder Download langsung: pilih Documents atau folder di dalamnya.",
+          "ios": {
+            "text": "Setiap kali menyimpan cadangan, file setelan, atau file suara, pilih lokasi simpannya di File."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Pulihkan",
+          "text": "Pemulihan tidak bisa dimulai selagi holo merekam, mengimpor, atau mentranskripsikan, atau selagi model ponsel didownload; holo menyebut alasannya. Di Android lama, tekan lama file cadangan, lalu ketuk Buka.",
+          "ios": {
+            "text": "Pemulihan tidak bisa dimulai selagi holo merekam, mengimpor, atau mentranskripsikan, atau selagi model ponsel didownload; holo menyebut alasannya."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Folder rekaman",
+          "text": "Di Setelan › Penyimpanan & cadangan, pilih folder untuk rekaman baru, misalnya folder di dalam Download. Jika holo tidak bisa menyimpan di sana, holo menyebut alasannya dan menyimpannya di penyimpanannya sendiri. Impor setelan tidak pernah mengubahnya.",
+          "ios": {
+            "text": "Di iPhone, holo selalu menyimpan rekaman di penyimpanannya sendiri. Untuk menyimpan salinan di tempat lain, gunakan Ekspor cadangan di Setelan › Penyimpanan & cadangan."
+          },
+          "icon": "folder"
+        },
+        {
+          "title": "Kualitas rekaman",
+          "text": "Setelan › Penyimpanan & cadangan › Kualitas rekaman: Standar menyimpan audio mono, sekitar 29 MB per jam. Tinggi menyimpan stereo dengan ukuran dua kali. Hanya rekaman baru yang berubah.",
+          "icon": "mic"
+        }
+      ]
+    }
+  ]
+}

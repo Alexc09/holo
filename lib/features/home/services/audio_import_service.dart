@@ -1,13 +1,22 @@
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart' show PlatformFile;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/audio/audio_tools.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/device_storage.dart' show isNoSpaceError;
 import '../../../core/services/document_picker.dart';
 import 'recording_rename.dart';
 import '../../../core/services/recordings_folder.dart';
+
+/// The recording was deleted for good while its file was being copied; the
+/// copy is gone too.
+class ImportDeletedException implements Exception {
+  const ImportDeletedException();
+}
 
 /// Imports audio files. The row is inserted FIRST with `jobStatus = importing`
 /// (N37), so Home shows "Importing · 30%" while the bytes are copied; the
@@ -41,11 +50,21 @@ class AudioImportService {
   /// that copy on disk, and the caller discards it afterwards.
   Future<List<PlatformFile>?> pickAudioFiles() => DocumentPicker.pick(type: pickerType, multiple: true);
 
+  /// What a failed import of [fileName] says: the toast's title and line,
+  /// together the failed row's reason.
+  static ({String title, String sub}) failureText(Object error, String fileName) => isNoSpaceError(error)
+      ? (title: AppText.pickNoSpaceTitle, sub: AppText.pickNoSpaceSubUnknown)
+      : (title: 'Couldn’t import “$fileName”', sub: 'Check the file and try again.');
+
   /// Returns the new recording id. [onProgress] gets 0..1 while copying.
+  /// [folder] is asked in the same step as the row is saved: a folder
+  /// renamed or deleted before that step gives its new name, and one renamed
+  /// after it moves the row with its other recordings. Throws
+  /// [ImportDeletedException] when the row was deleted meanwhile.
   Future<String> importFile(
     PlatformFile file,
     AppDatabase db, {
-    String folder = 'Default',
+    String Function()? folder,
     void Function(double fraction)? onProgress,
   }) async {
     final storageDir = await _getStorageDir();
@@ -61,7 +80,7 @@ class AudioImportService {
     await db.insertRecording(RecordingsCompanion(
       id: Value(id),
       title: Value(title),
-      folder: Value(folder),
+      folder: Value(folder?.call() ?? 'Default'),
       audioFilePath: Value(destPath),
       durationMs: const Value(0),
       fileSize: Value(file.size),
@@ -70,8 +89,9 @@ class AudioImportService {
     ));
     await db.markJobRunning(id, JobStatus.importing);
 
+    final dest = File(destPath);
+    IOSink? sink;
     try {
-      final dest = File(destPath);
       final total = file.size <= 0 ? null : file.size;
       var lastWritten = DateTime.fromMillisecondsSinceEpoch(0);
       var lastPercent = -1;
@@ -89,9 +109,11 @@ class AudioImportService {
         }
       }
 
+      sink = dest.openWrite();
+      // A failed write is reported by close() below.
+      sink.done.ignore();
       if (file.bytes != null) {
         final bytes = file.bytes!;
-        final sink = dest.openWrite();
         const chunk = 1 << 20;
         for (var off = 0; off < bytes.length; off += chunk) {
           sink.add(bytes.sublist(off, (off + chunk).clamp(0, bytes.length)));
@@ -100,7 +122,6 @@ class AudioImportService {
         await sink.close();
       } else {
         final source = File(file.path!);
-        final sink = dest.openWrite();
         var copied = 0;
         await for (final part in source.openRead()) {
           sink.add(part);
@@ -120,11 +141,32 @@ class AudioImportService {
       await db.markJobIdle(id);
       // Renamed while it copied? The file catches up now.
       await syncAudioFileName(db, id);
+      if (await db.getRecording(id) == null) throw const ImportDeletedException();
       onProgress?.call(1);
       return id;
     } catch (e) {
-      await db.markJobFailed(id, 'Couldn’t import “${file.name}”. Check the file and try again.');
+      // First: on a full phone the row can only be saved once the space is free.
+      await _deleteCopy(dest, sink);
+      // Deleted meanwhile: whatever failed, there is no row to say it on.
+      if (await db.getRecording(id) == null) throw const ImportDeletedException();
+      final why = failureText(e, file.name);
+      await db.markJobFailed(id, '${why.title}. ${why.sub}');
       rethrow;
+    }
+  }
+
+  /// Deletes the half-written copy of a failed import.
+  static Future<void> _deleteCopy(File copy, IOSink? sink) async {
+    try {
+      await sink?.close();
+    } catch (_) {
+      // The write that failed the import, reported again.
+    }
+    try {
+      if (await copy.exists()) await copy.delete();
+    } on FileSystemException catch (e) {
+      // The import failed either way; the copy only takes up space.
+      if (kDebugMode) debugPrint('[Import] half-written copy left behind: ${e.osError?.message ?? e.message}');
     }
   }
 

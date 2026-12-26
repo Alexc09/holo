@@ -6,6 +6,7 @@ import 'backup_restorer.dart';
 import 'backup_saver.dart';
 import 'backup_writer.dart';
 import 'restore_result.dart';
+import 'restore_swap.dart';
 import 'settings_transfer.dart';
 
 export 'backup_errors.dart';
@@ -16,6 +17,11 @@ export 'restore_result.dart';
 /// cache cleanup), [SettingsTransfer] (the settings file) and
 /// [BackupRestorer] (restoring a zip).
 class BackupService {
+  /// [restorer]: a test's own (free space, a step that fails).
+  const BackupService({this._restorer = const BackupRestorer()});
+
+  final BackupRestorer _restorer;
+
   /// See [BackupWriter.manifestSchemaVersion].
   static const manifestSchemaVersion = BackupWriter.manifestSchemaVersion;
 
@@ -49,8 +55,15 @@ class BackupService {
 
   Future<void> applySettingsMap(Map<String, dynamic> data) => SettingsTransfer().applySettingsMap(data);
 
-  static Future<RestoreBlockedException?> restoreBlocker(AppDatabase db, {required bool recording}) =>
-      BackupRestorer.restoreBlocker(db, recording: recording);
+  static Future<RestoreBlockedException?> restoreBlocker(
+    AppDatabase db, {
+    required bool recording,
+    bool downloadingModel = false,
+  }) =>
+      BackupRestorer.restoreBlocker(db, recording: recording, downloadingModel: downloadingModel);
+
+  /// See [RestoreSwap.finishInterrupted].
+  static Future<void> finishInterruptedRestore() => RestoreSwap.finishInterrupted();
 
   Future<RestoreResult> importBackup(
     String zipFilePath, {
@@ -59,8 +72,8 @@ class BackupService {
     BackupCancelToken? cancelToken,
     Future<RestoreBlockedException?> Function()? blocker,
   }) =>
-      BackupRestorer().importBackup(zipFilePath, onProgress: onProgress, db: db, cancelToken: cancelToken, blocker: blocker);
+      _restorer.importBackup(zipFilePath, onProgress: onProgress, db: db, cancelToken: cancelToken, blocker: blocker);
 
   Future<bool> restoreTranscriptJson(AppDatabase db, Recording recording, Map<String, dynamic> data) =>
-      BackupRestorer().restoreTranscriptJson(db, recording, data);
+      _restorer.restoreTranscriptJson(db, recording, data);
 }

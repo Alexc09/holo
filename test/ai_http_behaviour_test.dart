@@ -274,6 +274,28 @@ void main() {
     });
   });
 
+  test('withRetry: a cancel during the wait ends it at once, sends nothing more and leaves no loose error', () async {
+    final cancel = RequestCancel();
+    var sent = 0;
+    final watch = Stopwatch()..start();
+    final run = withRetry<void>(
+      () async {
+        sent++;
+        throw DioException(requestOptions: RequestOptions());
+      },
+      onError: (_) => OpenAIException('busy', statusCode: 503, isRetryable: true),
+      policy: RetryPolicy(maxAttempts: 4, delay: (_) => const Duration(seconds: 5)),
+      cancel: cancel,
+    );
+    final failed = expectLater(run, throwsA(isA<OpenAIException>()));
+    await pumpEventQueue();
+    cancel.cancel();
+    await failed;
+    await pumpEventQueue();
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    expect((sent, cancel.isOut), (1, false));
+  });
+
   test('each client\'s retries and errors are unchanged', () async {
     final got = <String, String>{};
     for (final client in calls.keys) {

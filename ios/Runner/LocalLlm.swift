@@ -90,11 +90,14 @@ final class LocalLlm {
       }
     case "cancel":
       if let id = (args["callId"] as? NSNumber)?.int64Value {
-        let conversation: Conversation? = lock.withLock {
+        let (isRunning, conversation): (Bool, Conversation?) = lock.withLock {
           cancelledCalls.insert(id)
-          return id == runningCall ? active : nil
+          return id == runningCall ? (true, active) : (false, nil)
         }
         try? conversation?.cancel()
+        // The user stopped it: holo closing while it winds down is nothing
+        // to tell at the next start.
+        if isRunning { try? FileManager.default.removeItem(at: marker) }
       }
       result(nil)
     case "dropCaches":
@@ -215,6 +218,8 @@ final class LocalLlm {
 
     try? name.write(to: marker, atomically: true, encoding: .utf8)
     defer { try? fm.removeItem(at: marker) }
+    // Cancelled just before the marker was written.
+    if cancelRequested { return Self.cancelledReply }
 
     let started = Date()
     var loadSec = 0.0

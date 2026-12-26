@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:holo/core/api/ai_http.dart';
 import 'package:holo/core/api/ai_http.dart' as ai_http show isRetryableStatus;
+import 'package:holo/core/api/thinking_relay.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -18,7 +19,7 @@ class AnthropicException extends AiProviderException {
 
   /// [isRetryable]: timeouts, dropped connections, 408/409, rate limits
   /// (429), server errors and 529 "overloaded".
-  AnthropicException(super.message, {super.statusCode, this.type, super.isRetryable})
+  AnthropicException(super.message, {super.statusCode, this.type, super.isRetryable, super.isRefusal})
       : super(provider: ApiProvider.anthropic);
 
   @override
@@ -29,10 +30,12 @@ class AnthropicException extends AiProviderException {
 /// Text only: summaries, chat and tags. Raw HTTP, because there is no
 /// official Anthropic SDK for Dart.
 ///
-/// No `thinking` field is sent: every built-in Claude model then runs
-/// adaptive thinking (always on for Opus 5.5 and Fable 5.2, which reject a
-/// disabled setting), and thinking blocks come back with empty text, so only
-/// `text` blocks are read. No `temperature`: API version 2026-10-21 rejects
+/// No `thinking` field is sent by default: every built-in Claude model then
+/// runs adaptive thinking (always on for Opus 5.5 and Fable 5.2, which
+/// reject a disabled setting), and thinking blocks come back with empty
+/// text. A streamed chat answer asks for their summary (`extraFields` of
+/// [createMessageStream]), which changes neither the thinking nor its
+/// price. No `temperature`: API version 2026-10-21 rejects
 /// sampling parameters.
 ///
 /// Refusals arrive as HTTP 200 with `stop_reason: "refusal"`; they surface
@@ -41,15 +44,21 @@ class AnthropicClient {
   final Dio _dio;
   final String _apiKey;
 
-  /// Shown as-is by `describeAiError`.
   static const refusalMessage = 'Claude declined this request';
 
   /// Models that take server-side refusal fallbacks (`fallbacks: "default"`,
   /// which re-runs a declined request on Anthropic's recommended model for
   /// that refusal category). Claude Haiku 5.5 has no fallback and must not
-  /// be sent the field. Fable 5.1 (retired from the list 2026-11-13) stays
-  /// for a request still on it.
-  static const fallbackModels = {'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5'};
+  /// be sent the field. Retired models (Fable 5.1, Opus 5.5, Sonnet 5.5)
+  /// stay for a request still on them.
+  static const fallbackModels = {
+    'claude-fable-5-2',
+    'claude-fable-5-1',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+  };
   static String get fallbackBeta => ApiConfig.anthropicFallbackBeta;
 
   /// Output cap per request (assets/config/app.json). Thinking counts toward
@@ -83,7 +92,8 @@ class AnthropicClient {
   /// (an empty text block is a 400). [cachePrefix] > 0 sends `system` as
   /// text blocks: its first [cachePrefix] characters with
   /// `cache_control: ephemeral` (the 5-minute cache), then the rest; the
-  /// blocks join back into [systemPrompt] exactly.
+  /// blocks join back into [systemPrompt] exactly. [extraFields] go in as
+  /// they are.
   static Map<String, dynamic> buildBody(
     List<Map<String, String>> messages, {
     required String model,
@@ -91,6 +101,7 @@ class AnthropicClient {
     int? maxTokens,
     bool stream = false,
     int cachePrefix = 0,
+    Map<String, Object?> extraFields = const {},
   }) =>
       {
         'model': model,
@@ -107,6 +118,7 @@ class AnthropicClient {
         ],
         if (fallbackModels.contains(model)) 'fallbacks': 'default',
         if (stream) 'stream': true,
+        ...extraFields,
       };
 
   /// [system] as text blocks, a cache breakpoint after its first [prefix]
@@ -157,6 +169,7 @@ class AnthropicClient {
     return AnthropicException(
       category == null ? refusalMessage : '$refusalMessage ($category)',
       type: 'refusal',
+      isRefusal: true,
     );
   }
 
@@ -166,19 +179,22 @@ class AnthropicClient {
   /// One answer. `billedModel` is the model that answered (`response.model`,
   /// a fallback's id when one rescued the request) when it is priced,
   /// otherwise [model]. [cachePrefix]: see [buildBody]; [onCacheTokens]
-  /// gets the answer's cache tokens (written, read).
+  /// gets the answer's cache tokens (written, read); [cancel] aborts the
+  /// request.
   Future<({String text, int inputTokens, int outputTokens, String billedModel})> createMessage(
     List<Map<String, String>> messages, {
     required String model,
     String? systemPrompt,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
+    CancelToken? cancel,
   }) async {
     final body = buildBody(messages, model: model, systemPrompt: systemPrompt, cachePrefix: cachePrefix);
     return withRetry(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         ApiConfig.anthropicMessagesPath,
         data: body,
+        cancelToken: cancel,
         options: Options(headers: headersFor(model)),
       );
       unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
@@ -199,15 +215,19 @@ class AnthropicClient {
         outputTokens: output,
         billedModel: ApiPricing.billingModel(model, json['model'] as String?),
       );
-    }, onError: _handleDioError);
+    }, onError: _handleDioError, cancel: cancel);
   }
 
   /// Streams text deltas (SSE). Usage is reported once through [onUsage]
   /// when the stream ends, and the model to bill it under through
   /// [onBilledModel] (as in [createMessage]) just before, and the cache
-  /// tokens through [onCacheTokens] just before that. Never retried: a
-  /// retry after partial output would duplicate text. Cancelling the
-  /// subscription stops the request.
+  /// tokens through [onCacheTokens] just before that. A stream that fails
+  /// reports what the API had counted by then, except for a refusal before
+  /// any answer text (whether that is billed isn't in the reply).
+  /// [extraFields] ask for
+  /// the thinking's summary, which goes to [onThinking] as it arrives
+  /// ([ThinkingRelay]). Never retried: a retry after partial output would
+  /// duplicate text. [cancel] aborts the request.
   Stream<String> createMessageStream(
     List<Map<String, String>> messages, {
     required String model,
@@ -216,6 +236,9 @@ class AnthropicClient {
     void Function(String model)? onBilledModel,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
+    Map<String, Object?> extraFields = const {},
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) async* {
     final body = buildBody(
       messages,
@@ -224,12 +247,14 @@ class AnthropicClient {
       maxTokens: streamMaxTokens,
       stream: true,
       cachePrefix: cachePrefix,
+      extraFields: extraFields,
     );
     Response<ResponseBody> response;
     try {
       response = await _dio.post<ResponseBody>(
         ApiConfig.anthropicMessagesPath,
         data: body,
+        cancelToken: cancel,
         options: Options(headers: headersFor(model), responseType: ResponseType.stream),
       );
     } on DioException catch (e) {
@@ -237,19 +262,35 @@ class AnthropicClient {
     }
     unawaited(KeyHealth.reportSuccess(ApiProvider.anthropic));
 
-    final parser = AnthropicSseParser();
+    final parser = AnthropicSseParser(onThinking: onThinking);
     // A streaming decoder: a multi-byte character can be split across
     // network chunks, which per-chunk decoding would garble.
     final decoded = response.data!.stream.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true));
-    await for (final chunk in decoded) {
-      for (final text in parser.feed(chunk)) {
-        yield text;
-      }
+    void reportUsage(int outputTokens) {
+      onCacheTokens?.call(parser.cacheWriteTokens, parser.cacheReadTokens);
+      onBilledModel?.call(ApiPricing.billingModel(model, parser.servedModel));
+      onUsage?.call(parser.inputTokens, outputTokens);
     }
-    parser.finish();
-    onCacheTokens?.call(parser.cacheWriteTokens, parser.cacheReadTokens);
-    onBilledModel?.call(ApiPricing.billingModel(model, parser.servedModel));
-    onUsage?.call(parser.inputTokens, parser.outputTokens);
+
+    var hasText = false;
+    try {
+      await for (final chunk in decoded) {
+        for (final text in parser.feed(chunk)) {
+          hasText = true;
+          yield text;
+        }
+      }
+      parser.finish();
+    } catch (e) {
+      final isUnbilledRefusal = e is AnthropicException && e.isRefusal && !hasText;
+      if (!isUnbilledRefusal && !(cancel?.isCancelled ?? false)) {
+        // Cut off before the final count, `message_start`'s output is only
+        // its first tokens: 0 leaves it to the caller's estimate.
+        reportUsage(parser.stopReason == null ? 0 : parser.outputTokens);
+      }
+      rethrow;
+    }
+    reportUsage(parser.outputTokens);
   }
 
   // ---------------------------------------------------------------------------
@@ -305,9 +346,13 @@ class AnthropicClient {
 
 /// Incremental parser for the Messages API's server-sent events. Feed it
 /// decoded chunks in order; it returns the text deltas and keeps the usage
-/// and stop reason. Throws [AnthropicException] on an `error` event, and
+/// and stop reason. Thinking text goes to `onThinking`, never into the
+/// returned deltas. Throws [AnthropicException] on an `error` event, and
 /// from [finish] when the model declined.
 class AnthropicSseParser {
+  AnthropicSseParser({void Function(String delta)? onThinking}) : _thinking = ThinkingRelay(onThinking);
+
+  final ThinkingRelay _thinking;
   String _buffer = '';
   int inputTokens = 0;
   int outputTokens = 0;
@@ -377,7 +422,11 @@ class AnthropicSseParser {
         }
       case 'content_block_delta':
         final delta = json['delta'] as Map<String, dynamic>?;
-        if (delta?['type'] == 'text_delta') return delta?['text'] as String?;
+        if (delta?['type'] == 'thinking_delta') _thinking.add(delta?['thinking'] as String?, part: json['index']);
+        if (delta?['type'] == 'text_delta') {
+          _thinking.answered();
+          return delta?['text'] as String?;
+        }
       case 'message_delta':
         final delta = json['delta'] as Map<String, dynamic>?;
         stopReason = delta?['stop_reason'] as String? ?? stopReason;

@@ -46,7 +46,7 @@ Future<void> Function(AppDatabase) _seed(int n) => (db) async {
               recordingId: 'r-emptychat',
               role: i.isEven ? 'user' : 'assistant',
               content: i.isEven ? 'What were the action items?' : 'Ben sends the lunch times today.',
-              model: modelId('Claude Sonnet 5.5'),
+              model: modelId('Claude Sonnet 5.6'),
               createdAt: Value(when.add(Duration(seconds: i))),
               costUsd: Value(i.isEven ? null : 0.012),
             ));

@@ -44,11 +44,11 @@ bool Function() recordingsFolderFixed = () => Platform.isIOS;
 /// Where new recordings, imports and restored audio go: the folder picked in
 /// Settings › Storage & backup when holo can save there, else its own folder
 /// (always on iPhone, [recordingsFolderFixed]). The recorder, imports and
-/// restore all use this.
-Future<String> recordingsFolderPath() async {
+/// restore all use this. [picked]: the folder a backup's settings are about to
+/// pick, in place of the saved one.
+Future<String> recordingsFolderPath({String? picked}) async {
   if (recordingsFolderFixed()) return internalRecordingsPath();
-  final prefs = await SharedPreferences.getInstance();
-  final custom = prefs.getString(PrefKeys.storageFolder);
+  final custom = picked ?? (await SharedPreferences.getInstance()).getString(PrefKeys.storageFolder);
   if (custom != null && custom.isNotEmpty && await canSaveRecordingsIn(custom)) return custom;
   return internalRecordingsPath();
 }

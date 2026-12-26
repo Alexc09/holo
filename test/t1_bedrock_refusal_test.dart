@@ -126,7 +126,7 @@ void main() {
         error = e;
       }
       expect(error, isNotNull, reason: 'the refusal text must not become the summary');
-      expect(describeAiError(error!), 'The model declined this request');
+      expect(describeAiError(error!), 'Model declined to answer');
     });
 
     test('refused tags fail instead of coming back empty', () async {

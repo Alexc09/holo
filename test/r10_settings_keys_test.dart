@@ -175,8 +175,18 @@ void main() {
     test('a region changed in prefs (e.g. by a settings import) is seen by the next job', () async {
       mockStorage(prefs: {PrefKeys.bedrockRegion: 'us-east-1'});
       expect((await loadProviderKeys()).bedrockRegion, 'us-east-1');
-      await (await SharedPreferences.getInstance()).setString(PrefKeys.bedrockRegion, 'eu-central-1');
-      expect((await loadProviderKeys()).bedrockRegion, 'eu-central-1');
+      await (await SharedPreferences.getInstance()).setString(PrefKeys.bedrockRegion, 'eu-west-1');
+      expect((await loadProviderKeys()).bedrockRegion, 'eu-west-1');
+    });
+
+    test('a saved region holo doesn\'t offer counts as none, for the settings and for a job', () async {
+      for (final bad in <Object>['evil.example/x', 'eu-central-1', '', 5]) {
+        mockStorage(prefs: {PrefKeys.bedrockRegion: bad}, keys: {});
+        final (_, s) = await load();
+        expect(s.bedrockRegion, 'ap-southeast-1', reason: '$bad');
+        expect(s.providerKeys.bedrockRegion, 'ap-southeast-1', reason: '$bad');
+        expect((await loadProviderKeys()).bedrockRegion, isNull, reason: '$bad');
+      }
     });
   });
 

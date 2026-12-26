@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/duration_formatter.dart';
 import '../../../core/utils/transcript_context.dart';
 
 enum ExportFormat { txt, srt, vtt, pdf }
@@ -39,6 +40,10 @@ class ExportService {
   ExportService({Future<pw.ThemeData> Function()? pdfTheme}) : _pdfTheme = pdfTheme ?? loadPdfTheme;
 
   final Future<pw.ThemeData> Function() _pdfTheme;
+
+  /// Points a PDF page must have left for a heading (a speaker's name and
+  /// time, or Summary) and the first lines of what it heads.
+  static const _headingRoom = 72.0;
 
   /// File extension (no dot) for [format].
   static String extensionFor(ExportFormat format) => format.name;
@@ -129,9 +134,7 @@ class ExportService {
             meta.add(DateFormat('yyyy-MM-dd HH:mm').format(createdAt));
           }
           if (durationMs != null && durationMs > 0) {
-            final mins = durationMs ~/ 60000;
-            final secs = (durationMs % 60000) ~/ 1000;
-            meta.add('Duration: ${mins}m ${secs}s');
+            meta.add('Duration: ${DurationFormat.length(Duration(milliseconds: durationMs))}');
           }
           if (meta.isNotEmpty) {
             widgets.add(pw.Text(
@@ -145,6 +148,8 @@ class ExportService {
           for (final segment in segments) {
             final start = _formatMinSec(segment.startMs);
             final end = _formatMinSec(segment.endMs);
+            // A new page when the name's own text couldn't start under it.
+            widgets.add(pw.NewPage(freeSpace: _headingRoom));
             widgets.add(pw.RichText(
               text: pw.TextSpan(
                 children: [
@@ -165,12 +170,14 @@ class ExportService {
             widgets.add(pw.Text(
               segment.segmentText,
               style: const pw.TextStyle(fontSize: 11),
+              overflow: pw.TextOverflow.span,
             ));
             widgets.add(pw.SizedBox(height: 10));
           }
 
           // Summary
           if (summary != null) {
+            widgets.add(pw.NewPage(freeSpace: _headingRoom));
             widgets.add(pw.Divider());
             widgets.add(pw.SizedBox(height: 8));
             widgets.add(pw.Text(
@@ -181,6 +188,7 @@ class ExportService {
             widgets.add(pw.Text(
               summary,
               style: const pw.TextStyle(fontSize: 11),
+              overflow: pw.TextOverflow.span,
             ));
           }
 

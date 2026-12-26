@@ -9,7 +9,11 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
+import 'package:holo/features/local_ai/providers/local_ai_settings_provider.dart';
+import 'package:holo/features/local_ai/services/local_ai.dart';
 import 'package:holo/features/settings/screens/usage_stats_screen.dart';
+import 'package:holo/features/settings/services/model_pick.dart';
 
 void main() {
   Future<String> titleOf(
@@ -102,6 +106,18 @@ void main() {
         ),
         phone.displayName,
       );
+
+      // Newer rows name the speech model that ran, and stay free.
+      for (final (asr, name) in [
+        (LocalAsrModel.xasr, 'X-ASR'),
+        (LocalAsrModel.senseVoice, 'SenseVoice'),
+      ]) {
+        final id = phoneSpeechMenuId(asr);
+        expect(await titleOf(tester, 'transcription', id, 'local'), name);
+        expect(isLocalTranscriptionModel(id), isTrue);
+        expect(ApiPricing.calculateTranscriptionCost(3600, model: id), 0);
+        expect(ApiPricing.knownProvider(id), 'local');
+      }
 
       final cloud = AppConstants.availableModels.firstWhere(
         (m) => m.id == AppConstants.geminiFlash,

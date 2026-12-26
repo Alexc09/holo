@@ -1,4 +1,5 @@
-// Notes a recording shows about phone AI (1.1.8), and which phone speech
+// Notes a recording shows about how its transcript and tags were made
+// (mostly phone AI, 1.1.8), and which phone speech
 // model made its transcript.
 // - Tags skipped: auto-tag runs on the phone but the tags model isn't
 //   downloaded yet [Download].
@@ -8,6 +9,8 @@
 //   cloud].
 // - Speakers missed: speaker detection failed on the phone, so the
 //   transcript has one speaker.
+// - Voices missed: the user picked people for a cloud transcription, and
+//   the request that names them failed for all or some parts.
 // - Tags interrupted: holo was closed while a tag run on the phone worked
 //   [Retag].
 // Kept in SharedPreferences by recording id (PrefKeys.localRecordingNotes,
@@ -35,6 +38,10 @@ enum LocalNote {
   /// Speaker detection failed on the phone, so the transcript has one
   /// speaker (TranscriptionResult.speakersMissed).
   speakersMissed,
+
+  /// The people picked for a cloud transcription couldn't be looked for in
+  /// all of it (TranscriptionResult.voicesMissed).
+  voicesMissed,
 
   /// holo was closed while a tag run on the phone worked: the old tags stay
   /// (set at the next start from markPhoneJob; goes when a tag run starts).
@@ -179,7 +186,7 @@ final localNotesProvider =
     StateNotifierProvider<LocalNotesNotifier, Map<String, Set<LocalNote>>>((ref) => LocalNotesNotifier());
 
 /// Which speech model on the phone made each recording's transcript (X-ASR
-/// or SenseVoice; the usage row only says 'this-phone'). Set by the
+/// or SenseVoice; an older usage row only says 'this-phone'). Set by the
 /// transcription job when a phone transcript is saved; cleared when the
 /// recording is deleted or transcribed again in the cloud.
 class LocalSpeechModelsNotifier extends StateNotifier<Map<String, LocalAsrModel>> {

@@ -59,6 +59,7 @@ void main() {
     test('phone AI: Android 8 and up, and the calibrated voice match', () {
       final phone = parseAppTuning(_text).phoneAi;
       expect(phone.minAndroidApi, 26);
+      expect(phone.besideStoppedRunMax, const Duration(hours: 2));
       expect(phone.voiceMatch, (acceptCosine: 0.62, lookAlikeMargin: 0.1, minSpeakerSeconds: 4.0));
       expect(phone.downloads.quietRetries, 3);
       expect(phone.llm.inputTokens + phone.llm.outputTokens, lessThanOrEqualTo(phone.llm.contextTokens));
@@ -69,6 +70,7 @@ void main() {
       final bare = parseAppTuning(json).phoneAi;
       final shipped = parseAppTuning(_text).phoneAi;
       expect(bare.voiceMatch, shipped.voiceMatch);
+      expect(bare.besideStoppedRunMax, shipped.besideStoppedRunMax);
       expect(bare.progressWithSpeakers, shipped.progressWithSpeakers);
       expect(bare.progressWithoutSpeakers, shipped.progressWithoutSpeakers);
       expect(bare.roughNotes, shipped.roughNotes);
@@ -171,6 +173,7 @@ void main() {
       final json = _edited((r) {
         final phone = r['phoneAi'] as Map;
         phone['gpu'] = true;
+        phone['besideStoppedRunMaxMinutes'] = 'two hours';
         ((phone['progressStages'] as Map)['withSpeakers'] as Map)['speech'] = 0.5;
         (phone['llm'] as Map)['inputTokens'] = 4000;
         (phone['roughNotes'] as Map)['minPoints'] = 12;
@@ -180,12 +183,14 @@ void main() {
         'app.json.phoneAi: unknown key "gpu"',
         'app.json.phoneAi.roughNotes: "maxPoints" must be at least "minPoints"',
         'app.json.phoneAi.llm: "inputTokens" + "outputTokens" must fit in "contextTokens"',
+        'app.json.phoneAi: "besideStoppedRunMaxMinutes" must be a whole number of 0 or more, not "two hours"',
         'app.json.phoneAi.progressStages.withSpeakers: the shares must add up to 1, not 1.1',
         'app.json.phoneAi.voiceMatch: "acceptCosine" must be a number from 0.0 to 1.0, not "1.2"',
       ]);
       final phone = parseAppTuning(json).phoneAi;
       expect(phone.progressWithSpeakers.speech, 0.4);
       expect(phone.voiceMatch.acceptCosine, 0.62);
+      expect(phone.besideStoppedRunMax, const Duration(hours: 2));
     });
 
     test('Advanced sliders that don\'t fit fall back, one slider at a time', () {

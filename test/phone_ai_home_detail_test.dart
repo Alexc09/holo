@@ -19,6 +19,7 @@ import 'dart:ffi' show Abi;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -280,6 +281,16 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a job waiting for a stopped one says so instead', (tester) async {
+      await tester.pumpWidget(_app(const TranscriptionProgressIndicator(
+        progress: TranscriptionProgress(
+            phase: TranscriptionPhase.processing, progress: 0, onDevice: true, isWaitingForStopped: true),
+      )));
+      expect(find.text('Finishing the stopped transcription first…'), findsOneWidget);
+      expect(find.text(TranscriptionProgressIndicator.phoneLabel), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('the phone couldn’t understand it: cloud with its estimate, or add a key; Get SenseVoice', (tester) async {
       var cloud = 0, sense = 0;
       Future<void> pump(bool needsKey, {bool senseVoice = true}) => tester.pumpWidget(_app(LanguageMissCard(
@@ -389,7 +400,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a run: Part N of M, Cancel; a failure says why (the tags model by name), Try again', (tester) async {
+    testWidgets('a run: Part N of M, Stop summarizing; a failure says why (the tags model by name), Try again', (tester) async {
       late _FakeRough rough;
       await tester.pumpWidget(_app(_summary(), overrides: _summaryOverrides((ref) => rough = _FakeRough(ref))));
       final task = RoughNotesTask('r')
@@ -399,7 +410,7 @@ void main() {
       await tester.pump();
       expect(find.text('Writing your summary'), findsOneWidget);
       expect(find.textContaining('Part 3 of 9 · '), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.text('Stop summarizing'));
       expect(rough.calls, ['cancel:r']);
 
       task
@@ -411,6 +422,26 @@ void main() {
           reason: 'the phone’s line says "tags model"; the summary names the model it needs');
       expect(find.textContaining('Summaries on this phone need ${_qwen.name}'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
+      task.stopwatch.stop();
+    });
+
+    testWidgets('Stop summarizing fits whole at 320 dp with 200 % text', (tester) async {
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(960, 2100);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      late _FakeRough rough;
+      await tester.pumpWidget(_app(_summary(), overrides: _summaryOverrides((ref) => rough = _FakeRough(ref))));
+      final task = RoughNotesTask('r')
+        ..part = 3
+        ..parts = 9;
+      rough.put({'r': task});
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final label = tester.renderObject<RenderParagraph>(find.text('Stop summarizing'));
+      expect(label.didExceedMaxLines, isFalse);
+      expect(tester.getRect(find.text('Stop summarizing')).right, lessThanOrEqualTo(320));
       task.stopwatch.stop();
     });
 
@@ -564,6 +595,37 @@ void main() {
       }
     });
 
+    testWidgets('the picked people couldn’t be looked for: a cloud transcript says names may be missing', (tester) async {
+      try {
+        await open(tester, 'r1', RecordingTab.transcript, seed: (db) async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(PrefKeys.localRecordingNotes, jsonEncode({'r1': ['voicesMissed']}));
+          // One speaker without a name is enough.
+          final t = (await db.getTranscriptForRecording('r1'))!;
+          final line = (await db.getSegments(t.id)).last;
+          await (db.update(db.transcriptSegments)..where((s) => s.id.equals(line.id)))
+              .write(const TranscriptSegmentsCompanion(speakerId: Value('B'), speakerLabel: Value('B')));
+        });
+        expect(find.text(AppText.voiceNamesMissed), findsOneWidget);
+        expect(find.bySemanticsLabel('X-ASR · on this phone, free'), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
+    testWidgets('…and once every speaker has a name, that line goes', (tester) async {
+      try {
+        await open(tester, 'r1', RecordingTab.transcript, seed: (db) async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(PrefKeys.localRecordingNotes, jsonEncode({'r1': ['voicesMissed']}));
+          await db.update(db.transcriptSegments).write(const TranscriptSegmentsCompanion(speakerLabel: Value('Emma')));
+        });
+        expect(find.text(AppText.voiceNamesMissed), findsNothing);
+      } finally {
+        await ScreenHarness.finish(tester);
+      }
+    });
+
     group('⋮ › Transcribe again with the phone picked for Speech to text', () {
       setUp(() => PhoneAiSupport.instance =
           PhoneAiSupport(isAndroid: () => true, abi: () => Abi.androidArm64, androidSdk: () async => 34));
@@ -613,6 +675,65 @@ void main() {
         expect(find.bySemanticsLabel('X-ASR · on this phone, free'), findsNothing);
       } finally {
         await ScreenHarness.finish(tester);
+      }
+    });
+
+    group('while the phone writes the summary', () {
+      late _FakeRough rough;
+      List<Override> overrides() => [
+            ..._phoneOverrides(AiPlace.both),
+            roughNotesProvider.overrideWith((ref) => rough = _FakeRough(ref)),
+            // A provider whose key the demo has.
+            cloudSpeechModelProvider.overrideWith((ref) async => AppConstants.transcriptionModelMuse),
+          ];
+      void run() => rough.put({'r1': RoughNotesTask('r1')});
+
+      testWidgets('⋮ has no Transcribe again and the cloud button is off; Stop summarizing stays', (tester) async {
+        try {
+          final h = await open(tester, 'r1', RecordingTab.transcript, seed: _r1OnPhone(miss: true), overrides: overrides());
+          HoloPrimaryButton cloud() => tester.widget(find.widgetWithText(HoloPrimaryButton, 'Re-transcribe in the cloud'));
+          expect(cloud().onTap, isNotNull);
+          run();
+          await h.settle(400);
+          expect(find.text(LanguageMissCard.title), findsOneWidget);
+          expect(cloud().onTap, isNull);
+          expect(find.text(LanguageMissCard.phoneOnlyNote), findsNothing);
+          await h.tap(find.bySemanticsLabel('More'), settleMs: 400);
+          expect(find.text('Details and cost'), findsOneWidget);
+          expect(find.text('Transcribe again'), findsNothing);
+          h.router.pop();
+          await h.settle(400);
+          h.router.pushReplacement(HoloRoutes.transcript('r1', tab: RecordingTab.summary));
+          await h.settle(1400);
+          expect(find.text(AppText.stopSummarizing), findsOneWidget);
+          rough.put(const {}); // its stopwatch line stops
+          await h.settle(400);
+        } finally {
+          await ScreenHarness.finish(tester);
+        }
+      });
+
+      for (final (from, button) in [('⋮', null), ('the card', 'Re-transcribe in the cloud')]) {
+        testWidgets('started while the dialog of $from is open: it is stopped before the reset', (tester) async {
+          try {
+            final h = await open(tester, 'r1', RecordingTab.transcript,
+                seed: _r1OnPhone(miss: true), overrides: overrides());
+            if (button == null) {
+              await h.tap(find.bySemanticsLabel('More'), settleMs: 400);
+              await h.tap(find.text('Transcribe again').last, settleMs: 1200);
+            } else {
+              await h.tap(find.text(button), settleMs: 1200);
+            }
+            run();
+            await h.settle(400);
+            await h.tap(find.text(AppText.transcribeOnly), settleMs: 1200);
+            expect(rough.calls, ['cancel:r1']);
+            rough.put(const {});
+            await h.settle(400);
+          } finally {
+            await ScreenHarness.finish(tester);
+          }
+        });
       }
     });
 

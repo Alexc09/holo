@@ -31,9 +31,10 @@ import 'transcription_service.dart';
 /// tag run as a note under the recording's tags, a phone summary as a
 /// failed summary with Retry.
 final interruptedJobsRecoveryProvider = FutureProvider<int>((ref) async {
-  // A phone job the app was killed in left its decoded audio behind. Jobs
+  // A job the app was killed in left its decoded or cut audio behind. Jobs
   // wait for this provider, so none is running yet.
   await sweepInterruptedPhoneRuns();
+  await sweepCutAudio();
   final stopped = await _takeStopsAsked();
   try {
     // Before the failures below, so these rows end transcribed, not failed.
@@ -116,11 +117,12 @@ Future<Set<String>> _takeStopsAsked() async {
 /// failure's own message, shown before "Your old transcript is kept.";
 /// [stopped]: Stop transcribing was tapped, so the toast says "Transcription
 /// stopped" instead of "Couldn’t transcribe … again"; [note] goes after
-/// "Your old transcript is kept." (a part still charged). True when the old
+/// "Your old transcript is kept." (a part still charged); [action] is the
+/// toast's button. True when the old
 /// one came back; false when none was held, so the caller marks the job as
 /// before.
 Future<bool> keepOldTranscript(Ref ref, String recordingId,
-    {String? reason, bool stopped = false, String? note}) async {
+    {String? reason, bool stopped = false, String? note, ToastAction? action}) async {
   final bool kept;
   try {
     kept = await ref.read(databaseProvider).restoreHeldTranscript(recordingId);
@@ -129,11 +131,12 @@ Future<bool> keepOldTranscript(Ref ref, String recordingId,
     if (kDebugMode) debugPrint('[Transcription] old transcript not restored: $e');
     return false;
   }
-  if (kept) await _toastKept(ref, recordingId, reason: reason, stopped: stopped, note: note);
+  if (kept) await _toastKept(ref, recordingId, reason: reason, stopped: stopped, note: note, action: action);
   return kept;
 }
 
-Future<void> _toastKept(Ref ref, String recordingId, {String? reason, bool stopped = false, String? note}) async {
+Future<void> _toastKept(Ref ref, String recordingId,
+    {String? reason, bool stopped = false, String? note, ToastAction? action}) async {
   ref.invalidate(transcriptProvider(recordingId));
   try {
     final title = (await ref.read(databaseProvider).getRecording(recordingId))?.title ?? '';
@@ -141,6 +144,7 @@ Future<void> _toastKept(Ref ref, String recordingId, {String? reason, bool stopp
           stopped ? AppText.transcriptionStopped : AppText.transcribeAgainKeptTitle(JobNotifications.quote(title)),
           kind: stopped ? ToastKind.info : ToastKind.error,
           sub: [?reason, AppText.transcribeAgainKept, ?note].join(' '),
+          action: action,
         );
   } catch (e) {
     // The old transcript is back either way; only the note is missing.

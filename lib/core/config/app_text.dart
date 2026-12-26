@@ -20,11 +20,17 @@ final List<ConfigFile> appTextConfigFiles = [(asset: appTextAsset, read: readApp
 const appTextMessages = <String, ({List<String> placeholders, String fallback})>{
   'transcribeAgainKeptTitle': (placeholders: ['title'], fallback: 'Couldn’t transcribe {title} again'),
   'transcribeAgainKept': (placeholders: [], fallback: 'Your old transcript is kept.'),
+  // A speech model past its models.json `endsOn` day.
+  'modelEnded': (placeholders: ['month'], fallback: 'Ended {month}'),
+  'speechModelEnded': (placeholders: ['provider'], fallback: '{provider} ended this model'),
+  'speechModelEndedPick': (placeholders: [], fallback: 'Pick another speech model.'),
+  'changeSpeechModel': (placeholders: [], fallback: 'Change model'),
   'transcribeAgainTitle': (placeholders: [], fallback: 'Transcribe again?'),
   'transcribeAgainMessage': (
     placeholders: ['title'],
     fallback: 'This makes a new transcript for “{title}”. Your chat and your own tags stay.'
   ),
+  'transcribeAgainNames': (placeholders: [], fallback: 'Speaker names don’t carry over.'),
   'transcribeAgainButton': (placeholders: [], fallback: 'Transcribe again'),
   'transcribeOnly': (placeholders: [], fallback: 'Transcribe only'),
   'transcribeAndSummarize': (placeholders: [], fallback: 'Transcribe and summarize'),
@@ -44,6 +50,24 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
         'reloads afterwards so it can show it.'
   ),
   'restoreDoneIphone': (placeholders: [], fallback: 'holo reloads to show your backup.'),
+  // Restore refused, or stopped before anything was replaced.
+  'restoreWhileModelDownloads': (placeholders: [], fallback: 'Can’t restore while a phone model downloads'),
+  'waitOrPauseModelDownload': (
+    placeholders: [],
+    fallback: 'Wait until it’s done, or pause it in Settings › Local inference'
+  ),
+  'restoreNewRecording': (placeholders: [], fallback: 'Can’t restore: a new recording was added'),
+  'restoreNewRecordingSub': (placeholders: [], fallback: 'Restore again if the backup should replace it too'),
+  'restoreDatabaseUnreadable': (
+    placeholders: [],
+    fallback: 'The backup’s library couldn’t be read. Try another backup.'
+  ),
+  // The restore failed and the old library couldn't be put back yet.
+  'restoreNotUndone': (
+    placeholders: ['button'],
+    fallback: 'holo couldn’t put your library back the way it was yet. Tap {button} and it tries again. '
+        'Your recordings’ audio files are still on this phone.'
+  ),
   'stillCopyingPicked': (placeholders: [], fallback: 'Still copying the file you picked'),
   'restoreStartsWhenCopied': (placeholders: [], fallback: 'The restore starts once it’s copied'),
   'tryAgainWhenDone': (placeholders: [], fallback: 'Try again when it’s done'),
@@ -56,6 +80,13 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'copyingPickedProgress': (placeholders: ['copied', 'total'], fallback: '{copied} of {total}'),
   // Settings › Storage & backup: a size above 0 that rounds to 0 MB.
   'underOneMb': (placeholders: [], fallback: 'under 1 MB'),
+  'storageModels': (placeholders: ['size'], fallback: 'AI models {size}'),
+  'storageRemoveModels': (placeholders: [], fallback: 'You can also remove AI models in Local inference.'),
+  // Settings › Custom models: only one of the two prices filled in.
+  'enterBothPrices': (
+    placeholders: [],
+    fallback: 'Enter both prices, or leave both blank. For a free one, enter 0.'
+  ),
   // A picked file (import, Restore, settings or voice file) that couldn't be
   // copied into holo's cache (DocumentPicker).
   'transcribePartUncut': (
@@ -81,6 +112,15 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     placeholders: [],
     fallback: 'holo couldn’t read it from where it’s stored. Try again, or save it on this phone first.'
   ),
+  // Transcribe or Retry on an import holo was closed in the middle of.
+  'importCutOff': (
+    placeholders: [],
+    fallback: 'holo was closed while importing this file, so its audio is cut off. '
+        'Delete this recording and import the file again.'
+  ),
+  // A Stop with no audio in the file.
+  'recordingNotSaved': (placeholders: [], fallback: 'Couldn’t save the recording'),
+  'nothingRecorded': (placeholders: [], fallback: 'Nothing was recorded.'),
   'reloadHolo': (placeholders: [], fallback: 'Reload holo'),
   // iPhone: recordings always stay in holo's own storage (recordingsFolderFixed).
   'recordingsFolderIphone': (
@@ -128,6 +168,11 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'phoneSpeakersMissed': (
     placeholders: [],
     fallback: 'Couldn’t tell the speakers apart, so everyone is Speaker A. Transcribe again to retry.'
+  ),
+  'voiceNamesMissed': (
+    placeholders: [],
+    fallback: 'holo couldn’t check the whole recording for the people you picked, so names may be missing. '
+        'Rename the speakers yourself, or transcribe again to retry.'
   ),
   'phoneSpeakersNeededHelp': (
     placeholders: [],
@@ -221,7 +266,7 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'recordingActivityPause': (placeholders: [], fallback: 'Pause'),
   'recordingActivityResume': (placeholders: [], fallback: 'Resume'),
   'recordingActivityStop': (placeholders: [], fallback: 'Stop'),
-  'recordingActivityDelete': (placeholders: [], fallback: 'Delete'),
+  'recordingActivityDelete': (placeholders: [], fallback: 'Discard'),
   'recordingActivityPaused': (placeholders: ['time'], fallback: 'Paused  {time}'),
   // A recording saved in pieces (recording_pieces.dart).
   'recordingPiecesKept': (
@@ -284,6 +329,11 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
     fallback: 'holo will still transcribe and summarize on this phone. Tags and Ask stay off, because they need to '
         'send data to an AI provider.',
   ),
+  'declinedPhoneSummary': (
+    placeholders: [],
+    fallback: 'Recording still works, and holo can still summarize on this phone. Transcripts and Ask stay off, '
+        'because they need to send data to an AI provider.',
+  ),
   'importSettingsMessage': (
     placeholders: [],
     fallback: 'Your models, tags, prompts, theme and folders are replaced with the ones in the file. API keys and '
@@ -311,8 +361,21 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'taggingMergingNotice': (placeholders: ['title'], fallback: 'Tagging {title} · combining the parts'),
   'stopTagging': (placeholders: [], fallback: 'Stop tagging'),
   'stoppingTagging': (placeholders: [], fallback: 'Stopping…'),
-  'taggingStoppingParts': (placeholders: [], fallback: 'Stopping… the model finishes reading this part first'),
-  'taggingStoppingWhole': (placeholders: [], fallback: 'Stopping… the model finishes reading first'),
+  'stopSummarizing': (placeholders: [], fallback: 'Stop summarizing'),
+  // An answer on its way (chat and Ask).
+  'thinking': (placeholders: [], fallback: 'Thinking'),
+  'thinkingSeconds': (placeholders: ['seconds'], fallback: 'Thinking · {seconds} s'),
+  'thinkingMinutes': (placeholders: ['minutes', 'seconds'], fallback: 'Thinking · {minutes} min {seconds} s'),
+  // holo's notification while a cloud model works (Android).
+  'answeringNotice': (placeholders: [], fallback: 'Answering your question…'),
+  'stopAnswering': (placeholders: [], fallback: 'Stop'),
+  'suggestingTagsNotice': (placeholders: [], fallback: 'Suggesting tags…'),
+  'cloudRequestNotice': (placeholders: [], fallback: 'Waiting for the AI model’s answer…'),
+  'finishingStoppedTranscription': (placeholders: [], fallback: 'Finishing the stopped transcription first…'),
+  'tagsDeclined': (
+    placeholders: [],
+    fallback: 'The model declined to answer. Pick another Tags and gists model in Settings › Models & defaults.'
+  ),
   'taggingStopped': (placeholders: [], fallback: 'Tagging stopped'),
   'taggingStoppedKept': (placeholders: [], fallback: 'The recording keeps its tags.'),
   'tagsInterrupted': (
@@ -364,7 +427,6 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   'retagStopped': (placeholders: ['done', 'total'], fallback: 'Stopped. {done} of {total} re-tagged; the rest keep their tags.'),
   'stopPreparing': (placeholders: [], fallback: 'Stop preparing'),
   'stoppingPreparing': (placeholders: [], fallback: 'Stopping…'),
-  'preparingStoppingPhone': (placeholders: [], fallback: 'Stopping… the model finishes reading this recording first'),
   'preparingStoppingCloud': (placeholders: [], fallback: 'Stopping… recordings already sent finish first'),
   'preparingStopped': (
     placeholders: ['done', 'total'],
@@ -436,7 +498,20 @@ abstract final class AppText {
   /// recording's name, without quotes) and the one button.
   static String get transcribeAgainTitle => _fill('transcribeAgainTitle', const {});
 
+  /// A speech model its provider has switched off ([month] "Feb 2027"): the
+  /// menus' notice, then what a transcription with it says and its button.
+  static String modelEnded(String month) => _fill('modelEnded', {'month': month});
+
+  static String speechModelEnded(String provider) => _fill('speechModelEnded', {'provider': provider});
+
+  static String get speechModelEndedPick => _fill('speechModelEndedPick', const {});
+
+  static String get changeSpeechModel => _fill('changeSpeechModel', const {});
+
   static String transcribeAgainMessage(String title) => _fill('transcribeAgainMessage', {'title': title});
+
+  /// Added to that message when the recording has named speakers.
+  static String get transcribeAgainNames => _fill('transcribeAgainNames', const {});
 
   static String get transcribeAgainButton => _fill('transcribeAgainButton', const {});
 
@@ -484,6 +559,23 @@ abstract final class AppText {
   /// iPhone, "Restore complete": the line under it and its one button.
   static String get restoreDoneIphone => _fill('restoreDoneIphone', const {});
 
+  /// Restore refused while a phone model downloads: the toast's title and
+  /// line (no full stop: the page adds "Nothing was changed").
+  static String get restoreWhileModelDownloads => _fill('restoreWhileModelDownloads', const {});
+  static String get waitOrPauseModelDownload => _fill('waitOrPauseModelDownload', const {});
+
+  /// Restore stopped: a recording was added while the backup was prepared,
+  /// and the backup would have replaced it unseen.
+  static String get restoreNewRecording => _fill('restoreNewRecording', const {});
+  static String get restoreNewRecordingSub => _fill('restoreNewRecordingSub', const {});
+
+  /// "Couldn't restore": the backup's database is damaged.
+  static String get restoreDatabaseUnreadable => _fill('restoreDatabaseUnreadable', const {});
+
+  /// "Couldn't restore" when the old library couldn't be put back either;
+  /// [button] is the button under it ("Restart holo").
+  static String restoreNotUndone(String button) => _fill('restoreNotUndone', {'button': button});
+
   /// Settings › Storage & backup: Restore or Import settings tapped while the
   /// file picked a moment ago is still being copied into holo's cache.
   static String get stillCopyingPicked => _fill('stillCopyingPicked', const {});
@@ -507,6 +599,15 @@ abstract final class AppText {
 
   /// Settings › Storage & backup: a size above 0 that rounds to 0 MB.
   static String get underOneMb => _fill('underOneMb', const {});
+
+  /// The same line: what the phone's AI models take ("2.07 GB").
+  static String storageModels(String size) => _fill('storageModels', {'size': size});
+
+  /// The low-storage note's end when AI models are on the phone.
+  static String get storageRemoveModels => _fill('storageRemoveModels', const {});
+
+  /// Custom models: only one of the two prices filled in.
+  static String get enterBothPrices => _fill('enterBothPrices', const {});
 
   /// A transcription that stopped before sending anything: one part of the
   /// recording ("10:00" to "20:00") couldn't be cut out for upload.
@@ -533,6 +634,15 @@ abstract final class AppText {
 
   /// Its line when the file's name isn't known.
   static String get pickCopyFailedSubUnknown => _fill('pickCopyFailedSubUnknown', const {});
+
+  /// The failed row of an import holo was closed in the middle of, after
+  /// Transcribe or Retry (nothing is sent).
+  static String get importCutOff => _fill('importCutOff', const {});
+
+  /// The toast after a recording that couldn't be saved, and its line when
+  /// the microphone gave no audio.
+  static String get recordingNotSaved => _fill('recordingNotSaved', const {});
+  static String get nothingRecorded => _fill('nothingRecorded', const {});
 
   static String get reloadHolo => _fill('reloadHolo', const {});
 
@@ -603,6 +713,10 @@ abstract final class AppText {
   /// Over a phone transcript whose speaker detection failed (Detect speakers
   /// on, both speaker models here), so it has one speaker.
   static String get phoneSpeakersMissed => _fill('phoneSpeakersMissed', const {});
+
+  /// Over a cloud transcript when the request that names the picked people
+  /// failed for all or some of its parts.
+  static String get voiceNamesMissed => _fill('voiceNamesMissed', const {});
 
   /// Under a speech model on Settings › Local inference when its Download
   /// also fetches the speaker packs; [size] is the whole download ("210 MB").
@@ -834,6 +948,9 @@ abstract final class AppText {
   static String get declinedPhoneSpeechTagsSummary => _fill('declinedPhoneSpeechTagsSummary', const {});
   static String get declinedPhoneSpeechSummary => _fill('declinedPhoneSpeechSummary', const {});
 
+  /// Settings › About & privacy, data use off: only summaries run on the phone.
+  static String get declinedPhoneSummary => _fill('declinedPhoneSummary', const {});
+
   /// The "Import settings?" confirmation's text.
   static String get importSettingsMessage => _fill('importSettingsMessage', const {});
 
@@ -846,17 +963,36 @@ abstract final class AppText {
   static String get taggingMerging => _fill('taggingMerging', const {});
   static String taggingMergingNotice(String title) => _fill('taggingMergingNotice', {'title': title});
 
-  /// Its Stop (the recording page's chip, the notification's button), the
-  /// chip after a tap, and the toast once stopped (nothing is saved).
+  /// Its Stop (the recording page's chip, the notification's button);
+  /// [stoppingTagging]: Re-tag all's button after a tap.
   static String get stopTagging => _fill('stopTagging', const {});
   static String get stoppingTagging => _fill('stoppingTagging', const {});
+  static String get stopSummarizing => _fill('stopSummarizing', const {});
 
-  /// A local tag job after Stop, until it has ended: the model finishes
-  /// reading the request it is on first. [taggingStoppingParts] for a job in
-  /// parts (the combining step too), [taggingStoppingWhole] for one request.
-  /// The recording page's progress chip, the notification, Re-tag all.
-  static String get taggingStoppingParts => _fill('taggingStoppingParts', const {});
-  static String get taggingStoppingWhole => _fill('taggingStoppingWhole', const {});
+  /// What the answer's place says until its first word: [thinking] to a
+  /// screen reader, [thinkingFor] on the screen.
+  static String get thinking => _fill('thinking', const {});
+  static String thinkingFor(Duration elapsed) {
+    final seconds = '${elapsed.inSeconds % Duration.secondsPerMinute}';
+    return elapsed.inMinutes == 0
+        ? _fill('thinkingSeconds', {'seconds': seconds})
+        : _fill('thinkingMinutes', {'minutes': '${elapsed.inMinutes}', 'seconds': seconds});
+  }
+
+  /// holo's notification while a cloud model works, on Android: a chat or
+  /// Ask answer (with its Stop), one recording's tags, and a request of no
+  /// named job.
+  static String get answeringNotice => _fill('answeringNotice', const {});
+  static String get stopAnswering => _fill('stopAnswering', const {});
+  static String get suggestingTagsNotice => _fill('suggestingTagsNotice', const {});
+  static String get cloudRequestNotice => _fill('cloudRequestNotice', const {});
+
+  /// The recording page while a phone transcription waits for a stopped one.
+  static String get finishingStoppedTranscription => _fill('finishingStoppedTranscription', const {});
+
+  /// Suggest tags, Retag and Re-tag all: the tag model refused the request.
+  static String get tagsDeclined => _fill('tagsDeclined', const {});
+
   static String get taggingStopped => _fill('taggingStopped', const {});
   static String get taggingStoppedKept => _fill('taggingStoppedKept', const {});
 
@@ -910,10 +1046,9 @@ abstract final class AppText {
 
   /// Ask across recordings › Preparing older recordings: its Stop button and
   /// that button after a tap; the card's line (and the notification) after
-  /// Stop until the run ends, on the phone or in the cloud; the toast after.
+  /// Stop until a cloud run ends; the toast after.
   static String get stopPreparing => _fill('stopPreparing', const {});
   static String get stoppingPreparing => _fill('stoppingPreparing', const {});
-  static String get preparingStoppingPhone => _fill('preparingStoppingPhone', const {});
   static String get preparingStoppingCloud => _fill('preparingStoppingCloud', const {});
   /// Prepare older recordings' confirm on a phone model, with the time
   /// estimate when [duration] is given.

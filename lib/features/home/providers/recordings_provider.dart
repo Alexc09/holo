@@ -266,3 +266,8 @@ final usageDashboardProvider = FutureProvider.family<UsageDashboard, UsagePeriod
     unknownCostOperations: results[5] as Set<String>,
   );
 });
+
+/// Ids of recordings deleted on Home whose Undo toast is still up: their
+/// rows are still in the database, but nothing new starts on them. Home
+/// fills it; it is only read, never watched.
+final deletesWaitingForUndoProvider = Provider<Set<String>>((_) => {});

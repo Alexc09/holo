@@ -251,6 +251,48 @@ void main() {
     await tester.runAsync(db.close);
   });
 
+  testWidgets('a small file copied before the copy window has drawn: the window still closes', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    mockPicker();
+    final db = memoryDb();
+    await tester.pumpWidget(testApp(
+      const StoragePage(),
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        backupProvider.overrideWith((ref) => BackupNotifier(db, () async => null)),
+        storageStatsProvider.overrideWith((ref) async => const StorageStats(recordingCount: 0, audioBytes: 0, databaseBytes: 0)),
+        deviceStorageProvider.overrideWith((ref) async => null),
+      ],
+    ));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Restore from backup'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Restore from backup'));
+    await tester.pump();
+    await tester.tap(find.text('Restore from backup'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Choose backup file'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // The copy starts and ends between two frames.
+    DocumentPicker.handleNativeCall(const MethodCall('onPickCopying', {'total': 129}));
+    copy.complete([
+      {'path': '/nowhere/notes.zip', 'name': 'notes.zip', 'size': 129},
+    ]);
+    await tester.idle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Copying the file you picked…'), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(find.byType(StoragePage)));
+    expect(container.read(backupProvider).error, contains('Backup file not found'), reason: 'the restore itself ran');
+    expect(find.text('Couldn’t restore'), findsOneWidget, reason: 'its own window is the one left open');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 7));
+    await tester.runAsync(db.close);
+  });
+
   // QA 2026-12-14: a 1.2 GB file showed nothing for ~9 s after it was picked
   // (the copy into the cache), with no way to stop it.
   testWidgets('the copy shows from the moment the file is picked, and Cancel stops it with nothing changed',

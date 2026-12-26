@@ -173,13 +173,17 @@ class LanguageMissCard extends StatelessWidget {
     this.onCloud,
     this.onGetSenseVoice,
     this.onChangePlace,
-  }) : assert(onCloud != null || onChangePlace != null, 'Offer the cloud or Change where AI runs');
+  });
 
   /// "Gemini 3.5 Transcribe · less than $0.01".
   final String cloudLine;
   final bool needsKey;
+
+  /// Null without [onChangePlace]: the cloud button is off for now.
   final ValueChanged<BuildContext>? onCloud;
   final VoidCallback? onGetSenseVoice;
+
+  /// AI runs on this phone only: offered instead of the cloud.
   final VoidCallback? onChangePlace;
 
   static const title = 'The phone couldn’t understand this recording';
@@ -195,7 +199,8 @@ class LanguageMissCard extends StatelessWidget {
     final cloud = onCloud;
     final getSenseVoice = onGetSenseVoice;
     final List<Widget> buttons;
-    if (cloud == null) {
+    final phoneOnly = onChangePlace != null;
+    if (phoneOnly) {
       buttons = [
         if (getSenseVoice != null)
           HoloPrimaryButton(label: 'Get SenseVoice', icon: HoloIcons.download, onTap: getSenseVoice),
@@ -209,7 +214,7 @@ class LanguageMissCard extends StatelessWidget {
           builder: (button) => HoloPrimaryButton(
             label: needsKey ? 'Add a key to re-transcribe' : 'Re-transcribe in the cloud',
             icon: needsKey ? HoloIcons.key : HoloIcons.refresh,
-            onTap: () => cloud(button),
+            onTap: cloud == null ? null : () => cloud(button),
           ),
         ),
         if (getSenseVoice != null) HoloTextButton(label: 'Get SenseVoice', onTap: getSenseVoice),
@@ -233,8 +238,8 @@ class LanguageMissCard extends StatelessWidget {
               children: buttons,
             ),
             const SizedBox(height: HoloSpace.s2),
-            Text(cloud == null ? phoneOnlyNote : cloudLine,
-                style: cloud == null ? caption : HoloType.tabular(caption), textAlign: TextAlign.center),
+            Text(phoneOnly ? phoneOnlyNote : cloudLine,
+                style: phoneOnly ? caption : HoloType.tabular(caption), textAlign: TextAlign.center),
           ],
         ),
       ),

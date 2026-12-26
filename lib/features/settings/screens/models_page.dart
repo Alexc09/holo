@@ -24,6 +24,7 @@ import '../../../core/services/key_health.dart';
 import '../../../core/services/notification_access.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../../core/utils/summary_language.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
@@ -172,7 +173,8 @@ class _ModelsPageState extends ConsumerState<ModelsPage> with WidgetsBindingObse
             onChanged: null,
             onChangedAsync: (m) async => m.id == id || await onPick(m),
           ),
-          if (picked != null) ModelKeyNote(provider: picked.apiProvider, model: picked),
+          // An ended model's line says so; a key wouldn't bring it back.
+          if (picked != null && !speechModelEnded(picked.id)) ModelKeyNote(provider: picked.apiProvider, model: picked),
           if (phoneAi && picked != null && isLocalTranscriptionModel(AppConstants.menuBaseId(picked.id)))
             const LocalModelsNote(),
           if (phoneAi && picked != null && isLocalTextModel(picked.id))

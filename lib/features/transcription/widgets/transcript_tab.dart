@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -125,7 +126,8 @@ class TranscriptTab extends StatefulWidget {
   /// language-miss card (phone_transcript_parts.dart). Null: as in 1.1.7.
   final String? recordingId;
 
-  /// Re-transcribe in the cloud, from the language-miss card's button.
+  /// Re-transcribe in the cloud, from the language-miss card's button. Null:
+  /// the button is off (a summary is being written).
   final ValueChanged<BuildContext>? onTranscribeInCloud;
 
   /// Stop transcribing, on the progress card while this recording's job
@@ -192,9 +194,43 @@ class _TranscriptTabState extends State<TranscriptTab> {
     super.dispose();
   }
 
+  bool _wasSearching = false;
+
   void _onModes() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    final hasOpened = widget.modes.search && !_wasSearching;
+    _wasSearching = widget.modes.search;
+    if (hasOpened) WidgetsBinding.instance.addPostFrameCallback((_) => _showSearch());
   }
+
+  /// The list offset at which the search box, the first thing in the list,
+  /// stands right under the pinned chrome.
+  double get _searchOffset => math.max(0, widget.padding.top + HoloSpace.s4 - widget.pinnedTop);
+
+  /// The search opened: the page glides up, so that neither the header above
+  /// it nor the keyboard leaves the box and its results out of sight.
+  void _showSearch() {
+    if (!mounted || !widget.controller.hasClients) return;
+    final p = widget.controller.position;
+    final target = _searchOffset.clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (context.reduceMotion) {
+      p.jumpTo(target);
+    } else {
+      p.animateTo(target, duration: HoloMotion.m, curve: HoloMotion.out);
+    }
+  }
+
+  /// Blank space under the results while searching: a few matches must not
+  /// pull the box back down behind the keyboard, and the last match can be
+  /// scrolled above it.
+  Widget _searchRoom(double keyboard) => SliverLayoutBuilder(
+        builder: (context, c) => SliverToBoxAdapter(
+          child: SizedBox(
+            height: math.max(keyboard, _searchOffset + c.viewportMainAxisExtent - c.precedingScrollExtent),
+          ),
+        ),
+      );
 
   void _onPlayer() {
     if (mounted) setState(() {});
@@ -424,10 +460,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
     }
 
     final colors = orderedSpeakerColors(context, segs);
-    return ListView.builder(
-      controller: widget.controller,
-      padding: widget.padding.add(side),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    final list = SliverList.builder(
       itemCount: shown.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) return _tools(context, speakers, shownAs, colors, matches: q.isEmpty ? null : shown.length);
@@ -469,6 +502,14 @@ class _TranscriptTabState extends State<TranscriptTab> {
         );
       },
     );
+    return CustomScrollView(
+      controller: widget.controller,
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      slivers: [
+        SliverPadding(padding: widget.padding.add(side), sliver: list),
+        if (modes.search) _searchRoom(MediaQuery.viewInsetsOf(context).bottom),
+      ],
+    );
   }
 
   Widget _noTranscript() {
@@ -505,6 +546,7 @@ class _TranscriptTabState extends State<TranscriptTab> {
           at: s.errorAt,
           onRetry: widget.onRetry,
           onDismiss: widget.onDismissFailure,
+          onPickModel: widget.onPickModel,
         );
       case TranscriptionState.notTranscribed:
       case TranscriptionState.transcribed:
@@ -524,9 +566,8 @@ class _TranscriptTabState extends State<TranscriptTab> {
   /// Nothing without a recording id.
   Widget _phoneNote() {
     final id = widget.recordingId;
-    final onCloud = widget.onTranscribeInCloud;
-    if (id == null || onCloud == null) return const SizedBox.shrink();
-    return PhoneTranscriptNote(recordingId: id, onCloud: onCloud);
+    if (id == null) return const SizedBox.shrink();
+    return PhoneTranscriptNote(recordingId: id, onCloud: widget.onTranscribeInCloud);
   }
 
   Widget _noMatches(String q) {

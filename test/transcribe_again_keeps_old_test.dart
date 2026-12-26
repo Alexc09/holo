@@ -201,6 +201,29 @@ void main() {
     expect(toasts(c).single.message, 'Couldn’t transcribe “Kickoff with Emma” again');
   });
 
+  test('a transcript that comes back never says that its summary is being written', () async {
+    await seed(db);
+    await db.markSummaryRunning('t');
+    await db.resetTranscription('a');
+    expect(await db.restoreHeldTranscript('a'), isTrue);
+    var t = (await db.getTranscriptForRecording('a'))!;
+    expect((t.summaryStatus, t.summary), (SummaryStatus.idle, 'Budget due Monday.'));
+
+    // Without one from before: as a transcript that has none.
+    await db.clearSummary('t');
+    await db.markSummaryRunning('t');
+    await db.resetTranscription('a');
+    await db.restoreHeldTranscript('a');
+    t = (await db.getTranscriptForRecording('a'))!;
+    expect((t.summaryStatus, t.summary, t.summaryError), (SummaryStatus.idle, null, null));
+
+    // A failed one still says so.
+    await db.markSummaryFailed('t', error: 'Rate limited');
+    await db.resetTranscription('a');
+    await db.restoreHeldTranscript('a');
+    expect((await db.getTranscriptForRecording('a'))!.summaryStatus, SummaryStatus.failed);
+  });
+
   test('a saved new transcript deletes the old one for good', () async {
     final c = container();
     final oldIds = await seed(db);

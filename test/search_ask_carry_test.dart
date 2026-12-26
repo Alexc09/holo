@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:holo/core/api/ai_http.dart' show CancelToken;
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
@@ -84,6 +85,8 @@ class _FakeChat extends ChatService {
     bool cache = false,
     int systemStable = 0,
     void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) {
     asked.add(message);
     models.add(model);

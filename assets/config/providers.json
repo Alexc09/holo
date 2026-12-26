@@ -18,11 +18,14 @@
         "baseUrl": "https://api.openai.com",
         "paths": {
           "chat": "/v1/chat/completions",
+          "responses": "/v1/responses",
           "transcribe": "/v1/audio/transcriptions",
           "models": "/v1/models"
         },
         "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200},
-        "noCacheFields": {"prompt_cache_options": {"mode": "explicit"}}
+        "noCacheFields": {"prompt_cache_options": {"mode": "explicit"}},
+        "thinkingFields": {"reasoning": {"summary": "auto"}},
+        "thinkingModelPrefixes": ["gpt-6"]
       },
       "speech": {
         "maxChunkSeconds": 300,
@@ -58,7 +61,9 @@
         },
         "version": "2026-10-21",
         "fallbackBeta": "server-side-fallback-2026-07-01",
-        "seconds": {"connectTimeout": 30, "receiveTimeout": 600}
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 600},
+        "thinkingFields": {"thinking": {"type": "adaptive", "display": "summarized"}},
+        "thinkingModelPrefixes": ["claude-fable-5", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5"]
       }
     },
     "gemini": {
@@ -87,7 +92,10 @@
         },
         "version": "2026-05-20",
         "noCacheFields": {"cacheControl": {"mode": "OFF"}},
-        "noCacheModelPrefix": "gemini-4-",
+        "noCacheModelPrefixes": ["gemini-4-", "gemini-helium"],
+        "cacheWriteMinTokens": 4096,
+        "thinkingFields": {"generationConfig": {"thinkingConfig": {"includeThoughts": true}}},
+        "thinkingModelPrefixes": ["gemini-3.", "gemini-4-", "gemini-helium"],
         "seconds": {
           "connectTimeout": 30,
           "receiveTimeout": 300,
@@ -155,7 +163,9 @@
         },
         "regions": ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
         "seconds": {"connectTimeout": 30, "receiveTimeout": 300},
-        "awsReviewErrors": ["data retention", "aws_review"]
+        "awsReviewErrors": ["data retention", "aws_review"],
+        "thinkingFields": {"additionalModelRequestFields": {"thinking": {"type": "adaptive", "display": "summarized"}}},
+        "thinkingModelPrefixes": ["global.anthropic.claude-fable-5", "global.anthropic.claude-opus-5", "global.anthropic.claude-sonnet-5", "global.anthropic.claude-haiku-5"]
       }
     },
     "meta": {
@@ -174,8 +184,10 @@
       },
       "api": {
         "baseUrl": "https://api.meta.ai",
-        "paths": {"chat": "/v1/chat/completions", "transcribe": "/v1/asr/transcribe"},
-        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200}
+        "paths": {"chat": "/v1/chat/completions", "responses": "/v1/responses", "transcribe": "/v1/asr/transcribe"},
+        "seconds": {"connectTimeout": 30, "receiveTimeout": 300, "transcribeReceiveTimeout": 1200},
+        "thinkingFields": {"reasoning": {"summary": "auto"}},
+        "thinkingModelPrefixes": ["muse-"]
       },
       "speech": {
         "maxChunkSeconds": 300,

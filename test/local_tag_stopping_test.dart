@@ -1,13 +1,10 @@
-// A local tag job after Stop, Re-tag all's count and the combining step
-// (1.1.9, QA2 bugs 2 and 3):
-// - After Stop the progress line reads "Stopping… the model finishes reading
-//   this part first" for a job in parts (the combining step too) and
-//   "Stopping… the model finishes reading first" for one request: on the
-//   recording page, in holo's notification (whose Stop button goes) and in
-//   Settings › Tags › Re-tag all (line and notification). A cloud Re-tag all
-//   keeps its count.
+// A local tag job after Stop, Re-tag all's count and the combining step:
+// - Stop ends a local job at once, so no line says that it is stopping: its
+//   notification goes (under a transcription only its Stop button), and
+//   nothing the job still reports shows.
 // - A local Re-tag all numbers the recording being tagged on every line
-//   ("6 of 12" while the 6th runs); a cloud one counts finished ones.
+//   ("6 of 12" while the 6th runs); a cloud one counts finished ones, also
+//   after Stop.
 // - "Combining the parts" shows only while a merge request runs (Qwen);
 //   LFM votes and never shows it.
 // - The lines fit at font 2.0 on a 320 dp phone.
@@ -37,9 +34,6 @@ import 'package:holo/features/transcription/widgets/tag_chips.dart';
 import 'support/app_harness.dart';
 import 'support/phone_ai_fakes.dart';
 import 'support/platform_mocks.dart';
-
-const _parts = 'Stopping… the model finishes reading this part first';
-const _whole = 'Stopping… the model finishes reading first';
 
 TextReply _reply(TextRequest r) => (
   text: '{"tags": ["budget"], "gist": "Sarah moves the launch"}',
@@ -125,13 +119,7 @@ void main() {
   group('the recording page and its notification', () {
     final ai = PhoneAi.use();
 
-    test('the stopping line: parts (the combining step too) or one request', () {
-      expect(const LocalTagProgress(2, 20, stopping: true).stoppingLine, _parts);
-      expect(const LocalTagProgress(20, 20, stopping: true).stoppingLine, _parts);
-      expect(const LocalTagProgress(0, 1, stopping: true).stoppingLine, _whole);
-    });
-
-    test('a long job after Stop: the notification shows the stopping line, its button goes and stays gone', () async {
+    test('Stop on a long job: its notification goes, and nothing it still reports shows', () async {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final run = c.read(localTagJobsProvider.notifier).run(
@@ -142,24 +130,20 @@ void main() {
           await pumpEventQueue();
           expect(BackgroundWorkKeeper.composeButtons().single.text, 'Stop tagging');
           BackgroundWorkKeeper.handleTaskData(BackgroundWorkKeeper.stopButtonId('tag:a'));
-          await pumpEventQueue();
-          expect(BackgroundWorkKeeper.composeText(), _parts);
-          expect(BackgroundWorkKeeper.composeButtons(), isEmpty);
-          expect(c.read(localTagJobsProvider)['a']!.stoppingLine, _parts);
-          // The part it was reading ends: still stopping, no button back.
           onProgress(2, 4);
-          await pumpEventQueue();
-          expect(BackgroundWorkKeeper.composeText(), _parts);
-          expect(BackgroundWorkKeeper.composeButtons(), isEmpty);
-          expect(ai.service.texts.last, _parts);
+          expect(c.read(localTagJobsProvider)['a']!.done, 1);
           stop.check();
           return 1;
         },
       );
       await expectLater(run, throwsA(isA<LocalLlmCancelled>()));
+      await pumpEventQueue();
+      expect(c.read(localTagJobsProvider), isEmpty);
+      expect(BackgroundWorkKeeper.hasActiveJobs, isFalse);
+      expect(ai.service.texts.where((t) => t.contains('topping')), isEmpty);
     });
 
-    test('under a transcription\'s job: the stopping line, and its Stop button goes', () async {
+    test('Stop under a transcription\'s job: only the Stop button goes', () async {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       await BackgroundWorkKeeper.begin('transcribe:a', 'Tagging “Kickoff” on this phone', recordingId: 'a');
@@ -170,15 +154,15 @@ void main() {
         job: (onProgress, stop) async {
           onProgress(0, 4);
           await pumpEventQueue();
+          expect(BackgroundWorkKeeper.composeButtons(), hasLength(1));
           await c.read(localTagJobsProvider.notifier).stop('a');
-          await pumpEventQueue();
-          expect(BackgroundWorkKeeper.composeText(), _parts);
-          expect(BackgroundWorkKeeper.composeButtons(), isEmpty);
           stop.check();
           return 1;
         },
       );
       await expectLater(run, throwsA(isA<LocalLlmCancelled>()));
+      expect(BackgroundWorkKeeper.hasActiveJobs, isTrue);
+      expect(BackgroundWorkKeeper.composeButtons(), isEmpty);
     });
 
     test('combining only when a merge request runs: Qwen yes, LFM never', () async {
@@ -207,34 +191,14 @@ void main() {
   });
 
   group('the recording page chip', () {
-    Future<void> pump(WidgetTester tester, LocalTagProgress p, {double width = 360, double scale = 1}) => _pump(
+    Future<void> pump(WidgetTester tester, LocalTagProgress p) => _pump(
       tester,
       const TagChips(recordingId: 'r', hasTranscript: true),
-      width: width,
-      scale: scale,
       overrides: [
         tagsForRecordingProvider('r').overrideWith((ref) => Stream.value(const <RecordingTag>[])),
         localTagJobsProvider.overrideWith((ref) => _Running({'r': p})),
       ],
     ).then((_) => tester.pump());
-
-    for (final (width, scale) in [(360.0, 1.0), (320.0, 2.0)]) {
-      testWidgets('${width.round()} dp ${scale}x: in parts, the stopping line and a greyed Stopping…', (tester) async {
-        await pump(tester, const LocalTagProgress(2, 20, stopping: true), width: width, scale: scale);
-        expect(tester.takeException(), isNull);
-        expect(find.text(_parts), findsOneWidget);
-        expect(find.text('Stopping…'), findsOneWidget);
-        expect(find.text('Stop tagging'), findsNothing);
-      });
-
-      testWidgets('${width.round()} dp ${scale}x: one request, the short stopping line, no Stop', (tester) async {
-        await pump(tester, const LocalTagProgress(0, 1, stopping: true), width: width, scale: scale);
-        expect(tester.takeException(), isNull);
-        expect(find.text(_whole), findsOneWidget);
-        expect(find.text('Tagging…'), findsNothing);
-        expect(find.text('Stopping…'), findsNothing);
-      });
-    }
 
     testWidgets('LFM after its last part: the part line, never "Combining the parts"', (tester) async {
       await pump(tester, const LocalTagProgress(20, 20, mergeRequest: false));
@@ -257,26 +221,13 @@ void main() {
       expect(s(5, local: false).line, 'Re-tagging recordings… 5 of 12');
     });
 
-    test('after Stop: a local run shows the stopping line; a cloud run keeps its count', () {
-      RetagState s({bool local = true, int parts = 0, bool merging = false}) => RetagState(
-        isRunning: true,
-        total: 12,
-        completed: 5,
-        local: local,
-        part: parts,
-        parts: parts,
-        merging: merging,
-        stopping: true,
-      );
-      expect(s(parts: 4).line, _parts);
-      expect(s(parts: 4, merging: true).line, _parts);
-      expect(s().line, _whole);
-      expect(s(local: false).line, 'Re-tagging recordings… 5 of 12');
+    test('after Stop, a cloud run keeps its count', () {
+      const s = RetagState(isRunning: true, total: 12, completed: 5, stopping: true);
+      expect(s.line, 'Re-tagging recordings… 5 of 12');
     });
 
     for (final line in [
       const RetagState(isRunning: true, total: 12, completed: 11, local: true, part: 3, parts: 20),
-      const RetagState(isRunning: true, total: 12, completed: 11, local: true, part: 3, parts: 20, stopping: true),
     ]) {
       testWidgets('320 dp 2.0x: "${line.line}" fits', (tester) async {
         await _pump(
@@ -356,25 +307,19 @@ void main() {
       });
     }
 
-    for (final (label, recording, want) in [
-      ('a long recording', _talk(400), _parts),
-      ('a short recording', const ['Sarah: The budget is due Monday.'], _whole),
+    for (final (label, recording) in [
+      ('a long recording', _talk(400)),
+      ('a short recording', const ['Sarah: The budget is due Monday.']),
     ]) {
-      test('Stop on $label: the stopping line on the page, Re-tag all and its notification; the button goes', () async {
-        late String page, notice;
+      test('Stop on $label: the notification\'s button goes, the old tags stay', () async {
         late List<String> buttons;
-        late String? job;
         final (c, db) = await setUpRun(AppConstants.tagModelQwen, [recording], onCall: (c, call) async {
           if (call != 1) return;
           await c.read(retagProvider.notifier).stop();
-          page = c.read(retagProvider).line;
-          notice = BackgroundWorkKeeper.composeText();
           buttons = [for (final b in BackgroundWorkKeeper.composeButtons()) b.text];
-          job = c.read(localTagJobsProvider)['r0']?.stoppingLine;
         });
         await c.read(retagProvider.notifier).startRetag();
-        expect((page, notice, job), (want, want, want));
-        expect(buttons, isEmpty, reason: 'the notification\'s Stop re-tagging goes');
+        expect(buttons, isEmpty);
         expect([for (final t in await db.getTagsForRecording('r0')) t.tag], ['old']);
         expect(c.read(glassToastsProvider).toasts.map((t) => t.message), contains('Stopped. 0 of 1 re-tagged; the rest keep their tags.'));
       });

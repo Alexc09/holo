@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,7 +79,8 @@ class CustomModel {
 
   /// The [id] to save an OpenAI-compatible [modelId] at [baseUrl] under:
   /// [modelId] itself while no other model uses it ([taken]), else
-  /// [namespacedId]. Models saved before this keep their plain ids.
+  /// [namespacedId]. A plain id holo builds in later moves to it too
+  /// ([CustomModelStore.moveTakenIds]).
   static String compatibleId(String baseUrl, String modelId, Set<String> taken) =>
       taken.contains(modelId) ? namespacedId(baseUrl, modelId) : modelId;
 
@@ -262,10 +264,68 @@ class CustomModelStore {
     return null;
   }
 
+  /// Reads the saved list. A model whose plain id holo has built in since it
+  /// was saved ([moveTakenIds]) first gets its own id, together with the
+  /// picks on it, so a pick remapped to the new built-in never lands on the
+  /// user's address. Call it before anything remaps a saved pick, with the
+  /// model catalog already read. A saved value that isn't a list counts as no
+  /// models and stays as it is.
   static Future<List<CustomModel>> load() async {
     final prefs = await SharedPreferences.getInstance();
-    _models = _decode(prefs.getStringList(PrefKeys.customModels));
+    final value = prefs.get(PrefKeys.customModels);
+    var saved = value is List ? value.whereType<String>().toList() : null;
+    if (saved != null) {
+      final (:entries, :moved) = moveTakenIds(saved);
+      if (moved.isNotEmpty) {
+        // The list last: if holo is closed in between, the next load finds
+        // the plain id still there and moves the picks that are left.
+        for (final key in PrefKeys.textModelPicks) {
+          final movedTo = moved[prefs.getString(key)];
+          if (movedTo != null) await prefs.setString(key, movedTo);
+        }
+        await prefs.setStringList(PrefKeys.customModels, entries);
+        saved = entries;
+      }
+    }
+    _models = _decode(saved);
     return _models;
+  }
+
+  /// [load] for the start of the app, which must open whatever is saved: a
+  /// list that can't be used means no custom models. A [PlatformException]
+  /// (storage not ready yet) is thrown on, for the caller to try again.
+  static Future<void> loadAtStart() async {
+    try {
+      await load();
+    } on PlatformException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Custom models not read at start: ${e.runtimeType}');
+      _models = const [];
+    }
+  }
+
+  /// The saved custom models [raw] with every OpenAI-compatible one whose
+  /// plain id is now a built-in's under its [CustomModel.namespacedId], and
+  /// which ids moved (old id → new id). Any other entry stays as it is.
+  static ({List<String> entries, Map<String, String> moved}) moveTakenIds(List<String> raw) {
+    final builtIn = AppConstants.builtInModelIds;
+    final models = [for (final entry in raw) _decodeEntry(entry)];
+    final ids = {for (final m in models) ?m?.id};
+    final entries = <String>[];
+    final moved = <String, String>{};
+    for (final (i, m) in models.indexed) {
+      if (m == null || !m.isOpenAiCompatible || !builtIn.contains(m.id)) {
+        entries.add(raw[i]);
+        continue;
+      }
+      final id = CustomModel.namespacedId(m.baseUrl!, m.modelId);
+      // The first model under an id is the one its picks ran on ([byId]).
+      moved.putIfAbsent(m.id, () => id);
+      // Listed once, also when it was already added under its own id.
+      if (ids.add(id)) entries.add(jsonEncode(m.copyWith(id: id, modelId: m.modelId).toJson()));
+    }
+    return (entries: entries, moved: moved);
   }
 
   static Future<void> save(List<CustomModel> models) async {
@@ -282,18 +342,17 @@ class CustomModelStore {
 
   static List<CustomModel> _decode(List<String>? raw) {
     if (raw == null) return const [];
-    final result = <CustomModel>[];
-    for (final entry in raw) {
-      try {
-        final decoded = jsonDecode(entry);
-        if (decoded is! Map<String, dynamic>) continue;
-        final model = CustomModel.fromJson(decoded);
-        if (model != null) result.add(model);
-      } catch (_) {
-        // Skip malformed entries rather than losing the whole list.
-      }
+    return List.unmodifiable([for (final entry in raw) ?_decodeEntry(entry)]);
+  }
+
+  static CustomModel? _decodeEntry(String entry) {
+    try {
+      final decoded = jsonDecode(entry);
+      return decoded is Map<String, dynamic> ? CustomModel.fromJson(decoded) : null;
+    } catch (_) {
+      // Skip malformed entries rather than losing the whole list.
+      return null;
     }
-    return List.unmodifiable(result);
   }
 }
 

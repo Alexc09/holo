@@ -15,7 +15,7 @@
 // - Tap Speaker B: the rename tray rises from below (trayOpen spring) over
 //   the strong scrim with "Speaker B" selected (an unnamed speaker's field
 //   reads as its chip, never a bare "B"); "Ben" is typed over it.
-// - Rename: the tray sinks and its scrim lifts (160 ms); a beat later the
+// - Save: the tray sinks and its scrim lifts (160 ms); a beat later the
 //   "Same person?" dialog fades and scales in (.96 → 1, 220 ms) over its
 //   own scrim.
 // - Merge: the dialog goes (160 ms); once saved, Speaker B's chip is gone
@@ -26,7 +26,7 @@
 // SpeakerChipRow, TranscriptToolsRow, EditableSegmentTile lines, ConfirmDialog
 // with the app's copy (embedded and centred, not pushed as a route), the
 // tray's own chrome (DemoTray: MorphingTrayPanel, MorphingTrayHeader, its
-// body padding), HoloPrimaryButton, and the app's toast (DemoToast, moving
+// body padding), TrayButton, and the app's toast (DemoToast, moving
 // as the host moves it). Stand-ins: the
 // rename field (the real one is an autofocused TextField inside a
 // MorphingTray route; this draws its focused look and the typing), the
@@ -44,8 +44,9 @@ import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart' show ToastKind;
 import '../../../core/widgets/holo_icon.dart';
+import '../../home/widgets/tray_pieces.dart' show TrayButton;
 import '../../transcription/services/voice_preview.dart';
-import '../../transcription/widgets/transcript_states.dart' show HoloPrimaryButton, orderedSpeakerColors;
+import '../../transcription/widgets/transcript_states.dart' show orderedSpeakerColors;
 import '../../transcription/widgets/transcript_tab.dart' show segmentIndexAt;
 import 'demo_kit.dart';
 import 'recording_page_demo.dart';
@@ -82,7 +83,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   final _previewing = ValueNotifier<String?>(null);
   final _chipBen = GlobalKey();
   final _chipB = GlobalKey();
-  final _rename = GlobalKey();
+  final _save = GlobalKey();
   final _dialog = GlobalKey();
 
   static const _duration = Duration(minutes: 18, seconds: 5);
@@ -108,8 +109,8 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
   static double get _previewEnd => _holdB + _clipMs;
   static const _chipTap = 6800.0; // tap Speaker B (lifts at +120)
   static const _typeA = 7700.0; // "Ben", a letter every 200 ms
-  static const _renameTap = 8600.0;
-  static const _dialogIn = _renameTap + 120 + 300;
+  static const _saveTap = 8600.0;
+  static const _dialogIn = _saveTap + 120 + 300;
   static const _mergeTap = 10200.0;
   static const _mergedAt = 10750.0; // saved: the lines join, the toast comes
   static const _resetA = 13000.0, _resetB = 13250.0;
@@ -166,12 +167,12 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     Color color(TranscriptSegment s) => colors[s.speakerId] ?? h.speakerColorAt(0);
     final page = t.ms < _resetA ? 1.0 : (t.ms < _resetB ? 1 - t.span(_resetA, _resetB) : t.span(_resetB, _resetB + 250));
 
-    // The tray: rises with its scrim after the chip tap, sinks after Rename.
-    final renameUp = _renameTap + 120;
-    final trayY = t.ms < renameUp ? 1 - t.span(_chipTap + 120, _chipTap + 640, _trayIn) : t.span(renameUp, renameUp + 400, _trayOut);
-    final trayScrim = t.ms < renameUp
+    // The tray: rises with its scrim after the chip tap, sinks after Save.
+    final saveUp = _saveTap + 120;
+    final trayY = t.ms < saveUp ? 1 - t.span(_chipTap + 120, _chipTap + 640, _trayIn) : t.span(saveUp, saveUp + 400, _trayOut);
+    final trayScrim = t.ms < saveUp
         ? t.span(_chipTap + 120, _chipTap + 120 + HoloMotion.s.inMilliseconds)
-        : 1 - t.span(renameUp, renameUp + HoloMotion.xs.inMilliseconds);
+        : 1 - t.span(saveUp, saveUp + HoloMotion.xs.inMilliseconds);
     // The dialog and its scrim: in over HoloMotion.s, out over .xs.
     final mergeUp = _mergeTap + 120;
     final dialog = t.ms < mergeUp
@@ -234,7 +235,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                   child: FractionalTranslation(
                     // Its own height plus 48 below the stage, as MorphingTray.
                     translation: Offset(0, trayY * 1.25),
-                    child: _RenameTray(text: typed, selected: selected, renameKey: _rename),
+                    child: _RenameTray(text: typed, selected: selected, saveKey: _save),
                   ),
                 ),
               ),
@@ -296,13 +297,13 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
                 outA: _chipTap + 250,
               ),
               FingerMove(
-                from: DemoAnchor.key(_rename, nudge: const Offset(40, -40)),
-                to: DemoAnchor.key(_rename),
-                inA: _renameTap - 450,
-                moveA: _renameTap - 400,
-                moveB: _renameTap - 100,
-                downA: _renameTap,
-                outA: _renameTap + 250,
+                from: DemoAnchor.key(_save, nudge: const Offset(40, -40)),
+                to: DemoAnchor.key(_save),
+                inA: _saveTap - 450,
+                moveA: _saveTap - 400,
+                moveB: _saveTap - 100,
+                downA: _saveTap,
+                outA: _saveTap + 250,
               ),
               FingerMove(
                 from: _confirm(context, by: const Offset(-30, 60)),
@@ -334,16 +335,16 @@ class _Scrim extends StatelessWidget {
   }
 }
 
-/// showSpeakerRenameTray's _TextStep (focused field, help line, the "Save
-/// voice to a profile" row, Rename), inside the tray's own chrome ([DemoTray], "Rename speaker"). The field is
+/// showSpeakerRenameTray's TrayRenameStep ("Name" over the focused field, help
+/// line, the "Save voice to a profile" row, Cancel · Save), inside the tray's own chrome ([DemoTray], "Rename speaker"). The field is
 /// drawn, not a TextField: [text], all [selected] or with the caret after
 /// it, at the app's input theme (56 dp, 16 inside, 1.5 accent border when
 /// focused).
 class _RenameTray extends StatelessWidget {
-  const _RenameTray({required this.text, required this.selected, required this.renameKey});
+  const _RenameTray({required this.text, required this.selected, required this.saveKey});
   final String text;
   final bool selected;
-  final GlobalKey renameKey;
+  final GlobalKey saveKey;
 
   @override
   Widget build(BuildContext context) {
@@ -352,12 +353,14 @@ class _RenameTray extends StatelessWidget {
     return DemoTray(
       title: 'Rename speaker',
       body: Padding(
-        // _TextStep's own padding, inside the tray body's.
-        padding: const EdgeInsets.fromLTRB(HoloSpace.s5, 0, HoloSpace.s5, HoloSpace.s5),
+        // trayBody's own padding, inside the tray body's.
+        padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s2, HoloSpace.s4, HoloSpace.s4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('Name', style: type.caption.copyWith(color: h.textMuted)),
+            const SizedBox(height: 6),
             Container(
               height: 56,
               padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s4),
@@ -407,7 +410,13 @@ class _RenameTray extends StatelessWidget {
               ),
             ),
             const SizedBox(height: HoloSpace.s4),
-            KeyedSubtree(key: renameKey, child: HoloPrimaryButton(label: 'Rename', expand: true, onTap: () {})),
+            Row(
+              children: [
+                TrayButton.tonal(label: 'Cancel', onTap: () {}),
+                const SizedBox(width: HoloSpace.s2),
+                TrayButton.primary(key: saveKey, label: 'Save', onTap: () {}),
+              ],
+            ),
           ],
         ),
       ),

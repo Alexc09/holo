@@ -100,13 +100,13 @@ The three jobs together used 5% of the battery on the GPU and 10% on the CPU. It
 
 ## Also in there
 
-- **Works in the background.** On Android, transcripts and summaries keep running when you lock the phone, and a notification tells you when they are done.
+- **Works in the background.** On Android, transcripts, summaries, answers and tags keep running when you lock the phone or open another app, and a notification tells you when a transcript or summary is done.
 - **Export.** Plain text, subtitles (.srt, .vtt), a PDF with the summary, or the audio.
 - **Import audio.** m4a, mp3, wav and more.
 - **Edit the transcript.** Fix words, split or merge lines, rename speakers, and copy lines with their names.
 - **A proper player.** Skip 10 seconds, play at 0.1× to 3×, and scrub along the waveform.
 - **Backup.** One .zip with your settings, recordings, transcripts, summaries and voice profiles. API keys are never included.
-- **Recording quality.** Standard mono (about 28 MB an hour) or High stereo.
+- **Recording quality.** Standard mono (about 29 MB an hour) or High stereo.
 - **Seven themes.** Light, Pastel Sky, Pastel Candy, Iris, Dark, Midnight and Opal.
 - **Help with live demos.** Settings › How to use holo shows every gesture on the app's real screens.
 

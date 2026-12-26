@@ -8,8 +8,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
 
 import '../config/phone_ai_tuning.dart';
@@ -61,7 +63,9 @@ class LocalSpeechJob {
   /// For speech to text and speaker detection; voice detection uses 1.
   final int threads;
 
-  /// The isolate stops at its next check once this file exists.
+  /// The isolate stops at its next check once this file exists: between
+  /// pieces and before each step, but not inside the diarizer's one native
+  /// call, which can't be interrupted.
   final String stopFlagPath;
 
   /// Both set = speaker detection on.
@@ -296,14 +300,33 @@ void _entry(List<Object?> msg) {
 const _int16Scale = 32768.0;
 const _bytesPerSample = 2;
 
-Float32List _readFloats(RandomAccessFile raf, int startSample, int count) {
+/// Most samples [readPcmFloats] holds as bytes at once (10 s).
+const _readBlockSamples = localSampleRate * 10;
+
+/// [count] samples of 16-bit PCM from [startSample] on, as -1 to 1; fewer
+/// when the file ends first. Read in blocks into one list, so a whole long
+/// recording is never in memory as bytes and as floats together.
+@visibleForTesting
+Float32List readPcmFloats(RandomAccessFile raf, int startSample, int count) {
   raf.setPositionSync(startSample * _bytesPerSample);
-  final bytes = Uint8List(count * _bytesPerSample);
-  final n = raf.readIntoSync(bytes);
-  final ints = bytes.buffer.asInt16List(0, n ~/ _bytesPerSample);
-  final f = Float32List(ints.length);
-  for (var i = 0; i < ints.length; i++) {
-    f[i] = ints[i] / _int16Scale;
+  final f = Float32List(count);
+  final bytes = Uint8List(math.min(count, _readBlockSamples) * _bytesPerSample);
+  final ints = bytes.buffer.asInt16List();
+  var done = 0;
+  while (done < count) {
+    final want = math.min(count - done, ints.length) * _bytesPerSample;
+    var got = 0;
+    while (got < want) {
+      final n = raf.readIntoSync(bytes, got, want);
+      if (n == 0) break;
+      got += n;
+    }
+    final samples = got ~/ _bytesPerSample;
+    for (var i = 0; i < samples; i++) {
+      f[done + i] = ints[i] / _int16Scale;
+    }
+    done += samples;
+    if (got < want) return Float32List.sublistView(f, 0, done);
   }
   return f;
 }
@@ -351,7 +374,7 @@ List<(int, int)> _vad(Map<String, Object?> a, String pcm, void Function(double) 
     while (pos < total) {
       check();
       final n = (total - pos) < _vadReadSamples ? total - pos : _vadReadSamples;
-      final f = _readFloats(raf, pos, n);
+      final f = readPcmFloats(raf, pos, n);
       for (var i = 0; i < f.length; i += _vadWindowSamples) {
         final end = i + _vadWindowSamples < f.length ? i + _vadWindowSamples : f.length;
         vad.acceptWaveform(Float32List.sublistView(f, i, end));
@@ -404,6 +427,8 @@ so.OfflineRecognizerConfig _asrConfig(Map<String, Object?> a, int threads) {
 
 List<AsrSeg> _asr(Map<String, Object?> a, String pcm, List<(int, int)> segs, int threads,
     void Function(double) onProgress, void Function() check) {
+  // Before the model loads.
+  check();
   final rec = so.OfflineRecognizer(_asrConfig(a, threads));
   final raf = File(pcm).openSync();
   final out = <AsrSeg>[];
@@ -413,7 +438,7 @@ List<AsrSeg> _asr(Map<String, Object?> a, String pcm, List<(int, int)> segs, int
       final (start, n) = segs[i];
       final stream = rec.createStream();
       try {
-        stream.acceptWaveform(samples: _readFloats(raf, start, n), sampleRate: localSampleRate);
+        stream.acceptWaveform(samples: readPcmFloats(raf, start, n), sampleRate: localSampleRate);
         rec.decode(stream);
         final r = rec.getResult(stream);
         out.add(AsrSeg(
@@ -446,10 +471,12 @@ const _diarizerShare = 0.9;
   final raf = File(pcm).openSync();
   final Float32List samples;
   try {
-    samples = _readFloats(raf, 0, raf.lengthSync() ~/ _bytesPerSample);
+    samples = readPcmFloats(raf, 0, raf.lengthSync() ~/ _bytesPerSample);
   } finally {
     raf.closeSync();
   }
+  // The last check before the call that can't be interrupted.
+  check();
   final sd = so.OfflineSpeakerDiarization(so.OfflineSpeakerDiarizationConfig(
     segmentation: so.OfflineSpeakerSegmentationModelConfig(
       pyannote: so.OfflineSpeakerSegmentationPyannoteModelConfig(
@@ -495,9 +522,9 @@ const _diarizerShare = 0.9;
     try {
       final speakers = raw.map((d) => d.speaker).toSet().toList()..sort();
       for (var k = 0; k < speakers.length; k++) {
-        check();
         final vecs = <List<double>>[];
         for (final (s, e) in embeddingWindows(raw, speakers[k], windows)) {
+          check();
           final a0 = (s * localSampleRate).round().clamp(0, samples.length);
           final a1 = (e * localSampleRate).round().clamp(a0, samples.length);
           final stream = ex.createStream();
@@ -526,6 +553,7 @@ const _diarizerShare = 0.9;
 Map<String, List<List<double>>> _clipEmbeddings(Map<String, Object?> a, int threads, void Function() check) {
   final clips = ((a['clips'] as Map?) ?? const {}).cast<String, List>();
   if (clips.isEmpty) return const {};
+  check();
   final ex = so.SpeakerEmbeddingExtractor(
       config: so.SpeakerEmbeddingExtractorConfig(model: a['emb'] as String, numThreads: threads, debug: false));
   final out = <String, List<List<double>>>{};
@@ -536,7 +564,7 @@ Map<String, List<List<double>>> _clipEmbeddings(Map<String, Object?> a, int thre
         final raf = File(path).openSync();
         final Float32List samples;
         try {
-          samples = _readFloats(raf, 0, raf.lengthSync() ~/ _bytesPerSample);
+          samples = readPcmFloats(raf, 0, raf.lengthSync() ~/ _bytesPerSample);
         } finally {
           raf.closeSync();
         }

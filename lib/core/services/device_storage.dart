@@ -54,6 +54,11 @@ class DeviceStorage {
   }
 }
 
+/// Whether [error] is a write that failed because the phone is full (ENOSPC)
+/// or the app's share of it is (EDQUOT).
+bool isNoSpaceError(Object error) =>
+    error is FileSystemException && const {28, 122}.contains(error.osError?.errorCode);
+
 /// Free space right now. Re-query with `ref.invalidate(deviceStorageProvider)`
 /// on app resume (Home) and after a recording is saved, imported or deleted.
 final deviceStorageProvider =

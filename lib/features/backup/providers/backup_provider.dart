@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../local_ai/providers/local_models_provider.dart';
 import '../../recording/services/headless_recording_controller.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../services/backup_service.dart';
@@ -24,6 +25,8 @@ class BackupState {
   final String? saveError;
   /// [resultPath] is a settings-only JSON (Export settings), not a backup zip.
   final bool settingsOnly;
+  /// Only a restart goes on: the restore is done, or (with [error]) it failed
+  /// and the library from before is put back at the next start.
   final bool requiresRestart;
   /// The last operation was stopped by the user (no error, no result).
   final bool cancelled;
@@ -78,15 +81,15 @@ class BackupState {
 
 class BackupNotifier extends StateNotifier<BackupState> {
   final AppDatabase _db;
-  final BackupService _service = BackupService();
+  final BackupService _service;
   BackupCancelToken? _cancelToken;
 
   final Future<RestoreBlockedException?> Function()? _restoreBlocker;
 
-  BackupNotifier(this._db, [this._restoreBlocker]) : super(const BackupState());
+  BackupNotifier(this._db, [this._restoreBlocker, this._service = const BackupService()]) : super(const BackupState());
 
   /// Why a restore must wait right now (recording, importing,
-  /// transcribing), or null. See [BackupService.restoreBlocker].
+  /// transcribing, a phone model downloading), or null. See [BackupService.restoreBlocker].
   Future<RestoreBlockedException?> restoreBlocker() async => _restoreBlocker?.call();
 
   Future<void> exportBackup() async {
@@ -148,6 +151,8 @@ class BackupNotifier extends StateNotifier<BackupState> {
       state = const BackupState(cancelled: true);
     } on RestoreBlockedException catch (e) {
       state = BackupState(blocked: e);
+    } on RestoreNotUndoneException catch (e) {
+      state = BackupState(error: e.toString(), requiresRestart: true);
     } catch (e) {
       state = BackupState(
         operation: BackupOperation.idle,
@@ -159,7 +164,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
   }
 
   /// Stops a running export at the next file boundary. A restore can only be
-  /// stopped before the database has been overwritten; after that the call
+  /// stopped before the backup takes the library's place; after that the call
   /// is ignored and the restore finishes.
   void cancel() {
     _cancelToken?.cancel();
@@ -251,7 +256,11 @@ final backupProvider = StateNotifierProvider<BackupNotifier, BackupState>((ref) 
     } catch (_) {
       // Recovery logs its own failure; this only waits for it.
     }
-    return BackupService.restoreBlocker(db, recording: ref.read(headlessRecordingProvider).isActive);
+    return BackupService.restoreBlocker(
+      db,
+      recording: ref.read(headlessRecordingProvider).isActive,
+      downloadingModel: ref.read(localModelsProvider).isFetching,
+    );
   });
 });
 

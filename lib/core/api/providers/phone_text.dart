@@ -22,7 +22,7 @@ class PhoneText implements TextModelClient {
 
   /// Runs each time a call's turn on the phone comes (it may wait for
   /// another on-device job first).
-  final void Function()? onStart;
+  void Function()? onStart;
 
   final _cancel = LocalLlmCancel();
 
@@ -34,8 +34,8 @@ class PhoneText implements TextModelClient {
   @override
   TextCapabilities get capabilities => const TextCapabilities();
 
-  /// Ends this client's call in progress (rough notes' Cancel), also one
-  /// still waiting for its turn, and refuses every later call: each throws
+  /// Ends this client's call in progress (rough notes' Cancel) at once, also
+  /// one still waiting for its turn, and refuses every later call: each throws
   /// [LocalLlmCancelled].
   Future<void> cancel() => _cancel.cancel();
 
@@ -60,9 +60,14 @@ class PhoneText implements TextModelClient {
     );
   }
 
-  /// The whole answer in one piece: the phone writes it in one go.
+  /// The whole answer in one piece: the phone writes it in one go, and
+  /// tells no thinking.
   @override
-  Stream<String> stream(TextRequest r, {void Function(TextReply usage)? onUsage}) async* {
+  Stream<String> stream(
+    TextRequest r, {
+    void Function(TextReply usage)? onUsage,
+    void Function(String delta)? onThinking,
+  }) async* {
     final reply = await complete(r);
     onUsage?.call(reply);
     yield reply.text;

@@ -53,7 +53,7 @@
           "x-title": "holo"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "system",
@@ -73,14 +73,14 @@
             }
           ]
         },
-        "raw": "{\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
+        "raw": "{\"model\":\"deepseek/deepseek-v4.1-flash-1214\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
       }
     ],
     "result": {
       "text": "The budget was approved [#2].",
       "inputTokens": 120,
       "outputTokens": 9,
-      "billedModel": "deepseek/deepseek-v4.1-flash-1017"
+      "billedModel": "deepseek/deepseek-v4.1-flash-1214"
     }
   },
   "send/compatible": {
@@ -135,7 +135,7 @@
           "x-api-key": "<key:anthropic>"
         },
         "body": {
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "max_tokens": 16000,
           "system": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\n\nSummary:\nBudget talk.\n\nTranscript:\n[#1 0:00] Ann: We need a budget.\n[#2 0:04] Ben: Approved.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
           "messages": [
@@ -154,14 +154,14 @@
           ],
           "fallbacks": "default"
         },
-        "raw": "{\"model\":\"claude-opus-5-5\",\"max_tokens\":16000,\"system\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\",\"messages\":[{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}],\"fallbacks\":\"default\"}"
+        "raw": "{\"model\":\"claude-opus-5-6\",\"max_tokens\":16000,\"system\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\",\"messages\":[{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}],\"fallbacks\":\"default\"}"
       }
     ],
     "result": {
       "text": "The budget was approved [#2].",
       "inputTokens": 130,
       "outputTokens": 11,
-      "billedModel": "claude-sonnet-5-5"
+      "billedModel": "claude-sonnet-5-6"
     }
   },
   "send/anthropic-haiku": {
@@ -577,7 +577,7 @@
           "x-title": "holo"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "stream": true,
           "stream_options": {
             "include_usage": true
@@ -601,7 +601,7 @@
             }
           ]
         },
-        "raw": "{\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"stream\":true,\"stream_options\":{\"include_usage\":true},\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
+        "raw": "{\"model\":\"deepseek/deepseek-v4.1-flash-1214\",\"stream\":true,\"stream_options\":{\"include_usage\":true},\"messages\":[{\"role\":\"system\",\"content\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\"},{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}]}"
       }
     ],
     "result": {
@@ -794,7 +794,7 @@
           "x-api-key": "<key:anthropic>"
         },
         "body": {
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "max_tokens": 64000,
           "system": "You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \"Speaker B\" or \"Unknown speaker\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\n\nSummary:\nBudget talk.\n\nTranscript:\n[#1 0:00] Ann: We need a budget.\n[#2 0:04] Ben: Approved.\n\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.",
           "messages": [
@@ -814,7 +814,7 @@
           "fallbacks": "default",
           "stream": true
         },
-        "raw": "{\"model\":\"claude-opus-5-5\",\"max_tokens\":64000,\"system\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\",\"messages\":[{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}],\"fallbacks\":\"default\",\"stream\":true}"
+        "raw": "{\"model\":\"claude-opus-5-6\",\"max_tokens\":64000,\"system\":\"You are a helpful assistant answering questions about one recorded conversation. Answer only from the transcript (and summary, when given) below; if the answer is not there, say so. Refer to speakers by the names used in the transcript. A speaker written as \\\"Speaker B\\\" or \\\"Unknown speaker\\\" has not been named: write them exactly that way, never as a bare letter, and do not give them a name, even one mentioned in the conversation.\\nEach transcript line starts with a handle like [#12 3:59]. After a sentence that relies on a line, cite that line as [#12] (the number only, in square brackets). Cite at most three lines per answer, and only lines that exist. Do not cite the summary.\\n\\nSummary:\\nBudget talk.\\n\\nTranscript:\\n[#1 0:00] Ann: We need a budget.\\n[#2 0:04] Ben: Approved.\\n\\nAnswer in the language of the user's question, even when the summary or transcripts are in another language. The user's question is in English; answer in English.\",\"messages\":[{\"role\":\"user\",\"content\":\"Who spoke?\"},{\"role\":\"assistant\",\"content\":\"Ann and Ben.\"},{\"role\":\"user\",\"content\":\"What was decided?\"}],\"fallbacks\":\"default\",\"stream\":true}"
       }
     ],
     "result": {
@@ -829,7 +829,7 @@
         ]
       ],
       "billedModel": [
-        "claude-sonnet-5-5"
+        "claude-sonnet-5-6"
       ]
     }
   },
@@ -1494,7 +1494,7 @@
       "hasKey": true,
       "hasKeyOpenAiOnly": true
     },
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "provider": "anthropic",
       "hasKey": true,
       "hasKeyOpenAiOnly": false
@@ -1509,7 +1509,7 @@
       "hasKey": true,
       "hasKeyOpenAiOnly": false
     },
-    "deepseek/deepseek-v4.1-flash-1017": {
+    "deepseek/deepseek-v4.1-flash-1214": {
       "provider": "openrouter",
       "hasKey": true,
       "hasKeyOpenAiOnly": false

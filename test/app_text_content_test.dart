@@ -41,6 +41,7 @@ void main() {
     expect(AppText.transcribeAgainTitle, 'Transcribe again?');
     expect(AppText.transcribeAgainMessage('Kickoff'),
         'This makes a new transcript for “Kickoff”. Your chat and your own tags stay.');
+    expect(AppText.transcribeAgainNames, 'Speaker names don’t carry over.');
     expect(AppText.transcribeAgainButton, 'Transcribe again');
     expect(AppText.transcribeOnly, 'Transcribe only');
     expect(AppText.transcribeAndSummarize, 'Transcribe and summarize');

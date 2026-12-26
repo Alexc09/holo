@@ -12,7 +12,7 @@ import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
 import '../../home/providers/recordings_provider.dart';
-import '../../home/widgets/home_trays.dart' show folderChoices;
+import '../../home/widgets/home_trays.dart' show TrayRenameStep, folderChoices;
 import 'transcript_states.dart';
 
 export 'recording_cost_tray.dart'
@@ -25,12 +25,7 @@ Future<String?> showRenameTray(BuildContext context, {required String current, B
     origin: origin,
     step: TrayStep(
       title: 'Rename recording',
-      builder: (ctx) => _TextStep(
-        initial: current,
-        hint: 'Title',
-        action: 'Rename',
-        onDone: (v) => MorphingTray.of(ctx).close(v),
-      ),
+      builder: (_) => TrayRenameStep(label: 'Title', initial: current, emptyError: 'Enter a title.'),
     ),
   );
 }
@@ -66,7 +61,7 @@ Future<String?> showSpeakerRenameTray(
 }
 
 /// The Rename speaker field. An unnamed speaker's reads "Speaker B", as the
-/// chips and toasts do, never the bare "B" (QA 1b-B2). Rename on that
+/// chips and toasts do, never the bare "B" (QA 1b-B2). Save on that
 /// unchanged text gives back [label], so the caller renames nothing.
 Widget _speakerNameStep({
   required String speakerId,
@@ -77,16 +72,16 @@ Widget _speakerNameStep({
   final shown = TranscriptContext.nameFor(speakerId, label);
   // An unnamed speaker's field starts as "Speaker B": not a name to save.
   final unnamed = shown != label.trim();
-  return _TextStep(
+  return TrayRenameStep(
+    label: 'Name',
     initial: shown,
-    hint: 'Name',
+    emptyError: 'Enter a name.',
     help: 'Used everywhere in this recording.',
-    action: 'Rename',
     onDone: (v) => onDone(v == shown ? label : v),
     extra: extra == null
         ? null
         : (text) => extra(() {
-              final v = text.text.trim();
+              final v = text().trim();
               return v.isEmpty || (unnamed && v == shown) ? null : v;
             }),
   );
@@ -496,16 +491,9 @@ class _TextStep extends StatefulWidget {
     required this.hint,
     required this.action,
     required this.onDone,
-    this.help,
-    this.extra,
   });
   final String initial;
   final String hint;
-  final String? help;
-
-  /// Shown under the field, above the action (Save voice to a profile);
-  /// gets the field's text.
-  final Widget Function(TextEditingController text)? extra;
   final String action;
   final ValueChanged<String> onDone;
 
@@ -546,11 +534,6 @@ class _TextStepState extends State<_TextStep> {
             decoration: InputDecoration(hintText: widget.hint),
             onSubmitted: (_) => _submit(),
           ),
-          if (widget.help != null) ...[
-            const SizedBox(height: HoloSpace.s2),
-            Text(widget.help!, style: holo.textStyles.caption),
-          ],
-          ?widget.extra?.call(_controller),
           const SizedBox(height: HoloSpace.s4),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,

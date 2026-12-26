@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../../core/services/device_storage.dart';
+import '../../../core/services/folder_moves.dart';
 import '../../home/widgets/home_formatting.dart';
 import '../providers/library_filter_provider.dart';
 
@@ -79,32 +81,39 @@ class FolderNotifier extends Notifier<FolderState> {
   List<String> _custom = [];
   List<String> _order = [];
   Map<String, DateTime> _lastUsed = {};
-  bool _loaded = false;
   List<String> _dbFolders = const [];
   final Map<String, PendingFolderDelete> _pending = {};
 
+  /// The saved lists were read: only then can [_keepFound] add to them.
+  bool _prefsRead = false;
+
+  /// Names being deleted or renamed away, until the recordings' own folders
+  /// stop listing them: a late count must not bring one back.
+  final Set<String> _leaving = {};
+
   @override
   FolderState build() {
-    // Listen, don't watch: `build` then runs once, so the async paths below
-    // (prefs, DB) can keep using `ref` after the counts stream has emitted,
-    // and a pending delete is never dropped by a rebuild.
+    // Listen, don't watch: `build` then runs only once and after an
+    // `invalidate` (Import settings replaced the saved lists), so the async
+    // paths below (prefs, DB) can keep using `ref` after the counts stream
+    // has emitted. An `invalidate` keeps this notifier, and with it every
+    // pending delete.
     _dbFolders = ref.read(folderCountsProvider).valueOrNull?.keys.toList() ?? const [];
     ref.listen(folderCountsProvider, (_, next) {
       final counts = next.valueOrNull;
       if (counts == null) return;
       _dbFolders = counts.keys.toList();
+      _leaving.retainAll(_dbFolders);
+      _keepFound();
       _emit();
     });
-    if (!_loaded) {
-      _loaded = true;
-      Future.microtask(_load);
-    }
+    Future.microtask(_load);
     // Pending deletes are committed when the app leaves the foreground: the
     // toast's timer pauses there, and nothing may stay half-deleted.
     final committer = _PauseCommitter(commitPendingDeletes);
     WidgetsBinding.instance.addObserver(committer);
     ref.onDispose(() => WidgetsBinding.instance.removeObserver(committer));
-    return _state(loaded: _loaded);
+    return _state(loaded: true);
   }
 
   FolderState _state({required bool loaded}) => FolderState(
@@ -115,7 +124,9 @@ class FolderNotifier extends Notifier<FolderState> {
       );
 
   List<String> _merge(Iterable<String> dbFolders) {
-    final all = <String>{defaultFolder, ..._custom, ...dbFolders}..removeAll(_pending.keys);
+    final all = <String>{defaultFolder, ..._custom, ...dbFolders}
+      ..removeAll(_pending.keys)
+      ..removeAll(_leaving);
     final out = <String>[defaultFolder];
     for (final f in _order) {
       if (all.contains(f) && !out.contains(f)) out.add(f);
@@ -127,12 +138,62 @@ class FolderNotifier extends Notifier<FolderState> {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    _readSaved(await SharedPreferences.getInstance());
+    _emit();
+  }
+
+  void _readSaved(SharedPreferences prefs) {
     _custom = prefs.getStringList(PrefKeys.customFolders) ?? [];
     _order = prefs.getStringList(PrefKeys.folderOrder) ?? [];
     _lastUsed = _parseLastUsed(prefs.getString(PrefKeys.folderLastUsed));
-    _emit();
+    _prefsRead = true;
+    _keepFound();
   }
+
+  /// Makes [change] to the lists as saved now, not to this notifier's copy
+  /// (Import settings may have just replaced them), and saves them. Read,
+  /// changed and saved in one step, so a load running at the same time
+  /// always reads the lists with the change.
+  Future<void> _edit(void Function() change) async {
+    final prefs = await SharedPreferences.getInstance();
+    _readSaved(prefs);
+    change();
+    await _persist(prefs);
+  }
+
+  /// A folder found only on recordings (older versions didn't save a name
+  /// typed on the recording page; a backup can bring one too) becomes a saved
+  /// folder, so it stays until the user deletes it, not until its last
+  /// recording leaves. It joins the end of the saved names, as [_merge]
+  /// already lists it, so no folder moves.
+  void _keepFound() {
+    if (!_prefsRead) return;
+    final found = [
+      for (final f in _dbFolders)
+        if (f != defaultFolder && !_custom.contains(f) && !_pending.containsKey(f) && !_leaving.contains(f)) f,
+    ];
+    if (found.isEmpty) return;
+    _custom = [..._custom, ...found];
+    unawaited(_saveFound(found));
+  }
+
+  /// Adds [found] to the list as saved now, not to this notifier's copy: a
+  /// restore may have just replaced it.
+  Future<void> _saveFound(List<String> found) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(PrefKeys.customFolders) ?? [];
+    final still = found.where((f) => _custom.contains(f) && !saved.contains(f));
+    if (still.isNotEmpty) await prefs.setStringList(PrefKeys.customFolders, [...saved, ...still]);
+  }
+
+  /// [folder] is about to leave its recordings ([_leaving]).
+  void _startLeaving(String folder) {
+    if (_dbFolders.contains(folder)) _leaving.add(folder);
+  }
+
+  /// Before the saved recordings move, so a recording saved in between is
+  /// either moved with them or already has the new name.
+  void _sayMoving(String from, String to) => ref.read(folderMoveProvider.notifier).state = FolderMove(from, to);
 
   static Map<String, DateTime> _parseLastUsed(String? json) {
     if (json == null || json.isEmpty) return {};
@@ -149,16 +210,21 @@ class FolderNotifier extends Notifier<FolderState> {
 
   void _emit() => state = _state(loaded: true);
 
-  Future<void> _persist(SharedPreferences prefs) async {
-    await prefs.setStringList(PrefKeys.customFolders, _custom);
-    await prefs.setStringList(PrefKeys.folderOrder, _order);
-    await prefs.setString(
-      PrefKeys.folderLastUsed,
-      jsonEncode({for (final e in _lastUsed.entries) e.key: e.value.millisecondsSinceEpoch}),
-    );
-  }
+  /// All three at once: a value can be read back as soon as its save starts,
+  /// so nobody reads one list new and the next one old.
+  Future<void> _persist(SharedPreferences prefs) => Future.wait([
+        prefs.setStringList(PrefKeys.customFolders, _custom),
+        prefs.setStringList(PrefKeys.folderOrder, _order),
+        prefs.setString(
+          PrefKeys.folderLastUsed,
+          jsonEncode({for (final e in _lastUsed.entries) e.key: e.value.millisecondsSinceEpoch}),
+        ),
+      ]);
 
-  bool exists(String name) => state.folders.any((f) => f.toLowerCase() == name.trim().toLowerCase());
+  /// Whether a folder is called [name], upper and lower case alike. [except]
+  /// is left out: a folder being renamed may change only its case.
+  bool exists(String name, {String? except}) =>
+      state.folders.any((f) => f != except && f.toLowerCase() == name.trim().toLowerCase());
 
   /// Creates a folder (no-op when it exists). Returns the trimmed name.
   /// [markUsed] false leaves it out of the "recently used" order, so it sorts
@@ -168,19 +234,18 @@ class FolderNotifier extends Notifier<FolderState> {
     final n = name.trim();
     // Re-creating a folder that is still waiting to be deleted: settle that first.
     await _pending[n]?.commit();
-    final prefs = await SharedPreferences.getInstance();
-    if (!_custom.contains(n) && n != defaultFolder) _custom.add(n);
-    if (!_order.contains(n)) _order.add(n);
-    if (markUsed) _lastUsed[n] = DateTime.now();
-    await _persist(prefs);
+    await _edit(() {
+      _leaving.remove(n);
+      if (!_custom.contains(n) && n != defaultFolder) _custom = [..._custom, n];
+      if (!_order.contains(n)) _order.add(n);
+      if (markUsed) _lastUsed[n] = DateTime.now();
+    });
     _emit();
     return n;
   }
 
   Future<void> markUsed(String folder) async {
-    _lastUsed[folder] = DateTime.now();
-    final prefs = await SharedPreferences.getInstance();
-    await _persist(prefs);
+    await _edit(() => _lastUsed[folder] = DateTime.now());
     _emit();
   }
 
@@ -189,14 +254,22 @@ class FolderNotifier extends Notifier<FolderState> {
   Future<void> rename(String from, String to) async {
     final n = to.trim();
     if (n.isEmpty || n == from || from == defaultFolder) return;
+    // A folder of that name still waiting to be deleted: settle that first,
+    // or its commit would take this folder too.
+    await _pending[n]?.commit();
     final db = ref.read(databaseProvider);
+    _startLeaving(from);
+    _leaving.remove(n);
+    _sayMoving(from, n);
     await db.renameFolder(from, n);
-    final prefs = await SharedPreferences.getInstance();
-    _custom = _custom.map((f) => f == from ? n : f).toList();
-    _order = _order.map((f) => f == from ? n : f).toList();
-    final t = _lastUsed.remove(from);
-    if (t != null) _lastUsed[n] = t;
-    await _persist(prefs);
+    await db.renameFolderInLibraryThreads(from, n);
+    await _edit(() {
+      // A set: the recordings' new folder may have been saved already.
+      _custom = {for (final f in _custom) f == from ? n : f}.toList();
+      _order = _order.map((f) => f == from ? n : f).toList();
+      final t = _lastUsed.remove(from);
+      if (t != null) _lastUsed[n] = t;
+    });
     ref.read(libraryFilterProvider.notifier).folderRenamed(from, n);
     ref.invalidate(recordingsProvider);
     _emit();
@@ -239,6 +312,11 @@ class FolderNotifier extends Notifier<FolderState> {
   Future<void> delete(String folder, {required bool moveToDefault}) async {
     if (folder == defaultFolder) return;
     final db = ref.read(databaseProvider);
+    _startLeaving(folder);
+    _sayMoving(folder, defaultFolder);
+    // Out of the shown list first, so a new count in between never shows the
+    // folder again.
+    _custom = [..._custom]..remove(folder);
     if (moveToDefault) {
       await db.moveRecordingsToFolder(folder, defaultFolder);
     } else {
@@ -255,11 +333,11 @@ class FolderNotifier extends Notifier<FolderState> {
       ref.invalidate(storageStatsProvider);
       ref.invalidate(deviceStorageProvider);
     }
-    final prefs = await SharedPreferences.getInstance();
-    _custom.remove(folder);
-    _order.remove(folder);
-    _lastUsed.remove(folder);
-    await _persist(prefs);
+    await _edit(() {
+      _custom = [..._custom]..remove(folder);
+      _order.remove(folder);
+      _lastUsed.remove(folder);
+    });
     ref.read(libraryFilterProvider.notifier).folderRemoved(folder);
     ref.invalidate(recordingsProvider);
     _emit();

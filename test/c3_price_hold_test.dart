@@ -90,8 +90,8 @@ void main() {
       final muse = items.firstWhere((i) => i.value.id == AppConstants.transcriptionModelMuse).price!;
       expect((muse.perMinute, muse.provider, muse.estimate), (0.003, 'Meta', 'About \$0.18 for an hour of audio'));
       expect(richSelectPriceText('Muse', muse), '\$0.003 per minute of audio, About \$0.18 for an hour of audio');
-      final sonnet = items.firstWhere((i) => i.value.id == 'global.anthropic.claude-sonnet-5-5');
-      expect(richSelectPriceLines(sonnet.label, sonnet.price)!.head, 'Claude Sonnet 5.5 · Bedrock');
+      final sonnet = items.firstWhere((i) => i.value.id == 'global.anthropic.claude-sonnet-5-6');
+      expect(richSelectPriceLines(sonnet.label, sonnet.price)!.head, 'Claude Sonnet 5.6 · Bedrock');
       expect(sonnet.price!.estimate, isNull, reason: 'Settings menus show lines 1-2 only');
       const unknown = AIModel(id: 'nobody-knows', displayName: 'Mystery', provider: 'bedrock');
       expect(modelPrice(unknown), isNull);
@@ -283,7 +283,7 @@ void main() {
 
   group('HoldForPrice', () {
     const price = RichSelectPrice.tokens(input: 3, output: 15, provider: 'Bedrock', estimate: 'About \$0.04 for this recording');
-    final head = find.text('Claude Sonnet 5.5 · Bedrock');
+    final head = find.text('Claude Sonnet 5.6 · Bedrock');
 
     Future<List<int>> pumpRow(WidgetTester tester) async {
       final taps = <int>[];
@@ -293,7 +293,7 @@ void main() {
             children: [
               const SizedBox(height: 200),
               HoldForPrice(
-                name: 'Claude Sonnet 5.5',
+                name: 'Claude Sonnet 5.6',
                 price: price,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,

@@ -5,6 +5,7 @@ import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/unfinished_audio.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/model_end.dart' show isSpeechModelEndedReason, speechModelEndedMessage;
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
@@ -223,6 +224,7 @@ class TranscribeCta extends StatelessWidget {
     required this.onTranscribe,
     this.phoneModel,
     this.phoneSpeakers = true,
+    this.hasEnded = false,
     this.onPickModel,
   });
 
@@ -240,6 +242,10 @@ class TranscribeCta extends StatelessWidget {
 
   /// With [phoneModel]: speaker detection is on ("with who said what").
   final bool phoneSpeakers;
+
+  /// The provider has switched this model off: the card says so instead of
+  /// offering it, and Transcribe's toast leads to the models.
+  final bool hasEnded;
 
   @override
   Widget build(BuildContext context) {
@@ -268,8 +274,10 @@ class TranscribeCta extends StatelessWidget {
     return StateCard(
       icon: HoloIcon(HoloIcons.waveform, size: 24, color: holo.accentInk),
       title: 'Not transcribed yet',
-      body: 'Turn the audio into text with $model'
-          '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
+      body: hasEnded
+          ? speechModelEndedMessage(providerLabel)
+          : 'Turn the audio into text with $model'
+              '${estimate != null ? '. $estimate, charged to your own key' : ''}.',
       action: TranscribeButton(label: 'Transcribe', onTap: onTranscribe, onPickModel: onPickModel),
       titleStyle: t.barTitle,
     );
@@ -391,16 +399,22 @@ class TranscriptionFailedCard extends StatelessWidget {
     this.at,
     required this.onRetry,
     required this.onDismiss,
+    this.onPickModel,
   });
 
   final String reason;
   final DateTime? at;
   final VoidCallback onRetry;
+
+  /// Opens "Transcribe with…" at the button. In place of Retry when the
+  /// provider has ended the model ([isSpeechModelEndedReason]).
+  final ValueChanged<BuildContext>? onPickModel;
   final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
     final holo = context.holo;
+    final pickModel = onPickModel;
     return StateCard(
       danger: true,
       icon: HoloIcon(HoloIcons.alert, size: 22, color: holo.danger),
@@ -413,7 +427,12 @@ class TranscriptionFailedCard extends StatelessWidget {
         runSpacing: HoloSpace.s2,
         alignment: WrapAlignment.center,
         children: [
-          HoloPrimaryButton(label: 'Retry', icon: HoloIcons.refresh, onTap: onRetry),
+          if (pickModel != null && isSpeechModelEndedReason(reason))
+            Builder(
+              builder: (button) => HoloPrimaryButton(label: AppText.changeSpeechModel, onTap: () => pickModel(button)),
+            )
+          else
+            HoloPrimaryButton(label: 'Retry', icon: HoloIcons.refresh, onTap: onRetry),
           HoloTextButton(label: 'Dismiss', onTap: onDismiss, color: holo.textMuted),
         ],
       ),

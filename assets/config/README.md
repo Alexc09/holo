@@ -63,6 +63,9 @@ From the start of that day (UTC) on, requests bill the new rates. List a
 model's changes oldest first. Usage rows already logged keep their cost.
 A model with `cache` rates gives each change its new ones too
 (`"cache": {"write": 1.50, "read": 0.15}`); the check fails without them.
+The latest change that has started replaces all the rates, so give every one
+of them, also those that stay the same (Gemini 4's 2027-01-12 change only
+raises `write`).
 
 ### Retire a model
 
@@ -74,10 +77,11 @@ A model with `cache` rates gives each change its new ones too
    model moves to the new one. The new id must be in `textModels` or
    `speechModels`.
 
-`replacementPrefixes` catches whole families (any
-`global.anthropic.claude-opus-…` moves to the current Opus). Exact
-`replacements` are checked first, then the prefixes in order; any other
-stale id goes to the default model. Some ids in the code (the defaults, and
+List every id holo itself ever built in, one by one, never a family such as
+"anything that starts with `gpt-`": a custom model the user deleted can have
+such a name, and its picks must not move to a provider the user didn't
+choose. An id that isn't listed goes to the default model.
+Some ids in the code (the defaults, and
 models the code names such as Gemini 3.8 Flash for speaker names) are named
 in `lib/core/utils/constants.dart`; the content test fails if one of those
 leaves this file, so retire it rather than deleting it.
@@ -99,7 +103,9 @@ leaves this file, so retire it rather than deleting it.
   `perMinute` must be 0, and every `local` model belongs here. A menu
   shows them only on a phone that can run them (arm64, Android 8 or
   later). Which model file runs is in `phone_models.json`. Their ids are
-  stored in settings, summaries and usage rows: never change them.
+  stored in settings, summaries and usage rows: never change them. A
+  phone transcription's usage row also names the speech model, by its
+  `phone_models.json` id (`this-phone#xasr`).
 
 An id may appear only once across all lists.
 
@@ -119,6 +125,12 @@ An id may appear only once across all lists.
   hummingbird (quick), parrot (speech), blob (custom)
 - `notice` (optional): a short warning that leads the line under the name,
   such as `Ends May 2027` for a model the provider is shutting down.
+- `endsOn` (optional, speech models in `speechModels` or `unlistedModels`):
+  the day the provider switches the model off, such as `2027-02-26`. From
+  that day (the phone's own date) the menus grey it out with `Ended Feb 2027`
+  in place of its `notice`, and a transcription with it sends nothing and
+  asks for another speech model. holo never changes the user's pick itself.
+  Before that day it does nothing, so give the model a `notice` too.
 - `maxInputTokens` (optional, text models): the most input tokens the
   model takes, a whole number from the provider's model page. Where input
   and answer share one window (Claude, Gemini 4, Meta), give the window:
@@ -157,11 +169,16 @@ An id may appear only once across all lists.
     opt-out, so one-off requests send nothing extra. `read` is the "Cached
     input" price on dev.meta.ai/docs/pricing-rate-limits.
   - Gemini: `"automatic": true` too. Gemini 2.5 and later cache long
-    prompts by themselves (implicit caching), with no write fee today
-    (`write` = input). From 2027-01-12 Google bills cache writes on Gemini
-    4 models at 1.25x input (aistudio.google.com/docs/caching); one-off
-    requests to them opt out (providers.json `noCacheFields`), so only
-    chat writes it. `read` is the "Context caching" price on
+    prompts by themselves (implicit caching), with no write fee
+    (`write` = input) until 2027-01-12. From that day Google bills cache
+    writes on Gemini 4 models at 1.25x input (aistudio.google.com/docs/
+    caching, read 2026-12-25), which is their dated `priceChanges` entry;
+    one-off requests to them opt out (providers.json `noCacheFields`), so
+    only chat writes it. No reply says how many tokens were written, so
+    holo counts all uncached prompt tokens of a chat request as written
+    once the prompt is long enough to be cached (providers.json
+    `cacheWriteMinTokens`): an upper estimate, so the real bill can be a
+    little lower. `read` is the "Context caching" price on
     aistudio.google.com/docs/pricing (the text rate). A reply's
     `cachedContentTokenCount` is inside its `promptTokenCount`, so holo
     takes it out of the input and bills it at `read`.
@@ -177,7 +194,7 @@ An id may appear only once across all lists.
 
 - `unknownSpeechModelPerMinute`: the rate for a speech model id that has
   no `perMinute` of its own.
-- `replacements`, `replacementPrefixes`: see "Retire a model".
+- `replacements`: see "Retire a model".
 - `creatureRules`: how a custom model (one the user adds) gets its
   creature: the first `pattern` that matches the lowercase
   "id name" wins (a regular expression; write `\\b` for a word edge). No
@@ -265,9 +282,38 @@ speakers, bench 2026-11-11).
     request field that turns off cache writes for that request while
     cached reads still work (aistudio.google.com/api-reference/
     generate-content/generate-content; Google bills the writes on Gemini 4
-    from 2027-01-12). Its `noCacheModelPrefix`, `"gemini-4-"`, works
-    differently: only models whose id starts with it get the field, so
-    older Gemini models never see it.
+    from 2027-01-12). Its `noCacheModelPrefixes`, `"gemini-4-"` and
+    `"gemini-helium"`, work differently: only models whose id starts with
+    one of them get the field, so older Gemini models never see it. Add a
+    new Gemini model that bills cache writes here.
+  - `cacheWriteMinTokens` (gemini): the shortest prompt, in tokens, that the
+    models named by `noCacheModelPrefixes` cache by themselves (4,096 on
+    Gemini 4 Carbon and Neon, and Gemini Helium: aistudio.google.com/docs/caching,
+    read 2026-12-25). A chat request with a prompt this long or longer has
+    its uncached tokens priced as cache writes; a shorter one, and any
+    request that sends `noCacheFields`, pays the input rate.
+  - `thinkingFields` (openai, anthropic, gemini, bedrock, meta): fields added
+    as they are to the body of a streamed chat answer, so the provider sends
+    the model's thinking (a summary of it) along to be shown. Summaries,
+    tags and other one-off requests never get them. Only models whose id
+    starts with one of `thinkingModelPrefixes` do, and only a model that
+    thinks without being asked may be named there: for those, asking changes
+    neither the answer nor its price. So `claude-opus-4-8` is left out (the
+    field would turn its thinking on), and Claude 4.5 refuses the field.
+    What each provider calls it:
+    - Claude: `thinking.display` `"summarized"` (platform.claude.com/docs/en/
+      build-with-claude/thinking/reference/configuration); on Bedrock inside
+      `additionalModelRequestFields`. Opus 5.6 and Sonnet 5.6 send the
+      summary only when a stretch of thinking ends.
+    - Gemini: `thinkingConfig.includeThoughts`.
+    - OpenAI and Meta: `reasoning.summary`, which only their Responses API
+      has, so these answers go to `paths.responses` instead of `paths.chat`
+      (developers.openai.com/api/docs/guides/reasoning, dev.meta.ai/docs/
+      reasoning). A key that is refused there gets its answer from
+      `paths.chat`, without thinking.
+
+    OpenRouter and OpenAI-compatible servers are asked nothing; thinking
+    they send by themselves is passed on.
   - `awsReviewErrors` (bedrock): words (any case) in a Bedrock error that
     mean the model runs only on an AWS account opted in to AWS review
     (data retention mode `aws_review`) in that region, as Claude Fable 5.2
@@ -387,6 +433,12 @@ with `UPDATE_GOLDENS=1` and check the diff.
     arm64, holo works as a cloud-only app.
   - `autoThreadsMax`: "Auto" CPU threads use the fast cores, at most this
     many.
+  - `besideStoppedRunMaxMinutes`: after Stop, a phone transcription can keep
+    working unseen for a while (speaker detection can't be cut short). A new
+    one starts beside it only while the two recordings together are at most
+    this many minutes long; above that it waits for the old one to end. Each
+    takes about 128 KB of memory per second of audio (120 minutes: about
+    0.9 GB for both).
   - `iosMinFreeMemoryMB` (iPhone only): a tags, gist or summary job on the
     phone starts only while iOS still lets holo use at least this many MB
     (2048: the text models use about 2 GB on the CPU). iOS ends an app that

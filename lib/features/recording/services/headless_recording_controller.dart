@@ -8,10 +8,14 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/audio/audio_tools.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/folder_moves.dart';
+import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
 import '../../widgets/services/widget_data_service.dart';
+import '../providers/recorder_sheet_provider.dart';
 import '../providers/recording_provider.dart';
 import '../widgets/recorder_format.dart';
 import 'audio_recorder_service.dart';
@@ -35,7 +39,12 @@ enum RecordingEndKind { saved, discarded, failed }
 /// knows the outcome instead of guessing it.
 class RecordingEnd {
   const RecordingEnd(this.kind,
-      {this.id, this.folder = 'Default', this.transcribing = false, this.piecesKept = false, this.freeUpBytes});
+      {this.id,
+      this.folder = 'Default',
+      this.transcribing = false,
+      this.piecesKept = false,
+      this.freeUpBytes,
+      this.nothingRecorded = false});
   final RecordingEndKind kind;
 
   /// [RecordingEndKind.failed] only: the audio was recorded, but its pieces
@@ -44,6 +53,9 @@ class RecordingEnd {
 
   /// With [piecesKept]: the phone lacked this much space for the join.
   final int? freeUpBytes;
+
+  /// [RecordingEndKind.failed] only: the microphone left no audio at all.
+  final bool nothingRecorded;
 
   /// The saved recording's id ([RecordingEndKind.saved] only).
   final String? id;
@@ -129,6 +141,22 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   /// of joining the same pieces again.
   Future<String?>? _stopping;
 
+  /// The start running now, until the microphone records (or refused): a
+  /// second start gets its result. Never the wait for the microphone
+  /// permission: Android may drop that dialog without an answer.
+  Future<bool>? _starting;
+
+  /// Starts so far, so a permission answered late doesn't start one more.
+  int _startCount = 0;
+
+  /// The folder the next start ([_starting], or one waiting for the
+  /// microphone permission) will record into.
+  String _startingFolder = 'Default';
+
+  /// The notification is up before the microphone records. A Stop or Discard
+  /// tapped on it in between (the first one counts) runs once it does.
+  Future<void> Function()? _endOnceStarted;
+
   HeadlessRecordingController(this._audioService, this._db, this._widgetService)
       : super(const HeadlessRecordingState()) {
     // The microphone wouldn't start the next piece: save what was recorded.
@@ -162,12 +190,62 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   /// (recordings_folder.dart, shared with imports and restore).
   Future<String> _getStoragePath() => recordingsFolderPath();
 
+  /// A start is on its way: the notification may be up, the microphone
+  /// doesn't record yet.
+  bool get isStarting => _starting != null;
+
+  /// Runs [end] as soon as the running start is through, unless another tap
+  /// asked for an end before. Completes after it; a start that fails has
+  /// nothing to end, and tells its own caller.
+  Future<void> _endAfterStart(Future<void> Function() end) async {
+    _endOnceStarted ??= end;
+    try {
+      await _starting;
+    } catch (_) {
+      // The caller of startRecording gets this error.
+    }
+  }
+
+  /// Completes once the microphone records, and after a Stop or Discard
+  /// tapped meanwhile was carried out (then nothing is recording any more).
   Future<bool> startRecording({String? title, String folder = 'Default'}) async {
+    if (_starting == null && !state.isActive) {
+      _startingFolder = folder;
+      final startsBefore = _startCount;
+      if (!await _audioService.hasPermission()) return false;
+      // Another tap started one meanwhile: this tap is that recording's.
+      if (_startCount != startsBefore) return await (_starting ?? Future.value(true));
+    }
+    final running = _starting;
+    if (running != null) return running;
     if (state.isActive) return false;
+    _startCount++;
+    return _starting = _startRecording(title: title);
+  }
 
-    final hasPermission = await _audioService.hasPermission();
-    if (!hasPermission) return false;
+  Future<bool> _startRecording({String? title}) async {
+    final bool started;
+    final Future<void> Function()? end;
+    try {
+      started = await _startMicrophone(title: title);
+    } finally {
+      _starting = null;
+      end = _endOnceStarted;
+      _endOnceStarted = null;
+    }
+    if (started && end != null) {
+      try {
+        await end();
+      } catch (e) {
+        // The start itself worked. How it ended is in [RecordingEnd], and
+        // audio that couldn't be saved keeps its note for the next start.
+        if (kDebugMode) debugPrint('[Recording] ended right after its start: $e');
+      }
+    }
+    return started;
+  }
 
+  Future<bool> _startMicrophone({String? title}) async {
     final storagePath = await _getStoragePath();
     final startedAt = DateTime.now();
     final recordingTitle = title ?? recorderDefaultTitle(startedAt);
@@ -180,9 +258,9 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (!await startRecordingNotification()) {
       throw const RecordingStartException('Android didn’t allow the recording notification, so nothing was recorded.');
     }
-    _piecesDir = recordsInPieces() ? await newPiecesDir(startedAt) : null;
-    _audioService.piecesDir = _piecesDir;
     try {
+      _piecesDir = recordsInPieces() ? await newPiecesDir(startedAt) : null;
+      _audioService.piecesDir = _piecesDir;
       await _audioService.start(path);
     } catch (_) {
       await stopRecordingNotification();
@@ -194,18 +272,18 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       elapsed: Duration.zero,
       recordingPath: path,
       title: recordingTitle,
-      folder: folder,
+      folder: _startingFolder,
     );
 
-    // The safety net: noted until the row is saved, so a process that dies
-    // mid-recording leaves audio the next start adds to the library.
     _startedAt = startedAt;
-    await _note();
-
     _stopwatch.reset();
     _stopwatch.start();
     _lastNotifiedSecond = -1;
     _startElapsedTimer();
+
+    // The safety net: noted until the row is saved, so a process that dies
+    // mid-recording leaves audio the next start adds to the library.
+    await _note();
 
     _widgetService.syncRecordingState(true);
     return true;
@@ -231,6 +309,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
   /// The notification's Stop button.
   Future<void> handleStopAction() async {
+    if (isStarting) return _endAfterStart(handleStopAction);
     final stop = onStopRequested;
     if (stop != null) {
       await stop();
@@ -262,7 +341,11 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
     final first = await _audioService.stop();
     if (first == null) {
+      final noted = state.recordingPath;
+      if (noted == null || await _audioBytes(noted) == 0) return _endWithNothing(noted);
+      // There is audio all the same: the note stays, the next start adds it.
       state = const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed));
+      _widgetService.syncRecordingState(false);
       return null;
     }
 
@@ -309,8 +392,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
       await deletePiecesDir(piecesDir);
     }
 
-    final file = File(path);
-    final fileSize = await file.exists() ? await file.length() : 0;
+    final fileSize = await _audioBytes(path);
+    if (fileSize == 0) return _endWithNothing(path);
 
     var durationMs = elapsed.inMilliseconds;
     // Probe actual file duration (more accurate than stopwatch for display)
@@ -342,7 +425,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
         folder: Value(folder),
         audioFilePath: Value(finalPath),
         durationMs: Value(durationMs),
-        fileSize: Value(fileSize),
+        fileSize: Value(fileSize ?? 0),
         isTranscribed: const Value(false),
         // When it started, like its default title (the row showed the stop time).
         createdAt: Value(_startedAt ?? DateTime.now()),
@@ -361,7 +444,47 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     return id;
   }
 
+  /// The size of the audio at [path]: 0 when the file is surely missing or
+  /// still empty after the encoder had time to write it, null when that
+  /// couldn't be checked (then it counts as audio, never as nothing).
+  Future<int?> _audioBytes(String path) async {
+    final file = File(path);
+    Future<int> size() async => await file.exists() ? await file.length() : 0;
+    try {
+      final bytes = await size();
+      if (bytes > 0) return bytes;
+      await Future<void>.delayed(_encoderFlush);
+      return await size();
+    } on FileSystemException catch (e) {
+      if (kDebugMode) debugPrint('[Recording] size not read: ${e.osError?.message ?? e.message}');
+      return null;
+    }
+  }
+
+  /// A Stop with no audio (tapped before the microphone gave any): no row,
+  /// no note, and no empty file at [path] left behind.
+  Future<String?> _endWithNothing(String? path) async {
+    if (path != null) {
+      try {
+        final file = File(path);
+        if (await file.exists() && await file.length() == 0) await file.delete();
+      } on FileSystemException catch (e) {
+        // Only an empty file stays behind.
+        if (kDebugMode) debugPrint('[Recording] empty file not deleted: ${e.osError?.message ?? e.message}');
+      }
+    }
+    for (final noted in {?path, ?state.recordingPath}) {
+      await RecordingJournal.remove(noted);
+    }
+    // Not const: each end is its own object, so a caller can tell it from
+    // the one before.
+    state = HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed, nothingRecorded: true));
+    _widgetService.syncRecordingState(false);
+    return null;
+  }
+
   Future<void> cancelRecording() async {
+    if (isStarting) return _endAfterStart(cancelRecording);
     // Never while a Stop is saving it.
     if (!state.isActive || _stopping != null) return;
 
@@ -393,6 +516,14 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (!state.isActive) return;
     state = state.copyWith(folder: folder);
     unawaited(_note());
+  }
+
+  /// The folder [from] was renamed to [to], or deleted ([to] is Default):
+  /// the recording that goes into it follows, and so do the notes.
+  void folderMoved(String from, String to) {
+    if (_startingFolder == from) _startingFolder = to;
+    if (state.isActive && state.folder == from) state = state.copyWith(folder: to);
+    unawaited(RecordingJournal.moveFolder(from, to));
   }
 
   /// Notes (or re-notes) the running recording with its current title and
@@ -437,9 +568,12 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     );
   }
 
+  /// How long after its stop the native encoder may still write the file.
+  static const _encoderFlush = Duration(milliseconds: 300);
+
   Future<int> _probeFileDuration(String path) async {
     // Small delay to ensure native encoder flushes the file
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(_encoderFlush);
     for (int attempt = 0; attempt < 3; attempt++) {
       final ms = await AudioTools.instance.durationMs(path, timeout: const Duration(seconds: 3));
       if (ms != null && ms > 0) return ms;
@@ -469,6 +603,9 @@ final headlessRecordingProvider =
     ..onStopRequested = () async {
       await stopRecordingAndTranscribe(ref.read);
     };
+  ref.listen(folderMoveProvider, (_, move) {
+    if (move != null) controller.folderMoved(move.from, move.to);
+  });
   // MainActivity keeps the recording alive through Back, finish() and a
   // swipe from Recents only while it knows one is running ([RecordingHost]).
   // Idle comes after the row is saved, so a stop is never cut short either.
@@ -477,6 +614,13 @@ final headlessRecordingProvider =
     if (s.isActive == active) return;
     active = s.isActive;
     RecordingHost.setActive(active);
+    // The recorder says how its recording ended. Ended with no recorder on
+    // screen (the notification, the widget, a Stop during the start), an
+    // empty one would just be gone.
+    final isSaidByRecorder = ref.read(recorderSheetOpenProvider) || ref.read(recorderFinishingProvider);
+    if ((s.lastEnd?.nothingRecorded ?? false) && !isSaidByRecorder) {
+      ref.read(glassToastsProvider).show(AppText.recordingNotSaved, kind: ToastKind.error, sub: AppText.nothingRecorded);
+    }
   }, fireImmediately: false);
   return controller;
 });

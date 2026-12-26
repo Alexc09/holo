@@ -92,7 +92,7 @@ String _stream({String stopReason = 'end_turn', Object? stopDetails}) =>
         'id': 'msg_2',
         'type': 'message',
         'role': 'assistant',
-        'model': 'claude-sonnet-5-5',
+        'model': 'claude-sonnet-5-6',
         'content': [],
         'usage': {'input_tokens': 25, 'output_tokens': 1},
       },
@@ -163,7 +163,7 @@ void main() {
       }
     });
 
-    test('refusal fallbacks: on Fable 5.2 (and the retired 5.1) / Opus 5.5 / Sonnet 5.5, never on Haiku 5.5', () {
+    test('refusal fallbacks: on Fable 5.2 (and the retired 5.1) / Opus 5.6 / Sonnet 5.6, never on Haiku 5.5', () {
       for (final m in [AppConstants.anthropicFable, 'claude-fable-5-1', AppConstants.anthropicOpus, AppConstants.anthropicSonnet]) {
         expect(AnthropicClient.buildBody(_msgs, model: m)['fallbacks'], 'default', reason: m);
         expect(AnthropicClient.headersFor(m), {'anthropic-beta': 'server-side-fallback-2026-07-01'});
@@ -242,7 +242,32 @@ void main() {
       expect(seen, ['Hello', ' wörld']);
       expect(error, isA<AnthropicException>().having((e) => e.type, 'type', 'refusal'));
       expect((error as AnthropicException).message, 'Claude declined this request (cyber)');
-      expect(describeAiError(error), 'Claude declined this request (cyber)');
+      expect(describeAiError(error), 'Model declined to answer');
+    });
+
+    test('a failed answer reports the counts so far; a refusal before any text reports none', () async {
+      final start = _event('message_start', {
+        'message': {'usage': {'input_tokens': 25, 'output_tokens': 1}},
+      });
+      final text = _event('content_block_delta', {'delta': {'type': 'text_delta', 'text': 'Part'}});
+      final refused = _event('message_delta', {'delta': {'stop_reason': 'refusal'}, 'usage': {'output_tokens': 7}});
+      final broken = _event('error', {'error': {'type': 'overloaded_error', 'message': 'Overloaded'}});
+      for (final (name, body, counts) in [
+        // The final output count never came: 0, not message_start's 1.
+        ('cut off', start + text + broken, [(25, 0)]),
+        ('refused midway', start + text + refused, [(25, 7)]),
+        ('refused at once', start + refused, <(int, int)>[]),
+      ]) {
+        final client = AnthropicClient(apiKey: 'sk-ant-failed0000000000000000');
+        client.dio.httpClientAdapter = _FakeAdapter((o) => _sse(body));
+        final usage = <(int, int)>[];
+        await expectLater(
+          client.createMessageStream(_msgs, model: AppConstants.anthropicHaiku, onUsage: (i, o) => usage.add((i, o))).toList(),
+          throwsA(isA<AnthropicException>()),
+          reason: name,
+        );
+        expect(usage, counts, reason: name);
+      }
     });
 
     test('an error event mid-stream throws a retryable overloaded error', () async {
@@ -278,7 +303,7 @@ void main() {
       expect(error, isA<AnthropicException>());
       expect((error as AnthropicException).message, AnthropicClient.refusalMessage);
       expect(error.isRetryable, isFalse);
-      expect(describeAiError(error), 'Claude declined this request');
+      expect(describeAiError(error), 'Model declined to answer');
       expect(adapter.requests, hasLength(1), reason: 'a refusal is not retried');
     });
 
@@ -426,9 +451,9 @@ void main() {
 
     test('four built-in Claude models; names carry no provider suffix', () {
       final claude = AppConstants.availableModels.where((m) => m.provider == 'anthropic').toList();
-      expect(claude.map((m) => m.id), ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+      expect(claude.map((m) => m.id), ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']);
       expect(claude.map((m) => m.displayName),
-          ['Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5']);
+          ['Claude Fable 5.2', 'Claude Opus 5.6', 'Claude Sonnet 5.6', 'Claude Haiku 5.5']);
       final groups = modelSelectItems(claude).map((i) => i.group).toSet();
       expect(groups, {'Anthropic'});
     });
@@ -443,7 +468,7 @@ void main() {
 
     test('routing: Claude ids go to Anthropic, global.anthropic.* stays on Bedrock', () {
       expect(ChatService.providerOf('claude-haiku-5-5'), ApiProvider.anthropic);
-      expect(ApiPricing.getProvider('claude-opus-5-5'), 'anthropic');
+      expect(ApiPricing.getProvider('claude-opus-5-6'), 'anthropic');
       expect(ChatService.providerOf('global.anthropic.claude-haiku-5-5'), ApiProvider.bedrock);
     });
 
@@ -473,14 +498,14 @@ void main() {
     test('per-1M rates for the four Claude models (and the retired Fable 5.1)', () {
       expect(ApiPricing.chatRates('claude-fable-5-2'), (8.00, 40.00));
       expect(ApiPricing.chatRates('claude-fable-5-1'), (10.00, 50.00));
-      expect(ApiPricing.chatRates('claude-opus-5-5'), (4.00, 20.00));
-      expect(ApiPricing.chatRates('claude-sonnet-5-5'), (2.00, 10.00));
+      expect(ApiPricing.chatRates('claude-opus-5-6'), (4.00, 20.00));
+      expect(ApiPricing.chatRates('claude-sonnet-5-6'), (2.00, 10.00));
       expect(ApiPricing.chatRates('claude-haiku-5-5'), (0.10, 0.50));
     });
 
     test('cost from usage', () {
       expect(ApiPricing.calculateChatCost('claude-haiku-5-5', 1000000, 1000000), closeTo(0.60, 1e-9));
-      expect(ApiPricing.calculateChatCost('claude-opus-5-5', 1200, 85), closeTo(1200 * 4 / 1e6 + 85 * 20 / 1e6, 1e-12));
+      expect(ApiPricing.calculateChatCost('claude-opus-5-6', 1200, 85), closeTo(1200 * 4 / 1e6 + 85 * 20 / 1e6, 1e-12));
     });
 
     test('a fallback that rescued a request is billed at the answering model\'s rate', () async {
@@ -510,14 +535,14 @@ void main() {
       }
 
       // Pre-output fallback: message_start already names Opus 5.
-      expect(await billed(_stream().replaceFirst('"claude-sonnet-5-5"', '"claude-opus-5"')), 'claude-opus-5');
+      expect(await billed(_stream().replaceFirst('"claude-sonnet-5-6"', '"claude-opus-5"')), 'claude-opus-5');
       // Mid-stream fallback: a fallback block switches to Opus 4.8.
       final fallbackBlock = _event('content_block_start', {
         'index': 0,
-        'content_block': {'type': 'fallback', 'from': {'model': 'claude-opus-5-5'}, 'to': {'model': 'claude-opus-4-8'}},
+        'content_block': {'type': 'fallback', 'from': {'model': 'claude-opus-5-6'}, 'to': {'model': 'claude-opus-4-8'}},
       });
       final midStream = _stream()
-          .replaceFirst('"claude-sonnet-5-5"', '"claude-opus-5-5"')
+          .replaceFirst('"claude-sonnet-5-6"', '"claude-opus-5-6"')
           .replaceFirst('event: content_block_start', '${fallbackBlock}event: content_block_start');
       expect(await billed(midStream), 'claude-opus-4-8');
     });

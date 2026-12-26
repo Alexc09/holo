@@ -13,6 +13,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/local_ai/local_ai_settings.dart';
@@ -198,6 +199,33 @@ void main() {
     expect(s.defaultTagModel, 'gpt-6-luna');
     expect(s.voiceProvider, ApiProvider.gemini);
     expect(await loadAiPlace(), AiPlace.cloud);
+  });
+
+  test('In the cloud never puts back a retired or deleted model; an offered, custom or ended one stays', () async {
+    addTearDown(() => CustomModelStore.setForTest(const []));
+    CustomModelStore.setForTest(const [
+      CustomModel(id: 'qa/mine', displayName: 'Mine', inputPricePerMillion: 1, outputPricePerMillion: 1, provider: 'openrouter'),
+    ]);
+    const diarize = AppConstants.transcriptionModelDiarize;
+    for (final (text, textNow, speech, speechNow) in [
+      ('claude-opus-5-5', AppConstants.anthropicOpus, 'gpt-transcribe', diarize),
+      ('qa/deleted', AppConstants.openAiTextModel, 'speech-unknown', diarize),
+      ('qa/mine', 'qa/mine', diarize, diarize),
+      (AppConstants.geminiFlash, AppConstants.geminiFlash, AppConstants.transcriptionModelMuse, AppConstants.transcriptionModelMuse),
+    ]) {
+      SharedPreferences.setMockInitialValues({
+        PrefKeys.aiPlace: 'cloud',
+        PrefKeys.textProvider: 'openai',
+        PrefKeys.defaultTranscriptionModel: AppConstants.transcriptionModelLocal,
+        PrefKeys.defaultTagModel: AppConstants.tagModelQwen,
+        PrefKeys.defaultSummaryModel: AppConstants.localTextPicks.values.first.summary,
+        PrefKeys.cloudTranscriptionModel: speech,
+        PrefKeys.cloudTagModel: text,
+        PrefKeys.cloudSummaryModel: text,
+      });
+      await alignPicksToAiPlace(place: AiPlace.cloud);
+      expect(await const PrefsAiModelPicks().read(), (speech: speechNow, tags: textNow, summary: textNow), reason: text);
+    }
   });
 
   test('Settings entering Both keeps every pick; a start-up in Both moves none (picks are per job)', () async {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/pref_keys.dart';
 import '../../../core/services/background_work_keeper.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../local_ai/services/local_ai.dart' show phoneSpeechMissing, transcribesOnPhone;
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../transcription/services/background_transcription_manager.dart';
@@ -43,10 +44,14 @@ Future<({String? id, bool transcribing, bool askPeople})> stopRecordingAndTransc
   var auto = false;
   var consent = false;
   var askPref = true;
+  // The picked speech model was switched off: the job only says so, so
+  // nobody is asked who was speaking.
+  var ended = false;
   try {
     final prefs = await SharedPreferences.getInstance();
     auto = prefs.getBool(PrefKeys.autoTranscribe) ?? false;
     askPref = prefs.getBool(PrefKeys.askWhoWasSpeaking) ?? true;
+    ended = speechModelEnded(prefs.getString(PrefKeys.defaultTranscriptionModel) ?? '') && !await transcribesOnPhone();
     // A job on this phone sends nothing, so it needs no data-use consent.
     // Its models not all on the phone: it can't start (nor goes to the
     // cloud), so nothing is asked; the recording shows it waits for them.
@@ -69,7 +74,7 @@ Future<({String? id, bool transcribing, bool askPeople})> stopRecordingAndTransc
     consent: consent,
     askPref: askPref,
     people: people,
-    canAsk: canAskPeople,
+    canAsk: canAskPeople && !ended,
   );
   final transcribe = auto && consent && !ask;
   const handoff = 'stop-auto-transcribe';

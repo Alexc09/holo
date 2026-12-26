@@ -98,6 +98,7 @@ Future<void> showExportTray(
     step: TrayStep(
       title: 'Share or export',
       builder: (ctx) => _FormatStep(
+        hasSummary: data.transcript.summary != null,
         audioExtension: audioExtension(recording),
         onShareAudio: () => shareAudio(ctx),
         onCopyTranscript: onCopyTranscript == null
@@ -171,7 +172,7 @@ const Map<ExportFormat, (String, String, String, HoloIcons)> _formats = {
   ExportFormat.txt: ('Plain text', 'Speaker, time and text, readable anywhere', '.txt', HoloIcons.file),
   ExportFormat.srt: ('SubRip', 'Numbered captions for video players', '.srt', HoloIcons.captions),
   ExportFormat.vtt: ('WebVTT', 'Web captions with speaker names', '.vtt', HoloIcons.captions),
-  ExportFormat.pdf: ('PDF', 'A document with the summary at the end', '.pdf', HoloIcons.download),
+  ExportFormat.pdf: ('PDF', 'A document with speaker names and times', '.pdf', HoloIcons.download),
 };
 
 class _FormatStep extends StatelessWidget {
@@ -179,10 +180,14 @@ class _FormatStep extends StatelessWidget {
     required this.onPick,
     required this.audioExtension,
     required this.onShareAudio,
+    required this.hasSummary,
     this.onCopyTranscript,
     this.onCopySummary,
   });
   final ValueChanged<ExportFormat> onPick;
+
+  /// The exported PDF ends with the summary ([ExportService.generatePdf]).
+  final bool hasSummary;
   final String audioExtension;
   final VoidCallback onShareAudio;
   final VoidCallback? onCopyTranscript;
@@ -226,7 +231,7 @@ class _FormatStep extends StatelessWidget {
           _OptionRow(
             icon: e.value.$4,
             label: e.value.$1,
-            help: e.value.$2,
+            help: e.key == ExportFormat.pdf && hasSummary ? 'A document with the summary at the end' : e.value.$2,
             trailing: e.value.$3,
             onTap: () => onPick(e.key),
           ),

@@ -9,7 +9,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/app_text.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../settings/providers/settings_provider.dart';
@@ -148,12 +147,7 @@ class _Declined extends StatelessWidget {
         const ObTitle('Recording still works'),
         // Both with phone speech: what still runs on the phone.
         if (phoneSpeech) ...[
-          ObLead(switch ((phoneTags, phoneSummary)) {
-            (true, true) => AppText.declinedPhoneSpeechTagsSummary,
-            (true, false) => AppText.declinedPhoneSpeechTags,
-            (false, true) => AppText.declinedPhoneSpeechSummary,
-            (false, false) => AppText.declinedPhoneSpeech,
-          }),
+          ObLead(declinedPhoneSpeechText(tags: phoneTags, summary: phoneSummary)),
           ObNote(
             icon: HoloIcons.info,
             child: obRichText(context, [

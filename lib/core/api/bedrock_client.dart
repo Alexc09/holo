@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/thinking_relay.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/services/key_health.dart';
@@ -17,7 +18,7 @@ class BedrockException extends AiProviderException {
 
   /// [isRetryable]: timeouts, dropped connections, throttling (429),
   /// ModelNotReady (424) and server errors (5xx).
-  BedrockException(super.message, {super.statusCode, super.isRetryable, this.hint})
+  BedrockException(super.message, {super.statusCode, super.isRetryable, super.isRefusal, this.hint})
       : super(provider: ApiProvider.bedrock);
 
   @override
@@ -131,7 +132,6 @@ class BedrockClient {
   /// Converse `stopReason` for a Claude refusal (HTTP 200).
   static const _refusal = 'refusal';
 
-  /// Shown as-is by `describeAiError`.
   static const refusalMessage = 'The model declined this request';
 
   BedrockClient({
@@ -141,7 +141,8 @@ class BedrockClient {
 
   /// One Converse answer. [cachePrefix] > 0 puts a `cachePoint` after the
   /// system prompt's first [cachePrefix] characters ([buildRequestBody]);
-  /// [onCacheTokens] gets the answer's cache tokens (written, read).
+  /// [onCacheTokens] gets the answer's cache tokens (written, read);
+  /// [cancel] aborts the request, here and in [invokeModelStream].
   Future<({String text, int inputTokens, int outputTokens})> invokeModel(
     String modelId,
     List<Map<String, String>> messages, {
@@ -149,6 +150,7 @@ class BedrockClient {
     int? maxTokens,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
+    CancelToken? cancel,
   }) async {
     final url = ApiConfig.bedrockConverseUrl(region, modelId);
     final body = buildRequestBody(messages, systemPrompt, maxTokens ?? appTuning.bedrockMaxTokens, cachePrefix: cachePrefix);
@@ -159,13 +161,14 @@ class BedrockClient {
       final response = await _dio.post(
         url,
         data: body,
+        cancelToken: cancel,
         options: Options(headers: _headers()),
       );
 
       final data = response.data as Map<String, dynamic>;
       // Claude refusals arrive as HTTP 200; without this the refusal text
       // would be saved as a summary / tags.
-      if (data['stopReason'] == _refusal) throw BedrockException(refusalMessage);
+      if (data['stopReason'] == _refusal) throw BedrockException(refusalMessage, isRefusal: true);
       final output = data['output'] as Map<String, dynamic>;
       final message = output['message'] as Map<String, dynamic>;
       final content = message['content'] as List;
@@ -192,13 +195,18 @@ class BedrockClient {
         inputTokens: (usage?['inputTokens'] as num?)?.toInt() ?? 0,
         outputTokens: (usage?['outputTokens'] as num?)?.toInt() ?? 0,
       );
-    }, onError: _handleDioError);
+    }, onError: _handleDioError, cancel: cancel);
   }
 
   /// Streams text deltas from `converse-stream`. Token usage arrives in the
   /// trailing `metadata` event and is reported through [onUsage] (cache
-  /// tokens through [onCacheTokens], just before). Never retried: a retry
-  /// after partial output would duplicate text.
+  /// tokens through [onCacheTokens], just before). Thinking text goes to
+  /// [onThinking] ([ThinkingRelay]); [extraFields] go into the body as they
+  /// are (they ask Claude for it). [onStarted] is called at the model's
+  /// first event (it runs, and is billed, from then on). Never retried: a
+  /// retry after partial output would duplicate text. After AWS accepted the
+  /// request, a [BedrockException] is one the stream reported; a dropped
+  /// connection throws its own error.
   Stream<String> invokeModelStream(
     String modelId,
     List<Map<String, String>> messages, {
@@ -207,15 +215,23 @@ class BedrockClient {
     void Function(int inputTokens, int outputTokens)? onUsage,
     int cachePrefix = 0,
     void Function(int written, int read)? onCacheTokens,
+    Map<String, Object?> extraFields = const {},
+    void Function(String delta)? onThinking,
+    void Function()? onStarted,
+    CancelToken? cancel,
   }) async* {
     final url = ApiConfig.bedrockConverseStreamUrl(region, modelId);
-    final body = buildRequestBody(messages, systemPrompt, maxTokens ?? appTuning.bedrockMaxTokens, cachePrefix: cachePrefix);
+    final body = {
+      ...buildRequestBody(messages, systemPrompt, maxTokens ?? appTuning.bedrockMaxTokens, cachePrefix: cachePrefix),
+      ...extraFields,
+    };
 
     Response<ResponseBody> response;
     try {
       response = await _dio.post<ResponseBody>(
         url,
         data: body,
+        cancelToken: cancel,
         options: Options(
           headers: _headers(),
           responseType: ResponseType.stream,
@@ -227,6 +243,8 @@ class BedrockClient {
     unawaited(KeyHealth.reportSuccess(ApiProvider.bedrock));
 
     final decoder = AwsEventStreamDecoder();
+    final thinking = ThinkingRelay(onThinking);
+    var isRefused = false;
     await for (final chunk in response.data!.stream) {
       for (final message in decoder.feed(chunk)) {
         final messageType = message.headers[':message-type'];
@@ -234,6 +252,7 @@ class BedrockClient {
           throw _exceptionFromEvent(message);
         }
         if (messageType != 'event') continue;
+        onStarted?.call();
 
         final Map<String, dynamic> payload;
         try {
@@ -245,10 +264,16 @@ class BedrockClient {
         switch (message.headers[':event-type']) {
           case 'contentBlockDelta':
             final delta = payload['delta'] as Map<String, dynamic>?;
+            final reasoning = delta?['reasoningContent'];
+            if (reasoning is Map) thinking.add(reasoning['text'] as String?, part: payload['contentBlockIndex']);
             final text = delta?['text'] as String?;
-            if (text != null) yield text;
+            if (text != null) {
+              if (text.isNotEmpty) thinking.answered();
+              yield text;
+            }
           case 'messageStop':
-            if (payload['stopReason'] == _refusal) throw BedrockException(refusalMessage);
+            // Thrown at the end: the counts to bill come after it.
+            isRefused = payload['stopReason'] == _refusal;
           case 'metadata':
             final usage = payload['usage'] as Map<String, dynamic>?;
             if (usage != null && onCacheTokens != null) {
@@ -264,6 +289,7 @@ class BedrockClient {
         }
       }
     }
+    if (isRefused) throw BedrockException(refusalMessage, isRefusal: true);
   }
 
   BedrockException _exceptionFromEvent(AwsEventStreamMessage message) {

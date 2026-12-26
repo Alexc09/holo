@@ -79,10 +79,25 @@ class BackupProgressDialog extends StatelessWidget {
   /// Back and the scrim (in a dismissible route) can't close the dialog while
   /// a backup is being made, restored or saved, or while a cancel is
   /// finishing; once it is ready (or failed) they can. A finished restore
-  /// can't be closed either: holo must restart on the restored database.
+  /// can't be closed either: holo must restart on the restored database (or,
+  /// when the old library couldn't be put back, to try that again).
   @override
   Widget build(BuildContext context) => PopScope(
       canPop: !(state.isRunning || state.cancelled || state.requiresRestart), child: _panel(context));
+
+  /// iPhone reloads in place (it can't restart an app); refused while
+  /// recording, which a toast says.
+  Widget _restartButton(BuildContext context) => AppRestart.reloadsInPlace()
+      ? HoloButton(
+          label: AppText.reloadHolo,
+          autofocus: true,
+          onTap: () async {
+            if (!await AppRestart.restart() && context.mounted) {
+              showHoloToast(context, AppText.reloadBlockedTitle, sub: AppText.reloadBlockedSub);
+            }
+          },
+        )
+      : HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart);
 
   Widget _panel(BuildContext context) {
     final h = context.holo;
@@ -147,6 +162,18 @@ class BackupProgressDialog extends StatelessWidget {
       );
     }
 
+    // The old library couldn't be put back either: the next start tries again.
+    if (state.error != null && restoring && state.requiresRestart) {
+      return HoloDialogPanel(
+        alert: true,
+        title: 'Couldn’t restore',
+        icon: HoloIcons.alert,
+        iconColor: h.danger,
+        message: AppText.restoreNotUndone(AppRestart.reloadsInPlace() ? AppText.reloadHolo : 'Restart holo'),
+        actions: [_restartButton(context)],
+      );
+    }
+
     if (state.error != null) {
       return HoloDialogPanel(
         alert: true,
@@ -161,30 +188,14 @@ class BackupProgressDialog extends StatelessWidget {
     }
 
     if (state.requiresRestart) {
-      // iPhone reloads in place (it can't restart an app); refused while
-      // recording, which a toast says.
-      final iphone = AppRestart.reloadsInPlace();
       return HoloDialogPanel(
         title: 'Restore complete',
         icon: HoloIcons.checkCircle,
-        message: iphone ? AppText.restoreDoneIphone : 'holo restarts to load your backup.',
+        message: AppRestart.reloadsInPlace() ? AppText.restoreDoneIphone : 'holo restarts to load your backup.',
         body: state.voicesNotRestored
             ? Text(voicesNotRestoredNote, style: h.textStyles.caption.copyWith(color: h.text))
             : null,
-        actions: [
-          if (iphone)
-            HoloButton(
-              label: AppText.reloadHolo,
-              autofocus: true,
-              onTap: () async {
-                if (!await AppRestart.restart() && context.mounted) {
-                  showHoloToast(context, AppText.reloadBlockedTitle, sub: AppText.reloadBlockedSub);
-                }
-              },
-            )
-          else
-            HoloButton(label: 'Restart holo', autofocus: true, onTap: AppRestart.restart),
-        ],
+        actions: [_restartButton(context)],
       );
     }
 

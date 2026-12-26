@@ -222,6 +222,8 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 30));
     stop.stop();
     await expectLater(job, throwsA(isA<TranscriptionStoppedException>()));
+    // The job is over at once; its files go when the engine has seen the flag.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(work.listSync(), isEmpty);
   });
 

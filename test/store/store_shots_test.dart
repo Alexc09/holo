@@ -1350,7 +1350,7 @@ Future<void> _usageWeek(AppDatabase db) async {
   await db.delete(db.usageLogs).go();
   String id(String name) => modelId(name);
   final rows = [
-    ('chat', 'claude-sonnet-5-5', 'anthropic', 'r1', at(0, 14, 5), 0.018),
+    ('chat', 'claude-sonnet-5-6', 'anthropic', 'r1', at(0, 14, 5), 0.018),
     ('tagging', id('Gemini 3 Flash-Lite'), 'gemini', 'r1', at(0, 10, 54), 0.001),
     ('summary', id('Gemini 3 Flash-Lite'), 'gemini', 'r1', at(0, 10, 53), 0.002),
     ('transcription', id('Gemini 3 Flash Audio'), 'gemini', 'r1', at(0, 10, 52), 0.041),

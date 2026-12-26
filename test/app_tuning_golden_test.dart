@@ -189,6 +189,7 @@ Map<String, Object?> _phoneAi(PhoneAiTuning t) {
   return {
     'minAndroidApi': t.minAndroidApi,
     'autoThreadsMax': t.autoThreadsMax,
+    'besideStoppedRunMaxMinutes': t.besideStoppedRunMax.inMinutes,
     'voiceDetection': {
       'threshold': v.threshold,
       'minSilenceSeconds': v.minSilenceSeconds,

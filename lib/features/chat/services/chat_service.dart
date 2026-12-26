@@ -1,3 +1,4 @@
+import 'package:holo/core/api/ai_http.dart' show CancelToken, RequestCancel;
 import 'package:holo/core/api/openai_compatible_client.dart';
 import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/text_model_client.dart';
@@ -157,6 +158,24 @@ class ChatService {
         .complete(TextRequest(model: model, system: prompt, messages: messages, oneOff: true));
   }
 
+  /// Ask across recordings' picking step: [sendMessage] with only [prompt],
+  /// aborted at once (it throws) when [cancel] is.
+  Future<ChatReply> sendPickRequest(
+    String prompt, {
+    required String model,
+    ProviderKeys? keys,
+    required CancelToken cancel,
+  }) =>
+      ProviderRegistry.text(model, keys).complete(TextRequest(
+        model: model,
+        system: systemPrompt(''),
+        messages: [
+          {'role': 'user', 'content': prompt},
+        ],
+        oneOff: true,
+        cancel: cancel,
+      ));
+
   /// Output cap for [checkModel]. Not tiny: an always-thinking model (Opus
   /// 5.5) spends tokens on reasoning first, and a reply cut off before any
   /// text is a "No text content" error. The answer itself is "OK", so the
@@ -198,6 +217,10 @@ class ChatService {
   /// answer's cache tokens (written, read), reported just before
   /// [onUsage]: Claude's when [cache] is on, and those of a provider that
   /// caches by itself (OpenAI) whenever it reports some.
+  ///
+  /// [onThinking] asks for the model's thinking and hears each new piece of
+  /// it, to show only ([TextModelClient.stream]). A [RequestCancel] as
+  /// [cancel] tells whether the question has left the phone.
   Stream<String> sendMessageStream(
     String message,
     String transcriptContext,
@@ -212,6 +235,8 @@ class ChatService {
     bool cache = false,
     int systemStable = 0,
     void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) {
     final parts = system != null
         ? (text: system, stable: systemStable)
@@ -232,7 +257,9 @@ class ChatService {
         system: prompt,
         messages: messages,
         cache: caching ? PromptCache(prefixLength: parts.stable, onTokens: onCacheUsage) : null,
+        cancel: cancel,
       ),
+      onThinking: onThinking,
       onUsage: onUsage == null && onBilledModel == null && onCacheUsage == null
           ? null
           : (usage) {

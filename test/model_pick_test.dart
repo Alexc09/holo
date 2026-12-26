@@ -254,12 +254,12 @@ void main() {
     // A cloud summary picked in Both is the one the cloud brings back too.
     unawaited(f.c.read(aiPlaceProvider.notifier).set(AiPlace.both, movePicks: false));
     await settle(tester);
-    expect(await pick(tester, f, job: ModelJob.summary, modelId: 'claude-sonnet-5-5'), (saved: true, asked: null));
+    expect(await pick(tester, f, job: ModelJob.summary, modelId: 'claude-sonnet-5-6'), (saved: true, asked: null));
     expect(await pick(tester, f, job: ModelJob.summary, modelId: AppConstants.roughNotesModelLocal),
         (saved: true, asked: null));
     unawaited(f.c.read(aiPlaceProvider.notifier).set(AiPlace.cloud));
     await settle(tester);
-    expect(f.c.read(settingsProvider).value!.defaultSummaryModel, 'claude-sonnet-5-5');
+    expect(f.c.read(settingsProvider).value!.defaultSummaryModel, 'claude-sonnet-5-6');
     await done(tester, f.c);
   });
 

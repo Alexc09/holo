@@ -117,7 +117,7 @@ class AppConstants {
 
   // Google Gemini API model ids (REST `models/<id>`).
   static const String geminiCarbon = 'gemini-4-carbon';
-  static const String geminiHydrogen = 'gemini-4-hydrogen';
+  static const String geminiHelium = 'gemini-helium';
   static const String geminiFlash = 'gemini-3.8-flash';
   static const String geminiFlashLite = 'gemini-3.5-flash-lite';
 
@@ -129,7 +129,7 @@ class AppConstants {
 
   // OpenRouter ids are `maker/model`.
   static const String openRouterMistralLarge = 'mistralai/mistral-large-4-0';
-  static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash-1017';
+  static const String openRouterDeepSeek = 'deepseek/deepseek-v4.1-flash-1214';
 
   /// Meta Muse Ember 1.1 on Meta Model API, Meta's default text model
   /// (Meta's own id). Earlier: `meta/muse-ember` on OpenRouter until
@@ -139,8 +139,8 @@ class AppConstants {
   // Anthropic (Claude API direct) ids: bare, no `global.` prefix and no
   // date suffix.
   static const String anthropicFable = 'claude-fable-5-2';
-  static const String anthropicOpus = 'claude-opus-5-5';
-  static const String anthropicSonnet = 'claude-sonnet-5-5';
+  static const String anthropicOpus = 'claude-opus-5-6';
+  static const String anthropicSonnet = 'claude-sonnet-5-6';
   static const String anthropicHaiku = 'claude-haiku-5-5';
 
   static const String bedrockFable = 'global.anthropic.claude-fable-5-2';
@@ -184,16 +184,10 @@ class AppConstants {
   /// Replacement for a stored model id that is no longer built-in, e.g. a
   /// default saved before a model-list upgrade. Callers must first check that
   /// [id] is neither built-in nor a custom model — this assumes it is stale.
-  /// The remaps are models.json `replacements` (exact ids, checked first)
-  /// and `replacementPrefixes` (in order); anything else gets [fallback].
-  static String replacementModelId(String id, String fallback) {
-    final exact = modelCatalog.replacements[id];
-    if (exact != null) return exact;
-    for (final (prefix, to) in modelCatalog.replacementPrefixes) {
-      if (id.startsWith(prefix)) return to;
-    }
-    return fallback;
-  }
+  /// The remaps are models.json `replacements`: only ids holo itself once
+  /// built in. Anything else (a deleted custom model, whatever its name looks
+  /// like) gets [fallback], never a provider guessed from the name.
+  static String replacementModelId(String id, String fallback) => modelCatalog.replacements[id] ?? fallback;
 
   // Transcription models (OpenAI). The diarized variant is the one offered
   // (the default until 1.1.2); the plain variant is the fallback when
@@ -259,10 +253,10 @@ class AppConstants {
     'lfm': (tags: tagModelLocal, summary: roughNotesModelLocal),
   };
 
-  /// The Transcription menu lists each phone speech model under a menu-only
-  /// id, "this-phone#" and the model ("this-phone#senseVoice"); the saved
-  /// pick stays [transcriptionModelLocal]. This maps such an id back (for
-  /// prices and groups); any other id is returned as it is.
+  /// The Transcription menu and new usage rows name each phone speech model
+  /// by its own id, "this-phone#" and the model ("this-phone#senseVoice");
+  /// the saved pick stays [transcriptionModelLocal]. This maps such an id
+  /// back (for prices and groups); any other id is returned as it is.
   static String menuBaseId(String id) =>
       id.startsWith('$transcriptionModelLocal#') ? transcriptionModelLocal : id;
 

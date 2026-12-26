@@ -113,6 +113,7 @@ void main() {
       final json = _edited((r) {
         (_provider(r, 'deepgram')['speech'] as Map)['maxChunkSeconds'] = '1800';
         (_provider(r, 'openai')['key'] as Map)['formatIsStrict'] = 'yes';
+        (_provider(r, 'gemini')['api'] as Map)['cacheWriteMinTokens'] = -1;
         (_provider(r, 'gemini')['api'] as Map)['seconds'] = {
           ...((_provider(r, 'gemini')['api'] as Map)['seconds'] as Map),
           'rateLimitDelay': 0.5,
@@ -122,6 +123,7 @@ void main() {
       expect(_problems(json), [
         'providers.json.providers.openai.key: "formatIsStrict" must be true or false, not "yes"',
         'providers.json.providers.gemini.api.seconds: "rateLimitDelay" must be a whole number of 1 or more, not "0.5"',
+        'providers.json.providers.gemini.api: "cacheWriteMinTokens" must be a whole number of 1 or more, not "-1"',
         'providers.json.providers.deepgram.speech: "maxChunkSeconds" must be a whole number of 60 or more, not "1800"',
         'providers.json.chatRetry: "maxAttempts" must be a whole number of 1 or more, not "0"',
       ]);

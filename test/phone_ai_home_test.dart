@@ -474,7 +474,7 @@ void main() {
       await h.settle(400);
     }
 
-    const bedrockPick = 'Chat model: Claude Sonnet 5.5. Tap to change';
+    const bedrockPick = 'Chat model: Claude Sonnet 5.6. Tap to change';
 
     Future<void> openMenu(WidgetTester tester, ScreenHarness h) async {
       await tester.tap(find.bySemanticsLabel(bedrockPick));
@@ -509,7 +509,7 @@ void main() {
         expect(find.text('No AWS Bedrock key yet'), findsOneWidget);
         expect(find.text(CloudLockCard.addKeyLabel), findsOneWidget);
         await openMenu(tester, h);
-        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.5'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.6'), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp(r'^Add an OpenAI key for ')), findsNothing, reason: 'OpenAI has a key');
         expect(find.bySemanticsLabel(RegExp(r'^Add a Google Gemini key for ')), findsNothing, reason: 'Gemini has a key');
       } finally {
@@ -535,7 +535,7 @@ void main() {
         await openMenu(tester, h);
         expect(find.bySemanticsLabel(RegExp(r'^Add an? .+ key for ')), findsWidgets);
         expect(find.bySemanticsLabel(RegExp(r'^Add an OpenAI key for ')), findsWidgets);
-        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.5'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add an AWS Bedrock key for Claude Sonnet 5.6'), findsOneWidget);
       } finally {
         await ScreenHarness.finish(tester);
       }

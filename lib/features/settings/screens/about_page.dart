@@ -8,11 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/config/app_tuning.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
+import '../../local_ai/providers/ai_place.dart';
+import '../../onboarding/data_use_copy.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/data_use_disclosure.dart';
@@ -52,6 +55,17 @@ String _date(DateTime d) {
 
 /// `ffmpeg.aboutNotice` in assets/config/app.json, links filled in.
 String get ffmpegNotice => appTuning.ffmpegAboutNotice;
+
+/// The switch's line while nothing may be sent: what the phone's own models
+/// still do with the current picks.
+String _declinedHelp(AiRouting ai) {
+  final phoneSummary = ai.summaries == JobPlace.phone;
+  if (ai.speech == JobPlace.phone) {
+    return declinedPhoneSpeechText(tags: ai.tags == JobPlace.phone, summary: phoneSummary);
+  }
+  if (phoneSummary) return AppText.declinedPhoneSummary;
+  return 'Recording still works. Transcripts, summaries and chat stay off.';
+}
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -109,7 +123,7 @@ class AboutPage extends ConsumerWidget {
             SwitchRow(
               label: 'Send data to AI providers',
               help: agreedAt == null
-                  ? 'Recording still works. Transcripts, summaries and chat stay off.'
+                  ? _declinedHelp(ref.watch(aiRoutingProvider))
                   : 'You agreed on ${_date(agreedAt)}. Turn off to stop sending anything.',
               value: agreedAt != null,
               onChanged: (on) => _setDataUse(context, ref, on),

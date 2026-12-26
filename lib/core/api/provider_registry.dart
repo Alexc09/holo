@@ -1,5 +1,6 @@
 import 'package:holo/core/api/deepgram_client.dart';
 import 'package:holo/core/api/gemini_client.dart';
+import 'package:holo/core/api/held_text_client.dart';
 import 'package:holo/core/api/meta_client.dart';
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/providers/anthropic_text.dart';
@@ -52,7 +53,8 @@ class ProviderRegistry {
   /// doesn't know, whose provider has no text models (Deepgram: speech
   /// only) or that is a speech model (Muse Voice Transcribe: Meta offers
   /// both), and [MissingKeyException] when the key isn't saved.
-  /// Nothing is sent until the client is used.
+  /// Nothing is sent until the client is used; a cloud request then goes on
+  /// when the user leaves holo ([heldInBackground]).
   static TextModelClient text(String model, ProviderKeys? keys) {
     final merged = keys ?? ProviderKeys.none;
     final provider = providerOf(model);
@@ -60,7 +62,7 @@ class ProviderRegistry {
     if (provider == null || !provider.text || isSpeechModel) throw ModelNotAvailableException(model);
     final key = merged.forModel(model, provider);
     if (key == null) throw MissingKeyException.forModel(model, provider);
-    return _client(provider, key, merged, model);
+    return heldInBackground(_client(provider, key, merged, model));
   }
 
   /// The client for a custom model that isn't saved yet, so [providerOf]
@@ -73,11 +75,11 @@ class ProviderRegistry {
     if (!provider.needsKey) throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}');
     final key = keys[provider];
     if (key == null) throw MissingKeyException(provider);
-    return switch (provider) {
+    return heldInBackground(switch (provider) {
       ApiProvider.bedrock => BedrockText(key, region: keys.bedrockRegion),
       ApiProvider.openrouter => OpenRouterText(key),
       _ => throw ArgumentError('Custom models are Bedrock, OpenRouter or OpenAI-compatible, not ${provider.id}'),
-    };
+    });
   }
 
   static TextModelClient _client(ApiProvider provider, String key, ProviderKeys keys, String model) =>

@@ -18,8 +18,11 @@ import '../providers/ai_place.dart';
 /// v2, so copied models are found), with the free-space check on.
 final localModelStoreProvider = FutureProvider<LocalModelStore>((ref) => LocalModelStore.open());
 
-/// True when [modelId] is the phone's speech-to-text model.
-bool isLocalTranscriptionModel(String? modelId) => modelId == AppConstants.transcriptionModelLocal;
+/// True when [modelId] is the phone's speech-to-text model: the saved pick,
+/// or a usage row's id, which also names the speech model
+/// ("this-phone#xasr").
+bool isLocalTranscriptionModel(String? modelId) =>
+    modelId != null && AppConstants.menuBaseId(modelId) == AppConstants.transcriptionModelLocal;
 
 /// True when [modelId] is a local tags and gist pick (Qwen's or LFM's).
 bool isLocalTagModel(String? modelId) => AppConstants.localTextPicks.values.any((p) => p.tags == modelId);

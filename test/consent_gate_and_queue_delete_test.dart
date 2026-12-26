@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -24,6 +25,7 @@ import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/local_ai/providers/ai_place.dart';
 import 'package:holo/features/settings/providers/retag_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/settings/screens/about_page.dart';
@@ -249,7 +251,7 @@ void main() {
   });
 
   group('Settings › About & privacy › Send data to AI providers', () {
-    Future<void> pumpAbout(WidgetTester tester) async {
+    Future<void> pumpAbout(WidgetTester tester, {AiRouting? ai}) async {
       tester.view.devicePixelRatio = 3;
       tester.view.physicalSize = const Size(1080, 2340);
       addTearDown(tester.view.reset);
@@ -258,7 +260,10 @@ void main() {
       addTearDown(() => tester.pumpWidget(const SizedBox()));
       await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: AppTheme.fromMode(HoloThemeId.pastel), home: const AboutPage()),
+        child: ProviderScope(
+          overrides: [if (ai != null) aiRoutingProvider.overrideWithValue(ai)],
+          child: MaterialApp(theme: AppTheme.fromMode(HoloThemeId.pastel), home: const AboutPage()),
+        ),
       ));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 300));
@@ -287,6 +292,25 @@ void main() {
       expect(find.textContaining('You agreed on '), findsOneWidget);
       expect(find.textContaining('Turn off to stop sending anything.'), findsOneWidget);
       await unpump(tester);
+    });
+
+    testWidgets('off: says what the phone’s own models still do', (tester) async {
+      const phone = JobPlace.phone, cloud = JobPlace.cloud;
+      final lines = {
+        (phone, phone, phone): AppText.declinedPhoneSpeechTagsSummary,
+        (phone, phone, cloud): AppText.declinedPhoneSpeechTags,
+        (phone, cloud, phone): AppText.declinedPhoneSpeechSummary,
+        (phone, cloud, cloud): AppText.declinedPhoneSpeech,
+        (cloud, cloud, phone): AppText.declinedPhoneSummary,
+        (cloud, cloud, cloud): 'Recording still works. Transcripts, summaries and chat stay off.',
+      };
+      for (final MapEntry(key: (speech, tags, summaries), value: line) in lines.entries) {
+        await pumpAbout(tester,
+            ai: AiRouting(
+                place: AiPlace.both, speech: speech, tags: tags, summaries: summaries, lock: CloudAiLock.open));
+        expect(find.text(line), findsOneWidget);
+        await unpump(tester);
+      }
     });
 
     testWidgets('on: turning it off withdraws at once, no dialog', (tester) async {

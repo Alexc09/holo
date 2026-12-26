@@ -33,6 +33,17 @@ typedef NamedTurn = ({String speaker, String text});
 /// ([inputTokens] uncached, [cacheReadTokens] Gemini's implicit cache hit).
 typedef NamedTurns = ({List<NamedTurn> turns, int inputTokens, int outputTokens, int cacheReadTokens});
 
+/// The general model answered (and is paid for), but its answer can't be
+/// read. Carries the token counts, so the cost is logged all the same.
+class UnreadableNamesException implements Exception {
+  const UnreadableNamesException(this.reply, this.cause);
+  final GeminiTextReply reply;
+  final Object cause;
+
+  @override
+  String toString() => 'The names answer couldn’t be read: $cause';
+}
+
 /// [VoiceStrategy.namesFromGeneralModel] (Gemini). Two requests per piece:
 /// 1. [inner] (the Gemini speech model) transcribes the plain piece: text,
 ///    times and speaker labels exactly as without voices.
@@ -83,6 +94,9 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
   /// Pieces whose general-model request failed (they came back unnamed).
   int namesFailures = 0;
 
+  /// A piece with speech came back without its names check.
+  bool voicesMissed = false;
+
   double get namesCostUsd =>
       UsageLogger.textCost(namesModel, namesInputTokens, namesOutputTokens, cacheReadTokens: namesCacheReadTokens);
 
@@ -110,42 +124,59 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
     final answer = await names;
     await release?.call();
     _pending.remove(filePath);
-    if (answer == null) return raw;
+    if (answer == null) {
+      if (raw.segments.isEmpty) return raw;
+      voicesMissed = true;
+      return _withSpeakers(raw, [for (final s in raw.segments) s.speaker], voicesMissed: true);
+    }
     final speakers = await VoiceNameVote.speakersInBackground(raw.segments, answer.turns, {
       for (final (i, p) in people.indexed) labelFor(i): p.profileId,
     });
     if (listEquals(speakers, [for (final s in raw.segments) s.speaker])) return raw;
-    return TranscriptionResult(
-      fullText: raw.fullText,
-      segments: [
-        for (final (i, s) in raw.segments.indexed)
-          TranscriptionSegment(
-            speaker: speakers[i],
-            start: s.start,
-            end: s.end,
-            text: s.text,
-            label: s.label,
-          ),
-      ],
-      speakerLinks: raw.speakerLinks,
-      linkInputTokens: raw.linkInputTokens,
-      linkOutputTokens: raw.linkOutputTokens,
-    );
+    return _withSpeakers(raw, speakers);
   }
+
+  static TranscriptionResult _withSpeakers(TranscriptionResult raw, List<String> speakers,
+          {bool voicesMissed = false}) =>
+      TranscriptionResult(
+        fullText: raw.fullText,
+        segments: [
+          for (final (i, s) in raw.segments.indexed)
+            TranscriptionSegment(
+              speaker: speakers[i],
+              start: s.start,
+              end: s.end,
+              text: s.text,
+              label: s.label,
+            ),
+        ],
+        speakerLinks: raw.speakerLinks,
+        linkInputTokens: raw.linkInputTokens,
+        linkOutputTokens: raw.linkOutputTokens,
+        voicesMissed: voicesMissed,
+      );
 
   Future<NamedTurns?> _names(String piece) async {
     try {
       final r = await askNames(piece);
-      namesInputTokens += r.inputTokens;
-      namesOutputTokens += r.outputTokens;
-      namesCacheReadTokens += r.cacheReadTokens;
-      namesRequests++;
+      _count(r.inputTokens, r.outputTokens, r.cacheReadTokens);
       return r;
     } catch (e) {
+      if (e is UnreadableNamesException) {
+        _count(e.reply.inputTokens, e.reply.outputTokens, e.reply.cacheReadTokens);
+      }
       namesFailures++;
       if (kDebugMode) debugPrint('[Transcription] voice names failed, piece left unnamed: $e');
       return null;
     }
+  }
+
+  /// One answered (paid) request.
+  void _count(int input, int output, int cacheRead) {
+    namesInputTokens += input;
+    namesOutputTokens += output;
+    namesCacheReadTokens += cacheRead;
+    namesRequests++;
   }
 
   @override
@@ -261,7 +292,13 @@ class GeminiVoiceNamesClient implements TranscriptionClient {
       receiveTimeout: ApiConfig.geminiTranscribeReceiveTimeout,
       extraFields: GeminiText.noCacheFieldsFor(model, oneOff: true),
     );
-    return (turns: parseTurns(r.text), inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheReadTokens: r.cacheReadTokens);
+    final List<NamedTurn> turns;
+    try {
+      turns = parseTurns(r.text);
+    } catch (e) {
+      throw UnreadableNamesException(r, e);
+    }
+    return (turns: turns, inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheReadTokens: r.cacheReadTokens);
   });
 }
 

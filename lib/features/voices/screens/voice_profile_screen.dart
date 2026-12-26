@@ -21,7 +21,7 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/morphing_tray.dart';
-import '../../home/widgets/home_trays.dart' show TrayTextField;
+import '../../home/widgets/home_trays.dart' show TrayRenameStep;
 import '../../settings/widgets/settings_kit.dart';
 import '../../transcription/widgets/recording_player.dart';
 import '../../transcription/widgets/recording_trays.dart' show SpeakerAvatar;
@@ -73,7 +73,13 @@ class _VoiceProfileScreenState extends ConsumerState<VoiceProfileScreen> {
       origin: origin.mounted ? origin : null,
       step: TrayStep(
         title: 'Rename',
-        builder: (_) => _RenameStep(person: person, repo: _repo),
+        builder: (_) => TrayRenameStep(
+          label: 'Name',
+          initial: person.name,
+          emptyError: 'Enter a name.',
+          validate: (v) =>
+              _repo.nameTaken(v, exceptId: person.id) ? '$v is already saved. Pick another name.' : null,
+        ),
       ),
     );
     if (name == null || name == person.name || !mounted) return;
@@ -443,62 +449,6 @@ class _ClipRow extends StatelessWidget {
           HoloIconButton(icon: HoloIcons.trash, semanticLabel: 'Remove clip $n', onTap: onRemove),
         ],
       ),
-    );
-  }
-}
-
-/// The rename tray's body: the Name field, its error, Cancel / Save.
-class _RenameStep extends StatefulWidget {
-  const _RenameStep({required this.person, required this.repo});
-  final VoicePerson person;
-  final VoiceProfileRepository repo;
-
-  @override
-  State<_RenameStep> createState() => _RenameStepState();
-}
-
-class _RenameStepState extends State<_RenameStep> {
-  late String _draft = widget.person.name;
-  String? _error;
-
-  void _save() {
-    final v = _draft.trim();
-    if (v.isEmpty) {
-      setState(() => _error = 'Type a name.');
-      return;
-    }
-    if (widget.repo.nameTaken(v, exceptId: widget.person.id)) {
-      setState(() => _error = '$v is already saved. Pick another name.');
-      return;
-    }
-    MorphingTray.of(context).close(v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tray = MorphingTray.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TrayTextField(
-          label: 'Name',
-          initial: widget.person.name,
-          selectAll: true,
-          error: _error,
-          onChanged: (v) {
-            _draft = v;
-            if (_error != null) setState(() => _error = null);
-          },
-          onSubmit: (_) => _save(),
-        ),
-        TrayActions(
-          children: [
-            HoloButton(label: 'Cancel', kind: HoloButtonKind.tonal, onTap: () => tray.close()),
-            HoloButton(label: 'Save', onTap: _save),
-          ],
-        ),
-      ],
     );
   }
 }

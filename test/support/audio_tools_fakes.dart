@@ -3,7 +3,6 @@
 // them. Set one as AudioTools.instance and put the old one back after.
 import 'dart:io';
 
-import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit_config.dart';
 import 'package:holo/core/audio/audio_tools.dart';
 
 /// Swaps [AudioTools.instance] for [tools] until the returned undo runs.
@@ -13,9 +12,7 @@ void Function() useAudioTools(AudioTools tools) {
   return () => AudioTools.instance = before;
 }
 
-/// The app's commands on this computer's ffmpeg and ffprobe. A string
-/// command is split exactly as FFmpegKit splits it
-/// (FFmpegKitConfig.parseArguments), so quoting behaves as on the phone.
+/// The app's commands on this computer's ffmpeg and ffprobe.
 class HostAudioTools extends AudioTools {
   HostAudioTools();
 
@@ -35,9 +32,6 @@ class HostAudioTools extends AudioTools {
 
   /// Every ffmpeg run, as arguments.
   final runs = <List<String>>[];
-
-  @override
-  Future<bool> ffmpeg(String command) => ffmpegArgs(FFmpegKitConfig.parseArguments(command));
 
   @override
   Future<bool> ffmpegArgs(List<String> args) async {
@@ -82,14 +76,14 @@ class HostAudioTools extends AudioTools {
 class FakeAudioTools extends AudioTools {
   FakeAudioTools({this.lengthMs, this.probe});
 
-  /// String commands as given, and argument lists.
-  final commands = <String>[];
+  /// Each run's arguments.
   final argRuns = <List<String>>[];
 
   /// Length calls: path and timeout.
   final lengthCalls = <(String, Duration?)>[];
 
-  bool Function(String commandOrArgs) fails = (_) => false;
+  /// Asked with the arguments joined by spaces.
+  bool Function(String args) fails = (_) => false;
   int? Function(String path)? lengthMs;
   double? probe;
 
@@ -98,12 +92,6 @@ class FakeAudioTools extends AudioTools {
     await File(output).parent.create(recursive: true);
     await File(output).writeAsBytes(const []);
     return true;
-  }
-
-  @override
-  Future<bool> ffmpeg(String command) {
-    commands.add(command);
-    return _answer(command, FFmpegKitConfig.parseArguments(command).last);
   }
 
   @override

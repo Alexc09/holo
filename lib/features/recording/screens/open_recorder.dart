@@ -14,6 +14,8 @@ import '../../../core/widgets/grow_from.dart';
 import '../../home/widgets/record_dock.dart' show RecordPillOrigin;
 import '../providers/recorder_sheet_provider.dart';
 import '../services/headless_recording_controller.dart';
+import '../services/stop_recording.dart';
+import '../services/widget_toggle_service.dart';
 import '../widgets/recorder_format.dart';
 
 /// What the opener hands the `/record` route (go_router `extra`).
@@ -123,6 +125,34 @@ Future<bool> startRecorderRecording(
     );
   }
   return false;
+}
+
+/// A tap on a home-screen widget's Record: starts a recording, or stops the
+/// one that runs.
+Future<void> toggleRecordingFromWidget(
+  ProviderContainer container,
+  WidgetToggleService toggle,
+  GlassToasts toasts,
+) async {
+  final controller = container.read(headlessRecordingProvider.notifier);
+  final state = container.read(headlessRecordingProvider);
+  if (controller.isStarting) {
+    // Tapped again before the microphone was on: the start is stopped once it
+    // is through. Until then holo stays in front, as the microphone needs, and
+    // it stays there when the start failed.
+    await controller.handleStopAction();
+    final isEnded = !identical(container.read(headlessRecordingProvider).lastEnd, state.lastEnd);
+    await toggle.toggleDone(hide: isEnded);
+  } else if (state.isActive) {
+    // Stopping needs no new foreground service: hide right away. The
+    // shared stop also auto-transcribes, handing the service over.
+    unawaited(toggle.toggleDone(hide: true));
+    await stopRecordingAndTranscribe(container.read);
+  } else {
+    // Same start (title, error toast) as the record pill; holo stays in
+    // front until the microphone service is up, and stays if it failed.
+    await toggle.startThenHide(() => startRecorderRecording(container, toasts));
+  }
 }
 
 /// The start-failure sub-line when RECORD_AUDIO isn't granted.

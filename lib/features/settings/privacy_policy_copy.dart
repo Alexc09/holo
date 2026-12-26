@@ -28,7 +28,7 @@ class PolicySection {
 }
 
 const privacyPolicyTitle = 'Privacy policy';
-const privacyPolicyUpdated = 'Last updated: 3 December 2026';
+const privacyPolicyUpdated = 'Last updated: 25 December 2026';
 
 const privacyPolicyIntro = 'holo records your conversations and, with an AI provider you set up, turns them into '
     'transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.';
@@ -61,7 +61,9 @@ final privacyPolicySections = <PolicySection>[
     ),
     PolicyLine.bullet(
       ': the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only '
-      'to your chosen cloud AI provider when a transcription uses them. With AI on the phone they never leave it. '
+      'to your chosen cloud AI provider when a transcription uses them. When a long recording is sent in parts, '
+      'the names also go to your tag model’s provider, which matches the speakers between the parts. '
+      'With AI on the phone they never leave it. '
       'A voice can identify someone, so save only people who agree.',
       lead: 'Voice profiles',
     ),
@@ -129,7 +131,8 @@ final privacyPolicySections = <PolicySection>[
     PolicyLine.bullet(
       ': goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter, AWS '
       'Bedrock or Meta. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. '
-      'Your question, your prompt and your list of allowed tags go with it.',
+      'Your question, your prompt and your list of allowed tags go with it, and for speaker matching the names '
+      'of the people you picked.',
       lead: 'Transcript text, for summaries, chat, tags and speaker matching',
     ),
     PolicyLine.bullet(
@@ -157,8 +160,8 @@ final privacyPolicySections = <PolicySection>[
         'ever get text. OpenRouter passes your request on to the company that runs the model you picked.'),
     PolicyLine('Each provider handles what you send under its own privacy policy and the terms of your account '
         'with it.'),
-    PolicyLine('Claude Fable 5.2 on AWS Bedrock needs AWS review turned on in your AWS account: AWS then keeps what '
-        'you send it for up to 30 days and may have people review it.'),
+    PolicyLine('Claude Fable 5.2 and Claude Opus 5.6 on AWS Bedrock need AWS review turned on in your AWS account: AWS '
+        'then keeps what you send them for up to 30 days and may have people review it.'),
   ]),
   PolicySection('The providers and their privacy policies', [
     PolicyLine.bullet(' (audio and text, api.openai.com): https://openai.com/policies/privacy-policy', lead: 'OpenAI'),
@@ -204,8 +207,8 @@ final privacyPolicySections = <PolicySection>[
     ),
     PolicyLine.bullet(': for the recording notification, and to tell you when a transcript or summary is ready.',
         lead: 'Notifications'),
-    PolicyLine.bullet(': so a recording, transcript or summary keeps going when the screen is off or you switch '
-        'apps.', lead: 'Background work'),
+    PolicyLine.bullet(': so a recording, transcript, summary, answer or tagging keeps going when the screen is off '
+        'or you switch apps.', lead: 'Background work'),
     PolicyLine.bullet(': to reach the providers you set up, and to wait for a connection when you’re offline.',
         lead: 'Internet and network status'),
     PolicyLine.bullet(': to import audio you pick and to save into a folder you choose (storage only on Android 10 '

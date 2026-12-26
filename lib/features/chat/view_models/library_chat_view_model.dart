@@ -8,19 +8,26 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/api/ai_http.dart' show RequestCancel;
+import '../../../core/config/app_text.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/router/holo_routes.dart' show HoloRoutes;
+import '../../../core/services/cloud_work.dart';
+import '../../../core/services/folder_moves.dart';
 import '../../../core/services/usage_logger.dart';
 import '../../../core/theme/holo_theme_ext.dart' show HoloTheme;
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
 import '../../home/providers/recordings_provider.dart';
+import '../../home/widgets/home_formatting.dart' show defaultFolder;
 import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
 import '../../settings/providers/custom_models_provider.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../services/answer_streamer.dart';
+import '../services/answer_wait.dart';
 import '../services/chat_service.dart';
 import '../services/library_ask.dart';
 import '../widgets/citation_layout.dart';
@@ -38,6 +45,7 @@ class LibraryChatState {
     this.isSending = false,
     this.picking = false,
     this.streamingText,
+    this.wait,
     this.totalCost = 0,
     this.error,
     this.errorTitle,
@@ -65,6 +73,10 @@ class LibraryChatState {
   /// Step 1 is running: holo is choosing which recordings to read.
   final bool picking;
   final String? streamingText;
+
+  /// The answer's time and thinking while it is on its way; null otherwise.
+  /// The time runs from the question, step 1 included.
+  final AnswerWait? wait;
   final double totalCost;
   final String? error;
   final String? errorTitle;
@@ -98,6 +110,7 @@ class LibraryChatState {
     bool? isSending,
     bool? picking,
     String? Function()? streamingText,
+    AnswerWait? Function()? wait,
     double? totalCost,
     String? Function()? error,
     String? Function()? errorTitle,
@@ -116,6 +129,7 @@ class LibraryChatState {
         isSending: isSending ?? this.isSending,
         picking: picking ?? this.picking,
         streamingText: streamingText != null ? streamingText() : this.streamingText,
+        wait: wait != null ? wait() : this.wait,
         totalCost: totalCost ?? this.totalCost,
         error: error != null ? error() : this.error,
         errorTitle: errorTitle != null ? errorTitle() : this.errorTitle,
@@ -156,6 +170,11 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     ref.listen(settingsProvider, (_, next) {
       final s = next.valueOrNull;
       if (s != null && !_picked) _useDefault(s.defaultChatModel);
+    });
+    ref.listen(folderMoveProvider, (_, move) {
+      // Deleted ([FolderMove.to] is Default): the scope stays and matches
+      // nothing, which the screen says; it never widens by itself.
+      if (move != null && move.to != defaultFolder) _folderRenamed(move.from, move.to);
     });
     ref.listen(allModelsProvider, (_, models) {
       final current = state.valueOrNull;
@@ -261,6 +280,18 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     ));
   }
 
+  /// What is open follows a renamed folder; the saved conversations follow
+  /// in the database (`renameFolderInLibraryThreads`).
+  void _folderRenamed(String from, String to) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    LibraryScope moved(LibraryScope s) => s.folder == from ? s.withFilters(folder: to) : s;
+    state = AsyncData(current.copyWith(
+      scope: moved(current.scope),
+      threads: [for (final t in current.threads) t.copyWith(scope: moved(LibraryScope.decode(t.scope)).encode())],
+    ));
+  }
+
   void selectModel(AIModel model) {
     final current = state.valueOrNull;
     if (current == null) return;
@@ -291,22 +322,30 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
     state = AsyncData(current.copyWith(activeThreadId: () => threadId));
   }
 
-  /// Sends [text]: a follow-up in the active thread, else a new thread.
-  Future<void> sendMessage(String text) {
-    if (state.valueOrNull?.isSending == true) return Future.value();
-    return _inFlight = _send(text);
+  /// A question is on its way, from the tap on: [LibraryChatState.isSending]
+  /// comes only once it is saved.
+  bool _sending = false;
+
+  /// Runs [send] unless a question is on its way already.
+  Future<void> _sendOnce(Future<void> Function() send) {
+    if (_sending || state.valueOrNull?.isSending == true) return Future.value();
+    _sending = true;
+    return _inFlight = send().whenComplete(() => _sending = false);
   }
 
+  /// Sends [text]: a follow-up in the active thread, else a new thread.
+  Future<void> sendMessage(String text) => _sendOnce(() => _send(text));
+
   /// Asks a question that got no answer again, in its own thread.
-  Future<void> retry(LibraryMessage question) async {
-    final current = state.valueOrNull;
-    if (current == null || current.isSending) return;
-    // 1.1.8, AI on this phone only: the question stays, unasked.
-    if (await cloudAiOff()) return;
-    await _db.deleteLibraryMessage(question.id);
-    state = AsyncData(current.copyWith(activeThreadId: () => question.threadId));
-    await sendMessage(question.content);
-  }
+  Future<void> retry(LibraryMessage question) => _sendOnce(() async {
+        final current = state.valueOrNull;
+        if (current == null) return;
+        // 1.1.8, AI on this phone only: the question stays, unasked.
+        if (await cloudAiOff()) return;
+        await _db.deleteLibraryMessage(question.id);
+        state = AsyncData(current.copyWith(activeThreadId: () => question.threadId));
+        await _send(question.content);
+      });
 
   void stop() {
     if (state.valueOrNull?.isSending != true) return;
@@ -394,6 +433,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       isSending: false,
       picking: false,
       streamingText: () => null,
+      wait: () => null,
       error: () => f.reason,
       errorTitle: () => f.title,
       errorDetail: () => f.detail,
@@ -447,12 +487,14 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       createdAt: Value(DateTime.now()),
     ));
     final messages = await _db.getLibraryMessages();
+    final wait = AnswerWait(ref.read(clockProvider));
     state = AsyncData((state.valueOrNull ?? current).copyWith(
       threads: await _db.getLibraryThreads(),
       messages: messages,
       isSending: true,
       picking: thread.recordingIds == null,
       streamingText: () => '',
+      wait: () => wait,
       activeThreadId: () => thread!.id,
       error: () => null,
       errorTitle: () => null,
@@ -461,6 +503,7 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
 
     _answer.begin(model.id);
     var cost = 0.0;
+    CloudWork? work;
 
     try {
       final settings = await ref.read(settingsProvider.future);
@@ -468,6 +511,9 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       final provider = ChatService.providerOf(model.id);
       if (provider == null) throw ModelNotAvailableException(model.id);
       if (settings.apiKeyForModel(model.id, provider).isEmpty) throw MissingKeyException.forModel(model.id, provider);
+      // One job over both requests, so they go on when the user leaves holo.
+      work = CloudWork.begin('ask', AppText.answeringNotice,
+          route: HoloRoutes.askAcrossPath, onStop: stop, stopLabel: AppText.stopAnswering);
       final chat = ref.read(libraryChatServiceProvider);
       final today = ref.read(clockProvider)();
 
@@ -502,13 +548,19 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           picked = false;
         } else {
           final index = await LibraryAsk.buildIndex(_db, scoped, trimmed);
-          final reply = await chat.sendMessage(
-            LibraryAsk.pickPrompt(trimmed, index, today: today),
-            '',
-            const [],
-            model: model.id,
-            keys: settings.providerKeys,
-          );
+          final prompt = LibraryAsk.pickPrompt(trimmed, index, today: today);
+          RequestCancel? request;
+          final reply = await _answer.request((cancel) {
+            request = cancel;
+            return chat.sendPickRequest(prompt, model: model.id, keys: settings.providerKeys, cancel: cancel);
+          });
+          if (reply == null) {
+            // Billed only when the provider had it: not one it refused, that
+            // waited for its next try.
+            final isBilled = request?.isOut ?? false;
+            await _saveStoppedPick(thread.id, model.id, promptTokens: isBilled ? ApiPricing.estimateTokens(prompt) : 0);
+            return;
+          }
           cost += UsageLogger.textCost(reply.billedModel, reply.inputTokens, reply.outputTokens,
               cacheWriteTokens: reply.cacheWriteTokens, cacheReadTokens: reply.cacheReadTokens);
           await _logUsage(reply);
@@ -583,12 +635,14 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
           system: system,
           cache: cache,
           systemStable: prompt.stable,
+          onThinking: wait.add,
         ),
         estimateInputTokens: () {
           final historyChars = history.fold<int>(0, (s, m) => s + (m['content']?.length ?? 0));
           return ApiPricing.estimateTokens(system) + (historyChars / 4).round() + ApiPricing.estimateTokens(trimmed);
         },
         maxCitations: LibraryAsk.maxCitations,
+        onFailedBilled: (failed) => failed.logUsage(_db, recordingId: null),
       );
       final sources = context.sourcesFor(answer.handles);
       cost += answer.cost;
@@ -614,24 +668,53 @@ class LibraryChatViewModel extends AsyncNotifier<LibraryChatState> {
       ));
       if (answer.sent) await answer.logUsage(_db, recordingId: null);
 
-      final updated = await _db.getLibraryMessages();
-      final resolved = await _resolveSources(updated);
-      final live = state.valueOrNull;
-      if (live != null) {
-        state = AsyncData(live.copyWith(
-          threads: await _db.getLibraryThreads(),
-          messages: updated,
-          sources: resolved.sources,
-          speakerIndex: resolved.speakerIndex,
-          isSending: false,
-          picking: false,
-          streamingText: () => null,
-          totalCost: _sumCost(updated),
-        ));
-      }
+      await _showSaved();
     } catch (e) {
       await _fail(e, model);
+    } finally {
+      work?.end();
     }
+  }
+
+  /// The answer is in the database: shows it, and the sending is over.
+  Future<void> _showSaved() async {
+    final updated = await _db.getLibraryMessages();
+    final resolved = await _resolveSources(updated);
+    final live = state.valueOrNull;
+    if (live == null) return;
+    state = AsyncData(live.copyWith(
+      threads: await _db.getLibraryThreads(),
+      messages: updated,
+      sources: resolved.sources,
+      speakerIndex: resolved.speakerIndex,
+      isSending: false,
+      picking: false,
+      streamingText: () => null,
+      wait: () => null,
+      totalCost: _sumCost(updated),
+    ));
+  }
+
+  /// A Stop while holo was choosing recordings: an empty "stopped" answer,
+  /// as a stop before the first word. Nothing was picked, so the thread's
+  /// next question picks. The service billed the prompt it was sent
+  /// ([promptTokens], estimated; 0: it never went out).
+  Future<void> _saveStoppedPick(String threadId, String model, {required int promptTokens}) async {
+    final cost = promptTokens == 0
+        ? 0.0
+        : await UsageLogger.text(_db, UsageOp.chat,
+            billedModel: model, inputTokens: promptTokens, outputTokens: 0, recordingId: null);
+    await _db.insertLibraryMessage(LibraryMessagesCompanion(
+      id: Value(const Uuid().v4()),
+      threadId: Value(threadId),
+      role: const Value('assistant'),
+      content: const Value(''),
+      model: Value(model),
+      costUsd: Value(cost),
+      stopped: const Value(true),
+      createdAt: Value(DateTime.now()),
+    ));
+    await _showSaved();
   }
 
   /// The answer so far, while it streams ([AnswerStreamer.onText]).

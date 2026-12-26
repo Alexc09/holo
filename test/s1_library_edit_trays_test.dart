@@ -13,6 +13,7 @@
 // - "+ New folder" on Home opens the New folder tray.
 // Checked at 320 dp with 2.0× text in Light and Midnight (no overflow).
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -188,6 +189,13 @@ void main() {
         expect(tester.getRect(_tray).bottom, moreOrLessEquals(_hgt - 320 - 16, epsilon: .5));
         expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(_hgt - 320 - 16));
         expect(tester.takeException(), isNull);
+
+        // Only upper and lower case changed: not another folder of that name.
+        await tester.enterText(find.byType(TextField), 'WORK');
+        await tester.tap(find.text('Save'));
+        await _frames(tester);
+        expect(find.textContaining('already exists'), findsNothing);
+        expect(find.byType(TextField), findsNothing);
       });
     }
 
@@ -220,6 +228,20 @@ void main() {
         300,
       );
       expect(MorphingTray.keyboardGap, 16);
+    });
+
+    testWidgets('New folder: a name that exists says so in full, at 320 dp and 2.0× text', (tester) async {
+      await _phone(tester);
+      await _pump(tester, HoloThemeId.light, open: (c, _) => askNewFolder(c));
+      await tester.tap(find.text('open'));
+      await _frames(tester);
+      await tester.enterText(find.byType(TextField), _long);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await _frames(tester);
+      final error = find.text('A folder called “$_long” already exists. Choose another name.');
+      expect(error, findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(error).didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('New folder on its own: Cancel is tonal like Rename (design fieldBox)', (tester) async {

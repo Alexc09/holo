@@ -1,5 +1,4 @@
-// R8: the AudioTools seam. The string commands exactly as written (quotes
-// and all), the Home duration repair's decisions, and the audio code run
+// R8: the AudioTools seam. The commands' exact arguments, the Home duration repair's decisions, and the audio code run
 // end to end on this computer's ffmpeg (VoiceReferencesClient.prepare, the
 // chunk split, Meta's WAV conversion, voice clip cuts, the lead-in).
 import 'dart:io';
@@ -13,15 +12,16 @@ import 'package:holo/core/audio/audio_tools.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/features/home/services/duration_repair.dart';
 import 'package:holo/features/transcription/services/reference_extractor.dart';
+import 'package:holo/features/transcription/services/transcription_failures.dart' show interruptedJobsRecoveryProvider;
 import 'package:holo/features/transcription/services/transcription_service.dart';
 import 'package:holo/features/transcription/services/voice_lead_in_client.dart';
 import 'package:holo/features/voices/models/voice_models.dart';
 import 'package:holo/features/voices/services/voice_audio.dart';
 import 'package:holo/features/voices/services/voice_lead_in.dart';
 
-import 'support/app_harness.dart' show memoryDb;
+import 'support/app_harness.dart' show dbContainer, memoryDb;
 import 'support/audio_tools_fakes.dart';
-import 'support/platform_mocks.dart' show mockAppDirs;
+import 'support/platform_mocks.dart' show mockAppDirs, mockStorage;
 import 'support/seed.dart';
 
 /// [maxChunkSeconds]-second parts; notes which files were sent.
@@ -66,7 +66,7 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  group('string commands, exactly as written', () {
+  group('commands, argument by argument', () {
     late FakeAudioTools fake;
     late String src;
 
@@ -78,7 +78,9 @@ void main() {
 
     test('Meta WAV conversion', () async {
       await MetaClient(apiKey: 'k').prepareUpload(src);
-      expect(fake.commands, ['-y -i "$src" -ac 1 -ar 24000 -c:a pcm_s16le "${p.join(cache.path, 'meta_wav', 'long one.wav')}"']);
+      expect(fake.argRuns, [
+        ['-y', '-i', src, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', p.join(cache.path, 'meta_wav', 'long one.wav')],
+      ]);
     });
 
     test('chunk split and its re-encode fallback; the length comes from ffprobe when not given', () async {
@@ -87,20 +89,20 @@ void main() {
         ..fails = (c) => c.contains('-ss 60 ') && c.contains('-c copy');
       await TranscriptionService().transcribe(src, _Parts());
       // Each run splits into a folder of its own under transcription_chunks.
-      final dir = p.dirname(RegExp(r'"([^"]+chunk_0\.m4a)"').firstMatch(fake.commands.first)!.group(1)!);
+      final dir = p.dirname(fake.argRuns.first.last);
       expect(p.dirname(dir), p.join(cache.path, 'transcription_chunks'));
-      expect(fake.commands, [
-        '-y -ss 0 -i "$src" -t 60 -c copy "$dir/chunk_0.m4a"',
-        '-y -ss 60 -i "$src" -t 60 -c copy "$dir/chunk_1.m4a"',
-        '-y -ss 60 -i "$src" -t 60 -c:a aac -b:a 128k "$dir/chunk_1.m4a"',
-        '-y -ss 120 -i "$src" -t 60 -c copy "$dir/chunk_2.m4a"',
+      expect(fake.argRuns, [
+        ['-y', '-ss', '0', '-i', src, '-t', '60', '-c', 'copy', '$dir/chunk_0.m4a'],
+        ['-y', '-ss', '60', '-i', src, '-t', '60', '-c', 'copy', '$dir/chunk_1.m4a'],
+        ['-y', '-ss', '60', '-i', src, '-t', '60', '-c:a', 'aac', '-b:a', '128k', '$dir/chunk_1.m4a'],
+        ['-y', '-ss', '120', '-i', src, '-t', '60', '-c', 'copy', '$dir/chunk_2.m4a'],
       ]);
     });
 
     test('an unreadable length (no ffprobe answer) is 0 s: one request, no split', () async {
       final client = _Parts();
       await TranscriptionService().transcribe(src, client);
-      expect(fake.commands, isEmpty);
+      expect(fake.argRuns, isEmpty);
       expect(client.sent, [src]);
     });
 
@@ -115,11 +117,11 @@ void main() {
           ]),
           outDir: out,
           tag: '3');
-      expect(fake.commands, [
-        '-y -ss 1.250 -i "$src" -t 2.750 -c copy "$out/ref_3_A.m4a"',
-        '-y -ss 20.000 -i "$src" -t 1.500 -c copy "$out/part_3_B_0.m4a"',
-        '-y -ss 30.000 -i "$src" -t 1.000 -c copy "$out/part_3_B_1.m4a"',
-        '-y -f concat -safe 0 -i "$out/list_3_B.txt" -c copy "$out/ref_3_B.m4a"',
+      expect(fake.argRuns, [
+        ['-y', '-ss', '1.250', '-i', src, '-t', '2.750', '-c', 'copy', '$out/ref_3_A.m4a'],
+        ['-y', '-ss', '20.000', '-i', src, '-t', '1.500', '-c', 'copy', '$out/part_3_B_0.m4a'],
+        ['-y', '-ss', '30.000', '-i', src, '-t', '1.000', '-c', 'copy', '$out/part_3_B_1.m4a'],
+        ['-y', '-f', 'concat', '-safe', '0', '-i', '$out/list_3_B.txt', '-c', 'copy', '$out/ref_3_B.m4a'],
       ]);
     });
 
@@ -280,6 +282,26 @@ void main() {
       expect(await host.durationMs(out), closeTo((leadIn.plan.seconds + 4) * 1000, 150));
       await leadIn.dispose();
     }, skip: HostAudioTools.skipReason);
+  });
+
+  test('cut audio a killed transcription left goes at app start, in the step every job waits for', () async {
+    restore = () {};
+    mockStorage();
+    final db = memoryDb();
+    addTearDown(db.close);
+    final left = [
+      File(p.join(cache.path, 'transcription_chunks', 'killed-run', 'chunk_0.m4a')),
+      File(p.join(cache.path, 'meta_wav', 'Weekly sync.wav')),
+    ];
+    final other = File(p.join(cache.path, 'voice_play', 'clip.m4a'));
+    for (final f in [...left, other]) {
+      await f.create(recursive: true);
+    }
+    final app = dbContainer(db);
+    addTearDown(app.dispose);
+    await app.read(interruptedJobsRecoveryProvider.future);
+    expect([for (final f in left) f.existsSync()], [false, false]);
+    expect(other.existsSync(), isTrue);
   });
 
   test('the phone uses FFmpegKit and just_audio', () {

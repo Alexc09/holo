@@ -225,7 +225,7 @@ void main() {
       final junk = await File(p.join(root.path, 'junk.zip')).writeAsBytes(List.filled(4096, 7));
       // The decoder reads junk as an empty zip, so it has no manifest.
       await expectLater(service.importBackup(junk.path, db: db),
-          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup.')));
+          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup, or it is damaged.')));
 
       final locked = await File(p.join(fixtures.path, 'before.zip')).copy(p.join(root.path, 'locked.zip'));
       await Process.run('chmod', ['000', locked.path]);
@@ -243,7 +243,7 @@ void main() {
       await raf.close();
       final watch = Stopwatch()..start();
       await expectLater(service.importBackup(big.path, db: db),
-          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup.')));
+          throwsA(predicate((e) => e.toString() == 'Exception: This file isn’t a holo backup, or it is damaged.')));
       // The old search for the zip's end record read the whole file, 1 KB at
       // a time, from the end: about 4 s on a Mac for this sparse file. Now
       // only the last 64 KB is read (about 10 ms).

@@ -99,10 +99,12 @@ class CustomModelsPage extends ConsumerWidget {
     final lastAtAddress = m.isOpenAiCompatible &&
         !custom.any((o) => o.id != m.id && o.isOpenAiCompatible && o.baseUrl == m.baseUrl);
     final key = lastAtAddress ? CustomModelKeys.keyFor(m.baseUrl) : null;
+    // Its id stays in the pickers as the built-in, and so do defaults on it.
+    final isBuiltIn = isNowBuiltIn(m);
     final ok = await showConfirmDialog(
       context,
       title: 'Delete “${m.displayName}”?',
-      message: 'It will disappear from every model picker. Past costs stay in API usage.'
+      message: '${isBuiltIn ? '' : 'It will disappear from every model picker. '}Past costs stay in API usage.'
           '${key != null ? ' Its key is deleted from this phone.' : ''}',
       confirmLabel: 'Delete',
       destructive: true,
@@ -112,7 +114,7 @@ class CustomModelsPage extends ConsumerWidget {
     final models = ref.read(customModelsProvider.notifier);
     final settings = ref.read(settingsProvider.notifier);
     final s = await ref.read(settingsProvider.future);
-    final moved = slotsUsing(s, m.id);
+    final moved = isBuiltIn ? const <DefaultSlot>{} : slotsUsing(s, m.id);
     // Repoint first (to the same provider's default model), then remove.
     await setSlots(settings, moved, null, provider: ApiProvider.fromId(m.provider));
     await models.remove(m.id);

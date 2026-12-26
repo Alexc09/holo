@@ -19,6 +19,7 @@ import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/creature.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/recording/widgets/recorder_format.dart' show formatFreeSpace;
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
 import 'package:holo/features/settings/providers/retag_provider.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
@@ -163,8 +164,9 @@ void main() {
       expect(plural(1284, 'recording'), '1,284 recordings');
       expect(holoBytes(0), '0 MB');
       expect(holoBytes(300), '1 MB');
-      expect(holoBytes(640 * 1024 * 1024), '640 MB');
-      expect(holoBytes((1.3 * 1024 * 1024 * 1024).round()), '1.3 GB');
+      expect(holoBytes(640 * 1000 * 1000), '640 MB');
+      expect(holoBytes(1300 * 1000 * 1000), '1.3 GB');
+      expect(holoBytes(1556 * 1000 * 1000), formatFreeSpace(1556 * 1000 * 1000), reason: 'as the recorder says it');
     });
 
     test('holoDay', () {
@@ -827,6 +829,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(seconds: 1));
       expect(_helpTitle(tester), helpPages[0].title);
+      await _teardown(tester, db);
+    });
+
+    testWidgets('Next opens the new page at its top, however far down the last one was read', (tester) async {
+      await _phone(tester);
+      final db = memoryDb();
+      await tester.pumpWidget(_app(const TutorialScreen(), db: db));
+      await tester.pump();
+      ScrollPosition position() => tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.pump(const Duration(seconds: 1));
+      expect(position().pixels, greaterThan(300));
+      await tester.tap(find.text('Next'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_helpTitle(tester), helpPages[1].title);
+      expect(position().pixels, 0);
       await _teardown(tester, db);
     });
 

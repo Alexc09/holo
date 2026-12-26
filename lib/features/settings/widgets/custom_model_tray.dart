@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import '../../../core/api/bedrock_client.dart';
 import '../../../core/api/openai_client.dart';
 import '../../../core/api/openai_compatible_client.dart';
+import '../../../core/config/app_text.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/theme/holo_theme_ext.dart';
@@ -632,6 +633,9 @@ class _PriceStepState extends State<_PriceStep> {
   bool _inBad = false;
   bool _outBad = false;
 
+  /// Only one of the two prices was filled in (both blank = cost unknown).
+  bool _onePriceMissing = false;
+
   /// The test request on Save is running.
   bool _checking = false;
 
@@ -653,11 +657,11 @@ class _PriceStepState extends State<_PriceStep> {
     super.initState();
     _in.addListener(() {
       widget.draft.input = _in.text;
-      if (_inBad) setState(() => _inBad = false);
+      if (_inBad && _in.text.trim().isNotEmpty) setState(() => _inBad = false);
     });
     _out.addListener(() {
       widget.draft.output = _out.text;
-      if (_outBad) setState(() => _outBad = false);
+      if (_outBad && _out.text.trim().isNotEmpty) setState(() => _outBad = false);
     });
     // The ID is final by now (step 1 validated it), so one lookup per visit
     // needs no debounce.
@@ -721,6 +725,7 @@ class _PriceStepState extends State<_PriceStep> {
     setState(() {
       _inBad = input == null;
       _outBad = output == null;
+      _onePriceMissing = false;
     });
     if (input == null) {
       _inFocus.requestFocus();
@@ -734,7 +739,18 @@ class _PriceStepState extends State<_PriceStep> {
     final name = d.name.trim();
     // OpenAI-compatible: both prices blank = no price, so costs show as
     // unknown rather than $0.
-    final priced = !d.compatible || _in.text.trim().isNotEmpty || _out.text.trim().isNotEmpty;
+    final (noIn, noOut) = (_in.text.trim().isEmpty, _out.text.trim().isEmpty);
+    final priced = !d.compatible || !noIn || !noOut;
+    // One of the two: the other isn't quietly $0.
+    if (d.compatible && noIn != noOut) {
+      setState(() {
+        _inBad = noIn;
+        _outBad = noOut;
+        _onePriceMissing = true;
+      });
+      (noIn ? _inFocus : _outFocus).requestFocus();
+      return null;
+    }
     final modelId = d.id.trim();
     final url = d.compatible ? d.url : null;
     // Same ID at the same address as before: keep its id (defaults, usage).
@@ -899,7 +915,10 @@ class _PriceStepState extends State<_PriceStep> {
         if (bad)
           Semantics(
             liveRegion: true,
-            child: const FieldNote('Enter a price in US dollars, like 3 or 0.25.', error: true),
+            child: FieldNote(
+              _onePriceMissing ? AppText.enterBothPrices : 'Enter a price in US dollars, like 3 or 0.25.',
+              error: true,
+            ),
           )
         else if (_checkError != null)
           Semantics(

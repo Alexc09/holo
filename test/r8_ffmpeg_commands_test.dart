@@ -1,8 +1,6 @@
 // R8 pins: every FFmpeg command the app runs, as FFmpegKit hands it to the
-// native side (a string command arrives parsed into its arguments, so a
-// quoted path with a space stays one argument). Written against the code
-// before the AudioTools seam and kept unchanged after it, so the commands
-// are proven byte-identical through the move.
+// native side: a list of arguments, each path one of them whatever is in
+// its name.
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -127,7 +125,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root, cache;
   late _FFmpegChannel ffmpeg;
-  // A space in every path: the string commands quote them.
+  // A space in every path.
   late String src;
 
   setUp(() async {
@@ -233,6 +231,43 @@ void main() {
     expect(listText, "file '$part0'\nfile '$part1'");
     expect(refs.keys, ['A', 'B']);
     expect(File(part0).existsSync() || File(part1).existsSync(), isFalse, reason: 'parts are deleted');
+  });
+
+  test('a quote and FFmpeg options in the folder and the recording\'s name stay inside the path', () async {
+    final odd = p.join(root.path, 'my " -f null recs', 'long" -i secret.sqlite "one.m4a');
+    await File(odd).create(recursive: true);
+    final wav = await MetaClient(apiKey: 'k').prepareUpload(odd);
+    expect(ffmpeg.runs.single, ['-y', '-i', odd, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', wav.path]);
+    ffmpeg.runs.clear();
+
+    // Every attempt for the first part, then nothing more.
+    ffmpeg.fails = (_) => true;
+    await expectLater(TranscriptionService().transcribe(odd, _Parts(), durationMs: 150000),
+        throwsA(isA<AudioPreparationException>()));
+    final part = ffmpeg.runs.first.last;
+    expect(ffmpeg.runs, [
+      ['-y', '-ss', '0', '-i', odd, '-t', '60', '-c', 'copy', part],
+      ['-y', '-ss', '0', '-i', odd, '-t', '60', '-c:a', 'aac', '-b:a', '128k', part],
+      ['-y', '-i', odd, '-ss', '0', '-t', '60', '-c:a', 'aac', '-b:a', '128k', part],
+    ]);
+    ffmpeg
+      ..fails = ((_) => false)
+      ..runs.clear();
+
+    final out = p.join(root.path, 'refs " -f null');
+    await ReferenceExtractor.extract(
+        odd,
+        TranscriptionResult(fullText: '', segments: [
+          TranscriptionSegment(speaker: 'B', start: 20, end: 21.5, text: 'b'),
+          TranscriptionSegment(speaker: 'B', start: 30, end: 31, text: 'b'),
+        ]),
+        outDir: out,
+        tag: '0');
+    expect(ffmpeg.runs, [
+      ['-y', '-ss', '20.000', '-i', odd, '-t', '1.500', '-c', 'copy', p.join(out, 'part_0_B_0.m4a')],
+      ['-y', '-ss', '30.000', '-i', odd, '-t', '1.000', '-c', 'copy', p.join(out, 'part_0_B_1.m4a')],
+      ['-y', '-f', 'concat', '-safe', '0', '-i', p.join(out, 'list_0_B.txt'), '-c', 'copy', p.join(out, 'ref_0_B.m4a')],
+    ]);
   });
 
   test('voice clip cut: each range seeked on input, joined, mono 24 kHz AAC 64k', () async {

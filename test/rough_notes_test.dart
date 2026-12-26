@@ -21,11 +21,13 @@ import 'package:holo/core/local_ai/local_ai_settings.dart';
 import 'package:holo/core/local_ai/local_model_store.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
+import 'package:holo/core/services/job_notifications.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/services/usage_logger.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/gist_style.dart' show kGistMaxChars;
 import 'package:holo/core/utils/script_hint.dart' show mainLanguage;
+import 'package:holo/features/local_ai/services/local_ai_lane.dart';
 import 'package:holo/features/local_ai/services/rough_notes.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/rough_notes_manager.dart';
@@ -517,6 +519,38 @@ void main() {
       expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
     });
 
+    for (final stopped in [false, true]) {
+      test(stopped ? 'Cancel while the summary is being saved: no “Summary ready”' : 'a finished one says “Summary ready”', () async {
+        final posted = <Map<String, Object?>>[];
+        final (post, visible) = (JobNotifications.post, JobNotifications.appVisible);
+        JobNotifications.post = (args) async => posted.add(args);
+        JobNotifications.appVisible = () => false;
+        addTearDown(() {
+          JobNotifications.post = post;
+          JobNotifications.appVisible = visible;
+        });
+        final c = dbContainer(db, [
+          roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref,
+              run: () => (
+                    call: (p, max) async =>
+                        _isOverview(p) ? 'Overview: Emily plans the launch.\nGist: The launch' : '- a point',
+                    cancel: () {},
+                  ))),
+        ]);
+        addTearDown(c.dispose);
+        final notes = c.read(roughNotesProvider.notifier);
+        if (stopped) {
+          final saved = db.select(db.transcripts).watch().listen((rows) {
+            if (rows.any((t) => t.summary != null)) notes.cancel('r');
+          });
+          addTearDown(saved.cancel);
+        }
+        await notes.start('r');
+        await pumpEventQueue();
+        expect(posted, hasLength(stopped ? 0 : 1));
+      });
+    }
+
     group('on the phone (PhoneText through the registry, a fake native side)', () {
       late Directory root;
       late LocalLlm before;
@@ -529,11 +563,11 @@ void main() {
         root.deleteSync(recursive: true);
       });
 
-      void usePhone(_Engine engine, {bool downloaded = true}) {
+      void usePhone(_Engine engine, {bool downloaded = true, PhoneJobLane lane = runAtOnce}) {
         final store = LocalModelStore(Directory('${root.path}/models'));
         if (downloaded) File('${store.dirOf(phoneModelFacts.defaultTextPack!).path}/.ok').createSync(recursive: true);
         LocalLlm.instance = LocalLlm(
-            engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 1));
+            engine: engine, store: () async => store, settings: () async => const LocalAiSettings(threads: 1), lane: lane);
       }
 
       test('a run: the notes model, the system line, app.json\'s caps; saved', () async {
@@ -564,6 +598,56 @@ void main() {
         expect(engine.calls, hasLength(1), reason: 'the run stopped at the cancelled call');
         expect(c.read(roughNotesProvider)['r'], isNull, reason: 'no "didn’t finish" message');
         expect((await db.getTranscriptForRecording('r'))!.summary, isNull);
+      });
+
+      test('Stop while the model can\'t be interrupted: over at once; the next summary waits for the lane, and can be stopped there',
+          () async {
+        LocalAiLane.instance = LocalAiLane();
+        final engine = _Engine()
+          ..hold = Completer<void>()
+          ..ignoresCancel = true;
+        usePhone(engine, lane: LocalAiLane.instance.run);
+        final c = dbContainer(db);
+        addTearDown(c.dispose);
+        final notifier = c.read(roughNotesProvider.notifier);
+        RoughNotesTask? task() => c.read(roughNotesProvider)['r'];
+        Future<void> until(bool Function() done) async {
+          for (var i = 0; i < 200 && !done(); i++) {
+            await pumpEventQueue();
+          }
+          expect(done(), isTrue);
+        }
+
+        final first = notifier.start('r');
+        await until(() => engine.calls.isNotEmpty);
+        expect(phoneSummaryStep(task()!), 'Part 1 of 1');
+        notifier.cancel('r');
+        await first.timeout(const Duration(seconds: 2));
+        expect(task(), isNull);
+        expect(BackgroundWorkKeeper.hasActiveJobs, isFalse, reason: 'its notification goes');
+        expect(engine.cancelled, hasLength(1));
+        expect(LocalAiLane.instance.pending, 1, reason: 'the old call keeps the phone\'s lane');
+
+        // Started again at once: it waits, says so, and Stop ends the wait.
+        final second = notifier.start('r');
+        await until(() => task()?.parts == 1);
+        expect(phoneSummaryStep(task()!), 'Waiting for the phone');
+        expect(BackgroundWorkKeeper.composeText(), 'Summarizing on this phone · Waiting for the phone…');
+        notifier.cancel('r');
+        await second.timeout(const Duration(seconds: 2));
+        expect(task(), isNull);
+
+        final third = notifier.start('r');
+        await until(() => task()?.parts == 1);
+        expect(engine.calls, hasLength(1), reason: 'never beside the old call');
+        final old = engine.hold!;
+        engine.hold = null;
+        old.complete();
+        await third;
+        expect(engine.calls, hasLength(3), reason: 'the third run\'s part and overview');
+        expect((await db.getTranscriptForRecording('r'))!.summary, contains('Emily plans the launch.'));
+        expect(await db.getAllUsageLogs(), hasLength(1), reason: 'the stopped runs left nothing');
+        expect(LocalAiLane.instance.pending, 0);
       });
 
       test('the model not downloaded: the phone\'s own reason', () async {
@@ -612,6 +696,9 @@ class _Engine implements LocalLlmEngine {
   final cancelled = <int>[];
   Completer<void>? hold;
 
+  /// The real engine while it loads or reads: a cancel changes nothing.
+  bool ignoresCancel = false;
+
   @override
   Future<Map<String, Object?>> generate(Map<String, Object?> args) async {
     calls.add(args);
@@ -632,7 +719,7 @@ class _Engine implements LocalLlmEngine {
   @override
   Future<void> cancel(int callId) async {
     cancelled.add(callId);
-    if (!(hold?.isCompleted ?? true)) hold!.complete();
+    if (!ignoresCancel && !(hold?.isCompleted ?? true)) hold!.complete();
   }
 
   @override

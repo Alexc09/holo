@@ -35,6 +35,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/api/ai_http.dart' show CancelToken;
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
@@ -258,6 +259,8 @@ class _ScriptedChat extends ChatService {
     bool cache = false,
     int systemStable = 0,
     void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) {
     _system = system ?? '';
     asked = true;

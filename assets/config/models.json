@@ -56,26 +56,26 @@
       "note": "Prices checked 2026-11-13; cache rates 2026-11-21 on platform.claude.com/docs/en/about-claude/pricing. Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on platform.claude.com/docs/en/models/overview."
     },
     {
-      "id": "claude-opus-5-5",
-      "name": "Claude Opus 5.5",
+      "id": "claude-opus-5-6",
+      "name": "Claude Opus 5.6",
       "provider": "anthropic",
       "description": "Best for long meetings",
       "creature": "wolf",
       "maxInputTokens": 1000000,
       "price": {"input": 4.00, "output": 20.00},
       "cache": {"write": 5.00, "read": 0.20},
-      "note": "Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on platform.claude.com/docs/en/models/overview."
+      "note": "Added 2026-12-25. Released 2026-12-21; id, prices, 5-minute cache write and cache read checked that day on platform.claude.com/docs/en/models/opus-5-6/overview. Input limit: the 1,000,000-token window, shared with the answer (max output 128K). Effort defaults to medium; holo sends none. Needs 30-day data retention, the default: an organization with zero data retention gets a 400."
     },
     {
-      "id": "claude-sonnet-5-5",
-      "name": "Claude Sonnet 5.5",
+      "id": "claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6",
       "provider": "anthropic",
       "description": "Balanced · great at chat",
       "creature": "fox",
       "maxInputTokens": 1000000,
       "price": {"input": 2.00, "output": 10.00},
       "cache": {"write": 2.50, "read": 0.10},
-      "note": "Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on platform.claude.com/docs/en/models/overview."
+      "note": "Added 2026-12-25. Released 2026-12-21; id, prices, 5-minute cache write and cache read checked that day on platform.claude.com/docs/en/models/sonnet-5-6/overview. Input limit: the 1,000,000-token window, shared with the answer (max output 128K). Effort defaults to medium; holo sends none."
     },
     {
       "id": "claude-haiku-5-5",
@@ -97,8 +97,11 @@
       "maxInputTokens": 1048576,
       "price": {"input": 2.00, "output": 10.00},
       "cache": {"write": 2.00, "read": 0.10, "automatic": true},
-      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}}],
-      "note": "Prices checked 2026-11-13 on aistudio.google.com/docs/pricing (paid tier, output includes thinking). Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-carbon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
+      "priceChanges": [
+        {"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}},
+        {"from": "2027-01-12", "input": 4.00, "output": 20.00, "cache": {"write": 5.00, "read": 0.20}}
+      ],
+      "note": "Prices checked 2026-11-13 on aistudio.google.com/docs/pricing (paid tier, output includes thinking). Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-carbon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing. From 2027-01-12 Google bills implicit cache writes on Gemini 4 at 1.25x input (reads stay 0.05x), checked 2026-12-25 on aistudio.google.com/docs/caching."
     },
     {
       "id": "gemini-4-neon",
@@ -109,18 +112,20 @@
       "maxInputTokens": 1048576,
       "price": {"input": 3.00, "output": 15.00},
       "cache": {"write": 3.00, "read": 0.15, "automatic": true},
-      "note": "Added 2026-11-21; checked that day on aistudio.google.com/docs/pricing (paid tier, output includes thinking, no prompt-length tier). Google caches implicitly at $0.15 per 1M; holo reads the cached tokens a reply reports and bills them at the cache read rate. Answered generateContent (HTTP 200) on 2026-11-21. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-neon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
+      "priceChanges": [{"from": "2027-01-12", "input": 3.00, "output": 15.00, "cache": {"write": 3.75, "read": 0.15}}],
+      "note": "Added 2026-11-21; checked that day on aistudio.google.com/docs/pricing (paid tier, output includes thinking, no prompt-length tier). Google caches implicitly at $0.15 per 1M; holo reads the cached tokens a reply reports and bills them at the cache read rate. Answered generateContent (HTTP 200) on 2026-11-21. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-neon. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing. From 2027-01-12 Google bills implicit cache writes on Gemini 4 at 1.25x input (reads stay 0.05x), checked 2026-12-25 on aistudio.google.com/docs/caching."
     },
     {
-      "id": "gemini-4-hydrogen",
-      "name": "Gemini 4 Hydrogen",
+      "id": "gemini-helium",
+      "name": "Gemini Helium",
       "provider": "gemini",
-      "description": "Balanced · everyday summaries",
+      "description": "Newest · everyday summaries",
       "creature": "fox",
       "maxInputTokens": 1048576,
       "price": {"input": 1.50, "output": 7.50},
       "cache": {"write": 1.50, "read": 0.075, "automatic": true},
-      "note": "Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default), checked 2026-11-22 on aistudio.google.com/docs/models/gemini-4-hydrogen. Implicit cache rates (the \"Context caching\" price; Gemini caches long prompts by itself, with no write fee, so write = input) checked 2026-11-28 on aistudio.google.com/docs/pricing."
+      "priceChanges": [{"from": "2027-01-12", "input": 1.50, "output": 7.50, "cache": {"write": 1.875, "read": 0.075}}],
+      "note": "Added 2026-12-25; Google names it the successor of gemini-4-hydrogen (aistudio.google.com/docs/changelog). Prices, the $0.075 \"Context caching\" rate and the window checked that day on aistudio.google.com/docs/models/gemini-helium. Answered generateContent with cacheControl OFF (HTTP 200) on 2026-12-25. Input limit: the 1,048,576-token window, shared with the answer (output 65,536 by default). From 2027-01-12 Google bills implicit cache writes on \"all Gemini 4 models\" at 1.25x input (aistudio.google.com/docs/caching): the page doesn't name Helium there, but lists it with the Gemini 4 models, so it is priced the same way."
     },
     {
       "id": "gemini-3.8-flash",
@@ -168,14 +173,14 @@
       "note": "OpenRouter prices checked 2026-11-16 against GET openrouter.ai/api/v1/models. Context 1,048,576 tokens (context_length on GET openrouter.ai/api/v1/models), checked 2026-11-22."
     },
     {
-      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "id": "deepseek/deepseek-v4.1-flash-1214",
       "name": "DeepSeek V4.1 Flash",
       "provider": "openrouter",
       "description": "Low cost · careful reasoning",
       "creature": "owl",
       "maxInputTokens": 1048576,
       "price": {"input": 0.30, "output": 1.20},
-      "note": "The dated snapshot. OpenRouter prices checked 2026-12-14 against GET openrouter.ai/api/v1/models (was $0.15 / $0.60 on 2026-11-21; the DeepSeek endpoint also bills $0.30 / $1.20, cheaper endpoints bill less). Context 1,048,576 tokens (context_length on GET openrouter.ai/api/v1/models), checked 2026-11-22."
+      "note": "The dated snapshot of 2026-12-14, OpenRouter's default here since 2026-12-25. Priced at the DeepSeek endpoint's $0.30 / $1.20, checked 2026-12-25 on GET openrouter.ai/api/v1/models/<id>/endpoints: OpenRouter picks the host, most of which bill less (from about $0.013 / $0.21) and a few more (up to $0.90 / $3.65). Context 1,048,576 tokens (context_length there)."
     },
     {
       "id": "global.anthropic.claude-fable-5-2",
@@ -190,6 +195,18 @@
       "note": "Bedrock global endpoints (regional ones cost about 10% more). Checked 2026-11-16 against the AWS Price List API (ap-southeast-1, global). Only for an AWS account opted in to AWS review (data retention mode aws_review, set with the Data Retention API; the model card's Data Retention section, checked 2026-11-22), hence the notice; holo's error for a refused request: providers.json bedrock awsReviewErrors, worded in app_en.arb awsReviewNeeded. Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
     },
     {
+      "id": "global.anthropic.claude-opus-5-6",
+      "name": "Claude Opus 5.6",
+      "provider": "bedrock",
+      "description": "Best for long meetings",
+      "creature": "wolf",
+      "notice": "Needs AWS review data retention turned on",
+      "maxInputTokens": 1000000,
+      "price": {"input": 4.00, "output": 20.00},
+      "cache": {"write": 5.00, "read": 0.20},
+      "note": "Added 2026-12-25. Bedrock global endpoint; id and ap-southeast-1 checked that day on the model card in docs.aws.amazon.com/bedrock/latest/userguide, prices on the AWS price list (ap-southeast-1). Answered Converse (HTTP 200) in ap-southeast-1 on 2026-12-25. Input limit: the 1,000,000-token window, shared with the answer (max output 128K). Only for an AWS account opted in to AWS review (data retention mode aws_review; the model card's Data Retention section), hence the notice. Opus 5.5 has no such rule, so it stays in the menu beside it and saved picks stay on it."
+    },
+    {
       "id": "global.anthropic.claude-opus-5-5",
       "name": "Claude Opus 5.5",
       "provider": "bedrock",
@@ -201,15 +218,15 @@
       "note": "Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
     },
     {
-      "id": "global.anthropic.claude-sonnet-5-5",
-      "name": "Claude Sonnet 5.5",
+      "id": "global.anthropic.claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6",
       "provider": "bedrock",
       "description": "Balanced · great at chat",
       "creature": "fox",
       "maxInputTokens": 1000000,
       "price": {"input": 2.00, "output": 10.00},
       "cache": {"write": 2.50, "read": 0.10},
-      "note": "Input limit: the 1,000,000-token window, shared with the answer (max output 128K), checked 2026-11-22 on the model card in docs.aws.amazon.com/bedrock/latest/userguide."
+      "note": "Added 2026-12-25. Bedrock global endpoint; id and ap-southeast-1 checked that day on the model card in docs.aws.amazon.com/bedrock/latest/userguide, prices on the AWS price list (ap-southeast-1). Answered Converse (HTTP 200) in ap-southeast-1 on 2026-12-25. Input limit: the 1,000,000-token window, shared with the answer (max output 128K)."
     },
     {
       "id": "global.anthropic.claude-haiku-5-5",
@@ -243,7 +260,7 @@
       "maxInputTokens": 1048576,
       "price": {"input": 1.25, "output": 4.25},
       "cache": {"write": 1.25, "read": 0.15, "automatic": true},
-      "note": "Added 2026-11-22. Checked that day on dev.meta.ai/docs/pricing-rate-limits (Standard mode; holo doesn't offer muse-spark-1.3-contributor, which lets Meta train on what's sent): no long-context premium, the same rate at any input length. Meta caches prompt prefixes by itself with no write fee and no opt-out (dev.meta.ai/docs/prompt-caching), so write = input. Reasoning effort defaults to high; holo sends none. Audio input on 1.3 may be degraded (dev.meta.ai/docs/muse-spark); holo sends it text only. Input limit: the 1,048,576-token window, shared with the answer, checked 2026-11-22 on dev.meta.ai/docs/muse-spark; Meta's pages give no max output for it."
+      "note": "Added 2026-11-22. Checked that day on dev.meta.ai/docs/pricing-rate-limits (Standard mode): no long-context premium, the same rate at any input length. Meta caches prompt prefixes by itself with no write fee and no opt-out (dev.meta.ai/docs/prompt-caching), so write = input. Reasoning effort defaults to high; holo sends none. Audio input on 1.3 may be degraded (dev.meta.ai/docs/muse-spark); holo sends it text only. Input limit: the 1,048,576-token window, shared with the answer, checked 2026-11-22 on dev.meta.ai/docs/muse-spark; Meta's pages give no max output for it."
     },
     {
       "id": "muse-ember-1.1",
@@ -284,6 +301,7 @@
       "description": "Most accurate",
       "creature": "parrot",
       "notice": "Ends Feb 2027",
+      "endsOn": "2027-02-26",
       "perMinute": 0.006,
       "note": "OpenAI shuts down all its transcription models on 2027-02-26. Its successor gpt-transcribe returns no speakers, so it isn't offered."
     },
@@ -331,6 +349,46 @@
   ],
   "retiredModels": [
     {
+      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "name": "DeepSeek V4.1 Flash",
+      "provider": "openrouter",
+      "price": {"input": 0.30, "output": 1.20},
+      "note": "Removed from the menus 2026-12-25 (user decision); the 2026-12-14 snapshot (-1214) replaces it."
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "provider": "anthropic",
+      "price": {"input": 4.00, "output": 20.00},
+      "cache": {"write": 5.00, "read": 0.20},
+      "note": "Removed from the menus 2026-12-25 (user decision); Claude Opus 5.6 replaces it at the same price."
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10},
+      "note": "Removed from the menus 2026-12-25 (user decision); Claude Sonnet 5.6 replaces it at the same price."
+    },
+    {
+      "id": "global.anthropic.claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "bedrock",
+      "price": {"input": 2.00, "output": 10.00},
+      "cache": {"write": 2.50, "read": 0.10},
+      "note": "Removed from the menus 2026-12-25 (user decision); Claude Sonnet 5.6 replaces it at the same price."
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "provider": "gemini",
+      "price": {"input": 1.50, "output": 7.50},
+      "cache": {"write": 1.50, "read": 0.075, "automatic": true},
+      "priceChanges": [{"from": "2027-01-12", "input": 1.50, "output": 7.50, "cache": {"write": 1.875, "read": 0.075}}],
+      "note": "Removed from the menus 2026-12-25 (user decision); Gemini Helium replaces it at the same price. From 2027-01-12 Google bills implicit cache writes on Gemini 4 at 1.25x input (reads stay 0.05x), checked 2026-12-25 on aistudio.google.com/docs/caching."
+    },
+    {
       "id": "gpt-6-astra",
       "name": "GPT-6 Astra",
       "provider": "openai",
@@ -360,8 +418,11 @@
       "provider": "gemini",
       "price": {"input": 2.00, "output": 10.00},
       "cache": {"write": 2.00, "read": 0.10, "automatic": true},
-      "priceChanges": [{"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}}],
-      "note": "Removed from the menus 2026-12-14 (user decision); Gemini 4 Carbon replaces it. Google deprecated it: from 2026-12-15 requests to it are answered by Gemini 4 Carbon at Carbon's price (aistudio.google.com/docs/deprecations), the same as its own rates from 2026-12-01."
+      "priceChanges": [
+        {"from": "2026-12-01", "input": 4.00, "output": 20.00, "cache": {"write": 4.00, "read": 0.20}},
+        {"from": "2027-01-12", "input": 4.00, "output": 20.00, "cache": {"write": 5.00, "read": 0.20}}
+      ],
+      "note": "Removed from the menus 2026-12-14 (user decision); Gemini 4 Carbon replaces it. Google deprecated it: from 2026-12-15 requests to it are answered by Gemini 4 Carbon at Carbon's price (aistudio.google.com/docs/deprecations), the same as its own rates from 2026-12-01. From 2027-01-12 Google bills implicit cache writes on Gemini 4 at 1.25x input (reads stay 0.05x), checked 2026-12-25 on aistudio.google.com/docs/caching."
     },
     {
       "id": "muse-ember-1.0",
@@ -456,37 +517,51 @@
     {
       "id": "gpt-4o-transcribe",
       "provider": "openai",
+      "endsOn": "2027-02-26",
       "perMinute": 0.006,
       "note": "Used when speaker labels are off; never offered in a menu. OpenAI shuts it down 2027-02-26, with gpt-4o-transcribe-diarize (developers.openai.com/api/docs/deprecations)."
     }
   ],
   "unknownSpeechModelPerMinute": 0.006,
   "replacements": {
+    "gpt-4o": "gpt-6-luna",
+    "gpt-4o-mini": "gpt-6-luna",
+    "gpt-5-nano": "gpt-6-luna",
+    "gpt-5.4": "gpt-6-luna",
+    "gpt-5.4-mini": "gpt-6-luna",
+    "gpt-5.4-nano": "gpt-6-luna",
+    "gpt-5.6-luna": "gpt-6-luna",
     "gpt-5.6-terra": "gpt-6.1-terra",
     "gpt-6-astra": "gpt-6.3-astra",
     "gpt-6.2-astra": "gpt-6.3-astra",
     "gpt-6.1-sol": "gpt-6.2-sol",
     "gpt-transcribe": "gpt-4o-transcribe-diarize",
     "gemini-4-argon": "gemini-4-carbon",
+    "gemini-4-hydrogen": "gemini-helium",
+    "claude-opus-5-5": "claude-opus-5-6",
+    "claude-sonnet-5-5": "claude-sonnet-5-6",
     "claude-fable-5-1": "claude-fable-5-2",
-    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+    "global.anthropic.claude-fable-5-1": "global.anthropic.claude-fable-5-2",
+    "global.anthropic.claude-opus-4-6": "global.anthropic.claude-opus-5-5",
+    "global.anthropic.claude-opus-4-6-v1": "global.anthropic.claude-opus-5-5",
+    "global.anthropic.claude-opus-5": "global.anthropic.claude-opus-5-5",
+    "global.anthropic.claude-sonnet-4-5": "global.anthropic.claude-sonnet-5-6",
+    "global.anthropic.claude-sonnet-4-6": "global.anthropic.claude-sonnet-5-6",
+    "global.anthropic.claude-sonnet-5": "global.anthropic.claude-sonnet-5-6",
+    "global.anthropic.claude-sonnet-5-5": "global.anthropic.claude-sonnet-5-6",
+    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1214",
+    "deepseek/deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1214",
     "meta-llama/llama-4-maverick": "muse-ember-1.1",
     "meta/muse-ember": "muse-ember-1.1",
     "muse-ember-1.0": "muse-ember-1.1"
   },
-  "replacementPrefixes": [
-    {"prefix": "global.anthropic.claude-fable-", "to": "global.anthropic.claude-fable-5-2"},
-    {"prefix": "global.anthropic.claude-opus-", "to": "global.anthropic.claude-opus-5-5"},
-    {"prefix": "global.anthropic.claude-sonnet-", "to": "global.anthropic.claude-sonnet-5-5"},
-    {"prefix": "gpt-", "to": "gpt-6-luna"}
-  ],
   "creatureRules": [
     {"pattern": "transcri|whisper|\\basr\\b|speech|voice|audio", "creature": "parrot"},
     {"pattern": "deepseek|\\br1\\b|\\bcarbon\\b", "creature": "owl"},
     {"pattern": "flash-lite|flash lite", "creature": "hummingbird"},
     {"pattern": "fable|astra|\\bwonder\\b", "creature": "dragon"},
     {"pattern": "opus|\\bsol\\b|\\bpro\\b|\\blarge\\b|argon|\\bneon\\b|\\bspark\\b", "creature": "wolf"},
-    {"pattern": "sonnet|terra|\\bflash\\b|maverick|hydrogen|\\bember\\b", "creature": "fox"},
+    {"pattern": "sonnet|terra|\\bflash\\b|maverick|hydrogen|helium|\\bember\\b", "creature": "fox"},
     {"pattern": "haiku|luna|\\bmini\\b|\\bsmall\\b|\\bnano\\b|\\blite\\b", "creature": "hummingbird"}
   ],
   "costEstimates": {

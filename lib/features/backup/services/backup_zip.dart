@@ -156,6 +156,9 @@ class _ZipWorker {
   bool running = true;
   Object? _stoppedWith;
 
+  /// The last call asked for an entry to be written to a file.
+  bool _isWriting = false;
+
   static Future<_ZipWorker> spawn() async {
     final replies = ReceivePort();
     final worker = _ZipWorker._(replies);
@@ -169,6 +172,7 @@ class _ZipWorker {
     if (!running) return Future.error(_stoppedWith ?? StateError('The zip worker has stopped'));
     final done = Completer<Object?>();
     _waiting.add(done);
+    _isWriting = command[0] == 'write';
     _commands.send(command);
     return done.future;
   }
@@ -181,8 +185,9 @@ class _ZipWorker {
     }
     if (message == null) {
       running = false;
+      final error = _stoppedWith ?? StateError('The zip worker stopped');
       for (final w in _waiting) {
-        w.completeError(StateError('The zip worker stopped'));
+        w.completeError(error);
       }
       _waiting.clear();
       if (!_ready.isCompleted) _ready.completeError(StateError('The zip worker stopped'));
@@ -206,12 +211,14 @@ class _ZipWorker {
   }
 
   /// Ends the isolate at once, even in the middle of a step, and fails every
-  /// waiting and later call with [error].
+  /// waiting and later call with [error]. While a file is being written they
+  /// fail once the isolate has ended, so that file can be deleted for good.
   void abandon(Object error) {
     if (!running) return;
     running = false;
     _stoppedWith = error;
     _isolate.kill(priority: Isolate.immediate);
+    if (_isWriting) return; // [_onReply] hears the isolate end
     _replies.close();
     for (final w in _waiting) {
       w.completeError(error);

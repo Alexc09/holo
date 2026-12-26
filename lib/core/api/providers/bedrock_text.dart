@@ -1,7 +1,9 @@
+import 'package:holo/core/api/ai_http.dart' show CancelToken, abortOnCancel;
 import 'package:holo/core/api/bedrock_client.dart';
 import 'package:holo/core/api/text_model_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
+import 'package:holo/core/config/provider_facts.dart';
 
 /// AWS Bedrock Converse in [region] (null: `ApiConfig.defaultBedrockRegion`).
 class BedrockText implements TextModelClient {
@@ -22,13 +24,16 @@ class BedrockText implements TextModelClient {
   /// `inputTokens` leaves cache tokens out, so dropping them would bill less
   /// than was paid.
   @override
-  Future<TextReply> complete(TextRequest r) async {
+  Future<TextReply> complete(TextRequest r) => _complete(r, r.cancel);
+
+  Future<TextReply> _complete(TextRequest r, CancelToken? cancel) async {
     var written = 0, read = 0;
     final reply = await client.invokeModel(r.model, r.messages,
         systemPrompt: r.system,
         maxTokens: r.maxTokens,
         cachePrefix: r.cache?.prefixLength ?? 0,
-        onCacheTokens: r.cache?.onTokens ?? (w, rd) => (written, read) = (w, rd));
+        onCacheTokens: r.cache?.onTokens ?? (w, rd) => (written, read) = (w, rd),
+        cancel: cancel);
     return (
       text: reply.text,
       inputTokens: reply.inputTokens,
@@ -39,12 +44,26 @@ class BedrockText implements TextModelClient {
     );
   }
 
-  /// `converse-stream`; if it fails before the first piece, the
-  /// non-streaming Converse (which retries) answers instead, yielded word by
-  /// word. After the first piece a failure is rethrown: restarting would
-  /// repeat text already shown.
+  /// `converse-stream`; if AWS refuses it, or reports an exception before
+  /// the model started, the non-streaming Converse (which retries) answers
+  /// instead, yielded word by word. Any later failure is rethrown, a
+  /// connection that drops after AWS accepted the question included:
+  /// restarting would run (and bill) the question twice, and repeat text
+  /// already shown. So is a refusal by the model.
   @override
-  Stream<String> stream(TextRequest r, {void Function(TextReply usage)? onUsage}) async* {
+  Stream<String> stream(
+    TextRequest r, {
+    void Function(TextReply usage)? onUsage,
+    void Function(String delta)? onThinking,
+  }) =>
+      abortOnCancel((cancel) => _stream(r, cancel, onUsage: onUsage, onThinking: onThinking), token: r.cancel);
+
+  Stream<String> _stream(
+    TextRequest r,
+    CancelToken cancel, {
+    void Function(TextReply usage)? onUsage,
+    void Function(String delta)? onThinking,
+  }) async* {
     // Unmarked answers' cache tokens, reported just before the counts (see
     // [complete]).
     var written = 0, read = 0;
@@ -57,7 +76,7 @@ class BedrockText implements TextModelClient {
           cacheReadTokens: read,
         ));
 
-    var yieldedText = false;
+    var hasStarted = false;
     try {
       await for (final text in client.invokeModelStream(
         r.model,
@@ -67,16 +86,21 @@ class BedrockText implements TextModelClient {
         onUsage: onUsage == null ? null : report,
         cachePrefix: r.cache?.prefixLength ?? 0,
         onCacheTokens: r.cache?.onTokens ?? (w, rd) => (written, read) = (w, rd),
+        extraFields: onThinking == null ? const {} : providerFacts.of(provider).api.thinkingFieldsFor(r.model),
+        onThinking: onThinking,
+        onStarted: () => hasStarted = true,
+        cancel: cancel,
       )) {
-        yieldedText = true;
         yield text;
       }
       return;
-    } catch (_) {
-      if (yieldedText) rethrow;
+    } on BedrockException catch (e) {
+      // Anything else (a dropped connection) can only come once AWS
+      // accepted the stream.
+      if (hasStarted || e.isRefusal || cancel.isCancelled) rethrow;
     }
 
-    final result = await complete(r);
+    final result = await _complete(r, cancel);
     (written, read) = (result.cacheWriteTokens, result.cacheReadTokens);
     report(result.inputTokens, result.outputTokens);
 

@@ -24,6 +24,8 @@ String describeAiError(Object error) {
     // A 400 about the key (Gemini's OpenAI-compatible endpoint) as well.
     case OpenAIException(keyRefused: true):
       return 'Key rejected';
+    case AiProviderException(isRefusal: true):
+      return 'Model declined to answer';
     case AiProviderException e:
       status = e.statusCode;
       message = e.message;

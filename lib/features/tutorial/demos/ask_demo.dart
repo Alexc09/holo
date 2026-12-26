@@ -66,8 +66,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion.dart';
+import '../../../core/services/key_health.dart' show hasKeyProvider;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/chat_question_estimate.dart';
 import '../../../core/utils/constants.dart';
@@ -697,16 +699,19 @@ class _Ask extends StatelessWidget {
             if (!pastPage)
               Padding(
                 padding: const EdgeInsets.fromLTRB(HoloSpace.s3, HoloSpace.s2, HoloSpace.s3, HoloSpace.s3),
-                child: ChatComposer(
-                  isSending: sending,
-                  enabled: true,
-                  hint: hint,
-                  estimateWhat: 'per question across these recordings',
-                  transcriptChars: _scopeChars,
-                  model: _model,
-                  onModelChanged: (_) {},
-                  onSend: (_) {},
-                  onStop: () {},
+                child: ProviderScope(
+                  overrides: [hasKeyProvider.overrideWith((ref, provider) => true)],
+                  child: ChatComposer(
+                    isSending: sending,
+                    enabled: true,
+                    hint: hint,
+                    estimateWhat: 'per question across these recordings',
+                    transcriptChars: _scopeChars,
+                    model: _model,
+                    onModelChanged: (_) {},
+                    onSend: (_) {},
+                    onStop: () {},
+                  ),
                 ),
               ),
           ],

@@ -180,8 +180,8 @@ void main() {
 
       await _tap(tester, find.bySemanticsLabel('Past questions, 2'));
       expect(find.text('2 questions', findRichText: true), findsOneWidget, reason: '$at: the header counts conversations too');
-      expect(find.bySemanticsLabel(RegExp('^Budget\\?\\. .* · 1 follow‑up\$')), findsOneWidget, reason: at);
-      expect(find.bySemanticsLabel(RegExp('^Trips\\?\\. All recordings · Today\$')), findsOneWidget, reason: at);
+      expect(find.bySemanticsLabel(RegExp('^Budget\\? .* · 1 follow‑up\$')), findsOneWidget, reason: at);
+      expect(find.bySemanticsLabel(RegExp('^Trips\\? All recordings · Today\$')), findsOneWidget, reason: at);
       expect(_hyphenBreaks(tester), isEmpty, reason: '$at: Past questions');
 
       await _tap(tester, find.text('Budget?'));

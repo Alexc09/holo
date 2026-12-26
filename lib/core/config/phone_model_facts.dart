@@ -250,6 +250,12 @@ class PhoneModelFacts {
     return null;
   }
 
+  /// The phone speech model a usage row's or the menu's id names
+  /// ("this-phone#xasr"), or null: also for the plain "this-phone" of older
+  /// rows, which can't tell.
+  PhoneSpeechModel? speechModelForId(String modelId) =>
+      speechModels.where((m) => modelId == '${AppConstants.transcriptionModelLocal}#${m.id}').firstOrNull;
+
   /// The pack the saved pick [modelId] runs, or null.
   PhoneModelPack? textPackForPick(String? modelId) {
     final m = textModelForPick(modelId);

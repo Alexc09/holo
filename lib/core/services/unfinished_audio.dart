@@ -4,6 +4,17 @@ import 'dart:typed_data';
 /// Shown on a recording whose audio the recorder never finished.
 const unfinishedAudioMessage = 'holo was closed while recording. This audio couldn’t be saved properly.';
 
+/// True for a file shorter than its recording's saved size
+/// ([expectedBytes]; 0: not known): holo was closed while an import copied
+/// it. A missing or unreadable file is false: nothing of it can be sent.
+bool isAudioCutOff(String path, {required int expectedBytes}) {
+  try {
+    return File(path).lengthSync() < expectedBytes;
+  } on FileSystemException {
+    return false;
+  }
+}
+
 /// True for an MP4/M4A the recorder never finished: it starts with an `ftyp`
 /// box but has no `moov` box (the index Android writes when recording stops),
 /// so nothing can play or transcribe it. Seen after Android killed holo

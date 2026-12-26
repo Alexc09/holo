@@ -154,6 +154,12 @@ void main() {
     expect(tester.getTopLeft(dot).dx, greaterThan(tester.getTopRight(text).dx - 1));
   });
 
+  test('says that the names of picked people go along for speaker matching', () {
+    final md = privacyPolicyMarkdown();
+    expect(md, contains('the names also go to your tag model’s provider'));
+    expect(md, contains('for speaker matching the names of the people you picked'));
+  });
+
   test('docs/PRIVACY.md matches the in-app text', () {
     final md = privacyPolicyMarkdown();
     final file = File(_mdPath);

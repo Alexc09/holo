@@ -238,7 +238,7 @@ class _RoughOfferCard extends StatelessWidget {
 }
 
 /// "Writing your summary · Part 3 of 9 · 1:42. On this phone…" with a bar
-/// and Cancel.
+/// and Stop summarizing.
 class _RoughWorkingCard extends StatefulWidget {
   const _RoughWorkingCard({super.key, required this.task, required this.rewriting, required this.onCancel});
   final RoughNotesTask task;
@@ -278,9 +278,7 @@ class _RoughWorkingCardState extends State<_RoughWorkingCard> {
       child: _AiCard(
         icon: PhoneGlyph(size: 24, color: holo.textMuted),
         title: widget.rewriting ? 'Rewriting your summary' : 'Writing your summary',
-        body: task.cancelled
-            ? 'Stopping…'
-            : AppText.phoneSummaryWriting(phoneSummaryStep(task), DurationFormat.timer(task.stopwatch.elapsed)),
+        body: AppText.phoneSummaryWriting(phoneSummaryStep(task), DurationFormat.timer(task.stopwatch.elapsed)),
         action: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -301,7 +299,11 @@ class _RoughWorkingCardState extends State<_RoughWorkingCard> {
               ),
             ),
             const SizedBox(height: HoloSpace.s3),
-            HoloTonalButton(label: 'Cancel', icon: HoloIcons.close, onTap: task.cancelled ? null : widget.onCancel),
+            HoloTonalButton(
+              label: AppText.stopSummarizing,
+              icon: HoloIcons.stop,
+              onTap: widget.onCancel,
+            ),
           ],
         ),
       ),

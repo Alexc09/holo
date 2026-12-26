@@ -91,7 +91,7 @@ void main() {
       });
     }
 
-    test('an OpenAI refusal (refusal text, no content) is "no answer", not an empty bubble', () async {
+    test('an OpenAI refusal (refusal text, no content) says the model declined, not an empty bubble', () async {
       http.handler = (_) => FakeReply(200,
           body: 'data: ${jsonEncode({
                 'choices': [
@@ -102,8 +102,9 @@ void main() {
       final vm = await open();
       await vm.sendMessage('q');
       expect(state().messages.map((m) => m.role), ['user']);
-      expect(state().errorTitle, 'The model returned no answer');
-      expect(state().errorFix, ChatErrorFix.retry);
+      expect(state().errorTitle, 'The model declined to answer');
+      expect(state().errorDetail, 'Try asking another way.');
+      expect(state().errorFix, isNull);
     });
 
     test('an error number never repeats after the chat is rebuilt (Transcribe again)', () async {
@@ -187,6 +188,42 @@ void main() {
       await vm.sendMessage('new question');
       final sent = (http.requests.last.json['messages'] as List).cast<Map>();
       expect(sent.where((m) => m['role'] == 'user').map((m) => m['content']), ['new question']);
+    });
+  });
+
+  group('one question at a time', () {
+    test('two sends at the same moment ask once, and the next question goes out', () async {
+      final vm = await open();
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
+      http.handler = (_) => FakeReply.sse(['Answer.'], promptTokens: 10, completionTokens: 3);
+      await Future.wait([vm.sendMessage('q1'), vm.sendMessage('q1')]);
+      expect(http.requests, hasLength(1));
+      expect((await db.getChatMessages(_rid)).map((m) => m.role), ['user', 'assistant']);
+      await vm.sendMessage('q2');
+      expect(http.requests, hasLength(2));
+    });
+
+    test('a send that failed, or had nothing to send, doesn’t block the next one', () async {
+      final vm = await open();
+      await vm.sendMessage('  ');
+      vm.selectModel(openRouterModel()); // no key
+      await vm.sendMessage('q1');
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
+      http.handler = (_) => FakeReply.sse(['Answer.'], promptTokens: 10, completionTokens: 3);
+      await vm.sendMessage('q2');
+      expect(http.requests, hasLength(1));
+    });
+
+    test('Retry while a question is being sent keeps the unanswered one', () async {
+      final vm = await open();
+      vm.selectModel(openRouterModel());
+      await vm.sendMessage('q1');
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == AppConstants.openAiTextModel));
+      http.handler = (_) => FakeReply.sse(['Answer.'], promptTokens: 10, completionTokens: 3);
+      final q1 = state().messages.single;
+      await Future.wait([vm.sendMessage('q2'), vm.retry(q1)]);
+      expect(http.requests, hasLength(1));
+      expect((await db.getChatMessages(_rid)).map((m) => m.content), ['q1', 'q2', 'Answer.']);
     });
   });
 

@@ -121,7 +121,10 @@ extension HeldTranscriptQueries on AppDatabase {
       await (delete(heldTranscripts)..where((t) => t.recordingId.equals(recordingId))).go();
       if (await getTranscriptForRecording(recordingId) != null) return false;
       final held = HeldTranscript.decode(row.held);
-      await into(transcripts).insert(held.transcript);
+      final old = held.transcript;
+      // A summary that was being written then has no job of its own now.
+      await into(transcripts).insert(
+          old.summaryStatus == SummaryStatus.running ? old.copyWith(summaryStatus: SummaryStatus.idle) : old);
       await batch((b) => b.insertAll(transcriptSegments, held.segments));
       // A tag added by hand while the run worked stays as it is.
       final tagsNow = {for (final t in await getTagsForRecording(recordingId)) t.tag};

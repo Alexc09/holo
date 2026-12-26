@@ -200,6 +200,19 @@ void main() {
       expect(other.sent.length, 4, reason: 'never answers from two models in one transcript');
     });
 
+    test('a kept answer without its names check still says so after the retry', () async {
+      final audio = File(p.join(tmp.path, 'a.m4a'))..writeAsBytesSync([1, 2, 3]);
+      final keep = KeptChunkAnswers()
+        ..useFor('k')
+        ..keep(0, null, TranscriptionResult(fullText: 'x', segments: const [], voicesMissed: true));
+      final run = service();
+      await run.transcribe(audio.path, _CountingClient(), durationMs: 240000, keep: keep);
+      expect(run.reusedVoicesMissed, isTrue);
+      final fresh = service();
+      await fresh.transcribe(audio.path, _CountingClient(), durationMs: 240000);
+      expect(fresh.reusedVoicesMissed, isFalse);
+    });
+
     test('a part sent with voice references is reused only with the same references', () {
       final keep = KeptChunkAnswers()..useFor('k');
       final clip = File(p.join(tmp.path, 'ref_0_A.m4a'))..writeAsBytesSync([1, 2]);

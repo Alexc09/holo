@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../home/providers/recordings_provider.dart' show databaseProvider;
@@ -29,8 +30,12 @@ Future<TranscribeAgainSummary?> askTranscribeAgain(
   required String confirmLabel,
   bool destructive = false,
 }) async {
-  final transcript = await ref.read(databaseProvider).getTranscriptForRecording(recordingId);
+  final db = ref.read(databaseProvider);
+  final transcript = await db.getTranscriptForRecording(recordingId);
+  final segments = transcript == null ? const <TranscriptSegment>[] : await db.getSegments(transcript.id);
   if (!context.mounted) return null;
+  // The new transcript names its speakers afresh.
+  final text = segments.any(TranscriptContext.isNamed) ? '$message ${AppText.transcribeAgainNames}' : message;
   final hasSummary = transcript?.hasSummary ?? false;
   // The phone's summary model remakes it too (one job, one flow, whatever
   // runs it).
@@ -39,7 +44,7 @@ Future<TranscribeAgainSummary?> askTranscribeAgain(
     return showChoiceDialog<TranscribeAgainSummary>(
       context,
       title: title,
-      message: message,
+      message: text,
       icon: HoloIcons.waveform,
       choices: [
         DialogChoice(label: AppText.transcribeOnly, value: TranscribeAgainSummary.keep),
@@ -51,7 +56,7 @@ Future<TranscribeAgainSummary?> askTranscribeAgain(
   final ok = await showConfirmDialog(
     context,
     title: title,
-    message: message,
+    message: text,
     confirmLabel: confirmLabel,
     destructive: destructive,
     icon: HoloIcons.waveform,

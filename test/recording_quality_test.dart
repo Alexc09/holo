@@ -295,7 +295,7 @@ void main() {
 
     expect(find.text('Recording quality'), findsOneWidget);
     expect(
-      find.text('Standard saves mono audio, about 28 MB per hour. High saves stereo, about 56 MB per hour. Only new '
+      find.text('Standard saves mono audio, about 29 MB per hour. High saves stereo, about 58 MB per hour. Only new '
           'recordings change.'),
       findsOneWidget,
     );

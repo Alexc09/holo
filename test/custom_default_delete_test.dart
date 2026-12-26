@@ -120,6 +120,28 @@ void main() {
     await tearDownAll(tester);
   });
 
+  testWidgets('deleting a custom model holo has since built in leaves the defaults on it', (tester) async {
+    const id = AppConstants.bedrockFable;
+    await loadAppFonts();
+    await tester.runAsync(() => setUpWith(const {PrefKeys.defaultChatModel: id, PrefKeys.defaultTagModel: id}));
+    await tester.runAsync(() => container.read(customModelsProvider.notifier).upsert(
+        const CustomModel(id: id, displayName: 'My Fable', inputPricePerMillion: 1, outputPricePerMillion: 1)));
+    await tester.runAsync(() => container.read(settingsProvider.future));
+    await pump(tester, const CustomModelsPage());
+    await tester.tap(find.bySemanticsLabel('Delete My Fable'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.textContaining('disappear from every model picker'), findsNothing);
+    await tester.tap(find.text('Delete').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(container.read(customModelsProvider).map((m) => m.id), isNot(contains(id)));
+    final s = await tester.runAsync(() => container.read(settingsProvider.future));
+    expect((s!.defaultChatModel, s.defaultTagModel), (id, id));
+    await tearDownAll(tester);
+  });
+
   testWidgets('renaming the custom model’s id moves every default onto the new id', (tester) async {
     await loadAppFonts();
     await tester.runAsync(() => setUpWith(everyDefault));

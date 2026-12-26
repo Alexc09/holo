@@ -1,5 +1,7 @@
+import '../../../core/config/app_text.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/cloud_work.dart';
 import '../../../core/services/usage_logger.dart';
 import '../../local_ai/services/local_ai.dart' show aiNotesLanguageFor, isLocalSummaryModel, isLocalTagModel;
 import '../../settings/providers/settings_provider.dart';
@@ -153,5 +155,22 @@ class TaggingAction {
         cacheReadTokens: reply.cacheReadTokens,
         recordingId: recordingId);
     return (added: change.added, removed: change.removed, cost: cost);
+  }
+
+  /// [run] on a cloud model as a background job of its own ("Suggesting
+  /// tags…"): the recording page's Suggest tags / Retag, which goes on when
+  /// the user leaves holo. The other callers have a job of their own.
+  Future<({int added, int removed, double cost})?> runAsJob(
+    String recordingId, {
+    required SettingsState settings,
+    required ProviderKeys keys,
+    Transcript? transcript,
+  }) async {
+    final work = CloudWork.begin('suggest-tags:$recordingId', AppText.suggestingTagsNotice, recordingId: recordingId);
+    try {
+      return await run(recordingId, settings: settings, keys: keys, transcript: transcript);
+    } finally {
+      work.end();
+    }
   }
 }

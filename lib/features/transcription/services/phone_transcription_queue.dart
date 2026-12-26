@@ -140,13 +140,15 @@ class PhoneTranscriptionQueue<J> {
 /// remembered; a cloud transcript clears both. True when the phone missed
 /// the speech: such a transcript isn't auto-tagged (its tags and gist would
 /// be invented). A phone transcript whose speaker detection failed gets the
-/// one-speaker note.
+/// one-speaker note; a cloud transcript whose picked people couldn't be
+/// looked for in all of it ([voicesMissed]) gets the missing-names note.
 Future<bool> notePhoneTranscript(
   Ref ref, {
   required String recordingId,
   required TranscriptionResult result,
   required TranscriptionClient client,
   required int durationMs,
+  bool voicesMissed = false,
 }) async {
   final phone = client is LocalTranscriptionClient ? client : null;
   // An import may not know its length yet (0): the transcript's end.
@@ -157,6 +159,9 @@ Future<bool> notePhoneTranscript(
     await ref
         .read(localNotesProvider.notifier)
         .set(recordingId, LocalNote.speakersMissed, phone != null && result.speakersMissed);
+    await ref
+        .read(localNotesProvider.notifier)
+        .set(recordingId, LocalNote.voicesMissed, voicesMissed && result.segments.isNotEmpty);
     await ref.read(localSpeechModelsProvider.notifier).set(recordingId, phone?.settings.asrModel);
   } catch (e) {
     // Hints only; the transcript is saved either way.
@@ -205,6 +210,8 @@ Future<void> setRetryModel(String recordingId, String? model) async {
 /// The model [setRetryModel] remembered for [recordingId]; null = the
 /// default. While AI runs on this phone only a remembered cloud model is
 /// forgotten, so Retry runs on the phone (no consent asked, nothing sent).
+/// One its provider has ended is still returned, so Retry says so before it
+/// is forgotten; the Retry after that uses the user's own speech pick.
 Future<String?> retryModelOf(String recordingId) async {
   final model = (await _retryModels())[recordingId];
   if (model != null && await cloudAiOff()) {

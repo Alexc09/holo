@@ -64,14 +64,16 @@ final customModelsProvider =
 );
 
 /// Built-in models plus the user's custom ones — the single list every model
-/// picker should render.
+/// picker should render. A Bedrock or OpenRouter model the user added before
+/// holo built it in ([isNowBuiltIn]) is listed once, as the built-in; the
+/// saved entry stays on the Custom models page.
 final allModelsProvider = Provider<List<AIModel>>((ref) {
   final custom = ref.watch(customModelsProvider);
   return [
     ...AppConstants.availableModels,
     // Custom models always get the neutral chip badge (ModelCreature.blob),
     // never a creature guessed from the id ("…llama-4-maverick" → fox; Q3).
-    for (final m in custom)
+    for (final m in custom.where((m) => !isNowBuiltIn(m)))
       AIModel(
         id: m.id,
         displayName: m.displayName,
@@ -82,6 +84,12 @@ final allModelsProvider = Provider<List<AIModel>>((ref) {
       ),
   ];
 });
+
+/// Whether holo has since built in the model [custom] names: same id,
+/// provider and key, at holo's own price. Never an OpenAI-compatible one: it
+/// runs at the user's address.
+bool isNowBuiltIn(CustomModel custom) =>
+    !custom.isOpenAiCompatible && AppConstants.availableModels.any((m) => m.id == custom.id);
 
 /// Resolves a stored model id to an [AIModel], falling back to [fallbackId]
 /// and finally to the first available model.

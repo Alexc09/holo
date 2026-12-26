@@ -15,6 +15,7 @@ import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/unfinished_audio.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
+import 'package:holo/features/library/services/folder_service.dart';
 import 'package:holo/features/recording/providers/recording_provider.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
@@ -104,6 +105,56 @@ void main() {
       await rec.cancelRecording();
       expect(await RecordingJournal.entries(), isEmpty);
       expect(hostFlags, [true, false]);
+    });
+
+    group('the folder it goes into', () {
+      late HeadlessRecordingController rec;
+      late FolderNotifier folders;
+      String folder() => container.read(headlessRecordingProvider).folder;
+      Future<String> noted() async => (await RecordingJournal.entries()).single.folder;
+
+      Future<void> begin() async {
+        rec = container.read(headlessRecordingProvider.notifier);
+        folders = container.read(folderProvider.notifier);
+        await folders.create('Work');
+        await rec.startRecording(folder: 'Work');
+      }
+
+      test('renamed meanwhile: the recording and its note get the new name', () async {
+        await begin();
+        await folders.rename('Work', 'Office');
+        await pumpEventQueue();
+        expect((folder(), await noted()), ('Office', 'Office'));
+        final id = await rec.stopRecording();
+        expect((await db.getRecording(id!))!.folder, 'Office');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      test('deleted meanwhile: Default, but only once the delete can’t be undone', () async {
+        await begin();
+        final undone = folders.deletePending('Work');
+        await pumpEventQueue();
+        expect((folder(), await noted()), ('Work', 'Work'));
+        undone.undo();
+        await pumpEventQueue();
+        expect((folder(), await noted()), ('Work', 'Work'));
+
+        await folders.deletePending('Work').commit();
+        await pumpEventQueue();
+        expect((folder(), await noted()), ('Default', 'Default'));
+        final id = await rec.stopRecording();
+        expect((await db.getRecording(id!))!.folder, 'Default');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      test('another folder renamed: nothing changes', () async {
+        await begin();
+        await folders.create('Gym');
+        await folders.rename('Gym', 'Fitness');
+        await pumpEventQueue();
+        expect((folder(), await noted()), ('Work', 'Work'));
+        await rec.cancelRecording();
+      });
     });
 
     test('a process that died mid-recording: the next start adds its audio as "(recovered)"', () async {

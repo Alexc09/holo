@@ -23,6 +23,7 @@ import '../../../core/services/key_health.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/theme/holo_tokens.dart' show HoloShared;
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
@@ -46,7 +47,7 @@ typedef _Row = ({ApiProvider p, String model, String meta});
 _Row _row(ApiProvider p, String modelId) {
   final m = _model(modelId);
   final name = m?.displayName ?? '';
-  final notice = m?.notice;
+  final notice = m == null ? null : modelNotice(m);
   return (p: p, model: notice == null ? name : '$notice · $name', meta: ApiPricing.formatCostPerHour(modelId));
 }
 
@@ -115,7 +116,11 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
 
     final names = s.keyProviders.map(providerName).toList();
     final cloudOnly = s.place == AiPlace.both;
-    final note = cloudOnly
+    // Setup again with an ended model still picked: it stays the pick until
+    // another is chosen, and a key wouldn't bring it back.
+    final note = !cloudOnly && speechModelEnded(voiceModelFor(s.voice))
+        ? speechModelEndedMessage(s.voice.label)
+        : cloudOnly
         ? 'You’ll add a ${names.first} key next.'
         : names.length == 1
             ? 'One ${names.first} key covers both.'
@@ -137,7 +142,8 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
       if (w > stackAbove) stackAbove = w;
     }
 
-    Widget choice(_Row r, {required bool selected, required VoidCallback onTap}) => ObChoice(
+    Widget choice(_Row r, {required bool selected, required VoidCallback onTap, bool enabled = true}) => ObChoice(
+          enabled: enabled,
           selected: selected,
           title: providerName(r.p),
           sub: r.model,
@@ -177,7 +183,12 @@ class _OnboardingAiPageState extends ConsumerState<OnboardingAiPage> {
               title: 'Turn speech into text',
               sub: 'Transcripts, who said what',
               children: [
-                for (final r in voice) choice(r, selected: s.voice == r.p, onTap: () => notifier.pickVoice(r.p)),
+                for (final r in voice) choice(
+                    r,
+                    selected: s.voice == r.p,
+                    enabled: !speechModelEnded(voiceModelFor(r.p)),
+                    onTap: () => notifier.pickVoice(r.p),
+                  ),
               ],
             ),
           ],

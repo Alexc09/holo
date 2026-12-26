@@ -336,7 +336,7 @@ void main() {
               BackgroundWorkKeeper.stopButtonId('tag:a'),
             );
             await pumpEventQueue();
-            expect(c.read(localTagJobsProvider)['a']!.stopping, isTrue);
+            expect(stop.isStopped, isTrue);
             stop.check();
             return 1;
           },
@@ -426,12 +426,6 @@ void main() {
       expect(find.text('Combining the parts'), findsOneWidget);
       expect(find.text('Tagging part 20 of 20'), findsNothing);
       expect(find.text('Stop tagging'), findsOneWidget);
-    });
-
-    testWidgets('after a tap: Stopping…', (tester) async {
-      await pump(tester, const LocalTagProgress(1, 6, stopping: true));
-      await tester.pump();
-      expect(find.text('Stopping…'), findsOneWidget);
     });
   });
 

@@ -21,6 +21,7 @@ import 'local_ai_settings.dart';
 import 'local_model_store.dart';
 import 'local_pipeline.dart';
 import 'local_speech_engine.dart';
+import 'phone_speech_runs.dart';
 import 'voice_match.dart';
 
 /// A phone transcription failed, worded for the recording page ([message]);
@@ -45,6 +46,8 @@ class PhoneSpeechSetup {
     required this.threads,
     required this.turnLimits,
     this.engine = const SherpaSpeechEngine(),
+    this.audioLength,
+    this.onWaitForStopped,
   });
 
   final LocalModelStore store;
@@ -61,6 +64,26 @@ class PhoneSpeechSetup {
   /// cloud's.
   final TurnLimits turnLimits;
   final LocalSpeechEngine engine;
+
+  /// The recording's length; null when not known.
+  final Duration? audioLength;
+
+  /// True when the job starts waiting for a stopped one ([PhoneSpeechRuns]),
+  /// false when its turn has come.
+  final void Function(bool isWaiting)? onWaitForStopped;
+
+  /// This setup for one recording's job.
+  PhoneSpeechSetup forRecording(Duration? audioLength, {void Function(bool isWaiting)? onWaitForStopped}) =>
+      PhoneSpeechSetup(
+        store: store,
+        settings: settings,
+        workDir: workDir,
+        threads: threads,
+        turnLimits: turnLimits,
+        engine: engine,
+        audioLength: audioLength,
+        onWaitForStopped: onWaitForStopped,
+      );
 }
 
 /// The people picked in "Any known speakers?" for one phone job, matched by
@@ -93,6 +116,8 @@ class LocalTranscriptionClient implements TranscriptionClient {
     this.stop,
     this.stopPoll = const Duration(seconds: 1),
     this.voices,
+    this.audioLength,
+    this.onWaitForStopped,
   });
 
   /// The client [setup] describes, stopped by [stop].
@@ -105,6 +130,8 @@ class LocalTranscriptionClient implements TranscriptionClient {
         turnLimits: setup.turnLimits,
         engine: setup.engine,
         stop: stop,
+        audioLength: setup.audioLength,
+        onWaitForStopped: setup.onWaitForStopped,
       );
 
   final LocalModelStore store;
@@ -119,12 +146,17 @@ class LocalTranscriptionClient implements TranscriptionClient {
   /// The job's stop for [transcribe]; [transcribeOnDevice] takes its own.
   final TranscriptionStop? stop;
 
-  /// How often a running job asks [TranscriptionStop.shouldStop].
+  /// How often a running job asks [TranscriptionStop.shouldStop] (the
+  /// recording deleted); a [TranscriptionStop.stop] needs no poll.
   final Duration stopPoll;
 
   /// The people to name by voice; null (or nobody) = no clips decoded or
   /// embedded and nothing matched.
   final PhoneVoiceRequest? voices;
+
+  /// [PhoneSpeechSetup.audioLength] and [PhoneSpeechSetup.onWaitForStopped].
+  final Duration? audioLength;
+  final void Function(bool isWaiting)? onWaitForStopped;
 
   /// This client, naming [request]'s people (`buildSpeechPipeline`).
   LocalTranscriptionClient withVoices(PhoneVoiceRequest request) => LocalTranscriptionClient(
@@ -137,6 +169,8 @@ class LocalTranscriptionClient implements TranscriptionClient {
         stop: stop,
         stopPoll: stopPoll,
         voices: request,
+        audioLength: audioLength,
+        onWaitForStopped: onWaitForStopped,
       );
 
   static const failedMessage =
@@ -181,7 +215,10 @@ class LocalTranscriptionClient implements TranscriptionClient {
 
   /// The whole recording in one go. [onProgress] gets 0..1 over the job.
   /// Throws [LocalTranscriptionException] or
-  /// [TranscriptionStoppedException] (when [stop] says so).
+  /// [TranscriptionStoppedException]: at once when [stop] says so, whatever
+  /// step the job is in. The run left behind ([PhoneSpeechRuns]) ends at the
+  /// engine's next check, or once its speaker detection returns; nothing it
+  /// still reports gets through.
   Future<TranscriptionResult> transcribeOnDevice(
     String audioPath, {
     void Function(double fraction)? onProgress,
@@ -193,6 +230,50 @@ class LocalTranscriptionClient implements TranscriptionClient {
           detail: 'not downloaded: ${missing.map((p) => p.id).join(', ')}');
     }
     await stop?.throwIfStopped();
+    final runs = PhoneSpeechRuns.instance;
+    final prefix = 'local_${DateTime.now().microsecondsSinceEpoch}';
+    final stopFlag = File('${workDir.path}/$prefix.stop');
+    Future<TranscriptionResult>? run;
+    var over = false;
+    final poll = stop == null ? null : Timer.periodic(stopPoll, (_) => unawaited(stop.shouldStop()));
+    try {
+      if (runs.mustWait(audioLength)) {
+        onWaitForStopped?.call(true);
+        final room = runs.waitForRoom(audioLength);
+        await (stop == null ? room : stop.race(room));
+        onWaitForStopped?.call(false);
+      }
+      await workDir.create(recursive: true);
+      // A run the app was killed in never reached its clean-up: its decoded
+      // audio (32 KB per second of recording) is still here.
+      await sweepStaleFiles(workDir);
+      runs.holdFiles(prefix);
+      run = _run(audioPath, prefix, stopFlag, stop: stop, onProgress: (fraction) {
+        if (!over) onProgress?.call(fraction);
+      });
+      return await (stop == null ? run : stop.race(run));
+    } on TranscriptionStoppedException {
+      // Still running: it has no more to do than notice the flag.
+      if (run != null && runs.holdsFile(prefix)) {
+        _raiseStopFlag(stopFlag, whileHeld: prefix);
+        runs.windDown(run, length: audioLength);
+      }
+      rethrow;
+    } finally {
+      over = true;
+      poll?.cancel();
+    }
+  }
+
+  /// One run, from decoding to turns. Its files (`<prefix>…`) are its own,
+  /// and go when it really ends, also long after a Stop.
+  Future<TranscriptionResult> _run(
+    String audioPath,
+    String prefix,
+    File stopFlag, {
+    required void Function(double fraction) onProgress,
+    TranscriptionStop? stop,
+  }) async {
     final speakers = speakersReady;
     final weights = stageWeights(speakers: speakers);
     double report(LocalStage s, double f) {
@@ -204,38 +285,25 @@ class LocalTranscriptionClient implements TranscriptionClient {
       return base + weights[s]! * f.clamp(0.0, 1.0);
     }
 
-    await workDir.create(recursive: true);
-    // A run the app was killed in never reached its finally block: its
-    // decoded audio (32 KB per second of recording) is still here. One phone
-    // job runs at a time, so anything left is stale.
-    await sweepStaleFiles(workDir);
-    final tag = DateTime.now().microsecondsSinceEpoch;
-    final pcm = File('${workDir.path}/local_$tag.pcm');
-    final stopFlag = File('${workDir.path}/local_$tag.stop');
+    final pcm = File('${workDir.path}/$prefix.pcm');
     // The picked people's clips, decoded like the recording; only when the
     // speakers are found (nobody to name otherwise).
     final clipFiles = <File>[];
-    Timer? poll;
     try {
-      onProgress?.call(0);
+      onProgress(0);
       if (!await AudioTools.instance.decodePcmFile(audioPath, pcm.path, sampleRate: localSampleRate)) {
         throw const LocalTranscriptionException(unreadableMessage, detail: 'FFmpeg could not decode it');
       }
-      final voiceClips = speakers ? await _decodeVoiceClips(tag, clipFiles) : const <String, List<String>>{};
-      onProgress?.call(report(LocalStage.decode, 1));
+      await stop?.throwIfStopped();
+      final voiceClips =
+          speakers ? await _decodeVoiceClips(prefix, clipFiles, stop) : const <String, List<String>>{};
+      onProgress(report(LocalStage.decode, 1));
       await stop?.throwIfStopped();
 
-      // The engine checks the flag between pieces; a stop lands within a
-      // second or so (longer only inside one speaker-detection pass).
-      if (stop != null) {
-        poll = Timer.periodic(stopPoll, (_) async {
-          if (await stop.shouldStop() && !stopFlag.existsSync()) _raiseStopFlag(stopFlag);
-        });
-      }
       final LocalSpeechOutput out;
       try {
         out = await engine.run(
-            _job(pcm, stopFlag, speakers: speakers, voiceClips: voiceClips), (s, f) => onProgress?.call(report(s, f)));
+            _job(pcm, stopFlag, speakers: speakers, voiceClips: voiceClips), (s, f) => onProgress(report(s, f)));
       } catch (e) {
         throw LocalTranscriptionException(failedMessage, detail: '$e');
       }
@@ -246,7 +314,7 @@ class LocalTranscriptionClient implements TranscriptionClient {
       if (out.clipError != null) debugPrint('[LocalTranscription] voice clips not embedded: ${out.clipError}');
       final found = mergedSpeakers(out.diar ?? const [], centroids: out.centroids);
       final result = transcriptOf(out.asr, found.turns, limits: turnLimits, labels: _voiceLabels(found, out));
-      onProgress?.call(1);
+      onProgress(1);
       // Speaker detection was expected but failed: the transcript says so
       // instead of passing as a one-speaker recording (keep the promise).
       if (speakers && out.speakerError != null) {
@@ -254,21 +322,23 @@ class LocalTranscriptionClient implements TranscriptionClient {
       }
       return result;
     } finally {
-      poll?.cancel();
       for (final f in [pcm, stopFlag, ...clipFiles]) {
         _deleteQuietly(f);
       }
+      PhoneSpeechRuns.instance.releaseFiles(prefix);
     }
   }
 
   /// Decodes [voices]' clips to PCM next to the recording's
-  /// (`local_<tag>_voice_<n>.pcm`, so [sweepStaleFiles] finds them after a kill), listing
+  /// (`<prefix>_voice_<n>.pcm`, so [sweepStaleFiles] finds them after a kill), listing
   /// each file in [files] for clean-up. A clip FFmpeg can't read is left out.
-  Future<Map<String, List<String>>> _decodeVoiceClips(int tag, List<File> files) async {
+  Future<Map<String, List<String>>> _decodeVoiceClips(
+      String prefix, List<File> files, TranscriptionStop? stop) async {
     final out = <String, List<String>>{};
     for (final person in voices?.people ?? const <({String profileId, List<String> clipPaths})>[]) {
       for (final clip in person.clipPaths) {
-        final file = File('${workDir.path}/local_${tag}_voice_${files.length}.pcm');
+        if (stop?.isStopped ?? false) throw const TranscriptionStoppedException();
+        final file = File('${workDir.path}/${prefix}_voice_${files.length}.pcm');
         files.add(file);
         if (await AudioTools.instance.decodePcmFile(clip, file.path, sampleRate: localSampleRate)) {
           (out[person.profileId] ??= []).add(file.path);
@@ -335,12 +405,16 @@ class LocalTranscriptionClient implements TranscriptionClient {
     );
   }
 
-  static void _raiseStopFlag(File flag) {
+  /// Tells the engine's isolate to stop. Not written (no space left): tried
+  /// again every [stopPoll] while the run ([whileHeld], its files' prefix)
+  /// lasts.
+  void _raiseStopFlag(File flag, {required String whileHeld}) {
+    if (!PhoneSpeechRuns.instance.holdsFile(whileHeld)) return;
     try {
       flag.createSync(recursive: true);
     } on FileSystemException catch (e) {
-      // The next poll tries again; the job's own stop check ends it after the engine.
       debugPrint('[LocalTranscription] stop flag not written: $e');
+      Timer(stopPoll, () => _raiseStopFlag(flag, whileHeld: whileHeld));
     }
   }
 
@@ -354,8 +428,9 @@ class LocalTranscriptionClient implements TranscriptionClient {
   }
 
   /// Deletes the decoded audio and stop flags (`local_*.pcm`, `local_*.stop`)
-  /// runs left in [dir]; other files stay. Call only while no phone job
-  /// runs: at the start of a run, and once at app start.
+  /// that runs of a killed app left in [dir]; other files stay, and so do
+  /// those of this process's runs ([PhoneSpeechRuns.holdsFile]), also a
+  /// stopped one still winding down.
   static Future<void> sweepStaleFiles(Directory dir) async {
     if (!dir.existsSync()) return;
     final List<FileSystemEntity> entries;
@@ -367,6 +442,7 @@ class LocalTranscriptionClient implements TranscriptionClient {
     }
     for (final f in entries.whereType<File>()) {
       final name = f.uri.pathSegments.last;
+      if (PhoneSpeechRuns.instance.holdsFile(name)) continue;
       if (name.startsWith('local_') && (name.endsWith('.pcm') || name.endsWith('.stop'))) _deleteQuietly(f);
     }
   }

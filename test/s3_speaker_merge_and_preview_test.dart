@@ -85,7 +85,7 @@ Future<void> _renameVia(ScreenHarness h, WidgetTester tester, String chipLabel, 
   await h.tap(find.bySemanticsLabel(RegExp('^$chipLabel\\. Tap to rename')).first);
   await tester.enterText(find.byType(TextField).last, name);
   await h.settle(200);
-  await h.tapText('Rename', settleMs: 900);
+  await h.tapText('Save', settleMs: 900);
 }
 
 List<HoloToast> _toasts(ScreenHarness h) => h.container.read(glassToastsProvider).toasts;

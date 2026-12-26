@@ -1,7 +1,8 @@
 // Prepare older recordings can be stopped (every long job can be stopped
 // where it shows). On the phone, Stop ends the request running and no next
-// recording starts; recordings already prepared keep their gists. The card
-// shows Stop preparing, then an honest stopping line until the run ends. No
+// recording starts; recordings already prepared keep their gists. The run
+// ends at once, also while the model still reads. In the cloud the card says
+// that recordings already sent finish first. No
 // model runs (a fake native side that holds the second request).
 import 'dart:async';
 
@@ -88,17 +89,14 @@ void main() {
 
       final run = c.read(gistBackfillProvider.notifier).start();
       await llm.started.future;
-      final stopping = c.read(gistBackfillProvider.notifier).stop();
-      final s = c.read(gistBackfillProvider);
-      expect(s.isRunning && s.stopping, isTrue);
-      expect(s.stoppingLine, AppText.preparingStoppingPhone);
-      await stopping;
-      await pumpEventQueue();
-      expect(ai.service.texts.last, AppText.preparingStoppingPhone, reason: 'the notification says it is stopping');
-      // The request running was told to end on the native side.
-      expect(llm.cancelled, hasLength(1));
+      await c.read(gistBackfillProvider.notifier).stop();
+      // The model still reads: the run has ended all the same.
+      await run.timeout(const Duration(seconds: 2));
+      expect(llm.cancelled, hasLength(1), reason: 'the request running was told to end on the native side');
+      expect(LocalAiLane.instance.pending, greaterThan(0), reason: 'it keeps the phone\'s lane until it ends');
       llm.release.complete();
-      await run;
+      await pumpEventQueue();
+      expect(LocalAiLane.instance.pending, 0);
 
       // Only the two requests that had started reached the model.
       expect(llm.prompts, hasLength(2));
@@ -143,15 +141,10 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(card(
-        const GistBackfillState(isRunning: true, total: 7, completed: 2, onPhone: true, stopping: true), (x) => n = x));
-    expect(find.text(AppText.preparingStoppingPhone), findsOneWidget);
+        const GistBackfillState(isRunning: true, total: 7, completed: 2, stopping: true), (x) => n = x));
+    expect(find.text(AppText.preparingStoppingCloud), findsOneWidget);
     expect(find.text(AppText.stoppingPreparing), findsOneWidget);
     await tester.tap(find.text(AppText.stoppingPreparing));
     expect(n.stops, 0, reason: 'a second tap does nothing');
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(card(
-        const GistBackfillState(isRunning: true, total: 7, completed: 2, stopping: true), (x) => n = x));
-    expect(find.text(AppText.preparingStoppingCloud), findsOneWidget);
   });
 }

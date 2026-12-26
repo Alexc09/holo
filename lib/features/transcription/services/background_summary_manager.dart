@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/text_model_client.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
@@ -179,6 +181,7 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
       unawaited(JobNotifications.summaryReady(recordingId, title));
     } catch (e) {
       final reason = describeAiError(e);
+      if (e is EmptySummaryError) await _logEmptyReply(recordingId, e.reply);
       if (transcript != null) {
         try {
           await db.markSummaryFailed(transcript.id, error: reason, model: modelId);
@@ -192,6 +195,24 @@ class BackgroundSummaryManager extends StateNotifier<Map<String, SummaryTask>> {
       unawaited(JobNotifications.summaryFailed(recordingId, title));
     } finally {
       BackgroundWorkKeeper.end(jobId);
+    }
+  }
+
+  /// An empty summary was billed too: logged when the provider told the
+  /// token counts, never estimated.
+  Future<void> _logEmptyReply(String recordingId, TextReply reply) async {
+    if (reply.promptTokens == 0 && reply.outputTokens == 0) return;
+    try {
+      await UsageLogger.text(_ref.read(databaseProvider), UsageOp.summary,
+          billedModel: reply.billedModel,
+          inputTokens: reply.inputTokens,
+          outputTokens: reply.outputTokens,
+          cacheWriteTokens: reply.cacheWriteTokens,
+          cacheReadTokens: reply.cacheReadTokens,
+          recordingId: recordingId);
+    } catch (e) {
+      // The summary's own failure matters more to the user than its cost line.
+      if (kDebugMode) debugPrint('[Summary] empty reply not logged: $e');
     }
   }
 

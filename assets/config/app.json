@@ -46,6 +46,7 @@
   "phoneAi": {
     "minAndroidApi": 26,
     "autoThreadsMax": 4,
+    "besideStoppedRunMaxMinutes": 120,
     "iosMinFreeMemoryMB": 2048,
     "voiceDetection": {"threshold": 0.5, "minSilenceSeconds": 0.5, "minSpeechSeconds": 0.25, "maxSpeechSeconds": 20},
     "speakers": {

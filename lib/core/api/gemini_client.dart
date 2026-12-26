@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleFor
 import 'package:path/path.dart' as p;
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/thinking_relay.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/config/api_config.dart';
@@ -18,7 +19,7 @@ import 'package:holo/core/utils/constants.dart';
 class GeminiException extends AiProviderException {
   /// [isRetryable]: timeouts, dropped connections, rate limits (429) and
   /// server errors (5xx, 503 "overloaded").
-  GeminiException(super.message, {super.statusCode, super.isRetryable}) : super(provider: ApiProvider.gemini);
+  GeminiException(super.message, {super.statusCode, super.isRetryable, super.isRefusal}) : super(provider: ApiProvider.gemini);
 
   @override
   String toString() => 'GeminiException($statusCode): $message';
@@ -192,8 +193,13 @@ class GeminiClient implements TranscriptionClient {
   // ---------------------------------------------------------------------------
   // Response parsing
 
-  /// Concatenated text of the first candidate.
-  static String textOf(Map<String, dynamic> json) {
+  /// Concatenated text of the first candidate, its thoughts left out.
+  static String textOf(Map<String, dynamic> json) => _partsText(json, thought: false);
+
+  /// The first candidate's thought summaries (parts with `thought: true`).
+  static String thoughtsOf(Map<String, dynamic> json) => _partsText(json, thought: true);
+
+  static String _partsText(Map<String, dynamic> json, {required bool thought}) {
     final candidates = json['candidates'] as List?;
     if (candidates == null || candidates.isEmpty) return '';
     final content = (candidates.first as Map)['content'] as Map?;
@@ -201,7 +207,7 @@ class GeminiClient implements TranscriptionClient {
     if (parts == null) return '';
     return [
       for (final part in parts)
-        if (part is Map && part['text'] is String && part['thought'] != true) part['text'] as String,
+        if (part is Map && part['text'] is String && (part['thought'] == true) == thought) part['text'] as String,
     ].join();
   }
 
@@ -229,7 +235,7 @@ class GeminiClient implements TranscriptionClient {
     }
     final finish = (candidates.first as Map)['finishReason'] as String?;
     if (finish == 'SAFETY' || finish == 'RECITATION' || finish == 'PROHIBITED_CONTENT') {
-      return GeminiException('Gemini declined to answer ($finish)');
+      return GeminiException('Gemini declined to answer ($finish)', isRefusal: true);
     }
     return null;
   }
@@ -444,7 +450,8 @@ class GeminiClient implements TranscriptionClient {
     required String model,
     String? systemPrompt,
     Map<String, Object?> extraFields = const {},
-  }) => _generate(buildChatBody(messages, systemPrompt: systemPrompt, extraFields: extraFields), model);
+    CancelToken? cancel,
+  }) => _generate(buildChatBody(messages, systemPrompt: systemPrompt, extraFields: extraFields), model, cancel: cancel);
 
   /// A `generateContent` request with any user [parts] (`text`,
   /// `inline_data`, `file_data`), e.g. audio for a general model.
@@ -470,11 +477,12 @@ class GeminiClient implements TranscriptionClient {
   }
 
   Future<GeminiTextReply> _generate(Map<String, dynamic> body, String model,
-      {Duration? receiveTimeout}) =>
+      {Duration? receiveTimeout, CancelToken? cancel}) =>
       withRetry(() async {
         final response = await _dio.post<Map<String, dynamic>>(
           ApiConfig.geminiGenerateUrl(model),
           data: body,
+          cancelToken: cancel,
           options: receiveTimeout == null ? null : Options(receiveTimeout: receiveTimeout),
         );
         final json = response.data ?? const <String, dynamic>{};
@@ -483,10 +491,12 @@ class GeminiClient implements TranscriptionClient {
         final (input, output, cached) = usageOf(json);
         unawaited(KeyHealth.reportSuccess(ApiProvider.gemini));
         return (text: textOf(json), inputTokens: input, outputTokens: output, cacheReadTokens: cached);
-      }, onError: _handleDioError);
+      }, onError: _handleDioError, cancel: cancel);
 
   /// [onCacheRead] gets the cache-read tokens just before each [onUsage],
-  /// whose input tokens are the uncached ones.
+  /// whose input tokens are the uncached ones. [onThinking] gets the thought
+  /// summaries ([ThinkingRelay]), which come only when [extraFields] ask.
+  /// [cancel] aborts the request.
   Stream<String> generateContentStream(
     List<Map<String, String>> messages, {
     required String model,
@@ -494,6 +504,8 @@ class GeminiClient implements TranscriptionClient {
     Map<String, Object?> extraFields = const {},
     void Function(int inputTokens, int outputTokens)? onUsage,
     void Function(int cacheReadTokens)? onCacheRead,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) async* {
     final body = buildChatBody(messages, systemPrompt: systemPrompt, extraFields: extraFields);
     Response<ResponseBody> response;
@@ -501,6 +513,7 @@ class GeminiClient implements TranscriptionClient {
       response = await _dio.post<ResponseBody>(
         ApiConfig.geminiStreamUrl(model),
         data: body,
+        cancelToken: cancel,
         options: Options(responseType: ResponseType.stream),
       );
     } on DioException catch (e) {
@@ -510,6 +523,7 @@ class GeminiClient implements TranscriptionClient {
 
     var buffer = '';
     var sawUsage = false;
+    final thinking = ThinkingRelay(onThinking);
     // A streaming decoder: a multi-byte character can be split across
     // network chunks, which per-chunk decoding would garble.
     final decoded = response.data!.stream.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true));
@@ -535,17 +549,22 @@ class GeminiClient implements TranscriptionClient {
             statusCode: (error['code'] as num?)?.toInt(),
           );
         }
-        final blocked = blockedReason(json);
-        if (blocked != null && textOf(json).isEmpty) throw blocked;
-        // Every event carries usageMetadata; the last one has the totals.
+        // Every event carries usageMetadata, a declined answer's too; the
+        // last one has the totals.
         final (input, output, cached) = usageOf(json);
         if (onUsage != null && (input > 0 || output > 0 || cached > 0)) {
           sawUsage = true;
           onCacheRead?.call(cached);
           onUsage(input, output);
         }
+        final blocked = blockedReason(json);
+        if (blocked != null && textOf(json).isEmpty) throw blocked;
+        thinking.add(thoughtsOf(json));
         final text = textOf(json);
-        if (text.isNotEmpty) yield text;
+        if (text.isNotEmpty) {
+          thinking.answered();
+          yield text;
+        }
       }
     }
     if (!sawUsage && onUsage != null) onUsage(0, 0);

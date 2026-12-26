@@ -25,14 +25,14 @@
         },
         {
           "title": "Pause, stop or discard",
-          "text": "Stop & save puts the recording in the folder you picked. Discard always asks first.",
+          "text": "Stop & save puts the recording in the folder you picked. Discard asks first.",
           "icon": "pause"
         },
         {
           "title": "From the notification",
-          "text": "While you record, the notification shows the time and lets you pause or stop. Tap it to come back.",
+          "text": "While you record, the notification shows the time with Pause, Stop and Discard. Its Discard deletes the recording at once, without asking. Tap the notification to come back.",
           "ios": {
-            "text": "While you record, the lock screen and Dynamic Island show the time with Pause, Stop and Delete. Tap it to come back."
+            "text": "While you record, the lock screen and Dynamic Island show the time with Pause, Stop and Discard. Discard there deletes the recording at once, without asking. Tap it to come back."
           },
           "icon": "bell"
         },
@@ -383,7 +383,7 @@
       "tips": [
         {
           "title": "Ask about a recording",
-          "text": "Ask anything about this recording. Tap a number in the answer to jump to the moment it came from.",
+          "text": "Ask anything about this recording. Tap a number in the answer to jump to the moment it came from. holo shows the model’s thinking if its provider shares it.",
           "icon": "chat",
           "trick": "chatCitations"
         },
@@ -457,7 +457,7 @@
         },
         {
           "title": "Prepare older recordings",
-          "text": "Recordings with no summary or gist can show a Prepare older recordings card. Prepare… shows the cost first. Stop preparing keeps the ones done; on the phone, the model finishes reading its recording first.",
+          "text": "Recordings with no summary or gist can show a Prepare older recordings card. Prepare… shows the cost first. Stop preparing keeps the ones done.",
           "icon": "stop"
         }
       ]
@@ -602,7 +602,7 @@
       "tips": [
         {
           "title": "Work keeps going",
-          "text": "Transcripts, summaries, tags and imports keep going when you switch apps, lock the phone, press Back or swipe holo away. The notification shows how far along they are.",
+          "text": "Answers, transcripts, summaries, tags and imports keep going when you switch apps, lock the phone, press Back or swipe holo away. The notification shows the progress.",
           "ios": {
             "text": "Transcripts, summaries, tags and imports keep going when you switch apps or lock the phone, and iOS shows how far along they are, with a stop button. Swipe holo away and they stop; open holo and tap Retry."
           },
@@ -648,9 +648,9 @@
         },
         {
           "title": "Restore",
-          "text": "Restore can’t start while holo is recording, importing or transcribing; it says why. On older Android, long-press the backup file, then tap Open.",
+          "text": "Restore can’t start while holo is recording, importing or transcribing, or while a phone model downloads; it says why. On older Android, long-press the backup file, then tap Open.",
           "ios": {
-            "text": "Restore can’t start while holo is recording, importing or transcribing; it says why."
+            "text": "Restore can’t start while holo is recording, importing or transcribing, or while a phone model downloads; it says why."
           },
           "icon": "download"
         },
@@ -664,7 +664,7 @@
         },
         {
           "title": "Recording quality",
-          "text": "Settings › Storage & backup › Recording quality: Standard saves mono audio, about 28 MB per hour. High saves stereo at twice the size. Only new recordings change.",
+          "text": "Settings › Storage & backup › Recording quality: Standard saves mono audio, about 29 MB per hour. High saves stereo at twice the size. Only new recordings change.",
           "icon": "mic"
         }
       ]

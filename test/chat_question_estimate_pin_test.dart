@@ -13,12 +13,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/utils/chat_question_estimate.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/core/utils/pricing.dart';
 
 const _golden = 'test/fixtures/chat_question_estimate.json';
 
 double _cost(String modelId, int transcriptChars) => chatQuestionCostUsd(modelId, transcriptChars);
 
 void main() {
+  // A fixed day, before any dated price change: the golden pins the sum, and
+  // must not change when a price does on its day.
+  setUp(() => ApiPricing.now = () => DateTime.utc(2026, 11, 21));
+  tearDown(() => ApiPricing.now = DateTime.now);
+
   test('the cost before a chat question matches the golden', () {
     final now = const JsonEncoder.withIndent('  ').convert({
       for (final m in AppConstants.availableModels)

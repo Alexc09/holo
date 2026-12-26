@@ -52,6 +52,15 @@ class InProgressRecording {
         'joining': ?joining,
       };
 
+  InProgressRecording withFolder(String folder) => InProgressRecording(
+        path: path,
+        title: title,
+        folder: folder,
+        startedAt: startedAt,
+        piecesDir: piecesDir,
+        joining: joining,
+      );
+
   static InProgressRecording? fromJson(String raw) {
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
@@ -106,6 +115,20 @@ class RecordingJournal {
       await _write(prefs, list.where((e) => e.path != path).toList());
     } catch (e) {
       if (kDebugMode) debugPrint('[RecordingJournal] remove: $e');
+    }
+  }
+
+  /// The folder [from] was renamed to [to], or deleted ([to] is Default):
+  /// every note in it follows, so a recording added back at the next start
+  /// doesn't bring the old folder with it.
+  static Future<void> moveFolder(String from, String to) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = _read(prefs);
+      if (list.every((e) => e.folder != from)) return;
+      await _write(prefs, [for (final e in list) e.folder == from ? e.withFolder(to) : e]);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[RecordingJournal] moveFolder: $e');
     }
   }
 

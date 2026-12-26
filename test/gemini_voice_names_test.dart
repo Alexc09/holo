@@ -330,6 +330,46 @@ void main() {
       expect(client.namesRequests, 0);
     });
 
+    test('a names request that failed for one of two parts, or can’t be read, is said and its tokens counted once',
+        () async {
+      GeminiVoiceNamesClient client(Set<String> failing, {Object? error}) => GeminiVoiceNamesClient(
+            FakeSpeech(raw),
+            picked,
+            askNames: (piece) async => failing.contains(piece)
+                ? throw error ?? Exception('500')
+                : (
+                    turns: [turn('Person 1', 'good morning everyone')],
+                    inputTokens: 10,
+                    outputTokens: 2,
+                    cacheReadTokens: 1,
+                  ),
+          );
+      final fine = client({});
+      expect((await fine.transcribe('/p1.m4a')).voicesMissed, isFalse);
+      expect(fine.voicesMissed, isFalse);
+
+      final partly = client({'/p2.m4a'});
+      expect((await partly.transcribe('/p1.m4a')).voicesMissed, isFalse);
+      final missed = await partly.transcribe('/p2.m4a');
+      expect((missed.voicesMissed, missed.fullText, missed.segments.length), (true, raw.fullText, 2));
+      expect(partly.voicesMissed, isTrue);
+      expect((partly.namesInputTokens, partly.namesRequests), (10, 1), reason: 'only the answered one is paid');
+
+      final unreadable = client({'/p1.m4a'},
+          error: const UnreadableNamesException(
+              (text: '[{', inputTokens: 700, outputTokens: 90, cacheReadTokens: 5), FormatException('cut off')));
+      expect((await unreadable.transcribe('/p1.m4a')).voicesMissed, isTrue);
+      expect((unreadable.namesInputTokens, unreadable.namesOutputTokens, unreadable.namesCacheReadTokens),
+          (700, 90, 5));
+    });
+
+    test('a silent part whose names request failed has no names to miss', () async {
+      final client = GeminiVoiceNamesClient(FakeSpeech(TranscriptionResult(fullText: '', segments: const [])), picked,
+          askNames: (_) async => throw Exception('500'));
+      await client.transcribe('/p.m4a');
+      expect(client.voicesMissed, isFalse);
+    });
+
     test('a retried speech request does not send the names request again', () async {
       var asks = 0;
       final speech = FakeSpeech(raw, failFirst: TranscriptionException('timeout', isRetryable: true));

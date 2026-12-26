@@ -56,7 +56,6 @@ const _topKeys = {
   'unlistedModels',
   'unknownSpeechModelPerMinute',
   'replacements',
-  'replacementPrefixes',
   'creatureRules',
   'costEstimates',
 };
@@ -74,6 +73,7 @@ const _modelKeys = {
   'priceChanges',
   'perMinute',
   'maxChunkSeconds',
+  'endsOn',
   'note',
 };
 
@@ -87,12 +87,12 @@ class ModelCatalog {
     this.tokenPricing = const {},
     this.transcriptionPricing = const {},
     this.speechChunkSeconds = const {},
+    this.speechModelEnds = const {},
     this.promptCachePricing = const {},
     this.automaticCacheModels = const {},
     this.priceChanges = const [],
     this.unknownSpeechModelPerMinute = 0,
     this.replacements = const {},
-    this.replacementPrefixes = const [],
     this.creatureRules = const [],
     this.costEstimates = const {},
   });
@@ -127,6 +127,10 @@ class ModelCatalog {
   /// model id; a model without one uses its provider's (providers.json).
   final Map<String, int> speechChunkSeconds;
 
+  /// The first day a speech model no longer runs (`endsOn`), by model id:
+  /// midnight in the phone's own time zone. See `speechModelEnded`.
+  final Map<String, DateTime> speechModelEnds;
+
   /// (cache write, cache read) per 1M tokens, by model id.
   final Map<String, (double write, double read)> promptCachePricing;
 
@@ -142,11 +146,8 @@ class ModelCatalog {
   /// Rate for a speech model id with no price of its own.
   final double unknownSpeechModelPerMinute;
 
-  /// Stale id → its replacement.
+  /// Stale built-in id → its replacement.
   final Map<String, String> replacements;
-
-  /// Stale id prefix → replacement, checked in order after [replacements].
-  final List<(String prefix, String to)> replacementPrefixes;
 
   /// Creature for a custom model's name; the first match wins.
   final List<(RegExp, ModelCreature)> creatureRules;
@@ -220,20 +221,6 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
     });
   }
 
-  final prefixes = <(String, String)>[];
-  for (final r in p.objects(root, 'replacementPrefixes')) {
-    p.keys(r, {'prefix', 'to'}, 'replacementPrefixes');
-    final prefix = r['prefix'];
-    final to = r['to'];
-    if (prefix is! String || prefix.isEmpty) {
-      report('replacementPrefixes: "prefix" must be some text');
-    } else if (to is! String || !offered.contains(to)) {
-      report('replacementPrefixes: "$prefix" → "$to" is not a text or speech model id');
-    } else {
-      prefixes.add((prefix, to));
-    }
-  }
-
   final rules = <(RegExp, ModelCreature)>[];
   for (final r in p.objects(root, 'creatureRules')) {
     p.keys(r, {'pattern', 'creature'}, 'creatureRules');
@@ -282,12 +269,12 @@ ModelCatalog parseModelCatalog(String json, {void Function(String problem)? prob
     tokenPricing: Map.unmodifiable({for (final e in p.tokenPricing.entries) e.key: Map<String, (double, double)>.unmodifiable(e.value)}),
     transcriptionPricing: Map.unmodifiable(p.perMinute),
     speechChunkSeconds: Map.unmodifiable(p.chunkSeconds),
+    speechModelEnds: Map.unmodifiable(p.ends),
     promptCachePricing: Map.unmodifiable(p.cache),
     automaticCacheModels: Set.unmodifiable(p.automaticCache),
     priceChanges: List.unmodifiable(p.changes),
     unknownSpeechModelPerMinute: unknownPerMinute ?? 0,
     replacements: Map.unmodifiable(replacements),
-    replacementPrefixes: List.unmodifiable(prefixes),
     creatureRules: List.unmodifiable(rules),
     costEstimates: Map.unmodifiable(estimates),
   );
@@ -302,6 +289,7 @@ class _Parser {
   final tokenPricing = <String, Map<String, (double, double)>>{};
   final perMinute = <String, double>{};
   final chunkSeconds = <String, int>{};
+  final ends = <String, DateTime>{};
   final cache = <String, (double, double)>{};
   final automaticCache = <String>{};
   final changes = <PriceChange>[];
@@ -413,6 +401,17 @@ class _Parser {
         report('$where: "maxChunkSeconds" must be a whole number of 60 or more, not "$chunk"');
       } else {
         chunkSeconds[id] = chunk;
+      }
+    }
+    final rawEnd = m['endsOn'];
+    if (rawEnd != null) {
+      final day = _day(rawEnd);
+      if (m['perMinute'] == null || (list != 'speechModels' && list != 'unlistedModels')) {
+        report('$where: "endsOn" is only for speech models holo still calls');
+      } else if (day == null) {
+        report('$where: "endsOn" must be a date like 2027-01-31, not "$rawEnd"');
+      } else {
+        ends[id] = DateTime(day.year, day.month, day.day);
       }
     }
     final rawCache = m['cache'];

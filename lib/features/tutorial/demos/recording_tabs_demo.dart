@@ -76,7 +76,7 @@ class _StageState extends State<_Stage> with SingleTickerProviderStateMixin {
     fullText: '',
     createdAt: DateTime(2026),
     summaryStatus: SummaryStatus.idle,
-    summaryModel: 'claude-sonnet-5',
+    summaryModel: AppConstants.anthropicSonnet,
     summaryAt: DateTime.now(),
     summaryJson: '{"overview": "Megan and Ben moved the launch to May 12 so QA gets a full week first. '
         'Megan tells the team today.", '

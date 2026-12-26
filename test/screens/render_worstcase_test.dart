@@ -108,7 +108,7 @@ DemoRec _w1() => DemoRec(
       speakers: wSpeakers,
       segments: _wSegments(),
       summary: DemoSummary(
-        model: 'Claude Sonnet 5.5',
+        model: 'Claude Sonnet 5.6',
         at: at(0, 19, 55),
         overview:
             '# Overview\nThe team agreed to **slip the APAC launch** by three weeks, rework the Northwind pricing tiers and freeze hiring until the board meeting. See $urlTitle.\n\n- point one inside the overview\n- point two',
@@ -126,7 +126,7 @@ DemoRec _w1() => DemoRec(
           'Summarize every decision, owner and deadline from this meeting as a numbered list with the exact quotes and timestamps, and flag anything that conflicts with the budget.',
           '## Decisions\n\n1. **Slip the APAC launch three weeks.** Alexandra Wiśniewska-Kowalczyk proposed it at 00:00 and nobody objected.\n2. **Freeze hiring** until the board meeting (Dr. Christopher von Hohenzollern-Sigmaringen, 04:22).\n   - The two open roles stay open.\n   - No offers go out.\n3. Pricing tiers go from three to five.\n\n## Owners\n\n- 王小明: final price list before Monday (01:17).\n- محمد عبد الرحمن: legal sign-off in Dubai, about two weeks (02:00).\n- Hannah Fitzpatrick-Montgomery: a small pilot in India first (02:40).\n- Bartholomew Fitzgerald III: send the deck to $emailTitle; link $urlTitle.\n\n## Budget conflicts\n\nAt the current run rate the 1,234,567.89 SGD budget runs out in the third week of February, before the board meeting. `$germanTitle` was the file name support mentioned.\n\n---\n\n${List.filled(6, 'This paragraph is here to make the answer very long, the way a detailed model answer really is, so the bubble has to scroll well past one screen.').join(' ')}',
           [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-          'Claude Sonnet 5.5',
+          'Claude Sonnet 5.6',
           1.87,
         ),
       ],
@@ -179,13 +179,13 @@ DemoSet worstSet() {
       tags: ['x'],
       speakers: const [DemoSpeaker('s1', 'J')],
       segments: [DemoSeg('s1', 0, 1, 'Hi.')],
-      summary: DemoSummary(model: 'Claude Sonnet 5.5', at: at(1, 8, 2), overview: 'Hi.'),
+      summary: DemoSummary(model: 'Claude Sonnet 5.6', at: at(1, 8, 2), overview: 'Hi.'),
     ),
   ];
   final usage = [
     DemoUsage('transcription', 'GPT-4o Transcribe', 'w-long', at(0, 19, 40), 1200.00),
-    DemoUsage('summary', 'Claude Sonnet 5.5', 'w-long', at(0, 19, 55), 32.69),
-    DemoUsage('chat', 'Claude Sonnet 5.5', 'w-long', at(0, 20, 5), 1.87),
+    DemoUsage('summary', 'Claude Sonnet 5.6', 'w-long', at(0, 19, 55), 32.69),
+    DemoUsage('chat', 'Claude Sonnet 5.6', 'w-long', at(0, 20, 5), 1.87),
     DemoUsage('tagging', 'GPT-6 Luna', 'w-long', at(0, 19, 41), 0.0004),
     DemoUsage('transcription', 'Muse Voice Transcribe', 'w-tiny', at(1, 8, 1), 0.0001),
     DemoUsage('summary', 'w-custom-long', 'w-tiny', at(1, 8, 2), 0.0003),

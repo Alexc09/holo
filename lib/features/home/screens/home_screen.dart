@@ -13,6 +13,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../../core/utils/select_all_label.dart';
 import '../../../core/widgets/dust_dissolve.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
@@ -29,10 +30,12 @@ import '../../recording/services/headless_recording_controller.dart';
 import '../../recording/services/recording_host.dart';
 import '../../settings/providers/settings_provider.dart' show settingsProvider;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
-import '../../transcription/providers/phone_ai_view.dart' show AiPlace, aiPlaceProvider;
+import '../../settings/widgets/speech_model_ended_toast.dart';
+import '../../transcription/providers/phone_ai_view.dart' show AiPlace, aiPlaceProvider, cloudSpeechModelProvider, speechPlaceProvider;
 import '../../transcription/providers/tag_provider.dart';
 import '../../transcription/services/background_transcription_manager.dart';
 import '../../voices/widgets/who_is_in.dart' show askWhoIsIn, currentSpeechModel;
+import '../../voices/services/who_is_in_rules.dart' show whoIsInSpeechModel;
 import '../providers/recordings_provider.dart';
 import '../../../core/services/device_storage.dart';
 import '../providers/sort_order_provider.dart';
@@ -897,16 +900,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         // the usual error, keeping last time's pick.
         final settings = await ref.read(settingsProvider.future);
         List<String>? people;
+        // A Retry of a cloud re-transcribe runs that model: its wording and limit.
+        final transcription = ref.read(backgroundTranscriptionProvider.notifier);
+        final retryModel = await transcription.retryModelFor(id);
+        if (!mounted) return;
+        final job = whoIsInSpeechModel(
+          settings,
+          speechPlace: ref.read(speechPlaceProvider),
+          model: retryModel,
+          cloudPick: ref.read(cloudSpeechModelProvider).valueOrNull,
+        );
+        if (speechModelEnded(job.model)) {
+          showSpeechModelEndedToast(context, job.provider.label);
+          return transcription.forgetRetryModel(id);
+        }
         if (settings.apiKeyFor(currentSpeechModel(settings).provider).isNotEmpty) {
-          if (!mounted) return;
-          // A Retry of a cloud re-transcribe runs that model: its wording and limit.
-          final retryModel = await ref.read(backgroundTranscriptionProvider.notifier).retryModelFor(id);
-          if (!mounted) return;
           people = await askWhoIsIn(context, ref, recordingId: id, origin: key.currentContext, model: retryModel);
           if (people == null || !mounted) return;
         }
         if (!mounted || !await ensureDataUseConsent(context) || !mounted) return;
-        await ref.read(backgroundTranscriptionProvider.notifier).retryTranscription(id, voiceProfileIds: people);
+        await transcription.retryTranscription(id, voiceProfileIds: people);
       },
       semanticActions: _selectionMode
           ? null

@@ -46,7 +46,7 @@ void main() {
     };
     for (final id in [
       AppConstants.geminiCarbon,
-      AppConstants.geminiHydrogen,
+      AppConstants.geminiHelium,
       AppConstants.geminiFlash,
       AppConstants.geminiFlashLite,
       AppConstants.geminiFlashLite31,
@@ -157,11 +157,11 @@ void main() {
       'unlistedModels',
       'unknownSpeechModelPerMinute',
       'replacements',
-      'replacementPrefixes',
       'creatureRules',
       'priceChanges',
       'perMinute',
       'notice',
+      'endsOn',
       'maxInputTokens',
       'note',
       'cache',
@@ -187,6 +187,8 @@ void main() {
       'a token price on a speech-only provider': ('"perMinute": 0.003,', '"price": {"input": 1, "output": 1},'),
       'a missing description': ('"description": "Fast and low cost",', ''),
       'a bad price-change date': ('"from": "2027-01-01"', '"from": "2027-13-01"'),
+      'an end date that is no date': ('"endsOn": "2027-02-26"', '"endsOn": "Feb 2027"'),
+      'an end date on a text model': ('"maxInputTokens": 922000,', '"maxInputTokens": 922000,\n      "endsOn": "2027-02-26",'),
       'price changes out of order': (
         '"output": 7.50, "cache": {"write": 1.50, "read": 0.15}}]',
         '"output": 7.50, "cache": {"write": 1.50, "read": 0.15}}, {"from": "2026-12-01", "input": 1, "output": 1, "cache": {"write": 1, "read": 0.1}}]'
@@ -202,7 +204,6 @@ void main() {
       'a replacement to an unknown id': ('"claude-fable-5-1": "claude-fable-5-2"', '"claude-fable-5-1": "claude-fable-9"'),
       'a replacement to a retired id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-5.6-terra": "claude-fable-5-1"'),
       'a replacement of an offered id': ('"gpt-5.6-terra": "gpt-6.1-terra"', '"gpt-6.3-astra": "gpt-6.1-terra"'),
-      'a prefix replacement to an unknown id': ('"to": "gpt-6-luna"', '"to": "gpt-9"'),
       'a bad creature pattern': ('"pattern": "deepseek|', '"pattern": "(deepseek|'),
       'a creature rule with an unknown creature': ('"creature": "owl"}', '"creature": "eagle"}'),
       'a missing cost estimate': ('"tagOutputTokens": 25,', ''),
@@ -232,7 +233,7 @@ void main() {
         '{"id": "b", "name": "B", "provider": "openai", "description": "d", "creature": "nope", "price": {"input": "x", "output": 1}},'
         '{"id": "b", "name": "B2", "provider": "openai"},'
         '7],'
-        '"replacements": {"old": "missing"}, "replacementPrefixes": [{"prefix": "o", "to": "b"}],'
+        '"replacements": {"old": "missing"},'
         '"creatureRules": [{"pattern": "(", "creature": "fox"}, {"pattern": "b", "creature": "owl"}]}';
     final problems = <String>[];
     final c = parseModelCatalog(bad, problem: problems.add);
@@ -241,7 +242,6 @@ void main() {
     expect(b.creature, isNull, reason: 'an unknown creature falls back to the name rules');
     expect(c.tokenPricingFor('openai'), isEmpty, reason: 'a bad price is no price');
     expect(c.replacements, isEmpty, reason: 'a replacement to an unknown id is dropped');
-    expect(c.replacementPrefixes, [('o', 'b')]);
     expect(c.creatureRules.single.$2, ModelCreature.owl, reason: 'a bad pattern is skipped');
     expect(c.costEstimates.values.toSet(), {0}, reason: 'missing estimates are 0');
     expect(problems, isNotEmpty);

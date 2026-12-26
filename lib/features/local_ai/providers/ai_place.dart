@@ -33,6 +33,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_text.dart';
+import '../../../core/config/custom_models.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/services/key_health.dart';
@@ -182,18 +183,36 @@ Future<bool> _hasCloudKey() async {
 Future<String> cloudTranscriptionModel() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString(PrefKeys.cloudTranscriptionModel);
-  if (saved != null && !isLocalTranscriptionModel(saved)) return saved;
   final text = ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ?? ApiProvider.gemini;
-  return AppConstants.defaultTranscriptionModelFor(text.speech ? text : ApiProvider.gemini);
+  // Also when that provider has ended its model: the job then says so. holo
+  // never moves speech to another provider by itself.
+  final fallback = AppConstants.defaultTranscriptionModelFor(text.speech ? text : ApiProvider.gemini);
+  if (saved == null || isLocalTranscriptionModel(saved)) return fallback;
+  return _offeredModel(saved, fallback, {for (final m in AppConstants.transcriptionModels) m.id});
 }
+
+/// A remembered pick [saved] while it is one of the [offered] ids; else its
+/// replacement (it was retired since), or [fallback] (a deleted custom
+/// model), as Settings does with its own picks.
+String _offeredModel(String saved, String fallback, Set<String> offered) {
+  if (offered.contains(saved)) return saved;
+  final replacement = AppConstants.replacementModelId(saved, fallback);
+  return offered.contains(replacement) ? replacement : fallback;
+}
+
+/// [_offeredModel] for a text model: built in or one of the user's own.
+String _offeredTextModel(String saved, String fallback) => _offeredModel(saved, fallback, {
+      for (final m in AppConstants.availableModels) m.id,
+      for (final m in CustomModelStore.models) m.id,
+    });
 
 /// The cloud tag model, picked last or the text provider's default.
 Future<String> cloudTagModel() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString(PrefKeys.cloudTagModel);
-  if (saved != null && !isLocalTagModel(saved)) return saved;
   final text = ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ?? ApiProvider.gemini;
-  return AppConstants.defaultTagModelFor(text);
+  final fallback = AppConstants.defaultTagModelFor(text);
+  return saved == null || isLocalTagModel(saved) ? fallback : _offeredTextModel(saved, fallback);
 }
 
 /// The tag model a job runs with for the pick [picked]: a local text model
@@ -277,9 +296,9 @@ Future<void> _movePicks(AiPlace where, AiModelPicks picks) async {
 Future<String> _cloudSummaryModel() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getString(PrefKeys.cloudSummaryModel);
-  if (saved != null && !isLocalSummaryModel(saved)) return saved;
   final text = ApiProvider.fromId(prefs.getString(PrefKeys.textProvider)) ?? ApiProvider.gemini;
-  return AppConstants.defaultTextModelFor(text);
+  final fallback = AppConstants.defaultTextModelFor(text);
+  return saved == null || isLocalSummaryModel(saved) ? fallback : _offeredTextModel(saved, fallback);
 }
 
 /// The speech-to-text and tag picks Where AI runs moves (and a phone

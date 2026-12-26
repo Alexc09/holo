@@ -42,6 +42,23 @@ void main() {
       expect(inner, 'tags');
     });
 
+    test('a job that returns while a part of it still runs: the next one waits for that part', () async {
+      final lane = LocalAiLane();
+      final gate = Completer<void>();
+      final outer = await lane.run(() async {
+        unawaited(lane.run(() => gate.future));
+        return 'stopped';
+      });
+      expect(outer, 'stopped', reason: 'its own caller doesn\'t wait');
+      var hasStarted = false;
+      final next = lane.run(() async => hasStarted = true);
+      await pumpEventQueue();
+      expect(hasStarted, isFalse);
+      gate.complete();
+      await next;
+      expect(lane.pending, 0);
+    });
+
     test('a failed job lets the next one run', () async {
       final lane = LocalAiLane();
       final bad = lane.run<int>(() async => throw StateError('engine'));

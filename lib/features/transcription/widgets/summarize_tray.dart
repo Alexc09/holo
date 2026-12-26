@@ -480,7 +480,7 @@ class _ModelRow extends StatelessWidget {
                         Text(
                           help,
                           style: t.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3),
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
                         if (stack) Text(trail, style: trailStyle(context), maxLines: 1, softWrap: false),
@@ -549,7 +549,7 @@ class _ModelRow extends StatelessWidget {
                           Text(
                             help,
                             style: t.caption.copyWith(fontWeight: FontWeight.w400, height: 1.3, color: holo.textMuted),
-                            maxLines: 1,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],

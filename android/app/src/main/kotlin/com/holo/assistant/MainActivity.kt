@@ -62,6 +62,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingToggle = false
     private var pendingRecordingId: String? = null
+    private var pendingAsk = false
     // A widget toggle keeps holo in front until Dart's toggleDone: Android only lets a
     // microphone foreground service start from the foreground. If Dart never answers, hide
     // after this long, but only when the service is running (else stay visible).
@@ -106,11 +107,12 @@ class MainActivity : FlutterActivity() {
         }
         if (reusedEngine) {
             // The engine kept running: no initial route and no new dartReady, so a
-            // notification's "/transcript/<id>" and pending actions are delivered now.
+            // notification's "/transcript/<id>" or "/ask" and pending actions are delivered now.
             val route = intent?.getStringExtra("route")
             if (pendingRecordingId == null && route != null && transcriptRoute.matches(route)) {
                 pendingRecordingId = route.removePrefix("/transcript/")
             }
+            pendingAsk = pendingRecordingId == null && route == askRoute
             if (liveEngineDartReady) deliverPending()
         }
     }
@@ -158,6 +160,10 @@ class MainActivity : FlutterActivity() {
             pendingRecordingId = null
             channel?.invokeMethod("onOpenRecording", id)
         }
+        if (pendingAsk) {
+            pendingAsk = false
+            channel?.invokeMethod("onOpenAsk", null)
+        }
     }
 
     /// Cold-start `route` extra (FlutterActivity's initial route). MainActivity is exported, so
@@ -169,6 +175,10 @@ class MainActivity : FlutterActivity() {
         val route = super.getInitialRoute() ?: return null
         return if (route == "/" || route == "/record" || transcriptRoute.matches(route)) route else null
     }
+
+    /// Ask across recordings, while holo answers a question there. Only for a running
+    /// engine: a cold start has no answer to show and opens Home ([getInitialRoute]).
+    private val askRoute = "/ask"
 
     private val transcriptRoute =
         Regex("^/transcript/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -242,11 +252,13 @@ class MainActivity : FlutterActivity() {
         } else {
             // Tap on the background-work notification (flutter_foreground_task
             // puts its notificationInitialRoute in "route"). Only recording
-            // routes are handled here; "/record" stays with the recorder.
+            // routes and Ask are handled here; "/record" stays with the recorder.
             val route = intent.getStringExtra("route")
             if (route != null && route.startsWith("/transcript/")) {
                 val id = route.removePrefix("/transcript/").substringBefore('?')
                 if (id.isNotEmpty()) channel?.invokeMethod("onOpenRecording", id)
+            } else if (route == askRoute) {
+                channel?.invokeMethod("onOpenAsk", null)
             }
         }
     }

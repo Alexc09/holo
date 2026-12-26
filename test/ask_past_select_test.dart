@@ -117,9 +117,9 @@ void main() {
   }
 
   Finder label(String s) => find.bySemanticsLabel(s);
-  late final budget = label('Budget?. All recordings · Today · 1 follow\u2011up');
-  late final dentist = label('Dentist?. All recordings · Yesterday');
-  late final trip = label('Trip?. All recordings · Nov 10');
+  late final budget = label('Budget? All recordings · Today · 1 follow\u2011up');
+  late final dentist = label('Dentist? All recordings · Yesterday');
+  late final trip = label('Trip? All recordings · Nov 10');
   bool? selected(WidgetTester tester, Finder f) => switch (tester.getSemantics(f).flagsCollection.isSelected) {
         Tristate.isTrue => true,
         Tristate.isFalse => false,

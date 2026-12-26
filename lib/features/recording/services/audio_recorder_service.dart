@@ -12,10 +12,10 @@ import 'recording_pieces.dart';
 /// Settings › Storage & backup › "Recording quality", read when a recording
 /// starts. Existing files are never re-encoded. [id] is the saved value.
 enum RecordingQuality {
-  /// Mono, 64 kbps AAC: about 28 MB an hour (the default since E9).
+  /// Mono, 64 kbps AAC: about 29 MB an hour (the default since E9).
   standard('standard'),
 
-  /// Stereo, 128 kbps AAC: about 56 MB an hour (every recording before E9).
+  /// Stereo, 128 kbps AAC: about 58 MB an hour (every recording before E9).
   high('high');
 
   const RecordingQuality(this.id);

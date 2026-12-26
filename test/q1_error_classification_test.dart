@@ -8,10 +8,14 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:holo/core/api/ai_errors.dart';
+import 'package:holo/core/api/anthropic_client.dart';
 import 'package:holo/core/api/bedrock_client.dart';
+import 'package:holo/core/api/gemini_client.dart';
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_keys.dart';
+import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/transcription/services/summary_service.dart';
 
 import 'support/fake_http.dart';
@@ -100,6 +104,23 @@ void main() {
 
   group('network failures classify as before', () {
     final options = RequestOptions(path: '/');
+
+    test('a declined answer, not a prompt or model that only mentions declining', () {
+      final declined = GeminiClient.blockedReason({
+        'candidates': [
+          {'finishReason': 'SAFETY'}
+        ],
+      });
+      for (final e in [
+        declined!,
+        AnthropicClient.refusalOf('refusal', {'category': 'cyber'})!,
+        BedrockException(BedrockClient.refusalMessage, isRefusal: true),
+      ]) {
+        expect(describeAiError(e), 'Model declined to answer');
+        expect(ChatViewModel.describeFailure(e, e.provider).title, 'The model declined to answer');
+      }
+      expect(describeAiError(OpenAIException('Your card was declined', statusCode: 402)), 'Your card was declined');
+    });
 
     test('timeouts', () {
       expect(describeAiError(TimeoutException('slow')), 'Model timed out');

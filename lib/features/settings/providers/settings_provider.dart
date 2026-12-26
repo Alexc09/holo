@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/local_ai/phone_ai_support.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../../core/utils/pricing.dart';
 import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTagModel;
 import '../../recording/services/audio_recorder_service.dart';
@@ -132,6 +133,10 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
         (_keyDefaultTagModel, AppConstants.openAiTextModel, null),
       ]) {
         if (prefs.getString(key) != null) continue;
+        // Never a new pick on a model OpenAI has switched off: a fresh
+        // install keeps the default, which asks for its key. (In use before
+        // 1.1.2, OpenAI's was their model: it stays, and says it ended.)
+        if (!installedBefore && speechModelEnded(model)) continue;
         await prefs.setString(key, model);
         if (providerKey != null && prefs.getString(providerKey) == null) {
           await prefs.setString(providerKey, ApiProvider.openai.id);
@@ -162,7 +167,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
 
     return SettingsState(
       apiKeys: Map.unmodifiable(apiKeys),
-      bedrockRegion: prefs.getString(_keyBedrockRegion) ?? ApiConfig.defaultBedrockRegion,
+      bedrockRegion: ApiConfig.offeredBedrockRegion(prefs.get(_keyBedrockRegion)) ?? ApiConfig.defaultBedrockRegion,
       // Unset: the provider of the transcription model in use.
       voiceProvider: ApiProvider.fromId(prefs.getString(PrefKeys.voiceProvider)) ??
           [...AppConstants.transcriptionModels, ...AppConstants.phoneModels]
@@ -444,8 +449,9 @@ Map<ApiProvider, String> _providerKeysIn(Map<String, String> secure) =>
     {for (final p in ApiProvider.keyed) p: secure[p.secureStorageKey] ?? ''};
 
 /// Every one-key provider's saved key by its secure-storage name ('' when
-/// none), plus [PrefKeys.bedrockRegion] (null when unset). Read fresh on each
-/// call (one secure-storage call), so a job sees a key saved a moment ago.
+/// none), plus [PrefKeys.bedrockRegion] (null when unset or
+/// not one holo offers). Read fresh on each call (one secure-storage call),
+/// so a job sees a key saved a moment ago.
 Future<Map<String, String?>> loadApiKeysSecure() async {
   final prefs = await SharedPreferences.getInstance();
   final secure = await secureStorage.readAll();
@@ -455,7 +461,7 @@ Future<Map<String, String?>> loadApiKeysSecure() async {
   final keys = _providerKeysIn(secure);
   return {
     for (final e in keys.entries) e.key.secureStorageKey: e.value,
-    PrefKeys.bedrockRegion: prefs.getString(PrefKeys.bedrockRegion),
+    PrefKeys.bedrockRegion: ApiConfig.offeredBedrockRegion(prefs.get(PrefKeys.bedrockRegion)),
   };
 }
 

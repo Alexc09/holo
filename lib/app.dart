@@ -28,7 +28,6 @@ import 'features/recording/services/recording_journal.dart';
 import 'features/recording/services/recording_pieces.dart' show piecesKeptLine;
 import 'features/recording/services/widget_toggle_service.dart';
 import 'features/transcription/services/background_transcription_manager.dart';
-import 'features/recording/services/stop_recording.dart';
 import 'features/widgets/services/widget_data_service.dart';
 
 class HoloApp extends ConsumerStatefulWidget {
@@ -50,6 +49,7 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     appRouter = createAppRouter(showOnboarding: widget.showOnboarding);
     _toggleService.registerToggleHandler(_onRecordToggle);
     _toggleService.registerOpenRecordingHandler(_onOpenRecording);
+    _toggleService.registerOpenAskHandler(() => openAskFromOutside(appRouter));
     _setupNotificationNavigation();
     // A file picked anywhere (Import, Restore, a voice file) that couldn't be
     // copied in says why, instead of nothing happening.
@@ -149,22 +149,11 @@ class _HoloAppState extends ConsumerState<HoloApp> {
     };
   }
 
-  void _onRecordToggle() async {
-    final state = ref.read(headlessRecordingProvider);
-
-    if (state.isActive) {
-      // Stopping needs no new foreground service: hide right away. The
-      // shared stop also auto-transcribes, handing the service over.
-      _toggleService.toggleDone(hide: true);
-      await stopRecordingAndTranscribe(ref.read);
-    } else {
-      // Same start (title, error toast) as the record pill; holo stays in
-      // front until the microphone service is up, and stays if it failed.
-      await _toggleService.startThenHide(
-        () => startRecorderRecording(ProviderScope.containerOf(context, listen: false), ref.read(glassToastsProvider)),
+  void _onRecordToggle() => toggleRecordingFromWidget(
+        ProviderScope.containerOf(context, listen: false),
+        _toggleService,
+        ref.read(glassToastsProvider),
       );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

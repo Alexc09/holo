@@ -11,6 +11,7 @@ import 'package:holo/core/local_ai/phone_ai_support.dart';
 import 'package:holo/core/services/key_health.dart';
 import 'package:holo/core/services/key_verifier.dart';
 import 'package:holo/core/services/notification_access.dart';
+import 'package:holo/core/utils/model_end.dart' show speechModelEnded;
 import 'package:holo/features/settings/providers/settings_provider.dart';
 
 import 'onboarding_state.dart';
@@ -238,7 +239,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   void markDownloadStarted() => state = state.copyWith(downloadStarted: true);
 
   void pickVoice(ApiProvider p) {
-    if (!p.speech) return;
+    if (!p.speech || speechModelEnded(voiceModelFor(p))) return;
     state = state.copyWith(voice: p, keyIndex: 0);
   }
 

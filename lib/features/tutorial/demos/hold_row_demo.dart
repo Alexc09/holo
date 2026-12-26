@@ -38,7 +38,7 @@
 // the toast face ([DemoToast]). Stand-ins, from the same tokens and
 // geometry: the menu's placement and motion (`_QuickMenuPlacement` lays it
 // out in global coordinates in the app's overlay), the rename body
-// (home_trays' `_RenameStep` owns a live TextField: same rows, padding and
+// (tray_pieces' `TrayRenameStep` owns a live TextField: same rows, padding and
 // copy, drawn focused with the title selected), the tray's grow paint
 // ([DemoGrow]) and its slot (16 dp in; no gesture inset here). No keyboard:
 // on a phone the rename tray rides 16 dp above it; the stage has no room for
@@ -579,7 +579,7 @@ class _TraySlot extends StatelessWidget {
       );
 }
 
-/// home_trays `_RenameStep` in `_trayBody`: "Title" over the field (focused,
+/// tray_pieces' `TrayRenameStep` in `trayBody`: "Title" over the field (focused,
 /// the whole title selected), then Cancel · Save.
 class _RenameBody extends StatelessWidget {
   const _RenameBody({required this.title, required this.cancelKey});

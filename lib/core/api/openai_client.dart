@@ -6,7 +6,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 
 import 'package:holo/core/api/ai_http.dart';
+import 'package:holo/core/api/openai_responses.dart';
 import 'package:holo/core/api/speech_traits.dart';
+import 'package:holo/core/api/thinking_relay.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/provider_facts.dart';
@@ -33,6 +35,7 @@ class OpenAIException extends AiProviderException {
     super.message, {
     super.statusCode,
     super.isRetryable,
+    super.isRefusal,
     this.notCompatible = false,
     this.tlsFailure = false,
     this.errorCode,
@@ -68,6 +71,9 @@ class OpenAIException extends AiProviderException {
 class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   final Dio _dio;
   final String _apiKey;
+
+  /// The key it signs with.
+  String get apiKey => _apiKey;
 
   /// Who a 401/403 is reported against in `KeyHealth`.
   final ApiProvider provider;
@@ -226,7 +232,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// One whole answer. Its `inputTokens` leave out the prompt-cache tokens,
   /// which come apart as `cacheWriteTokens` and `cacheReadTokens`
   /// ([promptUsage]). [extraFields] go into the body as they are (a one-off
-  /// request's cache opt-out, `OpenAiText`).
+  /// request's cache opt-out, `OpenAiText`). [cancel] aborts the request, here
+  /// and in the streams below.
   Future<({String text, int inputTokens, int outputTokens, int cacheWriteTokens, int cacheReadTokens})> chatCompletion(
     List<Map<String, String>> messages, {
     required String model,
@@ -234,6 +241,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     int? maxTokens,
     int? maxAttempts,
     Map<String, Object?> extraFields = const {},
+    CancelToken? cancel,
   }) async {
     final body = <String, dynamic>{
       'model': model,
@@ -248,6 +256,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       final response = await _dio.post(
         chatPath,
         data: body,
+        cancelToken: cancel,
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
 
@@ -268,6 +277,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       final first = choices[0];
       final message = first is Map ? first['message'] : null;
       if (message is! Map) throw _notCompatible();
+      if (_isRefusal(message)) throw _refused();
       final usage = data['usage'];
       unawaited(KeyHealth.reportSuccess(provider));
       final prompt = promptUsage(usage);
@@ -278,7 +288,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         cacheWriteTokens: prompt.written,
         cacheReadTokens: prompt.read,
       );
-    }, onError: _handleDioError, policy: RetryPolicy(maxAttempts: maxAttempts));
+    }, onError: _handleDioError, policy: RetryPolicy(maxAttempts: maxAttempts), cancel: cancel);
   }
 
   /// A `usage` object's prompt tokens, split by how they bill: [input] at
@@ -287,10 +297,12 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// later) and reports both in `prompt_tokens_details` (`cache_write_tokens`,
   /// `cached_tokens`), counted inside `prompt_tokens`. A server that sends
   /// neither (most OpenAI-compatible ones) gives all of them as [input].
+  /// The Responses API names the same counts `input_tokens` and
+  /// `input_tokens_details`.
   static ({int input, int written, int read}) promptUsage(Object? usage) {
     if (usage is! Map) return (input: 0, written: 0, read: 0);
-    final prompt = (usage['prompt_tokens'] as num?)?.toInt() ?? 0;
-    final details = usage['prompt_tokens_details'];
+    final prompt = ((usage['prompt_tokens'] ?? usage['input_tokens']) as num?)?.toInt() ?? 0;
+    final details = usage['prompt_tokens_details'] ?? usage['input_tokens_details'];
     final written = details is Map ? (details['cache_write_tokens'] as num?)?.toInt() ?? 0 : 0;
     final read = details is Map ? (details['cached_tokens'] as num?)?.toInt() ?? 0 : 0;
     final uncached = prompt - written - read;
@@ -320,7 +332,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// the field, so `OpenAICompatibleClient` can leave it out. [onUsage]'s
   /// input tokens leave out the prompt-cache ones, which go to
   /// [onCacheTokens] (written, read) just before ([promptUsage]).
-  /// [extraFields] as in [chatCompletion].
+  /// [extraFields] as in [chatCompletion]. [onThinking] gets the thinking a
+  /// server sends along ([thinkingIn]); nothing extra is asked for.
   Stream<String> chatCompletionStream(
     List<Map<String, String>> messages, {
     required String model,
@@ -329,6 +342,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     void Function(int written, int read)? onCacheTokens,
     bool streamUsage = true,
     Map<String, Object?> extraFields = const {},
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) async* {
     final body = <String, dynamic>{
       'model': model,
@@ -343,6 +358,7 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       response = await _dio.post<ResponseBody>(
         chatPath,
         data: body,
+        cancelToken: cancel,
         options: Options(
           headers: {'Content-Type': 'application/json'},
           responseType: ResponseType.stream,
@@ -357,6 +373,8 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     // network chunks, which per-chunk decoding would garble.
     final stream = response.data!.stream.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true));
     String buffer = '';
+    var refused = false;
+    final thinking = ThinkingRelay(onThinking);
 
     await for (final chunk in stream) {
       buffer += chunk;
@@ -368,7 +386,11 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         // ": OPENROUTER PROCESSING" keep-alive comments start with a colon.
         if (trimmed.isEmpty || !trimmed.startsWith('data:')) continue;
         final payload = trimmed.substring(5).trim();
-        if (payload == '[DONE]') return;
+        if (payload == '[DONE]') {
+          // After the last chunk, so the token counts were reported.
+          if (refused) throw _refused();
+          return;
+        }
 
         final Map<String, dynamic> json;
         try {
@@ -393,11 +415,121 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
         if (choices == null || choices.isEmpty) continue;
 
         final delta = choices[0]['delta'] as Map<String, dynamic>?;
+        refused = refused || _isRefusal(delta);
+        thinking.add(thinkingIn(delta));
         final content = delta?['content'] as String?;
-        if (content != null) yield content;
+        if (content != null) {
+          // Servers send an empty `content` next to their thinking.
+          if (content.isNotEmpty) thinking.answered();
+          yield content;
+        }
       }
     }
+    if (refused) throw _refused();
   }
+
+  /// The thinking text in a chat-completions [delta], under whichever name
+  /// the server uses: `reasoning_content` (DeepSeek, vLLM), `reasoning`
+  /// (OpenRouter, Groq), or OpenRouter's `reasoning_details` (`text` or
+  /// `summary`; encrypted ones have neither). Null when there is none.
+  static String? thinkingIn(Map<String, dynamic>? delta) {
+    if (delta == null) return null;
+    for (final plain in [delta['reasoning_content'], delta['reasoning']]) {
+      if (plain is String && plain.isNotEmpty) return plain;
+    }
+    final details = delta['reasoning_details'];
+    if (details is! List) return null;
+    return [
+      for (final d in details)
+        if (d is Map && (d['text'] ?? d['summary']) is String) (d['text'] ?? d['summary']) as String,
+    ].join();
+  }
+
+  /// A streamed answer from the Responses API at [path], with the summary of
+  /// its thinking going to [onThinking] ([ThinkingRelay]); [extraFields]
+  /// must ask for it. The usage callbacks are [chatCompletionStream]'s.
+  ///
+  /// The future ends once the server accepted the request. It throws when
+  /// the server refused it: nothing was generated or billed then, and a
+  /// refused key isn't reported to [KeyHealth], since it may only lack the
+  /// right to this endpoint. Never retried.
+  Future<Stream<String>> openResponses(
+    List<Map<String, String>> messages, {
+    required String path,
+    required String model,
+    String? systemPrompt,
+    Map<String, Object?> extraFields = const {},
+    required void Function(String delta) onThinking,
+    void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(int written, int read)? onCacheTokens,
+    CancelToken? cancel,
+  }) async {
+    final Response<ResponseBody> response;
+    try {
+      response = await _dio.post<ResponseBody>(
+        path,
+        data: responsesBody(messages, model: model, systemPrompt: systemPrompt, extraFields: extraFields),
+        cancelToken: cancel,
+        options: Options(
+          headers: {'Content-Type': 'application/json'},
+          responseType: ResponseType.stream,
+        ),
+      );
+    } on DioException catch (e) {
+      throw await _handleDioErrorAsync(e, reportKey: false);
+    }
+    unawaited(KeyHealth.reportSuccess(provider));
+    return _readResponses(response.data!, ThinkingRelay(onThinking),
+        onUsage: onUsage, onCacheTokens: onCacheTokens, cancel: cancel);
+  }
+
+  Stream<String> _readResponses(
+    ResponseBody body,
+    ThinkingRelay thinking, {
+    void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(int written, int read)? onCacheTokens,
+    CancelToken? cancel,
+  }) async* {
+    final reader = ResponsesEventReader(thinking);
+    // Both decoders keep what a network chunk cut in half: a character, a line.
+    final lines = body.stream
+        .cast<List<int>>()
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter());
+    void reportUsage() {
+      final usage = reader.usage;
+      if (usage == null) return;
+      final prompt = promptUsage(usage);
+      onCacheTokens?.call(prompt.written, prompt.read);
+      onUsage?.call(prompt.input, (usage['output_tokens'] as num?)?.toInt() ?? 0);
+    }
+
+    await for (final line in lines) {
+      final text = reader.read(line);
+      if (text != null) yield text;
+      final failed = reader.error;
+      if (failed != null) {
+        reportUsage();
+        throw _errorIn(failed)!;
+      }
+    }
+    // Half an answer must not pass for a whole one. A Stop ends it too.
+    if (!reader.isOver && !(cancel?.isCancelled ?? false)) {
+      throw OpenAIException('Connection closed before the answer ended', isRetryable: true, provider: provider);
+    }
+    reportUsage();
+    if (reader.isRefused && provider == ApiProvider.openai) throw _refused();
+  }
+
+  /// OpenAI's own refusal text instead of an answer (`refusal`, next to
+  /// `content`). Other services' docs don't promise the field.
+  bool _isRefusal(Object? message) {
+    if (provider != ApiProvider.openai || message is! Map) return false;
+    final refusal = message['refusal'];
+    return refusal is String && refusal.isNotEmpty;
+  }
+
+  OpenAIException _refused() => OpenAIException('Model declined to answer', isRefusal: true, provider: provider);
 
   /// The `error` object of an error body: `{"error": {...}}`, or Gemini's
   /// array of them (`[{"error": {...}}]`), decoded from a string if needed.
@@ -447,8 +579,9 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
   /// [_handleDioError] for the streaming path, where the error body arrives
   /// as an unread [ResponseBody]: drained first, so the service's own text
   /// ("x is not a valid model ID") isn't replaced by Dio's generic sentence
-  /// (as `BedrockClient` does). Never throws.
-  Future<OpenAIException> _handleDioErrorAsync(DioException e) async {
+  /// (as `BedrockClient` does). Never throws. [reportKey] as in
+  /// [_handleDioError].
+  Future<OpenAIException> _handleDioErrorAsync(DioException e, {bool reportKey = true}) async {
     final response = e.response;
     final data = response?.data;
     if (response != null && data is ResponseBody) {
@@ -461,10 +594,11 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
       }
       response.data = decoded is Map<String, dynamic> || decoded is List ? decoded : null;
     }
-    return _handleDioError(e);
+    return _handleDioError(e, reportKey: reportKey);
   }
 
-  OpenAIException _handleDioError(DioException e) {
+  /// [reportKey] false: a 401/403 says nothing about the key itself.
+  OpenAIException _handleDioError(DioException e, {bool reportKey = true}) {
     final statusCode = e.response?.statusCode;
     final data = e.response?.data;
     final fields = errorFields(data);
@@ -475,12 +609,14 @@ class OpenAIClient implements SpeakerReferenceTranscriptionClient {
     final retryable = isRetryableStatus(statusCode, e.type) && (statusCode != null || !tls);
 
     // 401/403 marks the key as rejected (Home banner, Settings "Rejected").
-    unawaited(KeyHealth.reportRejected(
-      provider,
-      statusCode: statusCode,
-      serverMessage: message,
-      apiKey: _apiKey,
-    ));
+    if (reportKey) {
+      unawaited(KeyHealth.reportRejected(
+        provider,
+        statusCode: statusCode,
+        serverMessage: message,
+        apiKey: _apiKey,
+      ));
+    }
 
     return OpenAIException(
       message,

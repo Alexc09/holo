@@ -196,6 +196,10 @@ class PrefKeys {
   /// the cloud over a phone Summaries pick.
   static const cloudSummaryModel = 'cloud_summary_model';
 
+  /// Every key that holds a saved text model's id: the chat, summary and tag
+  /// defaults and the remembered cloud picks.
+  static const textModelPicks = [defaultChatModel, defaultSummaryModel, defaultTagModel, cloudTagModel, cloudSummaryModel];
+
   /// String: JSON of the last GPU check (`GpuInfo` and when).
   static const localGpuCheck = 'local_gpu_check';
 

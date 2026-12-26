@@ -3,7 +3,7 @@
 
 # Privacy policy
 
-_Last updated: 3 December 2026_
+_Last updated: 25 December 2026_
 
 holo records your conversations and, with an AI provider you set up, turns them into transcripts, summaries and answers. This page explains what holo keeps, what it sends and to whom.
 
@@ -17,7 +17,7 @@ holo records your conversations and, with an AI provider you set up, turns them 
 ## What holo keeps on your phone
 
 - **Recordings**: audio files in holo’s private storage, which other apps can’t read. If you pick a different recordings folder in Settings › Storage & backup, new recordings and imported audio are saved there instead.
-- **Voice profiles**: the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only to your chosen cloud AI provider when a transcription uses them. With AI on the phone they never leave it. A voice can identify someone, so save only people who agree.
+- **Voice profiles**: the names and voice clips you save, in holo’s private storage. They’re included in backups, and sent only to your chosen cloud AI provider when a transcription uses them. When a long recording is sent in parts, the names also go to your tag model’s provider, which matches the speakers between the parts. With AI on the phone they never leave it. A voice can identify someone, so save only people who agree.
 - **Transcripts, summaries, chats, tags and folders**: in a local database in holo’s private storage.
 - **Settings, prompts and recent searches**: in holo’s private storage.
 - **A cost log**: one line per AI request with the task, the model, its size (tokens or minutes) and the cost. It holds none of your content. Settings › API usage & costs is built from it.
@@ -50,7 +50,7 @@ Everything holo sends travels over encrypted HTTPS connections.
 
 - **Audio, for transcripts**: goes to OpenAI, Google Gemini, Meta or Deepgram, whichever transcription model you choose. If you turn on Auto-transcribe (it’s off until you do), each new recording is sent as soon as you stop. With OpenAI, holo also sends a few short clips (2 to 10 seconds) of each voice from the same recording, so speakers keep their labels across a long recording.
 - **Voice clips, for naming speakers**: if you pick people from your voice profiles before a transcription (or when holo asks for known speakers), their saved clips go only to the same transcription provider, with every part of the recording that’s sent, so it can tell who is who. With Google Gemini, each part also goes a second time, with the clips (labelled Person 1, Person 2…, never by name), to Gemini 3.8 Flash under the same key, which says who is speaking. OpenAI gets one clip of each person, for up to 4 people. With nobody picked, no clips are sent.
-- **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter, AWS Bedrock or Meta. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. Your question, your prompt and your list of allowed tags go with it.
+- **Transcript text, for summaries, chat, tags and speaker matching**: goes to the provider of the model you choose: OpenAI, Anthropic, Google Gemini, OpenRouter, AWS Bedrock or Meta. Custom models you add run on AWS Bedrock, OpenRouter or the OpenAI-compatible address you entered. Your question, your prompt and your list of allowed tags go with it, and for speaker matching the names of the people you picked.
 - **OpenAI-compatible custom models**: if you add one in Settings › Custom models, the transcript text, questions and prompts of the summaries, chats and tags that use it go to the https:// address you entered. That can be any service (Groq, Together, Fireworks, Mistral, DeepSeek and others) or your own server. holo doesn’t know who runs it: what you send is handled under that provider’s own terms and privacy policy.
 - **Asking across recordings**: the titles, dates, lengths, folders, tags, speaker names and short summaries (the one-line gist and, when there’s a summary, its overview) of the recordings in the scope you pick go to your chat model’s provider, then the transcripts of the few recordings holo picks (up to 5; all of them when they’re small enough to fit). The one-line gists are written during the tagging or summarizing requests that already read each transcript, so nothing extra is sent for them; only if you tap Prepare older recordings does holo send one request per older recording to your tag model’s provider.
 - **Sent on its own after a transcript**: auto-tags (on by default), an auto-summary (only if you turn it on), and matching speakers between the parts of a long recording.
@@ -59,7 +59,7 @@ Deepgram only ever gets audio. Anthropic, OpenRouter, AWS Bedrock and OpenAI-com
 
 Each provider handles what you send under its own privacy policy and the terms of your account with it.
 
-Claude Fable 5.2 on AWS Bedrock needs AWS review turned on in your AWS account: AWS then keeps what you send it for up to 30 days and may have people review it.
+Claude Fable 5.2 and Claude Opus 5.6 on AWS Bedrock need AWS review turned on in your AWS account: AWS then keeps what you send them for up to 30 days and may have people review it.
 
 ## The providers and their privacy policies
 
@@ -96,7 +96,7 @@ Notifications are made on your phone. Nothing is pushed from a server. Notificat
 
 - **Microphone**: to record. holo uses it only during a recording you start. While it records, holo shows a notification if notifications are allowed; Android 12 and later also show the green microphone dot, even with notifications off.
 - **Notifications**: for the recording notification, and to tell you when a transcript or summary is ready.
-- **Background work**: so a recording, transcript or summary keeps going when the screen is off or you switch apps.
+- **Background work**: so a recording, transcript, summary, answer or tagging keeps going when the screen is off or you switch apps.
 - **Internet and network status**: to reach the providers you set up, and to wait for a connection when you’re offline.
 - **Audio files and storage**: to import audio you pick and to save into a folder you choose (storage only on Android 10 and older).
 

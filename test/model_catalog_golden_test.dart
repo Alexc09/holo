@@ -101,7 +101,7 @@ String _capture() {
     'phoneModels': [for (final m in AppConstants.phoneModels) _model(m)],
     'named': {
       'geminiCarbon': AppConstants.geminiCarbon,
-      'geminiHydrogen': AppConstants.geminiHydrogen,
+      'geminiHelium': AppConstants.geminiHelium,
       'geminiFlash': AppConstants.geminiFlash,
       'geminiFlashLite': AppConstants.geminiFlashLite,
       'geminiFlashLite31': AppConstants.geminiFlashLite31,

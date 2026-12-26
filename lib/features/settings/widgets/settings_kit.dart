@@ -55,11 +55,12 @@ String holoDay(DateTime d, {DateTime? now}) {
 /// "Today, 9:05 AM".
 String holoWhen(DateTime d, {DateTime? now}) => '${holoDay(d, now: now)}, ${DateFormat('h:mm a', 'en_US').format(d)}';
 
-/// "1.3 GB" / "640 MB", from bytes.
+/// "1.3 GB" / "640 MB", from bytes (decimal, like formatModelSize and
+/// Android's storage screen, so one size reads the same on every screen).
 String holoBytes(int bytes) {
-  final gb = bytes / (1024 * 1024 * 1024);
+  final gb = bytes / 1e9;
   if (gb < 1) {
-    final mb = (bytes / (1024 * 1024)).round();
+    final mb = (bytes / 1e6).round();
     return '${mb < 1 && bytes > 0 ? 1 : mb} MB';
   }
   return '${NumberFormat('#,##0.#', 'en_US').format(gb)} GB';
@@ -90,6 +91,7 @@ class SettingsScaffold extends StatefulWidget {
     this.padded = true,
     this.onBack,
     this.footer,
+    this.controller,
   });
 
   final String barTitle;
@@ -100,6 +102,9 @@ class SettingsScaffold extends StatefulWidget {
   /// Defaults to pop, or go to Settings / Home when nothing is under.
   final VoidCallback? onBack;
 
+  /// Scrolls the page, when the caller needs to (Help's pager); else its own.
+  final ScrollController? controller;
+
   /// Pinned under the scroll view (Help pager buttons).
   final Widget? footer;
 
@@ -108,11 +113,12 @@ class SettingsScaffold extends StatefulWidget {
 }
 
 class _SettingsScaffoldState extends State<SettingsScaffold> {
-  final _scroll = ScrollController();
+  ScrollController? _own;
+  ScrollController get _scroll => widget.controller ?? (_own ??= ScrollController());
 
   @override
   void dispose() {
-    _scroll.dispose();
+    _own?.dispose();
     super.dispose();
   }
 

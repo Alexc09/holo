@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/api/ai_http.dart' show CancelToken;
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/services/usage_logger.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -42,6 +43,8 @@ class _Chat extends ChatService {
     bool cache = false,
     int systemStable = 0,
     void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) {
     calls.add({
       'message': message,

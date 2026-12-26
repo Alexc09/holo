@@ -18,12 +18,9 @@ abstract class AudioTools {
   /// Tests swap it (and put it back).
   static AudioTools instance = const PlatformAudioTools();
 
-  /// Runs one FFmpeg command line, quoted paths and all, as
-  /// `FFmpegKit.execute` parses it. True when FFmpeg succeeded.
-  Future<bool> ffmpeg(String command);
-
   /// Runs FFmpeg with these arguments (`FFmpegKit.executeWithArguments`).
-  /// True when FFmpeg succeeded.
+  /// Never one string: a quote in a path would add options to it. True when
+  /// FFmpeg succeeded.
   Future<bool> ffmpegArgs(List<String> args);
 
   /// Length as a player reads it (just_audio; FFprobeKit crashed in the
@@ -55,12 +52,6 @@ final audioToolsProvider = Provider<AudioTools>((ref) => AudioTools.instance);
 /// FFmpegKit and just_audio: the phone's tools.
 class PlatformAudioTools extends AudioTools {
   const PlatformAudioTools();
-
-  @override
-  Future<bool> ffmpeg(String command) async {
-    final session = await FFmpegKit.execute(command);
-    return ReturnCode.isSuccess(await session.getReturnCode());
-  }
 
   @override
   Future<bool> ffmpegArgs(List<String> args) async {

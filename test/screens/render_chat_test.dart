@@ -3,13 +3,21 @@
 @Tags(['screens'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/api/ai_http.dart' show CancelToken;
+import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/router/holo_routes.dart';
+import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/chat/services/chat_service.dart';
+import 'package:holo/features/chat/view_models/chat_view_model.dart';
+import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
 
 import 'fixtures.dart';
 import 'harness.dart';
@@ -25,14 +33,14 @@ Future<void> Function(AppDatabase) _seedAnswer(String q, String a, {int citeFirs
       final sources = ids.isEmpty ? null : jsonEncode(ids);
       final when = at(0, 16, 40);
       await db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
-        id: 'ec-q', recordingId: 'r-emptychat', role: 'user', content: q, model: modelId('Claude Sonnet 5.5'), createdAt: Value(when),
+        id: 'ec-q', recordingId: 'r-emptychat', role: 'user', content: q, model: modelId('Claude Sonnet 5.6'), createdAt: Value(when),
       ));
       await db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
         id: 'ec-a',
         recordingId: 'r-emptychat',
         role: 'assistant',
         content: a,
-        model: modelId('Claude Sonnet 5.5'),
+        model: modelId('Claude Sonnet 5.6'),
         createdAt: Value(when.add(const Duration(seconds: 12))),
         costUsd: const Value(0.012),
         sources: Value(sources),
@@ -44,6 +52,43 @@ const _email =
 
 const _actions =
     'Two action items came out of the debrief:\n\n1. Move the candidate to the final round — both interviewers agreed after the portfolio review.\n2. Ben sets up the team lunch and sends times today.';
+
+/// Asks nobody: the shot feeds [answer] and [think]; picking never ends.
+class _WaitingChat extends ChatService {
+  final answer = StreamController<String>();
+  late void Function(String delta) think;
+
+  @override
+  Future<ChatReply> sendPickRequest(String prompt,
+          {required String model, ProviderKeys? keys, required CancelToken cancel}) =>
+      Completer<ChatReply>().future;
+
+  @override
+  Stream<String> sendMessageStream(
+    String message,
+    String transcriptContext,
+    List<Map<String, String>> history, {
+    required String model,
+    ProviderKeys? keys,
+    String? summary,
+    bool citations = false,
+    String? system,
+    void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(String model)? onBilledModel,
+    bool cache = false,
+    int systemStable = 0,
+    void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
+  }) {
+    think = onThinking!;
+    return answer.stream;
+  }
+}
+
+const _thinkingText = '**Finding the action items**\n\nThe debrief ends with next steps, so I start there. Emma and Ben '
+    'both liked the portfolio, and they agree on the final round.\n\n**Checking who does what**\n\nBen offers to set up the '
+    'team lunch and to send times today. Nobody else takes a task on. I should name both items, with Ben on the second one';
 
 void main() {
   forBothThemes('chat-empty', (tester, theme, s) async {
@@ -92,7 +137,7 @@ void main() {
     // Hold the 3rd row (GPT-6.1 Terra) → "per question" price bubble.
     final terra = find.text('GPT-6.1 Terra');
     if (terra.evaluate().isNotEmpty) {
-      // The menu opens scrolled to the selected row (Claude Sonnet 5.5). This shot wants it scrolled to the top
+      // The menu opens scrolled to the selected row (Claude Sonnet 5.6). This shot wants it scrolled to the top
       // (OpenAI group, Terra 3rd row, bubble above it), so jump the menu's list to 0 first.
       final menuScroll = find.descendant(of: find.byType(Overlay), matching: find.byType(Scrollable));
       if (menuScroll.evaluate().isNotEmpty) await h.jumpScroll(0, scrollable: menuScroll.last);
@@ -133,7 +178,7 @@ void main() {
       seedExtra: (db) async {
         final t = (await db.getTranscriptForRecording('r-emptychat'))!;
         final segs = await db.getSegments(t.id);
-        final sonnet = modelId('Claude Sonnet 5.5');
+        final sonnet = modelId('Claude Sonnet 5.6');
         Future<void> row(String id, String role, String content, String transcriptId, DateTime when,
                 {List<int> cite = const []}) =>
             db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
@@ -157,5 +202,70 @@ void main() {
     await h.settle(800);
     await h.jumpScroll(430); // the chat opens at its end; show the line
     await h.shot('chat-transcribed-again-$s');
+  });
+
+  // An answer on its way: the time alone, then with the model's thinking,
+  // then the answer in its place; also on a narrow phone at 170 % text.
+  forBothThemes('chat-thinking', (tester, theme, s) async {
+    var now = DateTime.now();
+    final chat = _WaitingChat();
+    final h = await ScreenHarness.pump(tester, theme: theme, route: _chat('r-emptychat'), overrides: [
+      chatServiceProvider.overrideWithValue(chat),
+      clockProvider.overrideWithValue(() => now),
+    ]);
+    final vm = h.container.read(chatViewModelProvider('r-emptychat').notifier);
+    vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == 'muse-spark-1.3'));
+    unawaited(vm.sendMessage('What were the action items?'));
+    await h.settle(600);
+    now = now.add(const Duration(seconds: 6));
+    await h.settle(1100);
+    await h.shot('chat-thinking-time-$s');
+    chat.think(_thinkingText);
+    now = now.add(const Duration(seconds: 18));
+    await h.settle(1100);
+    await h.shot('chat-thinking-$s');
+    tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(320 * kDpr, 720 * kDpr);
+    now = now.add(const Duration(minutes: 1));
+    await h.settle(1200);
+    await h.jumpScroll(100000);
+    await h.shot('chat-thinking-320-170-$s');
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize = kPhysical;
+    chat.answer.add('Two action items came out of the debrief:\n\n1. Move the candidate to the');
+    await h.settle(1200);
+    await h.shot('chat-thinking-answer-starts-$s');
+    vm.stop();
+    await h.settle(600);
+  });
+
+  forBothThemes('ask-thinking', (tester, theme, s) async {
+    var now = DateTime.now();
+    for (final picking in [true, false]) {
+      final chat = _WaitingChat();
+      final h = await ScreenHarness.pump(tester, theme: theme, route: HoloRoutes.askAcrossPath, overrides: [
+        libraryChatServiceProvider.overrideWithValue(chat),
+        clockProvider.overrideWithValue(() => now),
+      ], seedExtra: (db) async {
+        if (!picking) return;
+        // Too long to read whole: holo first picks.
+        final t = (await db.getTranscriptForRecording('r-emptychat'))!;
+        await db.customUpdate('UPDATE transcripts SET full_text = ? WHERE id = ?',
+            variables: [Variable.withString('word ' * 80000), Variable.withString(t.id)]);
+      });
+      final vm = h.container.read(libraryChatViewModelProvider.notifier);
+      await h.settle(400);
+      vm.selectModel(AppConstants.availableModels.firstWhere((m) => m.id == 'muse-spark-1.3'));
+      unawaited(vm.sendMessage('What did we agree on this week?'));
+      await h.settle(800);
+      now = now.add(Duration(seconds: picking ? 4 : 31));
+      if (!picking) chat.think(_thinkingText);
+      await h.settle(1200);
+      await h.shot('ask-thinking-${picking ? 'picking' : 'answer'}-$s');
+      vm.stop();
+      await h.settle(600);
+      if (picking) await ScreenHarness.finish(tester);
+    }
   });
 }

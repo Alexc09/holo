@@ -9,6 +9,7 @@ class WidgetToggleService {
   static const _channel = MethodChannel('holo/hotkey');
 
   void Function(String recordingId)? _onOpenRecording;
+  VoidCallback? _onOpenAsk;
 
   void registerToggleHandler(VoidCallback onToggle) {
     _channel.setMethodCallHandler((call) async {
@@ -17,6 +18,8 @@ class WidgetToggleService {
       } else if (call.method == 'onOpenRecording') {
         final id = call.arguments as String?;
         if (id != null) _onOpenRecording?.call(id);
+      } else if (call.method == 'onOpenAsk') {
+        _onOpenAsk?.call();
       } else {
         DocumentPicker.handleNativeCall(call); // a picked file's copy
       }
@@ -27,6 +30,11 @@ class WidgetToggleService {
 
   void registerOpenRecordingHandler(void Function(String recordingId) handler) {
     _onOpenRecording = handler;
+  }
+
+  /// A tap on the notification while Ask across recordings answers.
+  void registerOpenAskHandler(VoidCallback handler) {
+    _onOpenAsk = handler;
   }
 
   Future<void> moveToBackground() async {

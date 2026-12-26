@@ -45,8 +45,13 @@ late final GoRouter appRouter;
 /// Opens recording [recordingId] from a notification or the widget. When its
 /// page is already on top (the app was only backgrounded), it is just brought
 /// forward: a second push would need two Backs to reach Home.
-void openRecordingFromOutside(GoRouter router, String recordingId) {
-  final path = HoloRoutes.transcript(recordingId);
+void openRecordingFromOutside(GoRouter router, String recordingId) =>
+    _openFromOutside(router, HoloRoutes.transcript(recordingId));
+
+/// The same for Ask across recordings (the notification while it answers).
+void openAskFromOutside(GoRouter router) => _openFromOutside(router, HoloRoutes.askAcrossPath);
+
+void _openFromOutside(GoRouter router, String path) {
   if (router.routerDelegate.currentConfiguration.lastOrNull?.matchedLocation == path) return;
   router.push(path);
 }

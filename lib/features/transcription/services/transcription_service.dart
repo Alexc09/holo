@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:holo/core/api/meta_client.dart' show metaWavFolder;
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/audio/audio_tools.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/local_ai/local_transcription_client.dart';
@@ -18,6 +20,25 @@ import 'voice_label_finalizer.dart';
 
 void _log(String msg) {
   if (kDebugMode) debugPrint(msg);
+}
+
+/// The cache folder a long recording's parts are cut into, one folder per run.
+const transcriptionChunksFolder = 'transcription_chunks';
+
+/// App start, before any job runs: deletes the cut and converted audio a
+/// transcription left in the cache when the app was killed mid-run. Never
+/// throws.
+Future<void> sweepCutAudio() async {
+  try {
+    final cache = (await getTemporaryDirectory()).path;
+    for (final name in [transcriptionChunksFolder, metaWavFolder]) {
+      final dir = Directory(p.join(cache, name));
+      if (await dir.exists()) await dir.delete(recursive: true);
+    }
+  } catch (e) {
+    // No temp folder (tests), or a file that won't delete: the next start tries again.
+    _log('[Transcription] cut audio not swept: $e');
+  }
 }
 
 enum TranscriptionPhase { splitting, uploading, processing, merging }
@@ -523,6 +544,9 @@ class TranscriptionProgress {
   /// waited for.
   final bool onDevice;
 
+  /// The phone job waits for a stopped one to end (PhoneSpeechRuns).
+  final bool isWaitingForStopped;
+
   static const rateLimitLabel = 'Waiting for Gemini (rate limit)…';
   static const onDeviceLabel = 'Transcribing on this phone...';
 
@@ -535,6 +559,7 @@ class TranscriptionProgress {
     this.activeChunks = 0,
     this.rateLimited = false,
     this.onDevice = false,
+    this.isWaitingForStopped = false,
   });
 
   /// This progress with [rateLimited] set to [value].
@@ -549,6 +574,7 @@ class TranscriptionProgress {
           activeChunks: activeChunks,
           rateLimited: value,
           onDevice: onDevice,
+          isWaitingForStopped: isWaitingForStopped,
         );
 
   /// 0..1 across the whole job (for "Transcribing 42%"). [progress] restarts
@@ -592,6 +618,7 @@ class TranscriptionProgress {
 
   String get label {
     if (rateLimited) return rateLimitLabel;
+    if (isWaitingForStopped) return AppText.finishingStoppedTranscription;
     if (onDevice) return onDeviceLabel;
     switch (phase) {
       case TranscriptionPhase.splitting:
@@ -633,6 +660,10 @@ class TranscriptionService {
   /// Seconds of the recording in parts taken from [KeptChunkAnswers]: not
   /// sent by this run, already logged by the one that sent them.
   int reusedSeconds = 0;
+
+  /// One of those parts was answered without its names check
+  /// ([TranscriptionResult.voicesMissed]).
+  bool reusedVoicesMissed = false;
 
   /// Requests sent and not answered yet. A Stop doesn't cancel them, so they
   /// still answer and are billed (the Stop's toast says so).
@@ -911,6 +942,7 @@ class TranscriptionService {
       final kept = keep?.answerFor(i, refs);
       if (kept != null) {
         reusedSeconds += partSeconds;
+        reusedVoicesMissed |= kept.voicesMissed;
         _partsAnswered++;
         completedChunks++;
         onProgress?.call(TranscriptionProgress(
@@ -1082,7 +1114,7 @@ class TranscriptionService {
     // on its way deletes its parts when that part answers, which must not
     // take the parts of a run started since (the same recording, or
     // another one alongside).
-    final chunksDir = Directory('${tempDir.path}/transcription_chunks/${_uuid.v4()}');
+    final chunksDir = Directory('${tempDir.path}/$transcriptionChunksFolder/${_uuid.v4()}');
     await chunksDir.create(recursive: true);
 
     final numChunks = (durationSec / chunkSec).ceil();
@@ -1100,13 +1132,13 @@ class TranscriptionService {
         // decodes from the start up to the part (-ss after -i): slow, but it
         // doesn't need the index.
         final attempts = [
-          '-y -ss $startSec -i "$filePath" -t $chunkSec -c copy "$outputPath"',
-          '-y -ss $startSec -i "$filePath" -t $chunkSec -c:a aac -b:a 128k "$outputPath"',
-          '-y -i "$filePath" -ss $startSec -t $chunkSec -c:a aac -b:a 128k "$outputPath"',
+          ['-y', '-ss', '$startSec', '-i', filePath, '-t', '$chunkSec', '-c', 'copy', outputPath],
+          ['-y', '-ss', '$startSec', '-i', filePath, '-t', '$chunkSec', '-c:a', 'aac', '-b:a', '128k', outputPath],
+          ['-y', '-i', filePath, '-ss', '$startSec', '-t', '$chunkSec', '-c:a', 'aac', '-b:a', '128k', outputPath],
         ];
         var cut = false;
-        for (final command in attempts) {
-          cut = await AudioTools.instance.ffmpeg(command);
+        for (final args in attempts) {
+          cut = await AudioTools.instance.ffmpegArgs(args);
           if (cut) break;
         }
         // Never left out: every later part would get this one's times.

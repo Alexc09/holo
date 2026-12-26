@@ -452,7 +452,7 @@ void main() {
         final h = await _open(tester, 'r1');
         await _openMenu(h);
         await _pick(h, 'Transcribe again', settleMs: 1200);
-        expect(find.textContaining(RegExp(r'^This makes a new transcript for “.+”\. Your chat and your own tags stay\.$')),
+        expect(find.textContaining(RegExp(r'^This makes a new transcript for “.+”\. Your chat and your own tags stay\. Speaker names don’t carry over\.$')),
             findsOneWidget);
       });
     });
@@ -530,6 +530,7 @@ void main() {
         expect(find.text('Share or export'), findsOneWidget);
         expect(find.text('Copy the text, or pick a file format.'), findsOneWidget);
         expect(order(tester, labels), labels);
+        expect(find.text('A document with the summary at the end'), findsOneWidget);
         await h.tapText('Copy summary', settleMs: 900);
         expect(find.text('Summary copied'), findsOneWidget);
         expect(find.text('Share or export'), findsNothing, reason: 'a Copy row closes the tray');
@@ -544,6 +545,8 @@ void main() {
         final h = await _open(tester, 'r-nosummary');
         await h.tapLabel('Export or share', settleMs: 1200);
         expect(order(tester, labels), ['Copy full transcript', 'Plain text', 'SubRip', 'WebVTT', 'PDF']);
+        expect(find.text('A document with speaker names and times'), findsOneWidget);
+        expect(find.text('A document with the summary at the end'), findsNothing);
       });
     });
   });

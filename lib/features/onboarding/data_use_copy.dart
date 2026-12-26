@@ -3,6 +3,7 @@
 // About & privacy, so the two never disagree. Keep it accurate when
 // providers change.
 
+import '../../core/config/app_text.dart';
 import '../../core/widgets/holo_icon.dart';
 
 /// An icon and its sentence as runs of (text, bold).
@@ -15,7 +16,7 @@ const List<DataUseBullet> dataUseBullets = [
     [
       ('Audio', true),
       (' goes to OpenAI, Gemini, Meta or Deepgram only when you transcribe, to turn speech into text. With Auto-transcribe on, '
-          'each new recording is uploaded by itself as soon as you stop.', false),
+          'each new recording is transcribed by itself as soon as you stop, and uploaded for that with a cloud model.', false),
     ]
   ),
   (
@@ -23,7 +24,8 @@ const List<DataUseBullet> dataUseBullets = [
     [
       ('Voice profiles', true),
       (' stay on this phone and are included in backups. Their clips go to your chosen cloud AI provider only when a '
-          'cloud transcription uses them. A voice can identify someone, so save only people who agree.', false),
+          'cloud transcription uses them. When a long recording is sent in parts, the names also go to your tag '
+          'model’s provider, which matches the speakers between the parts. A voice can identify someone, so save only people who agree.', false),
     ]
   ),
   (
@@ -66,6 +68,15 @@ const DataUseBullet dataUsePhoneBullet = (
         'download from github.com or huggingface.co only when you tap Download.', false),
   ]
 );
+
+/// With data use declined and speech to text on the phone: what still runs
+/// there (setup's declined view, Settings › About & privacy).
+String declinedPhoneSpeechText({required bool tags, required bool summary}) => switch ((tags, summary)) {
+      (true, true) => AppText.declinedPhoneSpeechTagsSummary,
+      (true, false) => AppText.declinedPhoneSpeechTags,
+      (false, true) => AppText.declinedPhoneSpeechSummary,
+      (false, false) => AppText.declinedPhoneSpeech,
+    };
 
 /// The bullets to show: [dataUseBullets], led by [dataUsePhoneBullet] when
 /// this phone can run phone AI (PhoneAiSupport).

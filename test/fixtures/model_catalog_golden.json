@@ -66,8 +66,8 @@
       "forModel": "dragon"
     },
     {
-      "id": "claude-opus-5-5",
-      "displayName": "Claude Opus 5.5",
+      "id": "claude-opus-5-6",
+      "displayName": "Claude Opus 5.6",
       "provider": "anthropic",
       "strength": "Best for long meetings",
       "creature": "wolf",
@@ -79,8 +79,8 @@
       "forModel": "wolf"
     },
     {
-      "id": "claude-sonnet-5-5",
-      "displayName": "Claude Sonnet 5.5",
+      "id": "claude-sonnet-5-6",
+      "displayName": "Claude Sonnet 5.6",
       "provider": "anthropic",
       "strength": "Balanced · great at chat",
       "creature": "fox",
@@ -131,14 +131,14 @@
       "forModel": "wolf"
     },
     {
-      "id": "gemini-4-hydrogen",
-      "displayName": "Gemini 4 Hydrogen",
+      "id": "gemini-helium",
+      "displayName": "Gemini Helium",
       "provider": "gemini",
-      "strength": "Balanced · everyday summaries",
+      "strength": "Newest · everyday summaries",
       "creature": "fox",
       "notice": null,
       "tier": 2,
-      "strengthLabel": "Balanced · everyday summaries",
+      "strengthLabel": "Newest · everyday summaries",
       "providerLabel": "Google Gemini",
       "apiProvider": "gemini",
       "forModel": "fox"
@@ -196,7 +196,7 @@
       "forModel": "wolf"
     },
     {
-      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "id": "deepseek/deepseek-v4.1-flash-1214",
       "displayName": "DeepSeek V4.1 Flash",
       "provider": "openrouter",
       "strength": "Low cost · careful reasoning",
@@ -222,6 +222,19 @@
       "forModel": "dragon"
     },
     {
+      "id": "global.anthropic.claude-opus-5-6",
+      "displayName": "Claude Opus 5.6",
+      "provider": "bedrock",
+      "strength": "Best for long meetings",
+      "creature": "wolf",
+      "notice": "Needs AWS review data retention turned on",
+      "tier": 3,
+      "strengthLabel": "Best for long meetings",
+      "providerLabel": "AWS Bedrock",
+      "apiProvider": "bedrock",
+      "forModel": "wolf"
+    },
+    {
       "id": "global.anthropic.claude-opus-5-5",
       "displayName": "Claude Opus 5.5",
       "provider": "bedrock",
@@ -235,8 +248,8 @@
       "forModel": "wolf"
     },
     {
-      "id": "global.anthropic.claude-sonnet-5-5",
-      "displayName": "Claude Sonnet 5.5",
+      "id": "global.anthropic.claude-sonnet-5-6",
+      "displayName": "Claude Sonnet 5.6",
       "provider": "bedrock",
       "strength": "Balanced · great at chat",
       "creature": "fox",
@@ -342,6 +355,71 @@
     }
   ],
   "retiredModels": [
+    {
+      "id": "deepseek/deepseek-v4.1-flash-1017",
+      "displayName": "DeepSeek V4.1 Flash",
+      "provider": "openrouter",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Your OpenRouter model",
+      "providerLabel": "OpenRouter",
+      "apiProvider": "openrouter",
+      "forModel": "owl"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "displayName": "Claude Opus 5.5",
+      "provider": "anthropic",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 3,
+      "strengthLabel": "Your Anthropic model",
+      "providerLabel": "Anthropic",
+      "apiProvider": "anthropic",
+      "forModel": "wolf"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "displayName": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 2,
+      "strengthLabel": "Your Anthropic model",
+      "providerLabel": "Anthropic",
+      "apiProvider": "anthropic",
+      "forModel": "fox"
+    },
+    {
+      "id": "global.anthropic.claude-sonnet-5-5",
+      "displayName": "Claude Sonnet 5.5",
+      "provider": "bedrock",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 2,
+      "strengthLabel": "Your Bedrock model",
+      "providerLabel": "AWS Bedrock",
+      "apiProvider": "bedrock",
+      "forModel": "fox"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "displayName": "Gemini 4 Hydrogen",
+      "provider": "gemini",
+      "strength": null,
+      "creature": null,
+      "notice": null,
+      "tier": 2,
+      "strengthLabel": "Your Gemini model",
+      "providerLabel": "Google Gemini",
+      "apiProvider": "gemini",
+      "forModel": "fox"
+    },
     {
       "id": "gpt-6-astra",
       "displayName": "GPT-6 Astra",
@@ -609,17 +687,17 @@
   ],
   "named": {
     "geminiCarbon": "gemini-4-carbon",
-    "geminiHydrogen": "gemini-4-hydrogen",
+    "geminiHelium": "gemini-helium",
     "geminiFlash": "gemini-3.8-flash",
     "geminiFlashLite": "gemini-3.5-flash-lite",
     "geminiFlashLite31": "gemini-3.1-flash-lite",
     "geminiFlashLite31Notice": "Ends May 2027",
     "openRouterMistralLarge": "mistralai/mistral-large-4-0",
-    "openRouterDeepSeek": "deepseek/deepseek-v4.1-flash-1017",
+    "openRouterDeepSeek": "deepseek/deepseek-v4.1-flash-1214",
     "metaMuseEmber": "muse-ember-1.1",
     "anthropicFable": "claude-fable-5-2",
-    "anthropicOpus": "claude-opus-5-5",
-    "anthropicSonnet": "claude-sonnet-5-5",
+    "anthropicOpus": "claude-opus-5-6",
+    "anthropicSonnet": "claude-sonnet-5-6",
     "anthropicHaiku": "claude-haiku-5-5",
     "bedrockFable": "global.anthropic.claude-fable-5-2",
     "openAiTextModel": "gpt-6-luna",
@@ -654,8 +732,8 @@
       "transcription": "gemini-transcribe-1"
     },
     "openrouter": {
-      "text": "deepseek/deepseek-v4.1-flash-1017",
-      "tag": "deepseek/deepseek-v4.1-flash-1017",
+      "text": "deepseek/deepseek-v4.1-flash-1214",
+      "tag": "deepseek/deepseek-v4.1-flash-1214",
       "transcription": "gemini-transcribe-1"
     },
     "bedrock": {
@@ -685,37 +763,43 @@
     }
   },
   "replacementModelId": {
-    "gpt-6.3-astra": "gpt-6-luna",
-    "gpt-6.2-sol": "gpt-6-luna",
-    "gpt-6.1-terra": "gpt-6-luna",
-    "gpt-6-luna": "gpt-6-luna",
+    "gpt-6.3-astra": "FALLBACK",
+    "gpt-6.2-sol": "FALLBACK",
+    "gpt-6.1-terra": "FALLBACK",
+    "gpt-6-luna": "FALLBACK",
     "claude-fable-5-2": "FALLBACK",
-    "claude-opus-5-5": "FALLBACK",
-    "claude-sonnet-5-5": "FALLBACK",
+    "claude-opus-5-6": "FALLBACK",
+    "claude-sonnet-5-6": "FALLBACK",
     "claude-haiku-5-5": "FALLBACK",
     "gemini-4-carbon": "FALLBACK",
     "gemini-4-neon": "FALLBACK",
-    "gemini-4-hydrogen": "FALLBACK",
+    "gemini-helium": "FALLBACK",
     "gemini-3.8-flash": "FALLBACK",
     "gemini-3.5-flash-lite": "FALLBACK",
     "gemini-3.1-flash-lite": "FALLBACK",
     "mistralai/mistral-large-4-0": "FALLBACK",
-    "deepseek/deepseek-v4.1-flash-1017": "FALLBACK",
-    "global.anthropic.claude-fable-5-2": "global.anthropic.claude-fable-5-2",
-    "global.anthropic.claude-opus-5-5": "global.anthropic.claude-opus-5-5",
-    "global.anthropic.claude-sonnet-5-5": "global.anthropic.claude-sonnet-5-5",
+    "deepseek/deepseek-v4.1-flash-1214": "FALLBACK",
+    "global.anthropic.claude-fable-5-2": "FALLBACK",
+    "global.anthropic.claude-opus-5-6": "FALLBACK",
+    "global.anthropic.claude-opus-5-5": "FALLBACK",
+    "global.anthropic.claude-sonnet-5-6": "FALLBACK",
     "global.anthropic.claude-haiku-5-5": "FALLBACK",
     "muse-wonder-1.0": "FALLBACK",
     "muse-spark-1.3": "FALLBACK",
     "muse-ember-1.1": "FALLBACK",
     "gemini-3.5-transcribe": "FALLBACK",
     "gemini-transcribe-1": "FALLBACK",
-    "gpt-4o-transcribe-diarize": "gpt-6-luna",
+    "gpt-4o-transcribe-diarize": "FALLBACK",
     "muse-voice-transcribe-1.0": "FALLBACK",
     "deepgram-nova-3-multi": "FALLBACK",
     "claude-opus-5": "FALLBACK",
     "claude-opus-4-8": "FALLBACK",
     "claude-sonnet-5": "FALLBACK",
+    "deepseek/deepseek-v4.1-flash-1017": "deepseek/deepseek-v4.1-flash-1214",
+    "claude-opus-5-5": "claude-opus-5-6",
+    "claude-sonnet-5-5": "claude-sonnet-5-6",
+    "global.anthropic.claude-sonnet-5-5": "global.anthropic.claude-sonnet-5-6",
+    "gemini-4-hydrogen": "gemini-helium",
     "gpt-6-astra": "gpt-6.3-astra",
     "gpt-6.1-sol": "gpt-6.2-sol",
     "gpt-6.2-astra": "gpt-6.3-astra",
@@ -723,24 +807,24 @@
     "muse-ember-1.0": "muse-ember-1.1",
     "claude-fable-5-1": "claude-fable-5-2",
     "global.anthropic.claude-fable-5-1": "global.anthropic.claude-fable-5-2",
-    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1214",
     "meta-llama/llama-4-maverick": "muse-ember-1.1",
     "meta/muse-ember": "muse-ember-1.1",
     "this-phone": "FALLBACK",
-    "gpt-4o-transcribe": "gpt-6-luna",
+    "gpt-4o-transcribe": "FALLBACK",
     "gpt-5.6-terra": "gpt-6.1-terra",
     "gpt-5.6-luna": "gpt-6-luna",
     "gpt-5-nano": "gpt-6-luna",
     "gpt-4o": "gpt-6-luna",
-    "gpt-4o-mini-transcribe": "gpt-6-luna",
+    "gpt-4o-mini-transcribe": "FALLBACK",
     "gpt-transcribe": "gpt-4o-transcribe-diarize",
     "whisper-1": "FALLBACK",
-    "global.anthropic.claude-fable-5-0": "global.anthropic.claude-fable-5-2",
-    "global.anthropic.claude-fable-9": "global.anthropic.claude-fable-5-2",
+    "global.anthropic.claude-fable-5-0": "FALLBACK",
+    "global.anthropic.claude-fable-9": "FALLBACK",
     "global.anthropic.claude-opus-4-6-v1": "global.anthropic.claude-opus-5-5",
     "global.anthropic.claude-opus-5": "global.anthropic.claude-opus-5-5",
-    "global.anthropic.claude-sonnet-4-6": "global.anthropic.claude-sonnet-5-5",
-    "global.anthropic.claude-sonnet-5": "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-4-6": "global.anthropic.claude-sonnet-5-6",
+    "global.anthropic.claude-sonnet-5": "global.anthropic.claude-sonnet-5-6",
     "global.anthropic.claude-haiku-4-5": "FALLBACK",
     "us.anthropic.claude-sonnet-5-5-v1:0": "FALLBACK",
     "claude-opus-4-6": "FALLBACK",
@@ -763,20 +847,21 @@
     "gpt-6.1-terra": "fox",
     "gpt-6-luna": "hummingbird",
     "claude-fable-5-2": "dragon",
-    "claude-opus-5-5": "wolf",
-    "claude-sonnet-5-5": "fox",
+    "claude-opus-5-6": "wolf",
+    "claude-sonnet-5-6": "fox",
     "claude-haiku-5-5": "hummingbird",
     "gemini-4-carbon": "owl",
     "gemini-4-neon": "wolf",
-    "gemini-4-hydrogen": "fox",
+    "gemini-helium": "fox",
     "gemini-3.8-flash": "fox",
     "gemini-3.5-flash-lite": "hummingbird",
     "gemini-3.1-flash-lite": "hummingbird",
     "mistralai/mistral-large-4-0": "wolf",
-    "deepseek/deepseek-v4.1-flash-1017": "owl",
+    "deepseek/deepseek-v4.1-flash-1214": "owl",
     "global.anthropic.claude-fable-5-2": "dragon",
+    "global.anthropic.claude-opus-5-6": "wolf",
     "global.anthropic.claude-opus-5-5": "wolf",
-    "global.anthropic.claude-sonnet-5-5": "fox",
+    "global.anthropic.claude-sonnet-5-6": "fox",
     "global.anthropic.claude-haiku-5-5": "hummingbird",
     "muse-wonder-1.0": "dragon",
     "muse-spark-1.3": "wolf",
@@ -789,6 +874,11 @@
     "claude-opus-5": "wolf",
     "claude-opus-4-8": "wolf",
     "claude-sonnet-5": "fox",
+    "deepseek/deepseek-v4.1-flash-1017": "owl",
+    "claude-opus-5-5": "wolf",
+    "claude-sonnet-5-5": "fox",
+    "global.anthropic.claude-sonnet-5-5": "fox",
+    "gemini-4-hydrogen": "fox",
     "gpt-6-astra": "dragon",
     "gpt-6.1-sol": "wolf",
     "gpt-6.2-astra": "dragon",
@@ -894,6 +984,10 @@
     "gemini-4-neon": [
       3.0,
       15.0
+    ],
+    "gemini-helium": [
+      1.5,
+      7.5
     ]
   },
   "openrouterPricing": {
@@ -902,6 +996,10 @@
       0.48
     ],
     "deepseek/deepseek-v4.1-flash-1017": [
+      0.3,
+      1.2
+    ],
+    "deepseek/deepseek-v4.1-flash-1214": [
       0.3,
       1.2
     ],
@@ -973,11 +1071,19 @@
       4.0,
       20.0
     ],
+    "claude-opus-5-6": [
+      4.0,
+      20.0
+    ],
     "claude-sonnet-5": [
       2.0,
       10.0
     ],
     "claude-sonnet-5-5": [
+      2.0,
+      10.0
+    ],
+    "claude-sonnet-5-6": [
       2.0,
       10.0
     ]
@@ -999,7 +1105,15 @@
       4.0,
       20.0
     ],
+    "global.anthropic.claude-opus-5-6": [
+      4.0,
+      20.0
+    ],
     "global.anthropic.claude-sonnet-5-5": [
+      2.0,
+      10.0
+    ],
+    "global.anthropic.claude-sonnet-5-6": [
       2.0,
       10.0
     ]
@@ -1047,11 +1161,19 @@
       5.0,
       0.2
     ],
+    "claude-opus-5-6": [
+      5.0,
+      0.2
+    ],
     "claude-sonnet-5": [
       2.5,
       0.2
     ],
     "claude-sonnet-5-5": [
+      2.5,
+      0.1
+    ],
+    "claude-sonnet-5-6": [
       2.5,
       0.1
     ],
@@ -1083,6 +1205,10 @@
       3.0,
       0.15
     ],
+    "gemini-helium": [
+      1.5,
+      0.075
+    ],
     "global.anthropic.claude-fable-5-1": [
       12.5,
       0.25
@@ -1099,7 +1225,15 @@
       5.0,
       0.2
     ],
+    "global.anthropic.claude-opus-5-6": [
+      5.0,
+      0.2
+    ],
     "global.anthropic.claude-sonnet-5-5": [
+      2.5,
+      0.1
+    ],
+    "global.anthropic.claude-sonnet-5-6": [
       2.5,
       0.1
     ],
@@ -1161,6 +1295,39 @@
       ]
     },
     {
+      "id": "gemini-4-carbon",
+      "from": "2027-01-12T00:00:00.000Z",
+      "isUtc": true,
+      "input": 4.0,
+      "output": 20.0,
+      "cache": [
+        5.0,
+        0.2
+      ]
+    },
+    {
+      "id": "gemini-4-neon",
+      "from": "2027-01-12T00:00:00.000Z",
+      "isUtc": true,
+      "input": 3.0,
+      "output": 15.0,
+      "cache": [
+        3.75,
+        0.15
+      ]
+    },
+    {
+      "id": "gemini-helium",
+      "from": "2027-01-12T00:00:00.000Z",
+      "isUtc": true,
+      "input": 1.5,
+      "output": 7.5,
+      "cache": [
+        1.875,
+        0.075
+      ]
+    },
+    {
       "id": "gemini-3.8-flash",
       "from": "2027-01-01T00:00:00.000Z",
       "isUtc": true,
@@ -1172,6 +1339,17 @@
       ]
     },
     {
+      "id": "gemini-4-hydrogen",
+      "from": "2027-01-12T00:00:00.000Z",
+      "isUtc": true,
+      "input": 1.5,
+      "output": 7.5,
+      "cache": [
+        1.875,
+        0.075
+      ]
+    },
+    {
       "id": "gemini-4-argon",
       "from": "2026-12-01T00:00:00.000Z",
       "isUtc": true,
@@ -1179,6 +1357,17 @@
       "output": 20.0,
       "cache": [
         4.0,
+        0.2
+      ]
+    },
+    {
+      "id": "gemini-4-argon",
+      "from": "2027-01-12T00:00:00.000Z",
+      "isUtc": true,
+      "input": 4.0,
+      "output": 20.0,
+      "cache": [
+        5.0,
         0.2
       ]
     }
@@ -1690,7 +1879,7 @@
         "label": "≈ $0.01"
       }
     },
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "knownProvider": "anthropic",
       "getProvider": "anthropic",
       "supportsPromptCache": true,
@@ -1703,9 +1892,9 @@
       "formatCostPerHour": "$0.06/hr",
       "costUnknown": false,
       "isFree": false,
-      "menuBaseId": "claude-opus-5-5",
-      "billingModelServed": "claude-opus-5-5",
-      "billingModelRequested": "claude-opus-5-5",
+      "menuBaseId": "claude-opus-5-6",
+      "billingModelServed": "claude-opus-5-6",
+      "billingModelRequested": "claude-opus-5-6",
       "chatRatesNow": [
         4.0,
         20.0
@@ -1788,7 +1977,7 @@
         "label": "≈ $0.01"
       }
     },
-    "claude-sonnet-5-5": {
+    "claude-sonnet-5-6": {
       "knownProvider": "anthropic",
       "getProvider": "anthropic",
       "supportsPromptCache": true,
@@ -1801,9 +1990,9 @@
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
       "isFree": false,
-      "menuBaseId": "claude-sonnet-5-5",
-      "billingModelServed": "claude-sonnet-5-5",
-      "billingModelRequested": "claude-sonnet-5-5",
+      "menuBaseId": "claude-sonnet-5-6",
+      "billingModelServed": "claude-sonnet-5-6",
+      "billingModelRequested": "claude-sonnet-5-6",
       "chatRatesNow": [
         2.0,
         10.0
@@ -2180,7 +2369,7 @@
         "label": "≈ $0.01"
       }
     },
-    "gemini-4-hydrogen": {
+    "gemini-helium": {
       "knownProvider": "gemini",
       "getProvider": "gemini",
       "supportsPromptCache": false,
@@ -2193,9 +2382,9 @@
       "formatCostPerHour": "$0.02/hr",
       "costUnknown": false,
       "isFree": false,
-      "menuBaseId": "gemini-4-hydrogen",
-      "billingModelServed": "gemini-4-hydrogen",
-      "billingModelRequested": "gemini-4-hydrogen",
+      "menuBaseId": "gemini-helium",
+      "billingModelServed": "gemini-helium",
+      "billingModelRequested": "gemini-helium",
       "chatRatesNow": [
         1.5,
         7.5
@@ -2670,7 +2859,7 @@
         "label": "≈ $0.01"
       }
     },
-    "deepseek/deepseek-v4.1-flash-1017": {
+    "deepseek/deepseek-v4.1-flash-1214": {
       "knownProvider": "openrouter",
       "getProvider": "openrouter",
       "supportsPromptCache": false,
@@ -2683,9 +2872,9 @@
       "formatCostPerHour": "<1¢/hr",
       "costUnknown": false,
       "isFree": false,
-      "menuBaseId": "deepseek/deepseek-v4.1-flash-1017",
-      "billingModelServed": "deepseek/deepseek-v4.1-flash-1017",
-      "billingModelRequested": "deepseek/deepseek-v4.1-flash-1017",
+      "menuBaseId": "deepseek/deepseek-v4.1-flash-1214",
+      "billingModelServed": "deepseek/deepseek-v4.1-flash-1214",
+      "billingModelRequested": "deepseek/deepseek-v4.1-flash-1214",
       "chatRatesNow": [
         0.3,
         1.2
@@ -2866,6 +3055,104 @@
         "label": "≈ $0.01"
       }
     },
+    "global.anthropic.claude-opus-5-6": {
+      "knownProvider": "bedrock",
+      "getProvider": "bedrock",
+      "supportsPromptCache": true,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0708642,
+      "cacheCostWriteOnly": 0.015,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.064,
+      "formatCostPerHour": "$0.06/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-opus-5-6",
+      "billingModelServed": "global.anthropic.claude-opus-5-6",
+      "billingModelRequested": "global.anthropic.claude-opus-5-6",
+      "chatRatesNow": [
+        4.0,
+        20.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.651624,
+        "2026-11-30T23:59:59.000Z": 0.651624,
+        "2026-12-01T00:00:00.000Z": 0.651624,
+        "2026-12-31T23:59:59.000Z": 0.651624,
+        "2027-01-01T00:00:00.000Z": 0.651624,
+        "2027-06-01T00:00:00.000Z": 0.651624
+      },
+      "chatCostNow": 0.018000000000000002,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0644,
+        "unknown": false,
+        "label": "≈ $0.06"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.032732,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.012199999999999999,
+        "unknown": false,
+        "label": "≈ $0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0031,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0527,
+        "unknown": false,
+        "label": "≈ $0.05"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
     "global.anthropic.claude-opus-5-5": {
       "knownProvider": "bedrock",
       "getProvider": "bedrock",
@@ -2964,7 +3251,7 @@
         "label": "≈ $0.01"
       }
     },
-    "global.anthropic.claude-sonnet-5-5": {
+    "global.anthropic.claude-sonnet-5-6": {
       "knownProvider": "bedrock",
       "getProvider": "bedrock",
       "supportsPromptCache": true,
@@ -2977,9 +3264,9 @@
       "formatCostPerHour": "$0.03/hr",
       "costUnknown": false,
       "isFree": false,
-      "menuBaseId": "global.anthropic.claude-sonnet-5-5",
-      "billingModelServed": "global.anthropic.claude-sonnet-5-5",
-      "billingModelRequested": "global.anthropic.claude-sonnet-5-5",
+      "menuBaseId": "global.anthropic.claude-sonnet-5-6",
+      "billingModelServed": "global.anthropic.claude-sonnet-5-6",
+      "billingModelRequested": "global.anthropic.claude-sonnet-5-6",
       "chatRatesNow": [
         2.0,
         10.0
@@ -4124,6 +4411,496 @@
         "usd": 0.02635,
         "unknown": false,
         "label": "≈ $0.03"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "knownProvider": "openrouter",
+      "getProvider": "openrouter",
+      "supportsPromptCache": false,
+      "cacheReadShare": null,
+      "cacheCost": 0.0198963,
+      "cacheCostWriteOnly": 0.0009,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.00456,
+      "formatCostPerHour": "<1¢/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "deepseek/deepseek-v4.1-flash-1017",
+      "billingModelServed": "deepseek/deepseek-v4.1-flash-1017",
+      "billingModelRequested": "deepseek/deepseek-v4.1-flash-1017",
+      "chatRatesNow": [
+        0.3,
+        1.2
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          0.3,
+          1.2
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          0.3,
+          1.2
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          0.3,
+          1.2
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          0.3,
+          1.2
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          0.3,
+          1.2
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          0.3,
+          1.2
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.0465048,
+        "2026-11-30T23:59:59.000Z": 0.0465048,
+        "2026-12-01T00:00:00.000Z": 0.0465048,
+        "2026-12-31T23:59:59.000Z": 0.0465048,
+        "2027-01-01T00:00:00.000Z": 0.0465048,
+        "2027-06-01T00:00:00.000Z": 0.0465048
+      },
+      "chatCostNow": 0.00123,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.00462,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0021399,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.000768,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.000225,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.003825,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "claude-opus-5-5": {
+      "knownProvider": "anthropic",
+      "getProvider": "anthropic",
+      "supportsPromptCache": true,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0708642,
+      "cacheCostWriteOnly": 0.015,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.064,
+      "formatCostPerHour": "$0.06/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-opus-5-5",
+      "billingModelServed": "claude-opus-5-5",
+      "billingModelRequested": "claude-opus-5-5",
+      "chatRatesNow": [
+        4.0,
+        20.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          4.0,
+          20.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.651624,
+        "2026-11-30T23:59:59.000Z": 0.651624,
+        "2026-12-01T00:00:00.000Z": 0.651624,
+        "2026-12-31T23:59:59.000Z": 0.651624,
+        "2027-01-01T00:00:00.000Z": 0.651624,
+        "2027-06-01T00:00:00.000Z": 0.651624
+      },
+      "chatCostNow": 0.018000000000000002,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0644,
+        "unknown": false,
+        "label": "≈ $0.06"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.032732,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.012199999999999999,
+        "unknown": false,
+        "label": "≈ $0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0031,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0527,
+        "unknown": false,
+        "label": "≈ $0.05"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "claude-sonnet-5-5": {
+      "knownProvider": "anthropic",
+      "getProvider": "anthropic",
+      "supportsPromptCache": true,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0354321,
+      "cacheCostWriteOnly": 0.0075,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.032,
+      "formatCostPerHour": "$0.03/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "claude-sonnet-5-5",
+      "billingModelServed": "claude-sonnet-5-5",
+      "billingModelRequested": "claude-sonnet-5-5",
+      "chatRatesNow": [
+        2.0,
+        10.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.325812,
+        "2026-11-30T23:59:59.000Z": 0.325812,
+        "2026-12-01T00:00:00.000Z": 0.325812,
+        "2026-12-31T23:59:59.000Z": 0.325812,
+        "2027-01-01T00:00:00.000Z": 0.325812,
+        "2027-06-01T00:00:00.000Z": 0.325812
+      },
+      "chatCostNow": 0.009000000000000001,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0322,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.016366,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0060999999999999995,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00155,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.02635,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "global.anthropic.claude-sonnet-5-5": {
+      "knownProvider": "bedrock",
+      "getProvider": "bedrock",
+      "supportsPromptCache": true,
+      "cacheReadShare": 0.05,
+      "cacheCost": 0.0354321,
+      "cacheCostWriteOnly": 0.0075,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.032,
+      "formatCostPerHour": "$0.03/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "global.anthropic.claude-sonnet-5-5",
+      "billingModelServed": "global.anthropic.claude-sonnet-5-5",
+      "billingModelRequested": "global.anthropic.claude-sonnet-5-5",
+      "chatRatesNow": [
+        2.0,
+        10.0
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          2.0,
+          10.0
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.325812,
+        "2026-11-30T23:59:59.000Z": 0.325812,
+        "2026-12-01T00:00:00.000Z": 0.325812,
+        "2026-12-31T23:59:59.000Z": 0.325812,
+        "2027-01-01T00:00:00.000Z": 0.325812,
+        "2027-06-01T00:00:00.000Z": 0.325812
+      },
+      "chatCostNow": 0.009000000000000001,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.0322,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.016366,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.0060999999999999995,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.00155,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.02635,
+        "unknown": false,
+        "label": "≈ $0.03"
+      },
+      "retagPast": {
+        "in": 1950,
+        "out": 75,
+        "usd": 0.0126,
+        "unknown": false,
+        "label": "≈ $0.01"
+      }
+    },
+    "gemini-4-hydrogen": {
+      "knownProvider": "gemini",
+      "getProvider": "gemini",
+      "supportsPromptCache": false,
+      "cacheReadShare": 0.049999999999999996,
+      "cacheCost": 0.022074075000000002,
+      "cacheCostWriteOnly": 0.0045,
+      "transcriptionCostHour": 0.36,
+      "transcriptionCost37s": 0.0037,
+      "costPerHour": 0.024,
+      "formatCostPerHour": "$0.02/hr",
+      "costUnknown": false,
+      "isFree": false,
+      "menuBaseId": "gemini-4-hydrogen",
+      "billingModelServed": "gemini-4-hydrogen",
+      "billingModelRequested": "gemini-4-hydrogen",
+      "chatRatesNow": [
+        1.5,
+        7.5
+      ],
+      "chatRatesAt": {
+        "2026-11-13T00:00:00.000Z": [
+          1.5,
+          7.5
+        ],
+        "2026-11-30T23:59:59.000Z": [
+          1.5,
+          7.5
+        ],
+        "2026-12-01T00:00:00.000Z": [
+          1.5,
+          7.5
+        ],
+        "2026-12-31T23:59:59.000Z": [
+          1.5,
+          7.5
+        ],
+        "2027-01-01T00:00:00.000Z": [
+          1.5,
+          7.5
+        ],
+        "2027-06-01T00:00:00.000Z": [
+          1.5,
+          7.5
+        ]
+      },
+      "chatCostAt": {
+        "2026-11-13T00:00:00.000Z": 0.244359,
+        "2026-11-30T23:59:59.000Z": 0.244359,
+        "2026-12-01T00:00:00.000Z": 0.244359,
+        "2026-12-31T23:59:59.000Z": 0.244359,
+        "2027-01-01T00:00:00.000Z": 0.244359,
+        "2027-06-01T00:00:00.000Z": 0.244359
+      },
+      "chatCostNow": 0.00675,
+      "summary": {
+        "in": 12600,
+        "out": 700,
+        "usd": 0.02415,
+        "unknown": false,
+        "label": "≈ $0.02"
+      },
+      "summaryDetailedPrompt": {
+        "in": 2933,
+        "out": 1050,
+        "usd": 0.0122745,
+        "unknown": false,
+        "label": "≈ $0.01"
+      },
+      "summaryBrief": {
+        "in": 600,
+        "out": 490,
+        "usd": 0.004575,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "tag": {
+        "in": 650,
+        "out": 25,
+        "usd": 0.0011625,
+        "unknown": false,
+        "label": "<$0.01"
+      },
+      "retag": {
+        "in": 11050,
+        "out": 425,
+        "usd": 0.0197625,
+        "unknown": false,
+        "label": "≈ $0.02"
       },
       "retagPast": {
         "in": 1950,
@@ -7431,14 +8208,14 @@
       }
     },
     "this-phone#senseVoice": {
-      "knownProvider": null,
-      "getProvider": "openai",
+      "knownProvider": "local",
+      "getProvider": "local",
       "supportsPromptCache": false,
       "cacheReadShare": null,
       "cacheCost": 0.0,
       "cacheCostWriteOnly": 0.0,
-      "transcriptionCostHour": 0.36,
-      "transcriptionCost37s": 0.0037,
+      "transcriptionCostHour": 0.0,
+      "transcriptionCost37s": 0.0,
       "costPerHour": null,
       "formatCostPerHour": "Free",
       "costUnknown": false,

@@ -1,6 +1,8 @@
 // L1 (Q1 #8, #17): PDF export draws every character we emit (no missing-glyph
 // boxes), and "Save to device" remembers its folder.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show zlib;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +48,27 @@ Future<List<String>> missingGlyphWarnings(pw.ThemeData? theme) async {
     }),
   );
   return warnings;
+}
+
+/// The words on each page of an exported PDF, in drawing order. In the
+/// package's own Helvetica, whose text stays readable in the page streams.
+Future<List<String>> _pageTexts(List<TranscriptSegment> segments, {int? durationMs}) async {
+  final bytes = await ExportService().generatePdf(title: 'Plan', segments: segments, durationMs: durationMs).save();
+  final raw = latin1.decode(bytes);
+  return [
+    for (final m in RegExp(r'stream\r?\n').allMatches(raw))
+      if (!raw.substring(0, m.start).endsWith('end'))
+        if (_inflate(bytes.sublist(m.end, raw.indexOf('endstream', m.end))) case final page? when page.contains('BT'))
+          [for (final t in RegExp(r'\[\((.*?)(?<!\\)\)\]').allMatches(page)) t[1]!.replaceAll('\\', '')].join(' '),
+  ];
+}
+
+String? _inflate(List<int> data) {
+  try {
+    return latin1.decode(zlib.decode(data));
+  } on FormatException {
+    return null; // Not a compressed stream.
+  }
 }
 
 class FakeFolders implements ExportFolderPlatform {
@@ -102,6 +125,33 @@ void main() {
           format: ExportFormat.pdf, title: 'x', segments: [seg(0, 'A', 'hi')], summary: '• one');
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       expect(String.fromCharCodes(bytes), contains('Inter'), reason: 'Inter is embedded');
+    });
+  });
+
+  group('PDF layout', () {
+    test('the length reads like the app’s', () async {
+      final pages = await _pageTexts([seg(0, 'Emma', 'hi')], durationMs: 572600);
+      expect(pages.single, contains('Duration: 9:33'));
+    });
+
+    test('a speaker’s name and time never end a page', () async {
+      final heading = RegExp(r'\(\d\d:\d\d - \d\d:\d\d\)$');
+      // Each extra line of the first text moves every heading down a line.
+      for (var extra = 0; extra < 12; extra++) {
+        final pages = await _pageTexts([
+          seg(0, 'Emma', 'word ' * 20 * (extra + 1)),
+          for (var i = 1; i < 60; i++) seg(i, i.isOdd ? 'Jake' : 'Emma', 'One short line.'),
+        ]);
+        expect(pages.length, greaterThan(1));
+        for (final page in pages) {
+          expect(page.trim(), isNot(matches(heading)), reason: '$extra');
+        }
+      }
+    });
+
+    test('a text longer than a page runs on to the next one', () async {
+      final pages = await _pageTexts([seg(0, 'Emma', 'word ' * 3000)]);
+      expect(pages.length, greaterThan(1));
     });
   });
 

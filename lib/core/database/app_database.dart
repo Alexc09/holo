@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_database_migrations.dart';
+import 'pausable_database.dart';
 import 'segments_queries.dart';
 import 'transcripts_queries.dart';
 
@@ -442,10 +443,26 @@ class AudioStorageTotals {
   HeldTranscripts,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : this._on(PausableDatabase(() async => _openFile(await databasePath())));
+
+  /// The database file at [path] (a restore prepares the backup's before it
+  /// takes the place of the one in use).
+  AppDatabase.at(String path) : this._on(PausableDatabase(() => _openFile(path)));
+
+  AppDatabase._on(PausableDatabase super.file) : _file = file;
 
   /// For tests: `AppDatabase.forTesting(NativeDatabase.memory())`.
-  AppDatabase.forTesting(super.executor);
+  AppDatabase.forTesting(super.executor) : _file = null;
+
+  /// Null for a test's own executor, which can't open again.
+  final PausableDatabase? _file;
+
+  /// Lets go of the database file (a restore replaces it); queries wait
+  /// until [resume]. A database that can't open again is closed.
+  Future<void> pause() => _file?.pause() ?? close();
+
+  /// Opens the file again after [pause].
+  void resume() => (_file ?? (throw StateError('This database can’t open again'))).resume();
 
   static const fileName = 'holo.sqlite';
 
@@ -549,9 +566,4 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final file = File(await AppDatabase.databasePath());
-    return NativeDatabase.createInBackground(file);
-  });
-}
+QueryExecutor _openFile(String path) => NativeDatabase.createInBackground(File(path));

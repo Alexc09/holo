@@ -22,7 +22,7 @@ void main() {
 
     test('brief is cheaper than detailed on the same transcript', () {
       double cost(SummaryPreset p) => ApiPricing.estimateSummaryCost(
-            modelId: 'global.anthropic.claude-sonnet-5-5',
+            modelId: 'global.anthropic.claude-sonnet-5-6',
             transcriptChars: 20000,
             outputFactor: p.outputFactor,
           ).costUsd;
@@ -63,9 +63,9 @@ void main() {
 
   group('ApiPricing.costPerHour', () {
     test('text models: one hour-long summary', () {
-      // Sonnet 5.5: $2 in / $10 out → (12000*2 + 800*10)/1e6 = 0.032
-      expect(ApiPricing.costPerHour('global.anthropic.claude-sonnet-5-5'), closeTo(0.032, 1e-9));
-      expect(ApiPricing.formatCostPerHour('global.anthropic.claude-sonnet-5-5'), '\$0.03/hr');
+      // Sonnet 5.6: $2 in / $10 out → (12000*2 + 800*10)/1e6 = 0.032
+      expect(ApiPricing.costPerHour('global.anthropic.claude-sonnet-5-6'), closeTo(0.032, 1e-9));
+      expect(ApiPricing.formatCostPerHour('global.anthropic.claude-sonnet-5-6'), '\$0.03/hr');
       expect(ApiPricing.formatCostPerHour('gpt-6-luna'), '<1¢/hr');
       expect(ApiPricing.formatCostPerHour('gpt-6.2-astra'), '\$0.13/hr');
     });
@@ -98,7 +98,7 @@ void main() {
       expect(byId('gpt-6-luna').tier, 1);
       expect(byId('global.anthropic.claude-fable-5-2').creature, ModelCreature.dragon);
       expect(byId('global.anthropic.claude-opus-5-5').creature, ModelCreature.wolf);
-      expect(byId('global.anthropic.claude-sonnet-5-5').creature, ModelCreature.fox);
+      expect(byId('global.anthropic.claude-sonnet-5-6').creature, ModelCreature.fox);
       expect(byId('global.anthropic.claude-haiku-5-5').creature, ModelCreature.hummingbird);
       expect(AppConstants.transcriptionModels.first.tier, 0);
     });

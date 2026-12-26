@@ -160,7 +160,7 @@ void main() {
         'gemini-4-carbon',
         'gemini-4-argon',
         'gemini-4-neon',
-        'gemini-4-hydrogen',
+        'gemini-helium',
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
@@ -172,7 +172,7 @@ void main() {
       }
       // aistudio.google.com/docs/pricing, "Context caching" (text), 2026-11-28.
       expect(ApiPricing.cacheRates('gemini-3.8-flash'), (0.75, 0.075));
-      expect(ApiPricing.cacheRates('gemini-4-hydrogen'), (1.50, 0.075));
+      expect(ApiPricing.cacheRates('gemini-helium'), (1.50, 0.075));
       expect(ApiPricing.cacheRates('gemini-3.1-flash-lite'), (0.25, 0.025));
     });
 

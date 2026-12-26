@@ -244,6 +244,11 @@ class LocalModelsState {
   /// at once) only goes up.
   final Set<String> batch;
 
+  /// A model is downloading or being checked now (one that is paused or
+  /// waits for Wi-Fi isn't).
+  bool get isFetching =>
+      jobs.values.any((j) => j.phase == LocalModelPhase.downloading || j.phase == LocalModelPhase.checking);
+
   LocalModelStatus status(PhoneModelPack p) {
     final total = p.downloadBytes;
     if (pendingDelete.contains(p.id)) return LocalModelStatus(totalBytes: total);

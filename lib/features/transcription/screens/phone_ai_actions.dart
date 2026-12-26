@@ -15,6 +15,7 @@ import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
@@ -31,9 +32,11 @@ import '../../settings/screens/phone/models_phone_parts.dart' show phoneModelMis
 import '../../settings/services/model_pick.dart' show switchToBoth;
 import '../../settings/widgets/data_use_disclosure.dart' show ensureDataUseConsent;
 import '../../settings/widgets/key_tray.dart' show openKeyTray;
+import '../../settings/widgets/speech_model_ended_toast.dart';
 import '../../voices/widgets/who_is_in.dart' show askWhoIsIn;
 import '../providers/phone_ai_view.dart';
 import '../services/background_transcription_manager.dart';
+import '../services/rough_notes_manager.dart' show roughNotesProvider;
 import '../widgets/cloud_lock.dart';
 import '../widgets/transcribe_again_dialog.dart';
 import '../widgets/recording_trays.dart' show PhoneCostRows, phoneCostRowsOf;
@@ -86,6 +89,11 @@ class PhoneAiActions {
     if (isLocalTranscriptionModel(model)) model = await cloudTranscriptionModel();
     final provider = _providerOf(model);
     if (!context.mounted) return null;
+    if (speechModelEnded(model)) {
+      showSpeechModelEndedToast(context, provider.label);
+      if (cloudModel != null) await ref.read(backgroundTranscriptionProvider.notifier).forgetRetryModel(recordingId);
+      return null;
+    }
     if (settings.apiKeyFor(provider).isEmpty) {
       _toast(
         'No ${provider.label} key yet',
@@ -110,6 +118,7 @@ class PhoneAiActions {
     final provider = _providerOf(model);
     final settings = await ref.read(settingsProvider.future);
     if (!context.mounted) return;
+    if (speechModelEnded(model)) return showSpeechModelEndedToast(context, provider.label);
     BuildContext? from() => origin != null && origin.mounted ? origin : null;
     if (settings.apiKeyFor(provider).isEmpty) return openKeyTray(context, provider, origin: from());
     // Over a summary: Transcribe only or Transcribe and summarize.
@@ -127,6 +136,8 @@ class PhoneAiActions {
     final ids = await askWhoIsIn(context, ref, recordingId: recordingId, origin: from(), model: model);
     if (ids == null || !context.mounted) return;
     if (!await ensureDataUseConsent(context) || !context.mounted) return;
+    // A summary the phone writes is of the transcript that goes.
+    ref.read(roughNotesProvider.notifier).cancel(recordingId);
     await _actions.resetTranscription(summary: summary);
     await ref
         .read(backgroundTranscriptionProvider.notifier)

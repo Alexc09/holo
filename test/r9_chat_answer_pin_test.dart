@@ -419,31 +419,23 @@ void main() {
       expect((s.messages.last.content, s.messages.last.lookedIn, s.picking), ('Tight.', 1, false));
     });
 
-    test('Stop during the picks step: no answer request; a stopped empty answer carrying the pick cost', () async {
+    test('Stop during the picks step: its reply is not waited for; a stopped empty answer carrying the sent prompt’s cost', () async {
       setUpWith();
       await big();
-      final pickGate = Completer<void>();
-      http.reset((r) async {
-        await pickGate.future;
-        return FakeReply.json(200, {
-          'choices': [
-            {'message': {'content': '{"recordings": [1]}'}}
-          ],
-          'usage': {'prompt_tokens': 500, 'completion_tokens': 10},
-        });
-      });
+      http.reset((_) => Completer<FakeReply>().future); // never answers
       final vm = await open();
       final sending = vm.sendMessage('How is the budget?');
       await _until(() => http.requests.isNotEmpty, 'the pick request');
       vm.stop();
-      pickGate.complete();
       await sending.timeout(const Duration(seconds: 2));
       expect(http.requests.map(isStream), [false]);
       final s = state();
-      final pick = ApiPricing.calculateChatCost(_gpt, 500, 10);
+      final prompt = ((http.requests.single.json['messages'] as List).last as Map)['content'] as String;
+      final tokens = ApiPricing.estimateTokens(prompt);
+      final pick = ApiPricing.calculateChatCost(_gpt, tokens, 0);
       expect((s.messages.last.role, s.messages.last.content, s.messages.last.stopped, s.messages.last.costUsd),
           ('assistant', '', true, pick));
-      expect((await _logs(db)).map(_row), [('chat', _gpt, 'openai', 500, 10, pick, null)]);
+      expect((await _logs(db)).map(_row), [('chat', _gpt, 'openai', tokens, 0, pick, null)]);
       expect((s.isSending, s.picking, s.streamingText), (false, false, null));
     });
 

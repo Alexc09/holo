@@ -11,6 +11,7 @@ import '../../../core/config/custom_models.dart';
 import '../../../core/config/prompt_texts.dart';
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/cloud_work.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/utils/transcript_context.dart';
@@ -21,6 +22,7 @@ import '../../settings/providers/settings_provider.dart';
 import '../../transcription/providers/transcription_provider.dart';
 import '../../transcription/services/summary_service.dart';
 import '../services/answer_streamer.dart';
+import '../services/answer_wait.dart';
 import '../services/chat_service.dart';
 
 /// What the failure toast's action opens.
@@ -48,6 +50,9 @@ class ChatState {
 
   /// The answer as it streams in, with citation markers already hidden.
   final String? streamingText;
+
+  /// The answer's time and thinking while it is on its way; null otherwise.
+  final AnswerWait? wait;
 
   /// Σ cost of every persisted answer for this recording ("$x so far").
   final double totalCost;
@@ -80,6 +85,7 @@ class ChatState {
     this.messages = const [],
     this.isSending = false,
     this.streamingText,
+    this.wait,
     this.totalCost = 0,
     this.error,
     this.errorTitle,
@@ -129,6 +135,7 @@ class ChatState {
     List<ChatMessage>? messages,
     bool? isSending,
     String? Function()? streamingText,
+    AnswerWait? Function()? wait,
     double? totalCost,
     String? Function()? error,
     String? Function()? errorTitle,
@@ -143,6 +150,7 @@ class ChatState {
       messages: messages ?? this.messages,
       isSending: isSending ?? this.isSending,
       streamingText: streamingText != null ? streamingText() : this.streamingText,
+      wait: wait != null ? wait() : this.wait,
       totalCost: totalCost ?? this.totalCost,
       error: error != null ? error() : this.error,
       errorTitle: errorTitle != null ? errorTitle() : this.errorTitle,
@@ -372,24 +380,29 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     _answer.stop();
   }
 
-  /// Sends [text] and streams the answer. [clearHistory] waits for this.
-  Future<void> sendMessage(String text) {
-    if (state.valueOrNull?.isSending == true) return Future.value();
-    return _inFlight = _whileBusy(() => _send(text));
+  /// A question is on its way, from the tap on: [ChatState.isSending] comes
+  /// only once it is saved.
+  bool _sending = false;
+
+  /// Runs [send] unless a question is on its way already.
+  Future<void> _sendOnce(Future<void> Function() send) {
+    if (_sending || state.valueOrNull?.isSending == true) return Future.value();
+    _sending = true;
+    return _inFlight = _whileBusy(send).whenComplete(() => _sending = false);
   }
+
+  /// Sends [text] and streams the answer. [clearHistory] waits for this.
+  Future<void> sendMessage(String text) => _sendOnce(() => _send(text));
 
   /// Sends a question that got no answer ([ChatState.unansweredIds]) again,
   /// in place: the old row goes and the question is asked anew at the end,
   /// with the model selected now.
-  Future<void> retry(ChatMessage question) async {
-    if (state.valueOrNull?.isSending == true) return;
-    // 1.1.8, AI on this phone only: the question stays, unasked.
-    if (await cloudAiOff()) return;
-    await _whileBusy(() async {
-      await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
-      await sendMessage(question.content);
-    });
-  }
+  Future<void> retry(ChatMessage question) => _sendOnce(() async {
+        // 1.1.8, AI on this phone only: the question stays, unasked.
+        if (await cloudAiOff()) return;
+        await (_db.delete(_db.chatMessages)..where((t) => t.id.equals(question.id))).go();
+        await _send(question.content);
+      });
 
   /// Source of [ChatState.errorSeq]: app-wide, so a number never repeats
   /// after [build] runs again (the screen toasts when it changes).
@@ -547,16 +560,19 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
     ));
 
     final messages = await _db.getChatMessages(recordingId);
+    final wait = AnswerWait(ref.read(clockProvider));
     state = AsyncData(current.copyWith(
       messages: messages,
       isSending: true,
       streamingText: () => '',
+      wait: () => wait,
       error: () => null,
       errorTitle: () => null,
       errorDetail: () => null,
     ));
 
     _answer.begin(model.id);
+    CloudWork? work;
 
     try {
       final settings = await ref.read(settingsProvider.future);
@@ -566,6 +582,9 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
       final provider = ChatService.providerOf(model.id);
       if (provider == null) throw ModelNotAvailableException(model.id);
       if (settings.apiKeyForModel(model.id, provider).isEmpty) throw MissingKeyException.forModel(model.id, provider);
+      // The answer comes and is saved also when the user leaves holo.
+      work = CloudWork.begin('chat:$recordingId', AppText.answeringNotice,
+          recordingId: recordingId, onStop: stop, stopLabel: AppText.stopAnswering);
 
       // Only this transcript's chat: questions and answers from before a
       // Transcribe again are left out.
@@ -592,6 +611,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         summary: summary?.toPlainText(),
         citations: !citable.isEmpty,
         cache: settings.saveOnFollowUps,
+        onThinking: wait.add,
       );
 
       // Stopped while the settings loaded: the question is never sent.
@@ -604,6 +624,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
               ApiPricing.estimateTokens(trimmed) +
               40;
         },
+        onFailedBilled: (failed) => failed.logUsage(_db, recordingId: recordingId),
       );
       final sourceIds = <int>[];
       for (final handle in answer.handles) {
@@ -647,6 +668,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           messages: updatedMessages,
           isSending: false,
           streamingText: () => null,
+          wait: () => null,
           totalCost: _sumCost(updatedMessages),
         ));
       }
@@ -658,6 +680,7 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
         state = AsyncData(currentState.copyWith(
           isSending: false,
           streamingText: () => null,
+          wait: () => null,
           error: () => failure.reason,
           errorTitle: () => failure.title,
           errorDetail: () => failure.detail,
@@ -665,6 +688,8 @@ class ChatViewModel extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
           errorFix: () => failure.fix,
         ));
       }
+    } finally {
+      work?.end();
     }
   }
 

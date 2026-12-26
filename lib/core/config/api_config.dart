@@ -122,11 +122,23 @@ class ApiConfig {
   /// retention turned on in this region (providers.json `awsReviewErrors`).
   static List<String> get bedrockAwsReviewErrors => _bedrock.awsReviewErrors;
 
-  static String bedrockConverseUrl(String region, String modelId) =>
-      fillTemplate(_bedrock.url('converse'), {'region': region, 'model': modelId});
+  /// [region] when holo offers it, else null. The region is part of the host
+  /// the key is sent to, so a saved or imported one is only used through this.
+  static String? offeredBedrockRegion(Object? region) =>
+      region is String && bedrockRegions.contains(region) ? region : null;
+
+  static String bedrockConverseUrl(String region, String modelId) => _bedrockUrl('converse', region, modelId);
 
   static String bedrockConverseStreamUrl(String region, String modelId) =>
-      fillTemplate(_bedrock.url('converseStream'), {'region': region, 'model': modelId});
+      _bedrockUrl('converseStream', region, modelId);
+
+  /// Throws for a region holo doesn't offer: no address, so no request.
+  static String _bedrockUrl(String name, String region, String modelId) {
+    if (offeredBedrockRegion(region) == null) {
+      throw ArgumentError.value(region, 'region', 'not a Bedrock region holo offers');
+    }
+    return fillTemplate(_bedrock.url(name), {'region': region, 'model': modelId});
+  }
 
   // Retry for the non-streaming chat calls (OpenAIClient.chatCompletion and
   // BedrockClient.invokeModel): [chatMaxAttempts] attempts in total, the

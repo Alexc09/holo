@@ -660,6 +660,14 @@ class SummaryResult {
   });
 }
 
+/// The model answered, but with nothing to show. The answer was billed all
+/// the same: [reply] has its token counts.
+class EmptySummaryError extends StateError {
+  EmptySummaryError(this.reply) : super('The model returned an empty summary');
+
+  final ChatReply reply;
+}
+
 class SummaryService {
   final ChatService _chatService;
 
@@ -694,7 +702,7 @@ class SummaryService {
     );
     final parsed = SummaryParser.parse(result.text);
     if (parsed == null) {
-      throw StateError('The model returned an empty summary');
+      throw EmptySummaryError(result);
     }
 
     // Action items or gist in another language than the rest: one rewrite

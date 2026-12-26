@@ -42,7 +42,7 @@ void main() {
     )));
 
     expect(find.text('Backup ready'), findsOneWidget);
-    expect(find.text('Keep holo_backup_20261110.zip (419 MB) by saving or sharing it.'), findsOneWidget);
+    expect(find.text('Keep holo_backup_20261110.zip (439 MB) by saving or sharing it.'), findsOneWidget);
     expect(find.textContaining('temporary storage'), findsNothing);
     final labels = tester.widgetList<HoloButton>(find.byType(HoloButton)).map((b) => b.label).toList();
     expect(labels, ['Share', 'Save to phone']);
@@ -103,7 +103,7 @@ void main() {
       state: const BackupState(
         operation: BackupOperation.saving,
         progress: 0.5,
-        label: 'Saved 209 MB of 419 MB',
+        label: 'Saved 220 MB of 439 MB',
         resultPath: '/cache/holo_backup_20261110.zip',
         resultBytes: 439085486,
       ),
@@ -112,7 +112,7 @@ void main() {
     )));
     expect(find.text('Saving backup…'), findsOneWidget);
     expect(find.text('Copying holo_backup_20261110.zip to the folder you picked. Keep holo open.'), findsOneWidget);
-    expect(find.text('Saved 209 MB of 419 MB'), findsOneWidget);
+    expect(find.text('Saved 220 MB of 439 MB'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
   });

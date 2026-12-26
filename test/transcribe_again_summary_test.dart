@@ -26,10 +26,12 @@ import 'package:holo/features/transcription/screens/recording_actions.dart';
 import 'package:holo/features/transcription/services/background_summary_manager.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/core/config/provider_keys.dart';
-import 'package:holo/features/settings/providers/settings_state.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
+import 'package:holo/features/transcription/services/rough_notes_manager.dart';
 import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:holo/features/transcription/services/tagging_action.dart';
 import 'package:holo/features/transcription/services/transcription_follow_ups.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_harness.dart';
 import 'support/fake_http.dart';
@@ -127,8 +129,8 @@ void main() {
     await db.close();
   });
 
-  ProviderContainer container() {
-    final c = dbContainer(db, [connectivitySourceProvider.overrideWithValue(net), ...ai.overrides]);
+  ProviderContainer container([List<Override> more = const []]) {
+    final c = dbContainer(db, [connectivitySourceProvider.overrideWithValue(net), ...ai.overrides, ...more]);
     addTearDown(c.dispose);
     c.listen(recordingsProvider, (_, _) {});
     return c;
@@ -227,6 +229,47 @@ void main() {
     expect(c.read(backgroundSummaryProvider)['a']!.modelId, AppConstants.defaultSummaryModel,
         reason: 'the default summary model');
   });
+
+  for (final (where, pick) in [('in the cloud', null), ('on the phone', AppConstants.roughNotesModelQwen)]) {
+    test('a phone summary still ending when the new transcript is there: the new one is written $where', () async {
+      final oldCall = Completer<String>();
+      var runs = 0;
+      final c = container([
+        roughNotesProvider.overrideWith((ref) => RoughNotesManager(ref, run: () {
+              final isOld = runs++ == 0;
+              return (
+                call: (prompt, max) async => isOld
+                    ? await oldCall.future
+                    : prompt.contains('Overview:')
+                        ? 'Overview: Train to Boston.\nGist: Boston'
+                        : '- Train to Boston',
+                cancel: () {},
+              );
+            })),
+      ]);
+      await seed();
+      final notes = c.read(roughNotesProvider.notifier);
+      final old = notes.start('a');
+      await until(() => c.read(roughNotesProvider)['a']!.parts > 0);
+      if (pick != null) {
+        await (await SharedPreferences.getInstance()).setString(PrefKeys.defaultSummaryModel, pick);
+        c.invalidate(settingsProvider);
+      }
+
+      notes.cancel('a');
+      unawaited(transcribeAgain(c, TranscribeAgainSummary.remake));
+      await until(() async => ((await db.getTranscriptForRecording('a'))?.id ?? 't') != 't');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(summaryStarted(c), isFalse, reason: 'one summary at a time');
+      oldCall.complete('- The budget is due on Monday');
+      await old;
+
+      await until(() async => (await db.getTranscriptForRecording('a'))?.summary != null);
+      final t = (await db.getTranscriptForRecording('a'))!;
+      expect(t.summary, contains('Train to Boston.'));
+      expect(t.summaryModel, pick ?? AppConstants.defaultSummaryModel);
+    });
+  }
 
   test('Transcribe and summarize without a key: skipped and said, like the auto-summary', () async {
     prefs(key: false);

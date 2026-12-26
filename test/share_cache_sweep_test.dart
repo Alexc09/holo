@@ -42,6 +42,22 @@ void main() {
     await sweepShareCaches(); // nothing left to do: quiet
   });
 
+  test('a transcript shared as a file goes too once it is old; nothing else in the cache does', () async {
+    File file(String name, {required bool old}) {
+      final f = File(p.join(cache.path, name))..createSync();
+      if (old) f.setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
+      return f;
+    }
+
+    final old = [for (final ext in ['pdf', 'srt', 'vtt']) file('Weekly sync.$ext', old: true)];
+    final fresh = file('Standup.pdf', old: false);
+    final other = file('holo_settings.json', old: true);
+    await sweepShareCaches();
+    expect([for (final f in old) f.existsSync()], [false, false, false]);
+    expect(fresh.existsSync(), isTrue, reason: 'the other app may still be reading it');
+    expect(other.existsSync(), isTrue);
+  });
+
   test('runs at app start without holding it up', () {
     expect(File('lib/main.dart').readAsStringSync(), contains('unawaited(sweepShareCaches())'));
   });

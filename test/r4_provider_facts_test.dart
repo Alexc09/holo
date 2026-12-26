@@ -17,6 +17,7 @@ import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/provider_registry.dart';
 import 'package:holo/core/api/speech_traits.dart';
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/provider_facts.dart' show speechChunkSecondsOf;
 import 'package:holo/core/config/provider_keys.dart';
@@ -153,7 +154,7 @@ void main() {
         ApiProvider.openai: 'gpt-6-luna',
         ApiProvider.anthropic: 'claude-haiku-5-5',
         ApiProvider.gemini: 'gemini-3.5-flash-lite',
-        ApiProvider.openrouter: 'deepseek/deepseek-v4.1-flash-1017',
+        ApiProvider.openrouter: 'deepseek/deepseek-v4.1-flash-1214',
         ApiProvider.bedrock: 'global.anthropic.claude-haiku-5-5',
         ApiProvider.meta: 'muse-ember-1.1',
         ApiProvider.deepgram: 'gemini-3.5-flash-lite',
@@ -315,6 +316,16 @@ void main() {
       expect((c.status, c.message), (KeyCheckStatus.unavailable, 'Use Test connection in Settings › Custom models.'));
       expect(adapter.requests, hasLength(1));
     });
+  });
+
+  test('Bedrock: a region holo doesn\'t offer gives no address, so the key is never sent', () async {
+    for (final region in ['evil.example/x', 'evil.example#', 'us-east-1.evil.example', '']) {
+      expect(() => ApiConfig.bedrockConverseUrl(region, 'm'), throwsArgumentError, reason: region);
+      expect(() => ApiConfig.bedrockConverseStreamUrl(region, 'm'), throwsArgumentError, reason: region);
+    }
+    for (final region in ApiConfig.bedrockRegions) {
+      expect(Uri.parse(ApiConfig.bedrockConverseUrl(region, 'm')).host, 'bedrock-runtime.$region.amazonaws.com');
+    }
   });
 
   group('the manager sends each speech model to its own company', () {

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/utils/constants.dart';
@@ -57,8 +56,8 @@ class ApiPricing {
   /// the latest one that has started applies.
   static List<PriceChange> get priceChanges => modelCatalog.priceChanges;
 
-  /// The clock prices are read against (tests set a date).
-  @visibleForTesting
+  /// The clock prices and model end dates are read against (tests set a
+  /// date).
   static DateTime Function() now = DateTime.now;
 
   // OpenRouter sets its prices and they move. Custom OpenRouter models get
@@ -142,7 +141,7 @@ class ApiPricing {
 
   static double calculateTranscriptionCost(int audioDurationSeconds, {String? model}) {
     final minutes = audioDurationSeconds / 60.0;
-    return minutes * (transcriptionPricing[model] ?? transcriptionPerMinute);
+    return minutes * (transcriptionPricing[model == null ? null : AppConstants.menuBaseId(model)] ?? transcriptionPerMinute);
   }
 
   /// User-added models (Bedrock or OpenRouter), keyed by model id. Sourced
@@ -225,8 +224,9 @@ class ApiPricing {
   /// else (a deleted custom model, an id from an older build): such an id is
   /// never routed anywhere (ChatService.providerOf).
   static String? knownProvider(String modelId) {
-    // First: an OpenAI-compatible model the user saved under an id that a
-    // later model list also uses still goes to the address they entered.
+    // First: an OpenAI-compatible model always goes to the address the user
+    // entered, whatever its id (one a later model list also uses gets its
+    // own id at the next load: CustomModelStore.moveTakenIds).
     final compatible = CustomModelStore.providerOf(modelId);
     if (compatible == CustomModel.providerOpenAiCompatible) return compatible;
     if (openaiPricing.containsKey(modelId)) return 'openai';
@@ -241,7 +241,7 @@ class ApiPricing {
     if (modelId == AppConstants.transcriptionModelMuse) return 'meta';
     if (modelId == AppConstants.transcriptionModelDeepgram) return 'deepgram';
     for (final m in [...AppConstants.availableModels, ...AppConstants.transcriptionModels, ...AppConstants.phoneModels]) {
-      if (m.id == modelId) return m.provider;
+      if (m.id == AppConstants.menuBaseId(modelId)) return m.provider;
     }
     return null;
   }

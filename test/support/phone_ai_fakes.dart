@@ -16,6 +16,7 @@ import 'package:holo/core/local_ai/local_pipeline.dart';
 import 'package:holo/core/local_ai/local_speech_engine.dart';
 import 'package:holo/core/local_ai/local_transcription_client.dart';
 import 'package:holo/core/local_ai/phone_ai_support.dart';
+import 'package:holo/core/local_ai/phone_speech_runs.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/features/local_ai/services/local_ai_lane.dart';
@@ -104,6 +105,7 @@ class PhoneAi {
       );
       PhoneAiSupport.instance = supportedPhone;
       LocalAiLane.instance = LocalAiLane();
+      PhoneSpeechRuns.instance = PhoneSpeechRuns();
       restoreTools = useAudioTools(FakeAudioTools());
       BackgroundWorkKeeper.backend = ai.service = FakeServiceBackend();
       BackgroundWorkKeeper.minUpdateInterval = Duration.zero;

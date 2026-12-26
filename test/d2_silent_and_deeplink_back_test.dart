@@ -10,7 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/transcription_client.dart';
 import 'package:holo/core/database/app_database.dart';
-import 'package:holo/core/router/app_router.dart' show openRecordingFromOutside;
+import 'package:holo/core/router/app_router.dart' show openAskFromOutside, openRecordingFromOutside;
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/services/job_notifications.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
@@ -216,6 +216,24 @@ void main() {
         await h.settle(1200);
         expect(find.byType(TranscriptViewerScreen), findsNothing);
         expect(find.byType(HomeScreen), findsOneWidget);
+      });
+    });
+
+    testWidgets('the notification while Ask answers: opens Ask once, one Back reaches Home', (tester) async {
+      await run(tester, () async {
+        final h = await ScreenHarness.pump(tester, theme: HoloThemeId.light);
+        openAskFromOutside(h.router);
+        await h.settle(1200);
+        openAskFromOutside(h.router);
+        await h.settle(1200);
+        final config = h.router.routerDelegate.currentConfiguration;
+        expect(config.last.matchedLocation, HoloRoutes.askAcrossPath);
+        expect(config.matches.length, 2);
+
+        await tester.binding.handlePopRoute();
+        await h.settle(1200);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(h.router.routerDelegate.currentConfiguration.matches.length, 1);
       });
     });
 

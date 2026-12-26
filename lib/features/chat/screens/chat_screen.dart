@@ -377,12 +377,20 @@ class _ChatTabState extends ConsumerState<ChatTab> {
                             ),
                           );
                   } else {
-                    item = AiAnswer(
-                          speakerColors: speakerColors,
-                      text: chat.streamingText ?? '',
-                      sources: const [],
-                      onCite: widget.onCite,
-                      streaming: true,
+                    item = NotificationListener<SizeChangedLayoutNotification>(
+                      // The thinking grows without a new chat state.
+                      onNotification: (_) {
+                        _jumpToEnd();
+                        return true;
+                      },
+                      child: AiAnswer(
+                        speakerColors: speakerColors,
+                        text: chat.streamingText ?? '',
+                        sources: const [],
+                        onCite: widget.onCite,
+                        streaming: true,
+                        wait: chat.wait,
+                      ),
                     );
                   }
                   if (i < chat.messages.length && breaks.containsKey(i)) {

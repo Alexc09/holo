@@ -141,6 +141,7 @@ class PhoneAiTuning {
     required this.voiceMatch,
     this.advancedSliders = defaultAdvancedSliders,
     this.iosMinFreeMemoryMB = 2048,
+    this.besideStoppedRunMax = const Duration(minutes: 120),
   });
 
   /// Phone AI is offered from this Android API level on (LiteRT-LM's native
@@ -167,12 +168,18 @@ class PhoneAiTuning {
   /// least this much memory (os_proc_available_memory); past its limit iOS
   /// ends the app with no error to catch.
   final int iosMinFreeMemoryMB;
+
+  /// A phone transcription starts beside a stopped one that hasn't ended yet
+  /// only while the two recordings together are at most this long: each keeps
+  /// its audio in memory (about 128 KB per second) for speaker detection.
+  final Duration besideStoppedRunMax;
 }
 
 const _keys = {
   'minAndroidApi',
   'iosMinFreeMemoryMB',
   'autoThreadsMax',
+  'besideStoppedRunMaxMinutes',
   'voiceDetection',
   'speakers',
   'speakerMerge',
@@ -257,6 +264,7 @@ PhoneAiTuning parsePhoneAiTuning(ConfigReader r) {
     minAndroidApi: r.whole('minAndroidApi', fallback: 26, min: 24),
     autoThreadsMax: r.whole('autoThreadsMax', fallback: 4, min: 1),
     iosMinFreeMemoryMB: r.whole('iosMinFreeMemoryMB', fallback: 2048, min: 256),
+    besideStoppedRunMax: Duration(minutes: r.whole('besideStoppedRunMaxMinutes', fallback: 120)),
     voiceDetection: voiceDetection,
     speakers: (
       clusterThreshold: clusterThreshold,

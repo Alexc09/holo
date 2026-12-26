@@ -68,6 +68,8 @@ class OpenAICompatibleClient extends OpenAIClient {
     void Function(int written, int read)? onCacheTokens,
     bool streamUsage = true,
     Map<String, Object?> extraFields = const {},
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
   }) async* {
     if (!_noStreaming.contains(baseUrl)) {
       for (final withUsage in [if (streamUsage && !_noStreamUsage.contains(baseUrl)) true, false]) {
@@ -81,6 +83,8 @@ class OpenAICompatibleClient extends OpenAIClient {
             onCacheTokens: onCacheTokens,
             streamUsage: withUsage,
             extraFields: extraFields,
+            onThinking: onThinking,
+            cancel: cancel,
           )) {
             yielded = true;
             yield text;
@@ -93,7 +97,7 @@ class OpenAICompatibleClient extends OpenAIClient {
         }
       }
     }
-    final reply = await chatCompletion(messages, model: model, systemPrompt: systemPrompt, extraFields: extraFields);
+    final reply = await chatCompletion(messages, model: model, systemPrompt: systemPrompt, extraFields: extraFields, cancel: cancel);
     final cached = reply.cacheWriteTokens + reply.cacheReadTokens;
     if (reply.inputTokens > 0 || reply.outputTokens > 0 || cached > 0) {
       onCacheTokens?.call(reply.cacheWriteTokens, reply.cacheReadTokens);

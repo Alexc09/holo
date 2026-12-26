@@ -2,34 +2,72 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/config/app_text.dart';
+import '../../../core/config/custom_models.dart';
+import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/app_container.dart';
+import '../../../core/services/device_storage.dart';
+import '../../../core/services/recordings_folder.dart';
 import '../../../core/utils/filename_sanitizer.dart';
-import '../../home/services/recording_rename.dart';
 import '../../voices/models/voice_models.dart';
 import '../../voices/services/voice_archive.dart';
 import '../../voices/services/voice_backup_restore.dart';
+import '../../voices/services/voice_clip_store.dart';
 import '../../voices/services/voice_repository.dart';
 import 'backup_errors.dart';
 import 'backup_writer.dart';
 import 'backup_zip.dart';
+import 'restore_audio.dart';
 import 'restore_result.dart';
+import 'restore_swap.dart';
 import 'settings_transfer.dart';
 import 'transcript_json.dart';
-import '../../../core/services/recordings_folder.dart';
 
 /// Restores a full backup zip, and the transcript JSON inside it.
+///
+/// Everything that can fail is done beside the library ([RestoreSwap]); then
+/// the backup takes its place in a few renames. Until the last of them a
+/// failure, or holo being closed, leaves the library as it was.
 class BackupRestorer {
+  /// [freeBytes] and [onStep]: for tests (the phone's free space; a step to
+  /// stop or fail at).
+  const BackupRestorer({this._freeBytes = _phoneFreeBytes, @visibleForTesting this._onStep});
+
+  final FreeBytes _freeBytes;
+  final RestoreStepHook? _onStep;
+
+  static Future<int?> _phoneFreeBytes() async => (await DeviceStorage.query())?.freeBytes;
+
   /// Why a restore must wait right now, or null. A restore replaces the
   /// database and deletes the replaced recordings' audio, so it waits for a
   /// recording in progress ([recording]: started, or paused) and for every
   /// import and transcription, queued ones included: a queued job is already
   /// marked "transcribing" and holds its file's path, and it would start
-  /// halfway through the restore.
-  static Future<RestoreBlockedException?> restoreBlocker(AppDatabase db, {required bool recording}) async {
+  /// halfway through the restore. A phone model's download
+  /// ([downloadingModel]) keeps holo running, so holo couldn't restart on the
+  /// restored library.
+  static Future<RestoreBlockedException?> restoreBlocker(
+    AppDatabase db, {
+    required bool recording,
+    bool downloadingModel = false,
+  }) async {
     if (recording) return const RestoreBlockedException('Can’t restore while recording', 'Stop the recording first');
-    final rows = await db.getAllRecordings();
+    // A library that can't be read is a reason to restore, not to wait.
+    final rows = await _currentRecordings(db);
+    final running = rows == null ? null : _runningJob(rows.values);
+    if (running != null) return running;
+    if (downloadingModel) {
+      return RestoreBlockedException(AppText.restoreWhileModelDownloads, AppText.waitOrPauseModelDownload);
+    }
+    return null;
+  }
+
+  static RestoreBlockedException? _runningJob(Iterable<Recording> rows) {
     if (rows.any((r) => r.jobStatus == JobStatus.importing)) {
       return const RestoreBlockedException('Can’t restore while holo is importing', 'Try again when it’s done');
     }
@@ -39,9 +77,11 @@ class BackupRestorer {
     return null;
   }
 
-  /// [blocker] is asked again right before the database is replaced (a
-  /// recording may have started since Restore was tapped); when it gives a
-  /// reason, that [RestoreBlockedException] is thrown and nothing changes.
+  /// [blocker] is asked before the backup is prepared, and again right before
+  /// the database is replaced (a recording may have started meanwhile); when
+  /// it gives a reason, that [RestoreBlockedException] is thrown and nothing
+  /// changes. Any other error leaves the library as it was too, except
+  /// [RestoreNotUndoneException].
   Future<RestoreResult> importBackup(
     String zipFilePath, {
     void Function(double, String)? onProgress,
@@ -81,7 +121,7 @@ class BackupRestorer {
     // Find and validate manifest
     final manifestFile = archive.findFile('backup_manifest.json');
     if (manifestFile == null) {
-      throw Exception('This file isn’t a holo backup.');
+      throw Exception('This file isn’t a holo backup, or it is damaged.');
     }
 
     final manifestJson = jsonDecode(utf8.decode(await archive.content(manifestFile)));
@@ -93,200 +133,363 @@ class BackupRestorer {
       );
     }
 
-    // Extract DB file (checked before anything is touched)
-    final dbArchiveFile = archive.findFile(AppDatabase.fileName);
-    if (dbArchiveFile == null) {
+    final dbEntry = archive.findFile(AppDatabase.fileName);
+    if (dbEntry == null) {
       throw Exception('This backup has no database in it.');
     }
 
-    // Read and checked before anything is touched: when they can't be read,
-    // the voice profiles saved now are kept.
-    final backupVoices = await VoiceArchive.readBackup(archive);
+    // When they can't be read, the voice profiles saved now are kept.
+    final voices = await VoiceArchive.readBackup(archive);
+    final settings = await _readSettings(archive);
 
-    // Last point where cancelling is safe: nothing has been changed yet.
     cancelToken?.throwIfCancelled();
-    archive.keepToEnd();
+    final startedAt = DateTime.now();
+    await _throwIfBlocked(blocker);
 
-    // Asked again right before anything changes.
+    final swap = await RestoreSwap.begin(onStep: _onStep);
+    try {
+      final before = await _currentRecordings(db);
+      final prepared = await _prepare(
+        archive,
+        swap,
+        _Backup(
+          dbEntry: dbEntry,
+          voices: voices,
+          settings: settings,
+          // Archive name without extension ("Team sync_1") -> recording id:
+          // from the manifest when the zip has it, else worked out the way
+          // export names files ([BackupWriter.archiveNames]).
+          names: _manifestNames(manifestJson[BackupWriter.archiveNamesKey]),
+        ),
+        before: before ?? const {},
+        savedPeople: await _savedPeople(db),
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+      );
+      await swap.prepareUndo();
+      await _onStep?.call(RestoreStep.prepared);
+
+      // Asked again right before anything changes.
+      await _throwIfBlocked(blocker);
+      cancelToken?.throwIfCancelled();
+      final Set<String> replacedAudio;
+      // From here the library's own connection saves and deletes nothing:
+      // what it is asked to do waits. A recording saved now lands in the
+      // library when the restore stops; else its save fails, and the
+      // recorder's note adds it at the next start (RecordingJournal).
+      try {
+        await db?.pause();
+        await _onStep?.call(RestoreStep.paused);
+        replacedAudio = await _checkUnchanged(before, prepared.reusedAudio, startedAt);
+        // Last point where cancelling is safe: nothing has been changed yet.
+        cancelToken?.throwIfCancelled();
+      } catch (_) {
+        db?.resume();
+        rethrow;
+      }
+      archive.keepToEnd();
+      await _swapIn(swap, prepared, settings, db, replacedAudio);
+      onProgress?.call(1.0, 'Restore complete');
+      return RestoreResult(voicesSkipped: !prepared.hasVoices);
+    } on RestoreNotUndoneException {
+      // Its files are needed to put the library back at the next start.
+      rethrow;
+    } catch (_) {
+      await swap.discard();
+      rethrow;
+    }
+  }
+
+  static Future<void> _throwIfBlocked(Future<RestoreBlockedException?> Function()? blocker) async {
     final blocked = await blocker?.call();
     if (blocked != null) throw blocked;
+  }
 
-    // The recordings about to be replaced. Their audio files are deleted
-    // only once the restore has fully succeeded, and only when no restored
-    // recording uses them (see _deleteReplacedAudio).
-    final replaced = await _currentRecordings(db);
-    // The voice profiles saved now, put back if the backup's can't be used.
-    final savedPeople = await _savedPeople(db);
-
-    // Close existing connection before overwriting the database file
-    onProgress?.call(0.3, 'Restoring database...');
-    if (db != null) {
-      await db.close();
+  /// The library as it is right before the swap, read with a connection of
+  /// its own (the app's is paused). Throws when something was added to it, or
+  /// audio the backup goes on using ([reused]) was deleted, since [before]
+  /// was read. Returns the audio files that may be deleted once the restore
+  /// has succeeded: only those of a library that could be read from the start.
+  static Future<Set<String>> _checkUnchanged(
+      Map<String, Recording>? before, Set<String> reused, DateTime startedAt) async {
+    final now = await _currentRecordings(null);
+    if (now == null) {
+      // Never readable (damaged): the backup may replace it. Readable before:
+      // nobody knows what was added since.
+      if (before == null) return const {};
+      throw const FileSystemException('The library could not be read again');
     }
-
-    final dbPath = await AppDatabase.databasePath();
-
-    // Remove WAL/SHM journal files to prevent stale journal corruption
-    final walFile = File('$dbPath-wal');
-    final shmFile = File('$dbPath-shm');
-    if (walFile.existsSync()) await walFile.delete();
-    if (shmFile.existsSync()) await shmFile.delete();
-
-    await archive.writeEntry(dbArchiveFile, dbPath);
-
-    // Voice profiles: replaced by the backup's (a v4 zip has none, so it
-    // leaves nobody), or the saved ones kept when the backup's can't be read
-    // or written. Past the point of no return, so a bad voices part must not
-    // fail the rest of the restore: the result says it was skipped.
-    var voicesSkipped = false;
-    final voiceDb = AppDatabase();
-    try {
-      voicesSkipped = !await VoiceBackupRestore.apply(archive, voiceDb, voices: backupVoices, saved: savedPeople);
-    } catch (e) {
-      voicesSkipped = true;
-      if (kDebugMode) debugPrint('[Restore] voice profiles not restored: $e');
-    } finally {
-      await voiceDb.close();
+    final running = _runningJob(now.values);
+    if (running != null) throw running;
+    // Dates are saved in whole seconds.
+    final since = startedAt.subtract(const Duration(seconds: 1));
+    if (now.values.any((r) => before == null ? r.createdAt.isAfter(since) : !before.containsKey(r.id))) {
+      throw RestoreBlockedException(AppText.restoreNewRecording, AppText.restoreNewRecordingSub);
     }
-
-    // Settings (zips from before v4 have none; the DB restore stands alone)
-    final settingsFile = archive.findFile(BackupWriter.settingsEntry);
-    if (settingsFile != null) {
-      try {
-        final data = jsonDecode(utf8.decode(await archive.content(settingsFile)));
-        if (data is Map<String, dynamic>) await SettingsTransfer().applySettingsMap(data);
-      } catch (_) {
-        // A bad settings entry must not fail the whole restore.
+    if (before == null) return const {};
+    final paths = {for (final r in now.values) r.audioFilePath};
+    for (final path in reused) {
+      // Deleted meanwhile (an Undo toast that ended): the recording goes
+      // first, its file right after, and the backup's copy wasn't written.
+      if (!paths.contains(path) || !await File(path).exists()) {
+        throw PathNotFoundException(path, const OSError('No such file or directory', 2));
       }
     }
+    return paths;
+  }
+
+  static Map<String, String>? _manifestNames(Object? fromManifest) => fromManifest is Map
+      ? {for (final e in fromManifest.entries) if (e.key is String && e.value is String) e.key as String: e.value as String}
+      : null;
+
+  /// The backup's settings, or null: zips from before v4 have none, and a bad
+  /// or newer settings entry must not fail the whole restore.
+  static Future<Map<String, dynamic>?> _readSettings(BackupZipReader archive) async {
+    final entry = archive.findFile(BackupWriter.settingsEntry);
+    if (entry == null) return null;
+    try {
+      final data = jsonDecode(utf8.decode(await archive.content(entry)));
+      if (data is! Map<String, dynamic>) return null;
+      SettingsTransfer.checkVersion(data);
+      return data;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Restore] settings not used: $e');
+      return null;
+    }
+  }
+
+  /// Everything that takes time, room or a readable zip: the backup's whole
+  /// library, ready beside the one in use, which isn't touched.
+  Future<_PreparedLibrary> _prepare(
+    BackupZipReader archive,
+    RestoreSwap swap,
+    _Backup backup, {
+    required Map<String, Recording> before,
+    required List<VoicePerson> savedPeople,
+    void Function(double, String)? onProgress,
+    BackupCancelToken? cancelToken,
+  }) async {
+    final manifestNames = backup.names;
+    final audio =
+        RestoreAudio(archive, swap, freeBytes: _freeBytes, cancelToken: cancelToken, onStep: _onStep);
+    final voiceBytes = switch (backup.voices) {
+      BackupPeople(:final people) => [
+          for (final person in people)
+            for (final clip in person.clips) archive.findFile(clip.file)?.size ?? 0,
+        ].fold<int>(0, (sum, size) => sum + size),
+      _ => 0,
+    };
+    // The folder the backup's settings pick, when they have one.
+    final settingsFolder = backup.settings?[PrefKeys.storageFolder];
+    final picked = settingsFolder is String ? settingsFolder : null;
+    await audio.checkSpaceForSureCopies(
+      backup.dbEntry.size + voiceBytes,
+      before.values,
+      pickedFolder: picked ?? (await SharedPreferences.getInstance()).getString(PrefKeys.storageFolder),
+      isWanted: (entry) => manifestNames?.containsKey(p.basenameWithoutExtension(entry.name)) ?? true,
+    );
+
+    onProgress?.call(0.3, 'Restoring database...');
+    try {
+      await archive.writeEntry(backup.dbEntry, swap.databasePath);
+    } on FormatException {
+      throw Exception(AppText.restoreDatabaseUnreadable); // damaged in the zip
+    }
+    if (backup.dbEntry.crc32 != null && !await archive.sameContent(swap.databasePath, backup.dbEntry)) {
+      cancelToken?.throwIfCancelled();
+      throw Exception(AppText.restoreDatabaseUnreadable);
+    }
+    await _onStep?.call(RestoreStep.databasePrepared);
+    final recordings = await _inPrepared(swap, (db) => db.getAllRecordings());
+    final names =
+        manifestNames ?? {for (final e in BackupWriter.archiveNames(recordings).entries) e.value: e.key};
 
     // Target folder: the picked one when holo can save there, else its own
     // (the same test as the recorder and imports: recordings_folder.dart).
-    final internalDir = Directory(await internalRecordingsPath());
-    final storageDir = await recordingsFolderPath();
+    final byId = {for (final r in recordings) r.id: r};
+    final total = audio.entries.length;
+    final wanted = {for (final entry in audio.entries) entry: ?byId[names[p.basenameWithoutExtension(entry.name)]]};
+    final withAudio = {for (final r in wanted.values) r.id};
+    final container = await currentContainerPath();
+    final paths = await audio.restore(
+      wanted,
+      before: before,
+      taken: {
+        for (final r in recordings)
+          if (!withAudio.contains(r.id)) (rebasedIntoContainer(r.audioFilePath, container) ?? r.audioFilePath).toLowerCase(),
+      },
+      folder: await recordingsFolderPath(picked: picked),
+      internalFolder: await internalRecordingsPath(),
+      otherBytes: voiceBytes,
+      onDone: (done) => onProgress?.call(0.4 + 0.4 * done / total, 'Restoring audio ($done/$total)...'),
+    );
 
-    // Archive name without extension ("Team sync_1") -> recording id: from
-    // the manifest when the zip has it, else worked out the way export names
-    // files ([BackupWriter.archiveNames]). The restored audio file is "Team sync (1)".
-    final fromManifest = manifestJson[BackupWriter.archiveNamesKey];
-    final manifestNames = fromManifest is Map
-        ? {for (final e in fromManifest.entries) if (e.key is String && e.value is String) e.key as String: e.value as String}
-        : null;
-    var nameToId = manifestNames ?? <String, String>{};
+    final transcripts = [
+      for (final f in archive.files)
+        if (f.name.startsWith('transcripts/') && f.name.endsWith('.json')) f,
+    ];
+    if (transcripts.isNotEmpty) onProgress?.call(0.85, 'Restoring transcripts...');
+    final (:hasVoices, :audioInUse) = await _inPrepared(swap, (db) async {
+      await db.transaction(() async {
+        for (final r in recordings) {
+          // Without audio in the zip: its file may still be on this phone.
+          // Empty: no audio file, as when it is gone.
+          final path = paths[r.id] ?? (RestoreAudio.isAudioPath(r.audioFilePath) ? r.audioFilePath : '');
+          if (r.audioFilePath == path) continue;
+          await db.updateRecording(RecordingsCompanion(id: Value(r.id), audioFilePath: Value(path)));
+        }
+      });
+      await _restoreTranscripts(archive, transcripts, db, names, fromManifest: manifestNames != null);
+      // Voice profiles: the backup's (a v4 zip has none, so it leaves
+      // nobody), or the saved ones kept when the backup's can't be read or
+      // written: the result says they were skipped.
+      final hasVoices = await VoiceBackupRestore.apply(archive, db,
+          voices: backup.voices, saved: savedPeople, store: VoiceClipStore(root: () async => swap.voices));
+      return (
+        hasVoices: hasVoices,
+        audioInUse: {for (final r in await db.getAllRecordings()) r.audioFilePath},
+      );
+    });
+    cancelToken?.throwIfCancelled();
+    return _PreparedLibrary(
+      hasVoices: hasVoices,
+      audioInUse: audioInUse,
+      reusedAudio: {
+        for (final MapEntry(key: id, value: path) in paths.entries)
+          if (before[id]?.audioFilePath == path) path,
+      },
+    );
+  }
 
-    // Open a fresh DB to read recordings and update audio paths
-    final audioDb = AppDatabase();
+  /// Runs [work] on the backup's database while it is prepared, and leaves it
+  /// as one closed file. A database that can't be read says so in plain words.
+  static Future<T> _inPrepared<T>(RestoreSwap swap, Future<T> Function(AppDatabase db) work) async {
+    final db = AppDatabase.at(swap.databasePath);
     try {
-      final allRecordings = await audioDb.getAllRecordings();
-      final byId = {for (final r in allRecordings) r.id: r};
-      if (manifestNames == null) {
-        nameToId = {for (final e in BackupWriter.archiveNames(allRecordings).entries) e.value: e.key};
-      }
-
-      // Extract audio files to storage folder and update DB paths
-      final audioArchiveFiles = archive.files.where((f) => f.name.startsWith('audio/') && f.isFile).toList();
-      final totalAudio = audioArchiveFiles.length;
-      int restoredCount = 0;
-
-      for (final file in audioArchiveFiles) {
-        final archiveFilename = p.basename(file.name);
-        final recording = byId[nameToId[p.basenameWithoutExtension(archiveFilename)]];
-        if (recording == null) continue;
-
-        final ext = p.extension(archiveFilename);
-        final old = replaced[recording.id];
-        String targetPath;
-        if (old != null && old.title == recording.title && await archive.sameContent(old.audioFilePath, file)) {
-          // Restoring onto the same phone: this recording's file is already
-          // here, byte for byte. Keep it (no copy, same name).
-          targetPath = old.audioFilePath;
-        } else {
-          // Named like every recording ("Team sync.m4a", "Team sync (1).m4a"),
-          // never over a file already in the folder.
-          targetPath = await freeAudioPath(storageDir, recording.title, ext);
-          try {
-            await archive.writeEntry(file, targetPath);
-          } catch (_) {
-            // SAF grant lost (e.g. after reinstall); fall back to internal storage
-            targetPath = await freeAudioPath(internalDir.path, recording.title, ext);
-            await archive.writeEntry(file, targetPath);
-          }
-        }
-
-        // Update DB path if it differs from the new location
-        if (recording.audioFilePath != targetPath) {
-          await audioDb.updateRecording(RecordingsCompanion(
-            id: Value(recording.id),
-            audioFilePath: Value(targetPath),
-          ));
-        }
-
-        restoredCount++;
-        final progress = 0.4 + (0.4 * (restoredCount / (totalAudio == 0 ? 1 : totalAudio)));
-        onProgress?.call(progress, 'Restoring audio ($restoredCount/$totalAudio)...');
-      }
+      final result = await work(db);
+      await db.customStatement('PRAGMA journal_mode = DELETE');
+      return result;
+    } on BackupCancelledException {
+      rethrow;
+    } on FileSystemException {
+      rethrow;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Restore] the backup’s database: $e');
+      if (_isFull(e)) throw FileSystemException('Database not written', swap.databasePath, _noSpace);
+      throw Exception(AppText.restoreDatabaseUnreadable);
     } finally {
-      await audioDb.close();
+      await db.close();
+    }
+  }
+
+  static const _noSpace = OSError('No space left on device', 28);
+
+  /// SQLite's own words for a full disk (SQLITE_FULL), also when the error
+  /// comes from its isolate as text.
+  static bool _isFull(Object e) => e.toString().contains('disk is full');
+
+  /// The point of no return: the backup takes the library's place, or the
+  /// library is put back. [db], the app's own connection, goes on after a
+  /// failure and is closed for good after a success. It is paused already.
+  static Future<void> _swapIn(
+    RestoreSwap swap,
+    _PreparedLibrary prepared,
+    Map<String, dynamic>? settings,
+    AppDatabase? db,
+    Iterable<String> replacedAudio,
+  ) async {
+    try {
+      await swap.swapIn(withVoices: prepared.hasVoices);
+      if (settings != null) await _applySettings(settings);
+      await swap.settingsApplied();
+      // Lower case: on case-insensitive storage "a.m4a" and "A.m4a" are one file.
+      final inUse = {for (final path in prepared.audioInUse) path.toLowerCase()};
+      await swap.finish({
+        for (final path in replacedAudio)
+          if (path.isNotEmpty && !inUse.contains(path.toLowerCase())) path,
+      });
+    } catch (e) {
+      try {
+        await swap.undo();
+        await CustomModelStore.load();
+        db?.resume();
+      } catch (undoError) {
+        if (kDebugMode) debugPrint('[Restore] not undone: $undoError');
+        throw RestoreNotUndoneException(e);
+      }
+      rethrow;
     }
 
-    // Restore transcripts from JSON files for recordings missing transcripts
-    final transcriptFiles = archive.files.where(
-      (f) => f.name.startsWith('transcripts/') && f.name.endsWith('.json'),
-    ).toList();
+    // Nothing below can undo the restore any more, so nothing below fails it.
+    try {
+      await db?.close();
+      if (settings != null) await SettingsTransfer.pruneCustomModelKeys();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Restore] after the restore: $e');
+    }
+    await swap.cleanUp();
+  }
 
-    if (transcriptFiles.isNotEmpty) {
-      onProgress?.call(0.85, 'Restoring transcripts...');
+  static Future<void> _applySettings(Map<String, dynamic> settings) async {
+    try {
+      await SettingsTransfer().applySettingsMap(settings, pruneKeys: false);
+    } on FileSystemException {
+      rethrow; // not saved: the restore is undone
+    } on PlatformException {
+      rethrow; // the same
+    } catch (e) {
+      // A bad settings entry must not fail the whole restore.
+      if (kDebugMode) debugPrint('[Restore] a bad settings entry: $e');
+    }
+  }
 
-      // Open a fresh connection to the newly restored database
-      final freshDb = AppDatabase();
-
+  /// Restores transcripts from JSON files for recordings missing transcripts.
+  Future<void> _restoreTranscripts(
+    BackupZipReader archive,
+    List<BackupZipEntry> files,
+    AppDatabase db,
+    Map<String, String> nameToId, {
+    required bool fromManifest,
+  }) async {
+    if (files.isEmpty) return;
+    final allRecordings = await db.getAllRecordings();
+    for (final file in files) {
       try {
-        final allRecordings = await freshDb.getAllRecordings();
+        final jsonStr = utf8.decode(await archive.content(file));
+        final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-        for (final file in transcriptFiles) {
-          try {
-            final jsonStr = utf8.decode(await archive.content(file));
-            final data = jsonDecode(jsonStr) as Map<String, dynamic>;
-
-            final match = transcriptMatch(
-              allRecordings,
-              data,
-              p.basenameWithoutExtension(file.name),
-              nameToId,
-              fromManifest: manifestNames != null,
-            );
-            if (match.exact != null) {
-              // Its own recording: if that already has a transcript, done.
-              await restoreTranscriptJson(freshDb, match.exact!, data);
-            } else {
-              // Title only: the first same-titled recording still missing one.
-              for (final r in match.candidates) {
-                if (await restoreTranscriptJson(freshDb, r, data)) break;
-              }
-            }
-          } catch (_) {
-            // Skip malformed transcript files
+        final match = transcriptMatch(
+          allRecordings,
+          data,
+          p.basenameWithoutExtension(file.name),
+          nameToId,
+          fromManifest: fromManifest,
+        );
+        if (match.exact != null) {
+          // Its own recording: if that already has a transcript, done.
+          await restoreTranscriptJson(db, match.exact!, data);
+        } else {
+          // Title only: the first same-titled recording still missing one.
+          for (final r in match.candidates) {
+            if (await restoreTranscriptJson(db, r, data)) break;
           }
         }
-      } finally {
-        await freshDb.close();
+      } catch (e) {
+        if (_isFull(e) || e is BackupCancelledException) rethrow;
+        // Skip malformed transcript files
       }
     }
-
-    await _deleteReplacedAudio(replaced.values.map((r) => r.audioFilePath));
-
-    onProgress?.call(1.0, 'Restore complete');
-    return RestoreResult(voicesSkipped: voicesSkipped);
   }
 
   /// Every recording in the database the restore is about to replace, by id.
-  /// Empty when it can't be read: then nothing is deleted afterwards.
-  static Future<Map<String, Recording>> _currentRecordings(AppDatabase? db) async {
+  /// Null when it can't be read, which is not the same as an empty library.
+  static Future<Map<String, Recording>?> _currentRecordings(AppDatabase? db) async {
     final source = db ?? AppDatabase();
     try {
       return {for (final r in await source.getAllRecordings()) r.id: r};
-    } catch (_) {
-      return const {};
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Restore] the library not read: $e');
+      return null;
     } finally {
       if (db == null) await source.close();
     }
@@ -303,31 +506,6 @@ class BackupRestorer {
       return const [];
     } finally {
       if (db == null) await source.close();
-    }
-  }
-
-  /// After a successful restore: deletes the audio files of the replaced
-  /// recordings ([oldPaths]) that no restored recording uses. Nothing else
-  /// is ever deleted, so other files in the folder stay. Quiet on failure.
-  static Future<void> _deleteReplacedAudio(Iterable<String> oldPaths) async {
-    final Set<String> inUse;
-    final restored = AppDatabase();
-    try {
-      // Lower case: on case-insensitive storage "a.m4a" and "A.m4a" are one file.
-      inUse = {for (final r in await restored.getAllRecordings()) r.audioFilePath.toLowerCase()};
-    } catch (_) {
-      return;
-    } finally {
-      await restored.close();
-    }
-    for (final path in oldPaths.toSet()) {
-      if (path.isEmpty || inUse.contains(path.toLowerCase())) continue;
-      try {
-        final file = File(path);
-        if (await file.exists()) await file.delete();
-      } on FileSystemException {
-        // Best effort (see above): a file that won't delete only stays on disk.
-      }
     }
   }
 
@@ -471,4 +649,30 @@ class BackupRestorer {
   static DateTime? _parseDate(dynamic iso) => iso is String ? DateTime.tryParse(iso) : null;
 
   static String _sanitizeFilename(String name) => sanitizeFilename(name);
+}
+
+/// What a backup holds, read and checked before anything is written.
+class _Backup {
+  const _Backup({required this.dbEntry, required this.voices, required this.settings, required this.names});
+
+  final BackupZipEntry dbEntry;
+  final BackupVoices voices;
+  final Map<String, dynamic>? settings;
+
+  /// The manifest's archive name → recording id; null in older zips.
+  final Map<String, String>? names;
+}
+
+/// The backup's library, ready to take the place of the one in use.
+class _PreparedLibrary {
+  const _PreparedLibrary({required this.hasVoices, required this.audioInUse, required this.reusedAudio});
+
+  /// False: the voice profiles saved now stay (the backup's couldn't be used).
+  final bool hasVoices;
+
+  /// Every audio path in the backup's database.
+  final Set<String> audioInUse;
+
+  /// The files of the library in use that the backup's goes on using.
+  final Set<String> reusedAudio;
 }

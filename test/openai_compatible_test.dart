@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/api/openai_client.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
+import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/config/provider_keys.dart';
@@ -798,6 +799,21 @@ void main() {
       await frames(tester);
       expect(find.widgetWithText(TextField, 'e.g. 0.05'), findsNWidgets(2), reason: 'blank = Cost unknown, so not "0"');
       expect(find.widgetWithText(TextField, '0'), findsNothing);
+    });
+
+    testWidgets('one price without the other is asked for, never saved as \$0', (tester) async {
+      final tests = <(String, String, String)>[];
+      await openCompatible(tester, tests);
+      await tester.enterText(find.widgetWithText(TextField, urlHint), _groq);
+      await tester.enterText(find.widgetWithText(TextField, 'Paste key'), 'gsk-typed');
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. llama-3.3-70b-versatile'), 'llama-3.3-70b-versatile');
+      await tester.tap(find.text('Next'));
+      await frames(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. 0.05').first, '0.59');
+      await tester.tap(find.text('Save model'));
+      await frames(tester);
+      expect(find.text(AppText.enterBothPrices), findsOneWidget);
+      expect(tests, isEmpty, reason: 'nothing checked or saved');
     });
 
     testWidgets('no key typed and none saved: Test connection and Next send nothing and ask for the key',

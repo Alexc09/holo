@@ -5,6 +5,7 @@
 // as step 3 (this recording's transcript, preset and prompt). No overflow at
 // 320 dp with 2.0× text, in light and midnight.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
@@ -109,6 +110,29 @@ void main() {
       final costRow = find.ancestor(of: find.text('Estimated cost'), matching: find.byType(Row)).first;
       expect(find.text(pick.displayName), findsWidgets, reason: 'step 3 names the picked model');
       expect(find.descendant(of: costRow, matching: find.text(rowEst)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('step 1: the reason a model can’t be picked is never cut off', (tester) async {
+    await _run(tester, () async {
+      final h = await _openTray(tester, HoloThemeId.light, logical: Size(360, kPhysical.height / kDpr));
+      final review = find.textContaining('Needs AWS review');
+      await tester.scrollUntilVisible(review.first, 200, scrollable: find.byType(Scrollable).last);
+      await h.settle(300);
+      for (final e in review.evaluate()) {
+        final line = find.descendant(of: find.byWidget(e.widget), matching: find.byType(RichText));
+        final drawn = tester.renderObject<RenderParagraph>(line);
+        // The tagline after the reason may still end in "…".
+        final text = (e.widget as Text).data!;
+        const end = 'data retention turned on';
+        final reason = TextPainter(
+          text: TextSpan(text: text.substring(0, text.indexOf(end) + end.length), style: drawn.text.style),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: drawn.size.width);
+        expect(reason.computeLineMetrics().length, lessThanOrEqualTo(drawn.maxLines!), reason: text);
+        reason.dispose();
+      }
       expect(tester.takeException(), isNull);
     });
   });

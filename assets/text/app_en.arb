@@ -9,6 +9,24 @@
   "@transcribeAgainKept": {
     "description": "The line under that toast. A failure’s own reason goes before it."
   },
+  "modelEnded": "Ended {month}",
+  "@modelEnded": {
+    "description": "Speech model menus and setup: replaces a model's “Ends Feb 2027” notice from the day its provider switches it off. The row is greyed out.",
+    "placeholders": {"month": {"description": "Such as Feb 2027."}}
+  },
+  "speechModelEnded": "{provider} ended this model",
+  "@speechModelEnded": {
+    "description": "A transcription with a speech model its provider has switched off: the toast, and with speechModelEndedPick the failed recording's reason. Nothing was sent.",
+    "placeholders": {"provider": {"description": "The provider's name, such as OpenAI."}}
+  },
+  "speechModelEndedPick": "Pick another speech model.",
+  "@speechModelEndedPick": {
+    "description": "The second line then."
+  },
+  "changeSpeechModel": "Change model",
+  "@changeSpeechModel": {
+    "description": "The button then: opens the speech model menu, or Settings › Models & defaults from a toast."
+  },
   "transcribeAgainTitle": "Transcribe again?",
   "@transcribeAgainTitle": {
     "description": "Title of the confirm after ⋮ › Transcribe again on a recording that has a transcript."
@@ -17,6 +35,10 @@
   "@transcribeAgainMessage": {
     "description": "The text under that title. Re-transcribe in the cloud? ends with it too.",
     "placeholders": {"title": {"description": "The recording’s name."}}
+  },
+  "transcribeAgainNames": "Speaker names don’t carry over.",
+  "@transcribeAgainNames": {
+    "description": "Added after that text when the recording has named speakers: the new transcript starts with Speaker A, Speaker B again (a saved person ticked before transcribing can still be recognized)."
   },
   "transcribeAgainButton": "Transcribe again",
   "@transcribeAgainButton": {
@@ -84,6 +106,31 @@
   "@restoreDoneIphone": {
     "description": "iPhone only. The line under “Restore complete”, above the Reload holo button."
   },
+  "restoreWhileModelDownloads": "Can’t restore while a phone model downloads",
+  "@restoreWhileModelDownloads": {
+    "description": "Toast title. Settings › Storage & backup › Restore from backup while a phone model is downloading or being checked. A paused download doesn’t block."
+  },
+  "waitOrPauseModelDownload": "Wait until it’s done, or pause it in Settings › Local inference",
+  "@waitOrPauseModelDownload": {
+    "description": "The line under “Can’t restore while a phone model downloads”. No full stop: “. Nothing was changed” can follow."
+  },
+  "restoreNewRecording": "Can’t restore: a new recording was added",
+  "@restoreNewRecording": {
+    "description": "Toast title. A recording was made or imported while the backup was being prepared; the restore would have replaced it, so it stopped."
+  },
+  "restoreNewRecordingSub": "Restore again if the backup should replace it too",
+  "@restoreNewRecordingSub": {
+    "description": "The line under “Can’t restore: a new recording was added”. No full stop: “. Nothing was changed” can follow."
+  },
+  "restoreDatabaseUnreadable": "The backup’s library couldn’t be read. Try another backup.",
+  "@restoreDatabaseUnreadable": {
+    "description": "“Couldn’t restore” dialog, after “Nothing was changed.”: the database inside the backup is damaged."
+  },
+  "restoreNotUndone": "holo couldn’t put your library back the way it was yet. Tap {button} and it tries again. Your recordings’ audio files are still on this phone.",
+  "@restoreNotUndone": {
+    "description": "“Couldn’t restore” dialog when the restore failed half-way and putting the old library back failed too. The next start tries again.",
+    "placeholders": {"button": {"description": "The button under it: “Restart holo”, on iPhone “Reload holo”."}}
+  },
   "stillCopyingPicked": "Still copying the file you picked",
   "@stillCopyingPicked": {
     "description": "Toast. Settings › Storage & backup: Restore from backup (or Import settings) tapped again while the file picked a moment ago is still being copied into holo’s cache (a big backup takes a while)."
@@ -108,6 +155,21 @@
   "underOneMb": "under 1 MB",
   "@underOneMb": {
     "description": "Settings › Storage & backup, Space used and the line under it (“audio under 1 MB · transcripts and summaries under 1 MB”): a size above 0 that rounds to 0 MB."
+  },
+  "storageModels": "AI models {size}",
+  "@storageModels": {
+    "description": "Settings › Storage & backup, the line under Space used: what the AI models downloaded to this phone take.",
+    "placeholders": {
+      "size": {"type": "String", "example": "2.07 GB"}
+    }
+  },
+  "storageRemoveModels": "You can also remove AI models in Local inference.",
+  "@storageRemoveModels": {
+    "description": "Settings › Storage & backup, after “Only 1.6 GB left on this phone. … Export a backup, then delete old audio.”, when AI models are on the phone."
+  },
+  "enterBothPrices": "Enter both prices, or leave both blank. For a free one, enter 0.",
+  "@enterBothPrices": {
+    "description": "Settings › Custom models, prices of an OpenAI-compatible model: only one of the two was filled in."
   },
   "tryAgainWhenDone": "Try again when it’s done",
   "@tryAgainWhenDone": {
@@ -143,6 +205,18 @@
   "pickCopyFailedSubUnknown": "holo couldn’t read it from where it’s stored. Try again, or save it on this phone first.",
   "@pickCopyFailedSubUnknown": {
     "description": "The same line when the file’s name isn’t known."
+  },
+  "importCutOff": "holo was closed while importing this file, so its audio is cut off. Delete this recording and import the file again.",
+  "@importCutOff": {
+    "description": "A recording's failure after Transcribe or Retry, when holo was closed while its file was being imported: only a part was copied, so nothing is sent. Its first sentence shows on the row."
+  },
+  "recordingNotSaved": "Couldn’t save the recording",
+  "@recordingNotSaved": {
+    "description": "Toast after a Stop that saved nothing. Under it: “Nothing was recorded.”, or why it failed."
+  },
+  "nothingRecorded": "Nothing was recorded.",
+  "@nothingRecorded": {
+    "description": "The line under that toast when the microphone gave no audio."
   },
   "reloadHolo": "Reload holo",
   "@reloadHolo": {
@@ -233,6 +307,10 @@
     "placeholders": {
       "size": {"description": "The whole download on the phone, e.g. “205 MB”."}
     }
+  },
+  "voiceNamesMissed": "holo couldn’t check the whole recording for the people you picked, so names may be missing. Rename the speakers yourself, or transcribe again to retry.",
+  "@voiceNamesMissed": {
+    "description": "Over a cloud transcript: the user picked people, and the request that names them failed for all or some parts of the recording."
   },
   "phoneSpeakersNeededHelp": "Download both speaker models above first. Phone transcription needs them.",
   "@phoneSpeakersNeededHelp": {
@@ -568,6 +646,10 @@
   "@declinedPhoneSpeechSummary": {
     "description": "Setup, after Decline on the data-use step, with Where AI runs = Both, when speech to text and summaries use phone models but tags use a cloud model (possible when setup is run again)."
   },
+  "declinedPhoneSummary": "Recording still works, and holo can still summarize on this phone. Transcripts and Ask stay off, because they need to send data to an AI provider.",
+  "@declinedPhoneSummary": {
+    "description": "Settings › About & privacy › Send data to AI providers, turned off, when summaries use a phone model but speech to text a cloud one."
+  },
   "aiNotesLanguage": "Language for AI notes",
   "@aiNotesLanguage": {
     "description": "Settings › Models & defaults: the label (and menu title) of the menu that sets the language of new summaries, gists (the line under each recording's title) and new tags. Tags from the user's list stay as written. Local models offer only the languages they can write."
@@ -698,15 +780,49 @@
   },
   "stoppingTagging": "Stopping…",
   "@stoppingTagging": {
-    "description": "That chip after a tap, until the local model has let go."
+    "description": "Settings › Tags: the Stop re-tagging button after a tap, until the cloud requests already sent have ended."
   },
-  "taggingStoppingParts": "Stopping… the model finishes reading this part first",
-  "@taggingStoppingParts": {
-    "description": "After Stop on a local tag job in parts (Whole recording on a long recording, the combining step too): the recording page's progress chip, holo's notification (its Stop button goes) and Settings › Tags › Re-tag all's progress line and notification. The local model can't stop while it reads a request."
+  "stopSummarizing": "Stop summarizing",
+  "@stopSummarizing": {
+    "description": "The Summary tab's button while the phone writes a summary. Stops it; nothing is saved."
   },
-  "taggingStoppingWhole": "Stopping… the model finishes reading first",
-  "@taggingStoppingWhole": {
-    "description": "The same for a local tag job of one request (a short recording, or Tags on long recordings › First 15 minutes only)."
+  "thinking": "Thinking",
+  "@thinking": {
+    "description": "Chat and Ask across recordings: what screen readers say, once, while the model works on an answer. The screen shows it with the time (thinkingSeconds, thinkingMinutes)."
+  },
+  "thinkingSeconds": "Thinking · {seconds} s",
+  "@thinkingSeconds": {
+    "description": "Chat and Ask across recordings: in the answer's place until its first word, counting up from when the question was sent.",
+    "placeholders": {"seconds": {"description": "Whole seconds, 0 to 59."}}
+  },
+  "thinkingMinutes": "Thinking · {minutes} min {seconds} s",
+  "@thinkingMinutes": {
+    "description": "thinkingSeconds from one minute on.",
+    "placeholders": {"minutes": {"description": "Whole minutes."}, "seconds": {"description": "The seconds past them, 0 to 59."}}
+  },
+  "answeringNotice": "Answering your question…",
+  "@answeringNotice": {
+    "description": "Android: holo's notification while a cloud model answers a question, in a recording's Chat or in Ask across recordings. Tapping it opens that recording or Ask."
+  },
+  "stopAnswering": "Stop",
+  "@stopAnswering": {
+    "description": "That notification's button: the same as the Stop button on the chat screen. What has arrived is kept."
+  },
+  "suggestingTagsNotice": "Suggesting tags…",
+  "@suggestingTagsNotice": {
+    "description": "Android: holo's notification while a cloud model suggests tags for one recording (Suggest tags, Retag). No Stop button."
+  },
+  "cloudRequestNotice": "Waiting for the AI model’s answer…",
+  "@cloudRequestNotice": {
+    "description": "Android: holo's notification while a request to a cloud model runs that belongs to no named job, such as the test of a custom model."
+  },
+  "finishingStoppedTranscription": "Finishing the stopped transcription first…",
+  "@finishingStoppedTranscription": {
+    "description": "The recording page while a transcription on this phone waits for one stopped just before, which the phone can't end at once. Only when the two recordings together are too long to run side by side (app.json phoneAi.besideStoppedRunMaxMinutes)."
+  },
+  "tagsDeclined": "The model declined to answer. Pick another Tags and gists model in Settings › Models & defaults.",
+  "@tagsDeclined": {
+    "description": "Why Suggest tags, Retag or Re-tag all failed when the tag model refused the request (a safety refusal). There is no question to ask another way, so it names the setting to change."
   },
   "taggingStopped": "Tagging stopped",
   "@taggingStopped": {
@@ -782,7 +898,7 @@
   },
   "retagProgress": "Re-tagging recordings… {done} of {total}",
   "@retagProgress": {
-    "description": "Settings › Tags › Re-tag all while it runs, and the notification during a local run.",
+    "description": "Settings › Tags › Re-tag all while it runs, and holo's notification meanwhile (on iPhone only during a local run).",
     "placeholders": {"done": {"description": "On a local run (one at a time): the recording being tagged now, from 1 (finished ones + 1, never above total). On a cloud run (parallel batches): recordings finished."}, "total": {"description": "Recordings in the run."}}
   },
   "retagPartProgress": "Re-tagging recordings… {recording} of {total} · part {part} of {parts}",
@@ -797,7 +913,7 @@
   },
   "stopRetag": "Stop re-tagging",
   "@stopRetag": {
-    "description": "Settings › Tags: the button under Re-tag all’s progress, and the notification’s button during a local run. Recordings already re-tagged keep their new tags; the rest keep their old ones."
+    "description": "Settings › Tags: the button under Re-tag all’s progress, and the notification’s button (on iPhone only during a local run). Recordings already re-tagged keep their new tags; the rest keep their old ones."
   },
   "retagStopped": "Stopped. {done} of {total} re-tagged; the rest keep their tags.",
   "@retagStopped": {
@@ -817,13 +933,9 @@
   "@stoppingPreparing": {
     "description": "That button after a tap, until the run has ended."
   },
-  "preparingStoppingPhone": "Stopping… the model finishes reading this recording first",
-  "@preparingStoppingPhone": {
-    "description": "After Stop preparing on a local model, until the run ends: the card’s line and holo’s notification. The local model can’t stop while it reads a request."
-  },
   "preparingStoppingCloud": "Stopping… recordings already sent finish first",
   "@preparingStoppingCloud": {
-    "description": "The same on a cloud model: the requests already sent finish and are saved; no more start."
+    "description": "After Stop preparing on a cloud model, until the run ends: the card’s line and holo’s notification. The requests already sent finish and are saved; no more start."
   },
   "prepareConfirmPhone": "{model} reads each transcript on this phone once and saves a one-line gist, so holo can pick the right recordings when you ask. Nothing is sent, and it’s free. It runs in the background.",
   "@prepareConfirmPhone": {
@@ -859,7 +971,7 @@
   "@recordingActivityStop": {
     "description": "iPhone only: the Live Activity's button that stops and saves the recording (and transcribes it at once, like the notification's Stop on Android)."
   },
-  "recordingActivityDelete": "Delete",
+  "recordingActivityDelete": "Discard",
   "@recordingActivityDelete": {
     "description": "iPhone only: the Live Activity's button that stops the recording and throws it away."
   },

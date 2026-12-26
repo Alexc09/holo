@@ -24,6 +24,7 @@ class ObChoice extends StatelessWidget {
     required this.stackAbove,
     required this.glyph,
     required this.onTap,
+    this.enabled = true,
     this.subMaxLines = 1,
     this.focusNode,
     this.onKeyEvent,
@@ -35,6 +36,9 @@ class ObChoice extends StatelessWidget {
   final FocusOnKeyEventCallback? onKeyEvent;
 
   final bool selected;
+
+  /// False greys the tile out: it can't be picked.
+  final bool enabled;
   final String title;
   final String sub;
 
@@ -55,7 +59,7 @@ class ObChoice extends StatelessWidget {
     final h = context.holo;
     final bg = selected ? Color.lerp(h.surface, h.accentSoft, .7)! : h.surface;
     void tap() {
-      if (selected) return;
+      if (selected || !enabled) return;
       HoloHaptics.selection();
       onTap();
     }
@@ -64,8 +68,9 @@ class ObChoice extends StatelessWidget {
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
+      enabled: enabled,
       label: [title, if (sub.isNotEmpty) sub, if (meta.isNotEmpty) meta].join('. '),
-      onTap: tap,
+      onTap: enabled ? tap : null,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -140,7 +145,7 @@ class ObChoice extends StatelessWidget {
       ),
     );
     final node = focusNode;
-    if (node == null) return tile;
+    if (node == null) return enabled ? tile : Opacity(opacity: .45, child: tile);
     // Only the picked tile is a Tab stop; arrows move the pick (roving).
     return Focus(
       focusNode: node,

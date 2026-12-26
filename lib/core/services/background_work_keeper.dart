@@ -10,8 +10,9 @@ import 'ios_background_work.dart';
 import 'recording_host.dart';
 
 /// Keeps the Android foreground service alive while long-running jobs
-/// (import, transcription, summarization, auto-tagging) are queued or in
-/// flight, and shows their progress in its notification.
+/// (import, transcription, summarization, tagging, an answer) are queued or
+/// in flight, and shows their progress in its notification. Every request to
+/// a cloud text model holds it too, on Android (cloud_work.dart).
 ///
 /// Without a foreground service Android throttles or suspends network access
 /// for a backgrounded app (Doze / app standby) and, from Android 14, freezes a
@@ -93,10 +94,25 @@ class BackgroundWorkKeeper {
   /// [onStop]: the job can be stopped: while the notification shows its
   /// text, it carries a "Stop transcribing" button ([stopLabel] names
   /// another job's: "Stop tagging") that calls it (until [clearStop]).
+  /// [route]: where a tap goes for a job that isn't about one recording.
   static Future<void> begin(String jobId, String text,
-      {String? recordingId, bool queued = false, bool onDevice = false, VoidCallback? onStop, String? stopLabel}) {
-    _jobs[jobId] = _Job(text, recordingId, queued, onDevice: onDevice, onStop: onStop, stopLabel: stopLabel);
+      {String? recordingId,
+      String? route,
+      bool queued = false,
+      bool onDevice = false,
+      VoidCallback? onStop,
+      String? stopLabel}) {
+    _jobs[jobId] = _Job(text, recordingId, queued, route: route, onDevice: onDevice, onStop: onStop, stopLabel: stopLabel);
     if (onStop != null) _listenForButtons();
+    _tellActivity();
+    return _request();
+  }
+
+  /// One request to a cloud AI is on its way (until [end]): it keeps the
+  /// service like a job, but the notification shows [text] only while no job
+  /// is registered. A summary's or an answer's own text, count and Stop stay.
+  static Future<void> beginRequest(String requestId, String text) {
+    _jobs[requestId] = _Job(text, null, false, isRequest: true);
     _tellActivity();
     return _request();
   }
@@ -106,7 +122,7 @@ class BackgroundWorkKeeper {
   static Future<void> clearStop(String jobId) {
     final job = _jobs[jobId];
     if (job == null || job.onStop == null) return Future.value();
-    _jobs[jobId] = _Job(job.text, job.recordingId, job.queued, onDevice: job.isOnDevice);
+    _jobs[jobId] = job.withStop(null, null);
     return _request();
   }
 
@@ -116,7 +132,7 @@ class BackgroundWorkKeeper {
   static Future<void> setStop(String jobId, VoidCallback onStop, {required String label}) {
     final job = _jobs[jobId];
     if (job == null) return Future.value();
-    _jobs[jobId] = _Job(job.text, job.recordingId, job.queued, onDevice: job.isOnDevice, onStop: onStop, stopLabel: label);
+    _jobs[jobId] = job.withStop(onStop, label);
     _listenForButtons();
     return _request();
   }
@@ -158,8 +174,7 @@ class BackgroundWorkKeeper {
   static Future<void> update(String jobId, String text, {bool? queued}) {
     final job = _jobs[jobId];
     if (job == null) return Future.value();
-    final next = _Job(text, job.recordingId, queued ?? job.queued,
-        onDevice: job.isOnDevice, onStop: job.onStop, stopLabel: job.stopLabel);
+    final next = job.withText(text, queued: queued ?? job.queued);
     if (next == job) return Future.value();
     _jobs[jobId] = next;
     return _request();
@@ -201,14 +216,24 @@ class BackgroundWorkKeeper {
   @visibleForTesting
   static String? get shownRoute => _shownRoute;
 
+  /// What the notification is about: the jobs, or with none the bare
+  /// requests ([beginRequest]).
+  static Map<String, _Job> get _told {
+    final jobs = {
+      for (final e in _jobs.entries)
+        if (!e.value.isRequest) e.key: e.value,
+    };
+    return jobs.isEmpty ? _jobs : jobs;
+  }
+
   /// Notification text for the current jobs:
   /// - one job: its own text;
   /// - only queued jobs: "N recordings in queue";
   /// - otherwise: the first running job's text, plus " · N more".
   @visibleForTesting
   static String composeText() {
-    final jobs = _jobs.values.toList();
-    if (jobs.length == 1) return jobs.single.text;
+    final jobs = _told.values.toList();
+    if (jobs.length == 1 || jobs.first.isRequest) return jobs.first.text;
     final running = jobs.where((j) => !j.queued).toList();
     if (running.isEmpty) return '${jobs.length} recordings in queue';
     return '${running.first.text} · ${jobs.length - 1} more';
@@ -217,8 +242,9 @@ class BackgroundWorkKeeper {
   /// The job whose text [composeText] shows; null for "N recordings in
   /// queue".
   static String? _shownJobId() {
-    if (_jobs.length == 1) return _jobs.keys.single;
-    for (final e in _jobs.entries) {
+    final told = _told;
+    if (told.length == 1) return told.keys.single;
+    for (final e in told.entries) {
       if (!e.value.queued) return e.key;
     }
     return null;
@@ -234,13 +260,12 @@ class BackgroundWorkKeeper {
     return [NotificationButton(id: stopButtonId(id!), text: job!.stopLabel ?? AppText.stopTranscribing)];
   }
 
-  /// Where a tap goes: the recording when every job is about the same one,
-  /// Home otherwise.
+  /// Where a tap goes: the recording (or [begin]'s `route`) when every job
+  /// is about the same one, Home otherwise.
   @visibleForTesting
   static String composeRoute() {
-    final ids = _jobs.values.map((j) => j.recordingId).toSet();
-    if (ids.length == 1 && ids.single != null) return '/transcript/${ids.single}';
-    return '/';
+    final routes = _told.values.map((j) => j.tapRoute).toSet();
+    return routes.length == 1 ? routes.single ?? '/' : '/';
   }
 
   @visibleForTesting
@@ -352,8 +377,23 @@ class _Job {
 
   /// Its Stop button's text; null: "Stop transcribing".
   final String? stopLabel;
-  const _Job(this.text, this.recordingId, this.queued, {bool onDevice = false, this.onStop, this.stopLabel})
+
+  /// [BackgroundWorkKeeper.begin]'s `route`.
+  final String? route;
+
+  /// One request, not a job ([BackgroundWorkKeeper.beginRequest]).
+  final bool isRequest;
+  const _Job(this.text, this.recordingId, this.queued,
+      {bool onDevice = false, this.onStop, this.stopLabel, this.route, this.isRequest = false})
       : isOnDevice = onDevice;
+
+  String? get tapRoute => route ?? (recordingId == null ? null : '/transcript/$recordingId');
+
+  _Job withText(String text, {required bool queued}) => _Job(text, recordingId, queued,
+      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest);
+
+  _Job withStop(VoidCallback? onStop, String? stopLabel) => _Job(text, recordingId, queued,
+      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest);
 
   @override
   bool operator ==(Object other) =>
@@ -363,10 +403,12 @@ class _Job {
       other.queued == queued &&
       other.isOnDevice == isOnDevice &&
       other.onStop == onStop &&
-      other.stopLabel == stopLabel;
+      other.stopLabel == stopLabel &&
+      other.route == route &&
+      other.isRequest == isRequest;
 
   @override
-  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop, stopLabel);
+  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop, stopLabel, route, isRequest);
 }
 
 /// The foreground-service calls [BackgroundWorkKeeper] makes.
@@ -406,7 +448,7 @@ class PluginForegroundServiceBackend implements ForegroundServiceBackend {
       notificationText: text,
       notificationIcon: BackgroundWorkKeeper.notificationIcon,
       notificationButtons: BackgroundWorkKeeper.composeButtons(),
-      // MainActivity.onNewIntent opens `/transcript/<id>` routes.
+      // MainActivity.onNewIntent opens `/transcript/<id>` and `/ask`.
       notificationInitialRoute: route,
       callback: backgroundWorkTaskCallback,
     );

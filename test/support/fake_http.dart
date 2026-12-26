@@ -74,6 +74,13 @@ class FakeHttp extends HttpOverrides {
       (_) => FakeReply.json(500, {'error': 'no handler'});
   final requests = <FakeRequestLog>[];
 
+  /// Whether the keys may use the Responses API, which a streamed OpenAI or
+  /// Meta answer asks first (it tells the thinking). False: it refuses them
+  /// as the real one refuses a restricted key, without reaching [handler] or
+  /// [requests], and chat completions answers, whose events [FakeReply.sse]
+  /// speaks.
+  bool hasResponsesApi = false;
+
   /// Before each test: forget earlier requests and answer with [handler]
   /// (default: a 500 "unexpected request").
   void reset([FutureOr<FakeReply> Function(FakeRequestLog request)? handler]) {
@@ -140,6 +147,9 @@ class _Request implements HttpClientRequest {
     final sent = <String, String>{};
     headers.forEach((name, values) => sent[name] = values.join(', '));
     final log = FakeRequestLog(method, uri, utf8.decode(_body, allowMalformed: true), headers: sent);
+    if (uri.path.endsWith('/responses') && !_owner.hasResponsesApi) {
+      return _Response(FakeReply.json(404, {'error': {'message': 'No access to this endpoint.'}}));
+    }
     _owner.requests.add(log);
     final reply = await _owner.handler(log);
     return _Response(reply);

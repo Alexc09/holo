@@ -51,7 +51,7 @@ void main() {
     'gpt-6-luna',
     'global.anthropic.claude-haiku-5-5',
     'muse-ember-1.0',
-    'deepseek/deepseek-v4.1-flash-1017',
+    'deepseek/deepseek-v4.1-flash-1214',
     'custom:groq:openai/gpt-oss-20b',
   ];
   for (final model in models) {

@@ -10,6 +10,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/share_sheet.dart';
 import '../../../core/utils/filename_sanitizer.dart';
 import '../../../core/widgets/glass_toasts.dart';
+import 'export_service.dart';
 
 /// Hooks for [shareRecordingAudio] (replaced in tests).
 class AudioShare {
@@ -74,16 +75,17 @@ Future<void> shareRecordingAudio(BuildContext context, Recording recording) asyn
 /// took the share may still be reading one. cache/share_audio holds only the
 /// title-named links (or copies) of [shareRecordingAudio]; share_plus copied
 /// them before the share sheet opened, so it is cleared whole. Links are
-/// deleted, never what they point to. Quiet on failure. [maxAge] null: the
+/// deleted, never what they point to. A transcript shared as a file
+/// ([ExportService.exportToFile]) sits in the cache itself and goes by age
+/// too. Quiet on failure. [maxAge] null: the
 /// `keptMinutes` in app.json.
 Future<void> sweepShareCaches({Duration? maxAge}) async {
   maxAge ??= appTuning.shareCopiesKept;
   try {
     final cache = (await AudioShare.tempDir()).path;
-    final copies = Directory(p.join(cache, 'share_plus'));
-    if (await copies.exists()) {
-      final cutoff = DateTime.now().subtract(maxAge);
-      await for (final e in copies.list(recursive: true, followLinks: false)) {
+    final cutoff = DateTime.now().subtract(maxAge);
+    Future<void> deleteOld(Stream<FileSystemEntity> found) async {
+      await for (final e in found) {
         try {
           if (e is File && (await e.lastModified()).isBefore(cutoff)) await e.delete();
         } on FileSystemException {
@@ -91,6 +93,16 @@ Future<void> sweepShareCaches({Duration? maxAge}) async {
         }
       }
     }
+
+    final copies = Directory(p.join(cache, 'share_plus'));
+    if (await copies.exists()) await deleteOld(copies.list(recursive: true, followLinks: false));
+    // Plain text is shared as text, never as a file.
+    final exported = {
+      for (final f in ExportFormat.values)
+        if (f != ExportFormat.txt) '.${ExportService.extensionFor(f)}',
+    };
+    await deleteOld(
+        Directory(cache).list(followLinks: false).where((e) => exported.contains(p.extension(e.path))));
     final links = Directory(p.join(cache, 'share_audio'));
     if (await links.exists()) await links.delete(recursive: true);
   } catch (_) {

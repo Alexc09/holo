@@ -114,6 +114,8 @@ mixin _HomeActions on ConsumerState<HomeScreen> {
     if (_pendingDeletes.containsKey(id)) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final toasts = GlassToasts.of(context);
+    // Outlives Home, so an import under way doesn't transcribe it.
+    final waiting = container.read(deletesWaitingForUndoProvider)..add(id);
     setState(() {
       _pendingDeletes[id] = recording;
       if (mirror) _dustMirror.add(id);
@@ -130,6 +132,7 @@ mixin _HomeActions on ConsumerState<HomeScreen> {
     }
     if (!mounted) {
       await _deleteForever(container, [recording]);
+      waiting.remove(id);
       return;
     }
     setState(() => _collapsed.add(id));
@@ -143,6 +146,7 @@ mixin _HomeActions on ConsumerState<HomeScreen> {
       toasts.removeListener(onToasts);
       _pendingCommits.remove(id);
       await _deleteForever(container, [recording]);
+      waiting.remove(id);
     }
 
     onToasts = () {
@@ -159,6 +163,7 @@ mixin _HomeActions on ConsumerState<HomeScreen> {
         settled = true;
         toasts.removeListener(onToasts);
         _pendingCommits.remove(id);
+        waiting.remove(id);
         unawaited(wasQueued.then((queued) {
           if (queued) return transcription.startTranscription(id);
         }));

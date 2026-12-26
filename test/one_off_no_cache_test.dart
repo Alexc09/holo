@@ -20,6 +20,7 @@
 //    `cacheControl: {"mode": "OFF"}` ("Disables all cache writes for this
 //    request while still allowing cached-read lookups",
 //    aistudio.google.com/api-reference/generate-content/generate-content).
+//    Gemini Helium gets the same field.
 //    Older Gemini models keep their free implicit cache and get nothing.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/api/openai_compatible_client.dart';
@@ -256,10 +257,18 @@ void main() {
       }
     });
 
+    test('a one-off request to gemini-helium sends cacheControl OFF', () async {
+      final bodies = await bodiesOf(() => oneOff(AppConstants.geminiHelium), reply: _refused);
+      expect(bodies, isNotEmpty);
+      for (final b in bodies) {
+        expect(b['cacheControl'], off);
+      }
+    });
+
     test('every listed Gemini 4 text model gets it on a one-off request', () {
       final gemini4s = [
         for (final m in AppConstants.availableModels)
-          if (m.provider == 'gemini' && m.id.startsWith('gemini-4-')) m.id
+          if (m.provider == 'gemini' && (m.id.startsWith('gemini-4-') || m.id == AppConstants.geminiHelium)) m.id
       ];
       expect(gemini4s, isNotEmpty);
       for (final id in gemini4s) {

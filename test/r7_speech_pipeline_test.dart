@@ -21,6 +21,7 @@ import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
+import 'package:holo/features/local_ai/providers/local_notes.dart';
 import 'package:holo/features/transcription/services/gemini_voice_names_client.dart';
 import 'package:holo/features/transcription/services/speech_pipeline.dart';
 import 'package:holo/features/transcription/services/voice_lead_in_client.dart';
@@ -89,6 +90,7 @@ void main() {
 
     final deepgramReply = jsonDecode(File('test/fixtures/deepgram/c3_baseline.json').readAsStringSync());
     var openAiSegments = <Map<String, Object>>[];
+    String? flashText; // what the names model answers, when not its turns
 
     FakeReply gemini(FakeRequestLog r) {
       final path = r.uri.path;
@@ -128,9 +130,10 @@ void main() {
               'content': {
                 'parts': [
                   {
-                    'text': jsonEncode([
-                      {'speaker': 'Person 1', 'start': 0, 'end': 1, 'text': 'Hello there.'},
-                    ]),
+                    'text': flashText ??
+                        jsonEncode([
+                          {'speaker': 'Person 1', 'start': 0, 'end': 1, 'text': 'Hello there.'},
+                        ]),
                   },
                 ],
               },
@@ -145,6 +148,7 @@ void main() {
     }
 
     Future<void> start(String model, Map<String, String> keys) async {
+      flashText = null;
       mockStorage(
         prefs: {'data_use_consent': true, 'auto_tag': false, 'default_transcription_model': model},
         keys: keys,
@@ -267,6 +271,28 @@ void main() {
       expect(labels, ['Sarah']);
       final logs = await db.getAllUsageLogs();
       expect(logs.where((l) => l.model == AppConstants.geminiFlash && l.operationType == 'speaker_link'), hasLength(1));
+      expect(container.read(localNotesProvider)['r1'], isNull);
+    });
+
+    test('Gemini’s names answer can’t be read: the transcript is saved, says names are missing, and the answer is '
+        'logged once with its tokens', () async {
+      await start(AppConstants.transcriptionModelGemini, {'gemini_api_key': 'AIza${'g' * 35}'});
+      final ids = [await person('Sarah')];
+      flashText = '[{"speaker": "Person 1", "sta'; // cut off
+      expect(await run(people: ids), isNull);
+      final (_, labels) = await saved();
+      expect(labels, ['A']);
+      final names = (await db.getAllUsageLogs()).where((l) => l.model == AppConstants.geminiFlash).single;
+      expect((names.operationType, names.inputTokens, names.outputTokens), ('speaker_link', 30, 8));
+      expect(container.read(localNotesProvider)['r1'], {LocalNote.voicesMissed});
+
+      // Transcribed again with names: the note goes.
+      flashText = null;
+      await db.delete(db.transcriptSegments).go();
+      await db.delete(db.transcripts).go();
+      expect(await run(people: ids), isNull);
+      expect((await saved()).$2, ['Sarah']);
+      expect(container.read(localNotesProvider)['r1'], isNull);
     });
   });
 

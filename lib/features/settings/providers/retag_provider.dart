@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:holo/core/api/ai_http.dart' show AiProviderException;
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/custom_models.dart';
 import 'package:holo/core/config/provider_keys.dart';
@@ -9,6 +10,7 @@ import 'package:holo/core/config/phone_model_facts.dart' show LongRecordingMerge
 import '../../../core/database/app_database.dart';
 import '../../../core/local_ai/local_pipeline.dart' show joinText;
 import '../../../core/services/background_work_keeper.dart';
+import '../../../core/services/cloud_work.dart';
 import '../../../core/services/local_llm_channel.dart' show LocalLlm, LocalLlmCancelled, LocalLlmException;
 import '../../../core/services/local_text_parts.dart' show splitLocalParts;
 import '../../../core/widgets/glass_toasts.dart';
@@ -176,12 +178,9 @@ class RetagState {
 
   static int currentOf(int completed, int total) => completed < total ? completed + 1 : total;
 
-  /// The progress line, on Settings › Tags and in a local run's
-  /// notification. A local run after Stop: the stopping line (the model
-  /// finishes reading first); a cloud run keeps its count.
+  /// The progress line, on Settings › Tags and in the run's notification.
   String get line {
     if (!local) return AppText.retagProgress(completed, total);
-    if (stopping) return parts > 1 ? AppText.taggingStoppingParts : AppText.taggingStoppingWhole;
     if (parts <= 1) return AppText.retagProgress(current, total);
     return merging ? AppText.retagMergeProgress(current, total) : AppText.retagPartProgress(current, total, part, parts);
   }
@@ -219,14 +218,10 @@ class RetagNotifier extends StateNotifier<RetagState> {
       stopping: true,
       local: state.local,
     );
-    // A local run's notification: the stopping line, and its Stop button
-    // goes (it would do nothing more).
-    if (state.local) {
-      unawaited(BackgroundWorkKeeper.clearStop(_phoneJobId));
-      unawaited(BackgroundWorkKeeper.update(_phoneJobId, state.line));
-    }
+    // The notification's Stop button goes (it would do nothing more).
+    unawaited(BackgroundWorkKeeper.clearStop(_jobId));
     await s.stop();
-    // Through the jobs, so the recording page shows its stopping line too.
+    // Through the jobs, which also forget the note for the next start.
     final id = _currentId;
     if (id != null && !await _ref.read(localTagJobsProvider.notifier).stop(id)) await _current?.stop();
   }
@@ -297,13 +292,13 @@ class RetagNotifier extends StateNotifier<RetagState> {
 
     final tagSettings = model == settings.defaultTagModel ? settings : settings.copyWith(defaultTagModel: model);
     final tagging = TaggingAction(db, _ref.read(tagServiceProvider));
-    // On the phone the calls run one at a time (the phone's job lane), for
-    // minutes: the background-work notification keeps holo alive meanwhile,
+    // The run takes minutes (on the phone one call at a time, in its job
+    // lane): the background-work notification keeps holo alive meanwhile,
     // with Stop re-tagging. Every call catches its own failure, so the loop
     // always ends it.
-    if (onPhone) {
-      unawaited(BackgroundWorkKeeper.begin(_phoneJobId, state.line,
-          onDevice: true, onStop: () => unawaited(this.stop()), stopLabel: AppText.stopRetag));
+    if (onPhone || CloudWork.isHeld) {
+      unawaited(BackgroundWorkKeeper.begin(_jobId, state.line,
+          onDevice: onPhone, onStop: () => unawaited(this.stop()), stopLabel: AppText.stopRetag));
     }
     int tagged = 0;
     int failed = 0;
@@ -324,7 +319,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
         stopping: stop.isStopped,
         local: onPhone,
       );
-      if (onPhone) unawaited(BackgroundWorkKeeper.update(_phoneJobId, state.line));
+      unawaited(BackgroundWorkKeeper.update(_jobId, state.line));
     }
 
     // One local job per recording: the recording page shows this one's
@@ -400,7 +395,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
       }));
     }
 
-    if (onPhone) unawaited(BackgroundWorkKeeper.end(_phoneJobId));
+    unawaited(BackgroundWorkKeeper.end(_jobId));
     _stop = null;
     _current = null;
     _currentId = null;
@@ -425,7 +420,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
     state = const RetagState();
   }
 
-  static const _phoneJobId = 'retag';
+  static const _jobId = 'retag';
 }
 
 final retagProvider = StateNotifierProvider<RetagNotifier, RetagState>((ref) {
@@ -440,6 +435,8 @@ final retagProvider = StateNotifierProvider<RetagNotifier, RetagState>((ref) {
 String tagFailureText(Object error, String model) {
   // A phone failure is already in plain words.
   if (error is LocalLlmException) return error.message;
+  // The chat's advice is to ask another way; tags have no question.
+  if (error is AiProviderException && error.isRefusal) return AppText.tagsDeclined;
   final f = ChatViewModel.describeFailure(error, ChatService.providerOf(model), modelId: model);
   // Tags have no Retry button (the chat's "then tap Retry").
   return '${f.title}. ${f.detail.replaceFirst(', then tap Retry.', '.')}';

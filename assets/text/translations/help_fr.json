@@ -1,0 +1,675 @@
+{
+  "pages": [
+    {
+      "id": "record",
+      "title": "Enregistrer",
+      "tips": [
+        {
+          "title": "Lancer un enregistrement",
+          "text": "Appuyez sur Enregistrer : l’enregistrement démarre aussitôt. Il continue en arrière-plan, même écran éteint.",
+          "icon": "mic",
+          "trick": "record"
+        },
+        {
+          "title": "Agrandir l’enregistreur",
+          "text": "Faites glisser sa poignée vers le haut, ou appuyez sur le bouton d’agrandissement, pour remplir l’écran.",
+          "icon": "expand"
+        },
+        {
+          "title": "Masquer l’enregistreur",
+          "text": "Faites glisser la poignée vers le bas ou appuyez sur Retour. L’enregistrement continue, et la barre au-dessus d’Enregistrer le réaffiche. Appuyez encore sur Retour pour quitter l’appli en continuant d’enregistrer.",
+          "ios": {
+            "text": "Faites glisser la poignée vers le bas. L’enregistrement continue, et la barre au-dessus d’Enregistrer le réaffiche."
+          },
+          "icon": "collapse"
+        },
+        {
+          "title": "Pause, arrêt ou abandon",
+          "text": "Arrêter et enregistrer place l’enregistrement dans le dossier choisi. Abandonner demande confirmation.",
+          "icon": "pause"
+        },
+        {
+          "title": "Depuis la notification",
+          "text": "Pendant l’enregistrement, la notification affiche la durée avec Pause, Arrêter et Abandonner. Son bouton Abandonner supprime l’enregistrement aussitôt, sans confirmation. Appuyez sur la notification pour revenir.",
+          "ios": {
+            "text": "Pendant l’enregistrement, l’écran de verrouillage et Dynamic Island affichent la durée avec Pause, Arrêter et Abandonner. Abandonner y supprime l’enregistrement aussitôt, sans confirmation. Appuyez dessus pour revenir."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Widgets d’écran d’accueil",
+          "text": "Ajoutez le widget Enregistrer ou Enregistrements récents de holo à votre écran d’accueil. Enregistrer lance ou arrête l’enregistrement ; appuyez sur un enregistrement pour l’ouvrir.",
+          "ios": {
+            "text": "Ajoutez le widget Enregistrer ou Enregistrements récents de holo à votre écran d’accueil. Enregistrer lance ou arrête l’enregistrement sans ouvrir holo ; si c’est impossible (par exemple, micro pas encore autorisé), il ouvre holo. Appuyez sur un enregistrement pour l’ouvrir."
+          },
+          "icon": "mic"
+        },
+        {
+          "title": "Si holo est fermé",
+          "text": "holo sauvegarde l’enregistrement par morceaux au fur et à mesure. Si Android ferme holo en cours d’enregistrement, celui-ci apparaît quand même, marqué « (récupéré) », avec tout sauf ses dernières minutes.",
+          "ios": {
+            "text": "Si holo est fermé en cours d’enregistrement, celui-ci apparaît quand même, marqué « (récupéré) ». Son audio est en général illisible."
+          },
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "on-this-phone",
+      "title": "Sur ce téléphone",
+      "tips": [
+        {
+          "title": "Téléphone, cloud ou les deux",
+          "text": "Sur les téléphones capables d’exécuter l’IA, la configuration demande où elle fonctionne : Sur ce téléphone, Dans le cloud (par défaut) ou Les deux. Modifiez cela dans Paramètres › Modèles et valeurs par défaut.",
+          "icon": "merge"
+        },
+        {
+          "title": "Mélanger téléphone et cloud",
+          "text": "Avec Les deux, voix en texte, étiquettes et aperçus, et résumés ont chacun leur modèle, téléphone ou cloud. Passer à Les deux n’en change aucun. Si vous choisissez un modèle que votre réglage n’autorise pas, holo demande d’abord Passer à Les deux ?",
+          "icon": "sliders"
+        },
+        {
+          "title": "Télécharger les modèles",
+          "text": "Rien n’est téléchargé tant que vous n’appuyez pas sur Télécharger, à la configuration ou dans Paramètres › IA locale : environ 1.06 GB en Wi-Fi, sauf si Utiliser les données mobiles est activé. Chaque modèle peut être mis en pause ou repris. Un modèle vocal apporte les deux modèles de Détection des intervenants ; les transcriptions ont besoin des trois.",
+          "icon": "download"
+        },
+        {
+          "title": "Ce que fait le téléphone",
+          "text": "Transcriptions avec intervenants, étiquettes, aperçus et résumés, gratuits et hors connexion. Qwen3.5 0.8B (fine-tuned) est le meilleur modèle local ; LFM2.5 1.2B est un second choix à télécharger dans Paramètres › IA locale. La discussion et Demander passent toujours par le cloud.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Si holo se ferme en route",
+          "text": "Si holo se ferme pendant qu’un modèle local travaille, il affiche « La dernière tâche d’IA locale n’a pas fini » à la réouverture. Réessayez ou utilisez un modèle cloud (avec Où fonctionne l’IA sur Les deux).",
+          "iosOnly": true,
+          "icon": "alert"
+        },
+        {
+          "title": "Les personnes sur le téléphone",
+          "text": "Quand vous cochez des personnes enregistrées avant une transcription sur le téléphone, holo compare lui-même leurs extraits à chaque voix. Des intervenants connus ? indique Reconnu sur ce téléphone · gratuit : rien n’est envoyé.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Trouver un enregistrement",
+      "tips": [
+        {
+          "title": "Tirer pour rechercher",
+          "text": "À l’accueil, tirez la liste vers le bas jusqu’à voir Relâchez pour rechercher, puis lâchez. La recherche trouve les titres et les mots des transcriptions.",
+          "icon": "search",
+          "trick": "pullToSearch"
+        },
+        {
+          "title": "Trier et filtrer",
+          "text": "Changez l’ordre à côté de TOUS LES ENREGISTREMENTS, ou appuyez sur Étiquettes pour voir ceux qui ont toutes les étiquettes choisies. En recherche, Intervenant montre ceux où cette personne parle.",
+          "icon": "sort"
+        },
+        {
+          "title": "Créer un dossier",
+          "text": "Appuyez sur + Nouveau dossier au bout des dossiers et saisissez un nom. Il s’ouvre aussitôt. Vous changez d’avis ? Appuyez sur Annuler.",
+          "icon": "plus",
+          "trick": "newFolderChip"
+        },
+        {
+          "title": "La ligne sous chaque titre",
+          "text": "La courte ligne sous le titre de chaque enregistrement est son aperçu : son sujet en quelques mots."
+        },
+        {
+          "title": "D’où vient l’aperçu",
+          "text": "Le modèle d’étiquettes et d’aperçus le rédige après chaque transcription, à partir du résumé ou de la transcription (un modèle local ignore un résumé rédigé sur le téléphone). Paramètres › Étiquettes › Réétiqueter tous les enregistrements le réécrit. Les résumés ne font que compléter un aperçu manquant.",
+          "icon": "info"
+        },
+        {
+          "title": "Longs enregistrements",
+          "text": "Avec Étiquettes des longs enregistrements sur Tout l’enregistrement (par défaut), chaque partie d’environ 15 minutes est étiquetée. Qwen3.5 0.8B (fine-tuned) rédige ensuite des étiquettes et un seul aperçu pour l’ensemble ; LFM2.5 1.2B garde les étiquettes les plus fréquentes et l’aperçu d’une partie.",
+          "icon": "tag"
+        },
+        {
+          "title": "Étiquetage plus rapide",
+          "text": "Les 15 premières minutes seulement prend moins d’une minute pour un enregistrement de 2 heures au lieu de 6–10, mais les étiquettes et aperçus peuvent manquer des sujets abordés plus tard, surtout sur 3 heures ou plus et en chinois.",
+          "icon": "tag"
+        },
+        {
+          "title": "Arrêter un long étiquetage",
+          "text": "Avec Tout l’enregistrement, la page d’un long enregistrement affiche Étiquetage de la partie 3 sur 20 et Arrêter l’étiquetage ; la notification de holo aussi. L’arrêt conserve les anciennes étiquettes et l’ancien aperçu. Paramètres › Étiquettes › Réétiqueter tous les enregistrements propose Arrêter le réétiquetage.",
+          "ios": {
+            "text": "Avec Tout l’enregistrement, la page d’un long enregistrement affiche Étiquetage de la partie 3 sur 20 et Arrêter l’étiquetage. L’arrêt conserve les anciennes étiquettes et l’ancien aperçu. Paramètres › Étiquettes › Réétiqueter tous les enregistrements propose Arrêter le réétiquetage."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Transcrit sur le téléphone",
+          "text": "Un enregistrement transcrit sur le téléphone indique Sur ce téléphone après sa date et sa durée. Si l’IA fonctionne uniquement sur le téléphone, la liste ne l’affiche pas, car tous le diraient.",
+          "icon": "check"
+        },
+        {
+          "title": "Téléchargement des modèles",
+          "text": "Pendant le téléchargement des modèles, l’accueil montre la progression. Appuyez sur Voir pour ouvrir Paramètres › IA locale et voir chaque modèle.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "hold-swipe",
+      "title": "Appuyer ou balayer",
+      "tips": [
+        {
+          "title": "Appui long pour le menu",
+          "text": "Maintenez un enregistrement pour ouvrir son menu : Sélectionner, Renommer, Déplacer dans un dossier, Étiquettes, Partager et Supprimer. Glissez sur une option et lâchez, ou lâchez d’abord puis appuyez.",
+          "icon": "more",
+          "trick": "slideToPick"
+        },
+        {
+          "title": "Balayer à droite : renommer",
+          "text": "Balayez un enregistrement à fond vers la droite pour le renommer, ainsi que son fichier audio. Un petit balayage laisse Renommer visible. Appuyez sur l’enregistrement pour le refermer.",
+          "icon": "rename",
+          "trick": "swipeRename"
+        },
+        {
+          "title": "Balayer à gauche : supprimer",
+          "text": "Balayez un enregistrement à fond vers la gauche pour le supprimer. Appuyez sur Annuler en cas d’erreur. Supprimer, dans le menu, agit de même.",
+          "icon": "trash",
+          "trick": "swipeDelete"
+        },
+        {
+          "title": "En sélectionner plusieurs",
+          "text": "Choisissez Sélectionner dans le menu, puis appuyez sur d’autres enregistrements pour les déplacer, les étiqueter ou les supprimer ensemble.",
+          "icon": "select"
+        },
+        {
+          "title": "Étiqueter plusieurs à la fois",
+          "text": "Avec plusieurs enregistrements sélectionnés, Étiquette en ajoute une à tous. Une étiquette présente sur certains seulement affiche « 1 sur 2 » ; appuyez sur × pour la retirer de tous.",
+          "icon": "tag"
+        },
+        {
+          "title": "Les glisser dans un dossier",
+          "text": "Maintenez un enregistrement sélectionné et faites-les tous glisser sur un dossier. Déposez-les sur un autre enregistrement : tous vont avec lui dans un nouveau dossier. Annuler revient en arrière.",
+          "icon": "folderMove"
+        },
+        {
+          "title": "Dossiers",
+          "text": "Maintenez un dossier pour le renommer ou le supprimer. Le dossier Par défaut reste toujours.",
+          "icon": "folder"
+        },
+        {
+          "title": "Étiquettes",
+          "text": "Après la transcription, holo peut ajouter des étiquettes. Modifiez-les avec Étiquettes dans le menu : choisissez-en une, saisissez-en une nouvelle ou appuyez sur × pour en retirer. holo préfère vos étiquettes de Paramètres › Étiquettes, et n’utilise qu’elles si Laisser l’IA proposer des étiquettes est désactivé.",
+          "icon": "tag"
+        },
+        {
+          "title": "Longues listes d’étiquettes",
+          "text": "Le modèle local est réglé pour environ 40 étiquettes au plus dans Paramètres › Étiquettes. Au-delà, il reçoit quand même toute la liste.",
+          "icon": "tag"
+        }
+      ]
+    },
+    {
+      "id": "inside-recording",
+      "title": "Dans un enregistrement",
+      "tips": [
+        {
+          "title": "Les trois onglets",
+          "text": "Résumé, Transcription et Discussion se trouvent sous le lecteur. Appuyez sur l’un d’eux ou balayez sur le côté.",
+          "icon": "captions",
+          "trick": "recordingTabs"
+        },
+        {
+          "title": "Écouter à partir d’une ligne",
+          "text": "Appuyez sur une ligne pour écouter à partir de ce moment. La ligne en cours reste surlignée.",
+          "icon": "play",
+          "trick": "tapLine"
+        },
+        {
+          "title": "Le lecteur",
+          "text": "Avancez ou reculez de 10 secondes, ou glissez le long de l’onde sonore. Appuyez sur la vitesse pour aller de 0.5× à 2×, ou maintenez-la pour un curseur de 0.1× à 3× et glissez vers la vitesse voulue. Si l’audio manque ou est illisible, holo le signale.",
+          "icon": "rewind10",
+          "trick": "speedSlider"
+        },
+        {
+          "title": "Modifier et copier",
+          "text": "Appuyez sur Modifier pour corriger le texte, couper ou fusionner des lignes. Maintenez une ligne pour en choisir et les copier avec les noms.",
+          "icon": "edit"
+        },
+        {
+          "title": "Plus d’options",
+          "text": "Appuyez sur ⋮ en haut pour renommer, déplacer ou étiqueter l’enregistrement, renommer des intervenants, refaire le résumé ou la transcription, voir les détails et le coût, effacer la discussion ou le supprimer.",
+          "icon": "more",
+          "trick": "moreMenu"
+        },
+        {
+          "title": "Transcrire à nouveau",
+          "text": "⋮ › Transcrire à nouveau crée une nouvelle transcription. S’il y a un résumé, choisissez Transcrire seulement pour le garder, marqué Créé à partir de l’ancienne transcription, avec Résumer à nouveau pour en refaire un. Ou choisissez Transcrire et résumer.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Choisir le modèle vocal",
+          "text": "Maintenez Transcrire ou Transcrire à nouveau pour Transcrire avec… : tous les modèles vocaux, cloud ou sur ce téléphone. La transcription utilise votre choix, qui devient aussi le modèle par défaut dans Paramètres › Modèles et valeurs par défaut.",
+          "icon": "waveform",
+          "trick": "holdTranscribe"
+        },
+        {
+          "title": "Arrêter une transcription",
+          "text": "Pendant ce temps, Transcrire devient Arrêter la transcription ; la notification de holo le propose aussi. Si vous arrêtez une nouvelle transcription, l’ancienne est gardée ; si vous arrêtez la première, l’enregistrement reste non transcrit.",
+          "ios": {
+            "text": "Pendant ce temps, Transcrire devient Arrêter la transcription. Si vous arrêtez une nouvelle transcription, l’ancienne est gardée ; si vous arrêtez la première, l’enregistrement reste non transcrit."
+          },
+          "icon": "stop"
+        },
+        {
+          "title": "Partager ou exporter",
+          "text": "Appuyez sur l’icône de partage pour copier la transcription ou le résumé, ou exporter du texte, des sous-titres SubRip ou WebVTT, un PDF ou l’audio. Avant la transcription, elle partage l’audio.",
+          "icon": "share"
+        },
+        {
+          "title": "Fait sur le téléphone",
+          "text": "Au-dessus d’une transcription faite sur le téléphone, une ligne comme X-ASR · sur ce téléphone · Gratuit le signale.",
+          "icon": "check"
+        },
+        {
+          "title": "Une autre langue",
+          "text": "Si le téléphone n’a pas compris un enregistrement, il est peut-être dans une autre langue. Appuyez sur Retranscrire dans le cloud, ou sur Obtenir SenseVoice pour le japonais, le coréen et le cantonais. Avec l’IA uniquement sur le téléphone, il propose Changer où fonctionne l’IA.",
+          "icon": "globe"
+        },
+        {
+          "title": "Aucune parole détectée",
+          "text": "Un enregistrement sans paroles indique Aucune parole détectée. Si quelqu’un a bien parlé, appuyez sur Transcrire à nouveau.",
+          "icon": "info"
+        }
+      ]
+    },
+    {
+      "id": "speakers",
+      "title": "Intervenants",
+      "tips": [
+        {
+          "title": "Écouter pour savoir qui c’est",
+          "text": "Maintenez le nom d’un intervenant pour entendre 5 secondes de sa voix. Appuyez pour arrêter avant.",
+          "icon": "play",
+          "trick": "speakerPreview"
+        },
+        {
+          "title": "Renommer un intervenant",
+          "text": "Appuyez sur un nom pour renommer cet intervenant partout. Donnez le même nom à deux intervenants et holo propose de les fusionner.",
+          "icon": "rename",
+          "trick": "renameMerge"
+        },
+        {
+          "title": "Écouter d’abord un passage",
+          "text": "En enregistrant une voix, appuyez sur ▶ à côté d’un passage pour l’écouter avant de le cocher. Appuyez sur ■ pour arrêter. Ensuite, Garder le meilleur passage recoupe votre choix.",
+          "icon": "play"
+        },
+        {
+          "title": "Démêler les voix",
+          "text": "Si un long enregistrement indique Les intervenants des parties suivantes peuvent ne pas correspondre, appuyez sur Vérifier. Répondez C’est correct, Même personne ou Échanger les noms, ou indiquez qui est une nouvelle voix.",
+          "icon": "users",
+          "trick": "matchSpeakers"
+        },
+        {
+          "title": "Un cercle en pointillés",
+          "text": "Un cercle en pointillés autour d’un intervenant signifie que holo n’est pas sûr que cette voix d’une partie suivante soit celle d’une personne déjà entendue. Appuyez sur Vérifier au-dessus de la transcription, puis indiquez qui c’est ou gardez-les séparés. Le cercle devient plein.",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "id": "voice-profiles",
+      "title": "Profils vocaux",
+      "tips": [
+        {
+          "title": "Qu’est-ce qu’un profil vocal",
+          "text": "Un nom et jusqu’à 30 secondes de la voix de la personne, gardés dans Paramètres › Profils vocaux. Lors d’une transcription, holo s’en sert pour mettre son nom sur ses lignes.",
+          "icon": "users"
+        },
+        {
+          "title": "Tirer une voix d’une transcription",
+          "text": "Appuyez sur le nom d’un intervenant et choisissez Enregistrer la voix dans un profil, ou maintenez des lignes d’un même intervenant et appuyez sur Enregistrer comme extrait vocal. holo demande ensuite s’il faut donner le nom de la personne à cet intervenant. Annuler revient au nom précédent.",
+          "icon": "voiceMark",
+          "trick": "saveVoice"
+        },
+        {
+          "title": "Trois façons d’ajouter",
+          "text": "Appuyez sur Ajouter une personne, ou sur Ajouter un extrait sur la page d’une personne, puis D’un enregistrement, Enregistrer maintenant ou Importer un fichier, et gardez le passage le plus clair. Un extrait de moins de 2 secondes ne peut pas être enregistré.",
+          "icon": "plus"
+        },
+        {
+          "title": "Plusieurs courts extraits",
+          "text": "Un profil peut contenir plusieurs extraits. Quelques courts extraits de différents enregistrements valent mieux qu’un long. Si un nouvel extrait ne tient pas dans les 30 secondes, holo demande lequel retirer.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Les passer sur un autre téléphone",
+          "text": "Exporter dans Paramètres › Profils vocaux sauvegarde les personnes choisies. Importer les ajoute sur un autre téléphone, ou fait revenir une personne supprimée, toujours cochée sur ses enregistrements. Une restauration de sauvegarde les remplace toutes, sauf si son fichier de voix est illisible.",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "id": "name-speakers",
+      "title": "Nommer les intervenants",
+      "tips": [
+        {
+          "title": "Choisir les personnes connues",
+          "text": "Avant de transcrire, cochez les personnes enregistrées qui y parlent, ou appuyez sur Personne d’enregistré. Les autres voix ne gênent pas : elles restent Intervenant A, B, etc.",
+          "icon": "captions",
+          "trick": "whoIsIn"
+        },
+        {
+          "title": "La limite d’OpenAI",
+          "text": "OpenAI accepte jusqu’à 4 personnes. Décochez quelqu’un, ou appuyez sur Changer de modèle pour utiliser un autre modèle de voix en texte.",
+          "icon": "users"
+        },
+        {
+          "title": "Avec la transcription auto",
+          "text": "Quand vous arrêtez d’enregistrer, holo demande « Des intervenants connus ? » Cochez des personnes, Ignorer ou Ne plus demander. L’interrupteur Demander les intervenants connus dans Paramètres › Modèles et valeurs par défaut le réactive. Sans profil vocal configuré, il ne demande rien.",
+          "icon": "mic"
+        },
+        {
+          "title": "Comment il reconnaît les voix",
+          "text": "Dans le cloud, holo envoie avec l’enregistrement un court extrait de chaque personne cochée, et l’IA nomme chaque voix. Sur ce téléphone, holo compare lui-même les extraits : gratuit, rien n’est envoyé.",
+          "picture": "howItKnows"
+        },
+        {
+          "title": "Quand holo hésite",
+          "text": "Si holo n’est pas sûr, l’intervenant reste sans nom et une ligne sous les noms indique à qui sa voix ressemblait : appuyez sur Renommer. Mauvais nom ? Renommez ou fusionnez des intervenants, ou Transcrire à nouveau pour choisir d’autres personnes.",
+          "icon": "rename"
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "title": "Discussion",
+      "tips": [
+        {
+          "title": "Questionner un enregistrement",
+          "text": "Posez n’importe quelle question sur cet enregistrement. Appuyez sur un numéro dans la réponse pour aller au moment d’où elle vient. holo affiche la réflexion du modèle si son fournisseur la partage.",
+          "icon": "chat",
+          "trick": "chatCitations"
+        },
+        {
+          "title": "Nouvelle discussion",
+          "text": "Nouvelle discussion efface la conversation pour repartir de zéro. Vous changez d’avis ? Appuyez sur Annuler.",
+          "icon": "plus",
+          "trick": "newChat"
+        },
+        {
+          "title": "Économiser sur les suivis",
+          "text": "Avec un modèle Claude, appuyez sur son nom au-dessus de la zone de message. Économiser sur les questions de suivi (activé par défaut) réduit beaucoup le coût des questions posées à moins de 5 minutes d’intervalle, ici et dans Interroger les enregistrements.",
+          "icon": "clock"
+        },
+        {
+          "title": "Transcrire à nouveau",
+          "text": "Votre discussion reste. Une ligne marque les réponses basées sur l’ancienne transcription ; les nouvelles questions les ignorent et n’utilisent que la nouvelle. Si vous l’arrêtez ou qu’elle n’aboutit pas, l’ancienne est gardée.",
+          "icon": "waveform"
+        },
+        {
+          "title": "Si une question échoue",
+          "text": "Sans clé ou sans connexion, la question reste marquée Sans réponse. Appuyez sur Réessayer une fois le problème réglé.",
+          "icon": "refresh"
+        },
+        {
+          "title": "Signaler une mauvaise réponse",
+          "text": "Réponse ou résumé de l’IA offensant ou nuisible ? Appuyez sur Signaler en dessous et choisissez un motif. Votre appli d’e-mail ouvre un brouillon pour {{aiReportEmail}}, que vous envoyez.",
+          "icon": "alert"
+        }
+      ]
+    },
+    {
+      "id": "ask-across",
+      "title": "Interroger les enregistrements",
+      "tips": [
+        {
+          "title": "Interroger tout",
+          "text": "Saisissez une question dans la recherche et appuyez sur Demander à holo : « … ». La question part aussitôt. Appuyez sur une source pour ouvrir l’enregistrement à cette ligne. Seulement « … » n’interroge que le meilleur résultat.",
+          "icon": "library",
+          "trick": "askAcross"
+        },
+        {
+          "title": "Les filtres sont repris",
+          "text": "Demander à holo n’interroge que le Dossier, l’Intervenant ou l’Étiquette choisis dans la recherche. Appuyez sur Tout pour tout interroger. Sans rien saisir, Demander à holo ouvre une page vierge.",
+          "icon": "tag"
+        },
+        {
+          "title": "Choisir où chercher",
+          "text": "Choisissez Tout, Dossier, Étiquette ou les 7 ou 30 derniers jours. Un dossier et une étiquette se combinent. La ligne en dessous indique combien sont concernés. Aucun ? Appuyez sur ✕ pour retirer un filtre.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Ce qu’il a lu",
+          "text": "La ligne du haut, comme 4 enregistrements lus sur 12, montre combien holo en a lu. Appuyez dessus pour voir lesquels. Les questions de suivi utilisent les mêmes.",
+          "icon": "info"
+        },
+        {
+          "title": "Comment il choisit",
+          "text": "holo lit tous les enregistrements s’ils tiennent. Sinon, il en choisit jusqu’à 5 d’après une ligne sur chacun (titre, date, étiquettes, intervenants, aperçu, aperçu général du résumé) et les lit en entier, ou autant qu’il en tient, en le signalant.",
+          "icon": "info"
+        },
+        {
+          "title": "Nouvelle question ou suivi",
+          "text": "Nouvelle question repart de zéro et relance la recherche, les nouveaux enregistrements comptent donc aussi. Pour garder les mêmes, posez plutôt une question de suivi.",
+          "icon": "plus"
+        },
+        {
+          "title": "Questions passées",
+          "text": "Questions passées, ou Vos questions sur les enregistrements dans la recherche, liste vos questions précédentes. Appuyez sur l’une pour la poursuivre. Maintenez-en une pour en sélectionner plusieurs et les supprimer.",
+          "icon": "history"
+        },
+        {
+          "title": "Préparer les anciens",
+          "text": "Les enregistrements sans résumé ni aperçu peuvent afficher la carte Préparer les anciens enregistrements. Préparer… montre d’abord le coût. Arrêter la préparation conserve ceux déjà faits.",
+          "icon": "stop"
+        }
+      ]
+    },
+    {
+      "id": "long-transcripts",
+      "title": "Longues transcriptions",
+      "tips": [
+        {
+          "title": "Aller en haut ou en bas",
+          "text": "Faites défiler vite une longue transcription ou discussion : une flèche apparaît. Appuyez dessus pour aller en haut ou en bas.",
+          "icon": "arrowUp",
+          "trick": "jumpButton"
+        },
+        {
+          "title": "Chercher dans le texte",
+          "text": "Cherchez un mot dans l’onglet Transcription. Seules les lignes qui le contiennent restent, avec le nombre de résultats.",
+          "icon": "search"
+        }
+      ]
+    },
+    {
+      "id": "models-costs",
+      "title": "Modèles et coûts",
+      "tips": [
+        {
+          "title": "Voir le prix d’un modèle",
+          "text": "Dans toute liste de modèles, maintenez un modèle pour voir son prix. Lâchez pour fermer.",
+          "icon": "cpu",
+          "trick": "holdModelPrice"
+        },
+        {
+          "title": "Ce qu’a coûté un enregistrement",
+          "text": "Le lien « dépensé » à côté du lecteur montre ce que cet enregistrement a coûté jusqu’ici, tâche par tâche. Le travail fait sur le téléphone indique Gratuit.",
+          "icon": "chart",
+          "trick": "costLink"
+        },
+        {
+          "title": "Coût du résumé",
+          "text": "Avant un résumé, vous choisissez le modèle et voyez une estimation du coût."
+        },
+        {
+          "title": "Vos clés",
+          "text": "Une seule clé Google Gemini suffit pour les transcriptions, les résumés et la discussion. Les clés OpenAI, Anthropic, OpenRouter, Bedrock, Meta et Deepgram fonctionnent aussi. Les clés restent chiffrées sur ce téléphone.",
+          "icon": "key"
+        },
+        {
+          "title": "Les mentions des modèles",
+          "text": "Un modèle marqué Clé requise est grisé tant que vous n’avez pas ajouté la clé de ce fournisseur. Appuyez sur Ajouter une clé à côté. Une date comme Fin en févr. 2027 indique que le fournisseur arrête ce modèle à ce moment-là. Clé retirée par erreur ? Appuyez sur Annuler.",
+          "icon": "info"
+        },
+        {
+          "title": "Pas de clé pour votre choix",
+          "text": "Avec Les deux, si le modèle de résumé ou d’étiquettes n’a pas de clé, Résumé et Proposer des étiquettes indiquent laquelle manque, avec Ajouter une clé, et proposent le modèle du téléphone pour cet enregistrement. Votre choix ne change pas.",
+          "icon": "key"
+        },
+        {
+          "title": "GPU ou CPU",
+          "text": "Dans Paramètres › IA locale, « Étiquettes, aperçus et résumés sur » choisit la puce graphique du téléphone (GPU) ou son processeur principal (CPU). Voix en texte utilise toujours le CPU. holo teste le GPU une fois ; pour le retester, appuyez sur Détecter à nouveau. Si un modèle local échoue sur le GPU, seul ce modèle passe sur le CPU. Plus de cœurs CPU n’est pas toujours plus rapide.",
+          "ios": {
+            "text": "Dans Paramètres › IA locale, « Étiquettes, aperçus et résumés sur » utilise le processeur principal de l’iPhone (CPU). L’option GPU reste grisée tant qu’elle n’est pas testée sur iPhone. Plus de cœurs CPU n’est pas toujours plus rapide."
+          },
+          "icon": "cpu"
+        },
+        {
+          "title": "Langues",
+          "text": "Aucune langue à régler : la transcription la détecte. Dans le cloud, Gemini (par défaut) connaît 85+ langues, Meta 25, Deepgram environ 55 et OpenAI environ 57. Deepgram suit aussi un changement de langue en cours d’enregistrement. Sur le téléphone : mandarin et anglais, et SenseVoice ajoute le japonais, le coréen et le cantonais. La discussion répond dans la langue de votre question.",
+          "icon": "globe"
+        },
+        {
+          "title": "Des notes dans une seule langue",
+          "text": "Paramètres › Modèles et valeurs par défaut › Langue des notes de l’IA fixe la langue des nouveaux résumés, aperçus et étiquettes ; celles de la liste restent telles quelles. Les modèles locaux proposent moins de langues ; LFM2.5 1.2B l’ignore pour les nouvelles étiquettes. Régénérer refait un ancien résumé.",
+          "icon": "file"
+        },
+        {
+          "title": "Les langues sur le téléphone",
+          "text": "Qwen3.5 0.8B (fine-tuned) rédige aperçus et résumés en anglais, chinois (simplifié), coréen, japonais, espagnol et français. LFM2.5 1.2B écrit aussi l’arabe et l’allemand. Tant que l’un d’eux est choisi, les autres langues sont grisées dans Langue des notes de l’IA.",
+          "icon": "globe"
+        },
+        {
+          "title": "Envoi de données",
+          "text": "Activez ou désactivez Envoyer des données aux fournisseurs d’IA dans Paramètres › À propos et confidentialité. Désactivé, rien ne quitte ce téléphone, et Transcrire ou Résumer demande d’abord.",
+          "icon": "shield"
+        },
+        {
+          "title": "Modèles personnalisés",
+          "text": "Ajoutez un modèle Bedrock ou OpenRouter dans Paramètres › Modèles personnalisés pour les résumés, la discussion et les étiquettes. Saisissez ses prix pour que holo suive les coûts. OpenRouter les remplit.",
+          "icon": "sliders"
+        },
+        {
+          "title": "Autres services d’IA",
+          "text": "Pour utiliser Groq, Together, Fireworks, Mistral, DeepSeek ou votre serveur, ajoutez un modèle personnalisé et choisissez Compatible OpenAI. Saisissez son URL de base (https:// uniquement), la Clé API et l’ID du modèle, puis appuyez sur Tester la connexion.",
+          "icon": "globe"
+        },
+        {
+          "title": "Coût inconnu",
+          "text": "Laissez vides les prix d’un modèle compatible OpenAI : ses coûts affichent Coût inconnu, et non $0.",
+          "icon": "chart"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "Consignes",
+      "tips": [
+        {
+          "title": "Maintenir un paramètre",
+          "text": "Sous une consigne, maintenez un bouton comme + {speakers} pour voir ce qu’il devient, par exemple « Hannah, Marcus ». Appuyez dessus pour l’ajouter.",
+          "icon": "plus",
+          "trick": "holdPlaceholder"
+        },
+        {
+          "title": "À quoi servent les consignes",
+          "text": "Paramètres › Consignes contient une Consigne de résumé, sur le contenu des résumés, et une Consigne d’étiquetage, sur le choix des étiquettes, toutes deux pour les modèles cloud. Pour les étiquettes, {transcript} est le résumé s’il y en a un.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Consignes locales",
+          "text": "Sur un téléphone capable d’exécuter l’IA, les modèles locaux ont leur propre Consigne d’étiquetage locale et Consigne de résumé locale : ce qui est demandé au modèle local pour chaque partie d’un enregistrement.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Mieux avec la valeur d’origine",
+          "text": "Qwen3.5 0.8B (fine-tuned) a appris les consignes locales par défaut : une consigne modifiée affiche un avertissement, car étiquettes, aperçus ou résumés peuvent se dégrader. Appuyez sur Réinitialiser pour revenir.",
+          "icon": "prompt"
+        },
+        {
+          "title": "Sauvegarde pendant la saisie",
+          "text": "Les modifications se sauvegardent seules, et Enregistré apparaît peu après la fin de la saisie. Appuyez sur Agrandir pour modifier une longue consigne en plein écran.",
+          "icon": "check"
+        },
+        {
+          "title": "Revenir à la valeur d’origine",
+          "text": "Appuyez sur Réinitialiser sous une consigne pour revenir à celle par défaut. holo montre d’abord ce qui changera, et Annuler rétablit votre version.",
+          "icon": "history"
+        }
+      ]
+    },
+    {
+      "id": "away",
+      "title": "En votre absence",
+      "tips": [
+        {
+          "title": "Le travail continue",
+          "text": "Réponses, transcriptions, résumés, étiquettes et importations continuent quand vous changez d’appli, verrouillez le téléphone, appuyez sur Retour ou balayez holo pour le fermer. La notification montre la progression.",
+          "ios": {
+            "text": "Transcriptions, résumés, étiquettes et importations continuent quand vous changez d’appli ou verrouillez le téléphone, et iOS montre la progression, avec un bouton d’arrêt. Si vous balayez holo pour le fermer, ils s’arrêtent ; ouvrez holo et appuyez sur Réessayer."
+          },
+          "icon": "bell",
+          "trick": "backgroundWork"
+        },
+        {
+          "title": "Si Android ferme holo",
+          "text": "Android ferme parfois holo pour libérer de la mémoire. Si des étiquettes étaient en cours sur le téléphone, l’enregistrement indique alors « Étiquetage arrêté car holo a été fermé » ; appuyez sur Réétiqueter. Un modèle d’étiquettes cloud (avec Où fonctionne l’IA sur Les deux), ou Qwen sur le GPU, utilise moins de mémoire.",
+          "ios": {
+            "hidden": true
+          },
+          "icon": "alert"
+        },
+        {
+          "title": "Quand c’est fini",
+          "text": "Une notification Transcription prête vous prévient. Appuyez dessus pour ouvrir l’enregistrement. Si un résumé ou des étiquettes ont été ignorés faute de clé, elle le dit.",
+          "icon": "check"
+        },
+        {
+          "title": "Activer les notifications",
+          "text": "Notifications désactivées ? Appuyez sur Autoriser quand holo le propose. Sur Android 12 et versions antérieures, cela ouvre les paramètres de notification de holo.",
+          "ios": {
+            "text": "Notifications désactivées ? Appuyez sur Autoriser quand holo le propose."
+          },
+          "icon": "bell"
+        },
+        {
+          "title": "Valeurs par défaut",
+          "text": "Dans Paramètres › Modèles et valeurs par défaut, choisissez les modèles par défaut et ce qui se lance tout seul après un enregistrement.",
+          "icon": "gear"
+        },
+        {
+          "title": "Sauvegarde",
+          "text": "Dans Paramètres › Stockage et sauvegarde, exportez tout dans un seul fichier. Les clés API ne sont jamais incluses. Si un audio est illisible, holo le laisse de côté et indique combien.",
+          "icon": "storage"
+        },
+        {
+          "title": "Enregistrer sur le téléphone",
+          "text": "Après le premier enregistrement, holo propose le même dossier pour les sauvegardes, fichiers de paramètres et de voix ; Choisir un autre dossier le change. Android 11 et versions ultérieures n’autorisent pas le dossier Téléchargements lui-même : choisissez Documents ou l’un de ses sous-dossiers.",
+          "ios": {
+            "text": "À chaque sauvegarde, fichier de paramètres ou de voix, choisissez où l’enregistrer dans Fichiers."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Restaurer",
+          "text": "La restauration est impossible tant que holo enregistre, importe ou transcrit, ou qu’un modèle se télécharge ; holo dit pourquoi. Sur un ancien Android, faites un appui long sur le fichier de sauvegarde, puis appuyez sur Ouvrir.",
+          "ios": {
+            "text": "La restauration est impossible tant que holo enregistre, importe ou transcrit, ou qu’un modèle se télécharge ; holo dit pourquoi."
+          },
+          "icon": "download"
+        },
+        {
+          "title": "Dossier des enregistrements",
+          "text": "Dans Paramètres › Stockage et sauvegarde, choisissez un dossier pour les nouveaux enregistrements, par exemple dans Téléchargements. Si holo ne peut pas y enregistrer, il dit pourquoi et les garde dans son propre stockage. Importer les paramètres ne le modifie jamais.",
+          "ios": {
+            "text": "Sur iPhone, holo garde toujours les enregistrements dans son propre stockage. Pour en avoir une copie ailleurs, utilisez Exporter la sauvegarde dans Paramètres › Stockage et sauvegarde."
+          },
+          "icon": "folder"
+        },
+        {
+          "title": "Qualité d’enregistrement",
+          "text": "Paramètres › Stockage et sauvegarde › Qualité d’enregistrement : Standard enregistre en mono, environ 29 MB par heure. Élevée enregistre en stéréo, deux fois plus lourd. Seuls les nouveaux enregistrements changent.",
+          "icon": "mic"
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_text.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/local_ai/local_model_store.dart' show formatModelSize;
 import '../../../core/router/holo_routes.dart';
 import '../../../core/services/app_restart.dart';
 import '../../../core/services/device_storage.dart';
@@ -39,6 +40,7 @@ import '../../home/providers/recordings_provider.dart';
 import '../../home/providers/sort_order_provider.dart';
 import '../../recording/services/audio_recorder_service.dart' show RecordingQuality;
 import '../../library/services/folder_service.dart';
+import '../../local_ai/providers/local_models_provider.dart';
 import '../providers/custom_models_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/holo_dialog.dart';
@@ -47,16 +49,18 @@ import 'settings_screen.dart';
 
 /// A size holo takes, on this page: "under 1 MB" below a megabyte (holoBytes
 /// says "1 MB" there, so two small parts read as more than their total).
-String storageBytes(int bytes) => bytes > 0 && bytes < 1024 * 1024 ? AppText.underOneMb : holoBytes(bytes);
+String storageBytes(int bytes) => bytes > 0 && bytes < 1000 * 1000 ? AppText.underOneMb : holoBytes(bytes);
 
-/// "N recordings · audio X · transcripts and summaries Y · Z free". A size
-/// keeps its number and unit on one line ("1 MB" never splits).
-String storageHelper(StorageStats stats, StorageSpace? space) {
+/// "N recordings · audio X · transcripts and summaries Y · AI models W · Z
+/// free" ([modelBytes]: the phone's AI models, left out at 0). A size keeps
+/// its number and unit on one line ("1 MB" never splits).
+String storageHelper(StorageStats stats, StorageSpace? space, {int modelBytes = 0}) {
   String size(int bytes) => storageBytes(bytes).replaceAll(' ', '\u00A0');
   return [
     plural(stats.recordingCount, 'recording'),
     'audio ${size(stats.audioBytes)}',
     'transcripts and summaries ${size(stats.databaseBytes)}',
+    if (modelBytes > 0) AppText.storageModels(formatModelSize(modelBytes).replaceAll(' ', '\u00A0')),
     if (space != null) '${holoBytes(space.freeBytes).replaceAll(' ', '\u00A0')} free',
   ].join(' · ');
 }
@@ -87,11 +91,9 @@ const folderStorageDeniedSub = 'Allow it when Android asks. Until then, recordin
 const backupStorageDeniedSub = 'Allow it when Android asks, or use Share instead.';
 
 /// Under "Recording quality" (E9). 64 kbps × 3600 s ÷ 8 = 28.8 MB of audio
-/// plus ~0.6 MB of MP4 frame tables an hour = 29.4 × 10⁶ bytes, which
-/// [holoBytes] (the "audio …" size above) shows as 28 MB; 128 kbps:
-/// 58.2 × 10⁶ bytes = 56 MB.
+/// plus ~0.6 MB of MP4 frame tables an hour = 29.4 MB; 128 kbps: 58.2 MB.
 const recordingQualityHelp =
-    'Standard saves mono audio, about 28 MB per hour. High saves stereo, about 56 MB per hour. Only new recordings '
+    'Standard saves mono audio, about 29 MB per hour. High saves stereo, about 58 MB per hour. Only new recordings '
     'change.';
 
 String recordingQualityLabel(RecordingQuality q) => switch (q) {
@@ -100,8 +102,8 @@ String recordingQualityLabel(RecordingQuality q) => switch (q) {
     };
 
 String _recordingQualitySpoken(RecordingQuality q) => switch (q) {
-      RecordingQuality.standard => 'Standard, mono, about 28 MB per hour',
-      RecordingQuality.high => 'High, stereo, about 56 MB per hour',
+      RecordingQuality.standard => 'Standard, mono, about 29 MB per hour',
+      RecordingQuality.high => 'High, stereo, about 58 MB per hour',
     };
 
 class StoragePage extends ConsumerStatefulWidget {
@@ -326,7 +328,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
       destructive: true,
       icon: HoloIcons.upload,
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     // Never bytes: a 440 MB backup in memory crashed the app. The picker
     // copies the zip into holo's cache (DocumentPicker), and the restore
     // streams that copy from disk.
@@ -335,7 +337,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     // dialog shows the copy with Cancel (Android; the iPhone copies before
     // holo hears of the pick).
     final String? path;
-    BuildContext? copyDialog;
+    final copyNav = Navigator.of(context);
+    var isCopyShown = false;
     var copyCancelled = false;
     _restoreCopying = true;
     try {
@@ -343,16 +346,14 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
         mimeTypes: ['application/zip'],
         onCopying: () {
           if (!mounted) return;
+          isCopyShown = true;
           unawaited(showHoloDialog<void>(
             context,
             dismissible: false,
-            builder: (ctx) {
-              copyDialog = ctx;
-              return PickCopyDialog(onCancel: () {
-                copyCancelled = true;
-                DocumentPicker.cancelCopy();
-              });
-            },
+            builder: (ctx) => PickCopyDialog(onCancel: () {
+              copyCancelled = true;
+              DocumentPicker.cancelCopy();
+            }),
           ));
         },
       ))
@@ -360,8 +361,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     } finally {
       _restoreCopying = false;
     }
-    final shown = copyDialog;
-    if (shown != null && shown.mounted) Navigator.of(shown).pop();
+    // Also when a small file was copied before the dialog's first frame.
+    if (isCopyShown && copyNav.mounted) copyNav.pop();
     if (path == null) {
       if (copyCancelled && mounted) {
         showHoloToast(context, 'Restore cancelled', kind: ToastKind.info, sub: 'Nothing was changed');
@@ -487,7 +488,8 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     final s = ref.watch(settingsProvider).valueOrNull;
     final stats = ref.watch(storageStatsProvider).valueOrNull;
     final space = ref.watch(deviceStorageProvider).valueOrNull;
-    final used = stats?.totalBytes ?? 0;
+    final models = ref.watch(localModelsProvider).usedBytes;
+    final used = (stats?.totalBytes ?? 0) + models;
     final frac = space == null || used + space.freeBytes <= 0 ? null : used / (used + space.freeBytes);
     final strong = h.textStyles.body.copyWith(fontWeight: FontWeight.w600);
     // iPhone: no folder choice, recordings stay in holo's own storage.
@@ -525,13 +527,13 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
                   semanticsLabel: '${storageBytes(used)} used by holo, ${holoBytes(space.freeBytes)} free on this phone',
                 ),
               ],
-              if (stats != null) FieldNote(storageHelper(stats, space)),
+              if (stats != null) FieldNote(storageHelper(stats, space, modelBytes: models)),
               if (space != null && space.isLow)
                 Semantics(
                   liveRegion: true,
                   child: FieldNote(
                     'Only ${holoBytes(space.freeBytes)} left on this phone. New recordings may stop early. '
-                    'Export a backup, then delete old audio.',
+                    'Export a backup, then delete old audio.${models > 0 ? ' ${AppText.storageRemoveModels}' : ''}',
                     error: true,
                   ),
                 ),

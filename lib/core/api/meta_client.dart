@@ -14,6 +14,9 @@ import 'package:holo/core/config/api_config.dart';
 import 'package:holo/core/config/provider_facts.dart';
 import 'package:holo/core/services/key_health.dart';
 
+/// The cache folder [MetaClient.prepareUpload] writes its WAV files to.
+const metaWavFolder = 'meta_wav';
+
 /// Meta "Muse Voice Transcribe" diarizing ASR.
 ///
 /// The endpoint only accepts RIFF/WAVE mono 16-bit PCM at 24 kHz (the engine's
@@ -108,13 +111,14 @@ class MetaClient implements TranscriptionClient {
   @override
   Future<PreparedAudio> prepareUpload(String sourcePath) async {
     final tempDir = await getTemporaryDirectory();
-    final wavDir = Directory('${tempDir.path}/meta_wav');
+    final wavDir = Directory('${tempDir.path}/$metaWavFolder');
     if (!await wavDir.exists()) await wavDir.create(recursive: true);
 
     final outputPath =
         '${wavDir.path}/${p.basenameWithoutExtension(sourcePath)}.wav';
 
-    if (!await AudioTools.instance.ffmpeg('-y -i "$sourcePath" -ac 1 -ar 24000 -c:a pcm_s16le "$outputPath"')) {
+    if (!await AudioTools.instance
+        .ffmpegArgs(['-y', '-i', sourcePath, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', outputPath])) {
       throw TranscriptionException(
         'Could not convert audio to the WAV format Meta requires '
         '(mono 16-bit PCM at 24 kHz).',

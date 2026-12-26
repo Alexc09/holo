@@ -22,6 +22,7 @@ import 'package:holo/features/transcription/services/tag_service.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/library/services/folder_service.dart';
 
 import 'support/fake_http.dart';
 import 'support/app_harness.dart';
@@ -125,6 +126,18 @@ void main() {
           });
   }
 
+  test('two questions sent at the same moment: one conversation, one answer; the next one goes out', () async {
+    await addRecording(db, 'a', 'Weekly sync', at: DateTime(2026, 11, 7), lines: [('Ann', 'Hi.')]);
+    reply();
+    final vm = await open();
+    await Future.wait([vm.sendMessage('What was said?'), vm.sendMessage('What was said?')]);
+    expect(http.requests, hasLength(1));
+    expect(state().threads, hasLength(1));
+    expect(state().messages.map((m) => m.role), ['user', 'assistant']);
+    await vm.sendMessage('And then?');
+    expect(http.requests, hasLength(2));
+  });
+
   group('index (step 1)', () {
     test('keywords: lower case, no stop words or short words, at most 8', () {
       expect(LibraryAsk.keywords('When did Ann talk about the BUDGET, and the budget again?'), ['ann', 'budget', 'again']);
@@ -172,6 +185,46 @@ void main() {
       expect(index.single.overview, isNull);
       expect(index.single.line, contains('gist: New gist'));
       expect(index.single.line, isNot(contains('overview:')));
+    });
+  });
+
+  group('the folder Ask looks in', () {
+    Future<LibraryChatViewModel> askInWork() async {
+      await addRecording(db, 'a', 'Weekly sync', at: DateTime(2026, 11, 7), folder: 'Work', lines: [('Ann', 'Hi.')]);
+      reply();
+      final vm = await open();
+      vm.startNewQuestion(const LibraryScope.filters(folder: 'Work'));
+      await vm.sendMessage('What was said?');
+      return vm;
+    }
+
+    test('renamed: the open conversation and the next question follow', () async {
+      final vm = await askInWork();
+      await container.read(folderProvider.notifier).rename('Work', 'Office');
+      const office = LibraryScope.filters(folder: 'Office');
+      expect(state().scope, office);
+      expect(LibraryScope.decode(state().threads.single.scope), office);
+
+      vm.startNewQuestion();
+      await vm.sendMessage('And the budget?');
+      expect(state().error, isNull);
+      expect(answers(), hasLength(2));
+      expect(systemOf(answers().last), contains('Weekly sync'));
+    });
+
+    test('deleted: the scope stays, matches nothing and says so; nothing is sent', () async {
+      final vm = await askInWork();
+      await container.read(folderProvider.notifier).delete('Work', moveToDefault: true);
+      const work = LibraryScope.filters(folder: 'Work');
+      expect(state().scope, work);
+      expect(LibraryScope.decode(state().threads.single.scope), work);
+      final left = await resolveLibraryScopeIds(db, state().scope, now: _now);
+      expect(state().scope.coverage(left.length), 'No recordings in Work. Remove a filter.');
+
+      vm.startNewQuestion();
+      await vm.sendMessage('And the budget?');
+      expect(state().errorTitle, 'Nothing to ask about here');
+      expect(answers(), hasLength(1));
     });
   });
 

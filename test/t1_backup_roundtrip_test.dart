@@ -319,7 +319,7 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase(File(await AppDatabase.databasePath())));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('default_chat_model'), 'global.anthropic.claude-fable-5-2');
-    expect(prefs.getString('default_summary_model'), 'deepseek/deepseek-v4.1-flash-1017');
+    expect(prefs.getString('default_summary_model'), 'deepseek/deepseek-v4.1-flash-1214');
     expect(prefs.getString('default_tag_model'), 'muse-ember-1.1');
   });
 
@@ -471,6 +471,69 @@ void main() {
       expect(filesIn(old.path), {'a.m4a', 'b.m4a'});
       expect(File(p.join(old.path, 'a.m4a')).readAsBytesSync(), [8, 8]);
     });
+  });
+
+  test('audio paths in the backup\'s database: only full paths to audio are kept', () async {
+    final audioDir = await Directory(p.join(docs.path, 'holo')).create();
+    final here = p.join(audioDir.path, 'Here.m4a');
+    final gone = p.join(audioDir.path, 'Gone.MP3');
+    final secret = File(p.join(docs.path, 'holo.sqlite-other'));
+    final paths = {
+      'here': here,
+      'gone': gone,
+      'database': secret.path,
+      'up': '${audioDir.path}/../holo/Up.m4a',
+      'relative': 'holo/Rel.m4a',
+      'none': '',
+    };
+    for (final MapEntry(key: id, value: path) in paths.entries) {
+      await seedRecording(db, id, title: id, audioPath: path);
+    }
+    // No audio in the zip: no file was there when it was made.
+    final zip = await File(await service.exportBackup(db)).copy(p.join(root.path, 'b.zip'));
+    // The library in use has none of these recordings.
+    for (final id in paths.keys) {
+      await db.deleteRecording(id);
+    }
+    await File(here).writeAsBytes([1, 2, 3]);
+    await secret.writeAsBytes([4]);
+
+    await service.importBackup(zip.path, db: db);
+    db = AppDatabase();
+    expect({for (final r in await db.getAllRecordings()) r.id: r.audioFilePath}, {
+      'here': here,
+      'gone': gone,
+      'database': '',
+      'up': '',
+      'relative': '',
+      'none': '',
+    });
+    expect(File(here).readAsBytesSync(), [1, 2, 3]);
+    expect(secret.existsSync(), isTrue);
+  });
+
+  test('an audio file with an extension holo doesn\'t know is restored whole, as .m4a', () async {
+    await seed();
+    final made = unzip(await service.exportBackup(db));
+    final changed = Archive();
+    for (final f in made.files) {
+      final bytes = f.content as List<int>;
+      final name = switch (f.name) {
+        'audio/Team sync.m4a' => 'audio/Team sync.m4a" -f null "x',
+        'audio/Team sync_1.m4a' => 'audio/Team sync_1.MP3',
+        _ => f.name,
+      };
+      changed.addFile(ArchiveFile(name, bytes.length, bytes));
+    }
+    final zip = await File(p.join(root.path, 'b.zip')).writeAsBytes(ZipEncoder().encode(changed));
+    await Directory(p.join(docs.path, 'holo')).delete(recursive: true);
+
+    await service.importBackup(zip.path, db: db);
+    db = AppDatabase();
+    final a = (await db.getRecording('a'))!.audioFilePath, b = (await db.getRecording('b'))!.audioFilePath;
+    expect([p.extension(a), p.extension(b)], ['.m4a', '.MP3']);
+    expect(File(a).readAsBytesSync(), [1, 2, 3]);
+    expect(File(b).readAsBytesSync(), [4, 5]);
   });
 
   test('transcript fallback: "Team sync_1.json" (no title inside) still lands on the second "Team sync"', () async {

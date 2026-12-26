@@ -77,7 +77,8 @@ Future<void> _transcribeAgain(ScreenHarness h) async {
   await h.tapText('Transcribe again', settleMs: 1200);
 }
 
-const _message = 'This makes a new transcript for “Weekly product sync”. Your chat and your own tags stay.';
+const _message = 'This makes a new transcript for “Weekly product sync”. Your chat and your own tags stay. '
+    'Speaker names don’t carry over.';
 
 void main() {
   group('the confirm', () {
@@ -96,6 +97,16 @@ void main() {
         await h.tapText('Cancel', settleMs: 900);
         final t = await tester.runAsync(() => h.db.getTranscriptForRecording('r1'));
         expect(t!.summary, isNotNull, reason: 'Cancel changes nothing');
+      });
+    });
+
+    testWidgets('no named speakers: nothing about names', (tester) async {
+      await _run(tester, () async {
+        final h = await _open(tester,
+            seed: (db) => db.customStatement('UPDATE transcript_segments SET speaker_id = \'A\', speaker_label = \'A\''));
+        await _transcribeAgain(h);
+        expect(find.textContaining('This makes a new transcript for'), findsOneWidget);
+        expect(find.textContaining('Speaker names'), findsNothing);
       });
     });
 

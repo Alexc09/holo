@@ -1317,6 +1317,7 @@ void main() {
       expect(ModelCreature.forName('meta-llama/llama-4-maverick Llama 4 Maverick'), ModelCreature.fox);
       expect(ModelCreature.forName('gemini-4-carbon Gemini 4 Carbon'), ModelCreature.owl);
       expect(ModelCreature.forName('gemini-4-hydrogen Gemini 4 Hydrogen'), ModelCreature.fox);
+      expect(ModelCreature.forName('gemini-helium Gemini Helium'), ModelCreature.fox);
       expect(ModelCreature.forName('meta/muse-ember Meta Muse Ember'), ModelCreature.fox);
       expect(ModelCreature.forName('meta/muse-wonder Muse Wonder'), ModelCreature.dragon);
       expect(ModelCreature.forName('meta/muse-spark-1.2 Muse Spark 1.2'), ModelCreature.wolf);

@@ -42,7 +42,7 @@ final modelIds = <String, String>{
   'Meta Muse Ember': AppConstants.metaMuseEmber,
   'Claude Fable 5.2': AppConstants.bedrockFable,
   'Claude Opus 5.5': 'global.anthropic.claude-opus-5-5',
-  'Claude Sonnet 5.5': 'global.anthropic.claude-sonnet-5-5',
+  'Claude Sonnet 5.6': 'global.anthropic.claude-sonnet-5-6',
   'Claude Haiku 5.5': 'global.anthropic.claude-haiku-5-5',
   'GPT-4o Transcribe': AppConstants.transcriptionModelDiarize,
   'Muse Voice Transcribe': AppConstants.transcriptionModelMuse,
@@ -62,7 +62,7 @@ const _providerOf = <String, String>{
   'Meta Muse Ember': 'openrouter',
   'Claude Fable 5.2': 'bedrock',
   'Claude Opus 5.5': 'bedrock',
-  'Claude Sonnet 5.5': 'bedrock',
+  'Claude Sonnet 5.6': 'bedrock',
   'Claude Haiku 5.5': 'bedrock',
   'GPT-4o Transcribe': 'openai',
   'Muse Voice Transcribe': 'meta',
@@ -265,7 +265,7 @@ List<DemoRec> _baseRecordings() {
       DemoSeg('s1', 312, 330, "Great, that's decided. Same time next week."),
     ],
     summary: DemoSummary(
-      model: 'Claude Sonnet 5.5',
+      model: 'Claude Sonnet 5.6',
       at: at(1, 10, 55),
       overview: 'The team agreed to ship offline mode behind a feature flag to beta testers by Nov 20, rework the permissions step in onboarding, and cut the export redesign in favour of a quick PDF margin fix.',
       points: const [
@@ -283,8 +283,8 @@ List<DemoRec> _baseRecordings() {
       ],
     ),
     chats: const [
-      DemoChat('When does offline mode reach the beta group?', 'By November 20, behind a feature flag. Daniel said that works as long as QA can start on Monday, and he’ll write up the sync-conflict rules first so nobody has to guess.', [2, 3], 'Claude Sonnet 5.5', 0.033),
-      DemoChat('Who is fixing the permissions screen?', 'Sarah. Emma asked her for a new version of the permissions screen by Thursday, and Tom is sending her the three clearest customer quotes today.', [7, 8], 'Claude Sonnet 5.5', 0.031),
+      DemoChat('When does offline mode reach the beta group?', 'By November 20, behind a feature flag. Daniel said that works as long as QA can start on Monday, and he’ll write up the sync-conflict rules first so nobody has to guess.', [2, 3], 'Claude Sonnet 5.6', 0.033),
+      DemoChat('Who is fixing the permissions screen?', 'Sarah. Emma asked her for a new version of the permissions screen by Thursday, and Tom is sending her the three clearest customer quotes today.', [7, 8], 'Claude Sonnet 5.6', 0.031),
     ],
   );
 
@@ -309,7 +309,7 @@ List<DemoRec> _baseRecordings() {
       DemoSeg('s2', 214, 248, "If it saves me thirty minutes a day, a lot. But I want to see what each summary costs. I don't like surprise bills."),
     ],
     summary: DemoSummary(
-      model: 'Claude Sonnet 5.5',
+      model: 'Claude Sonnet 5.6',
       at: at(2, 16, 20),
       overview: 'Dr. Parker would record consultations only if data stays on her phone and can be deleted instantly. She mainly wants short summaries with speaker names, and visible per-summary costs.',
       points: const [
@@ -505,14 +505,14 @@ List<DemoRec> _baseRecordings() {
 }
 
 List<DemoUsage> _baseUsage() => [
-      DemoUsage('chat', 'Claude Sonnet 5.5', 'r1', at(1, 13, 37), 0.031),
-      DemoUsage('chat', 'Claude Sonnet 5.5', 'r1', at(1, 13, 35), 0.033),
-      DemoUsage('summary', 'Claude Sonnet 5.5', 'r1', at(1, 10, 55), 0.041),
+      DemoUsage('chat', 'Claude Sonnet 5.6', 'r1', at(1, 13, 37), 0.031),
+      DemoUsage('chat', 'Claude Sonnet 5.6', 'r1', at(1, 13, 35), 0.033),
+      DemoUsage('summary', 'Claude Sonnet 5.6', 'r1', at(1, 10, 55), 0.041),
       DemoUsage('tagging', 'GPT-6 Luna', 'r1', at(1, 10, 54), 0.004),
       DemoUsage('transcription', 'GPT-4o Transcribe', 'r1', at(1, 10, 52), 0.283),
       DemoUsage('transcription', 'Muse Voice Transcribe', 'r6', at(1, 19, 20), 0.325),
       DemoUsage('tagging', 'GPT-6 Luna', 'r6', at(1, 19, 21), 0.003),
-      DemoUsage('summary', 'Claude Sonnet 5.5', 'r2', at(2, 16, 20), 0.028),
+      DemoUsage('summary', 'Claude Sonnet 5.6', 'r2', at(2, 16, 20), 0.028),
       DemoUsage('transcription', 'GPT-4o Transcribe', 'r2', at(2, 16, 12), 0.196),
       DemoUsage('tagging', 'GPT-6 Luna', 'r2', at(2, 16, 13), 0.003),
       DemoUsage('transcription', 'Gemini 3 Flash Audio', 'r4', at(3, 11, 40), 0.048),
@@ -600,7 +600,7 @@ List<DemoSeg> _meetingSegs() => [
     ];
 
 DemoSummary _meetingSum() => DemoSummary(
-      model: 'Claude Sonnet 5.5',
+      model: 'Claude Sonnet 5.6',
       at: at(5, 15, 40),
       overview: 'The team confirmed launch readiness: store listing, support docs and pricing copy are done, crash rate is under 0.5%, and a staged rollout starts Tuesday.',
       points: const ['Store listing and privacy section are approved.', 'The last crash only affects very old Android versions.', 'Staged rollout: 10% Tuesday, 50% Thursday, 100% the Monday after.'],
@@ -621,7 +621,7 @@ List<DemoRec> specials() {
     speakers: const [DemoSpeaker('s1', 'Dr. Brooks'), DemoSpeaker('s2', 'Lucy'), DemoSpeaker('s3', 'Ben'), DemoSpeaker('s4', 'Grace'), DemoSpeaker('s5', 'Sam'), DemoSpeaker('s6', 'Kate')],
     segments: _lectureSegments(),
     summary: DemoSummary(
-      model: 'Claude Sonnet 5.5',
+      model: 'Claude Sonnet 5.6',
       at: at(2, 13, 4),
       overview: 'A three-hour lecture on how sleep consolidates memory: slow-wave sleep replays the day through the hippocampus, REM sleep supports emotional and procedural memory, and protecting the first night after learning matters more than total hours.',
       points: const ['Slow-wave sleep and sleep spindles drive replay from the hippocampus to the neocortex.', 'REM sleep helps emotional memories and motor skills more than facts.', 'Short naps give mostly slow-wave benefits.', 'Retrieval practice plus a full night of sleep beats re-reading.', 'Caffeine late in the day reduces deep sleep.'],
@@ -660,7 +660,7 @@ List<DemoRec> specials() {
   for (var i = 0; i < qa.length; i++) {
     final c = r3(0.006 + (i % 4) * 0.004);
     chatCost += c;
-    chat.add(DemoChat(qa[i].$1, qa[i].$2, qa[i].$3, 'Claude Sonnet 5.5', c));
+    chat.add(DemoChat(qa[i].$1, qa[i].$2, qa[i].$3, 'Claude Sonnet 5.6', c));
   }
   final longchat = DemoRec(
     id: 'r-longchat',
@@ -748,7 +748,7 @@ List<DemoUsage> specialUsage(List<DemoRec> list) {
   for (final r in list) {
     final end = plusMin(r.createdAt, (r.duration / 60).round() + 4);
     final tm = specialTrans[r.id] ?? 'GPT-4o Transcribe';
-    final sm = r.summary?.model ?? 'Claude Sonnet 5.5';
+    final sm = r.summary?.model ?? 'Claude Sonnet 5.6';
     if (r.cost.transcription > 0) u.add(DemoUsage('transcription', tm, r.id, end, r.cost.transcription));
     if (r.cost.tagging > 0) u.add(DemoUsage('tagging', 'GPT-6 Luna', r.id, plusMin(end, 1), r.cost.tagging));
     if (r.cost.summary > 0) u.add(DemoUsage('summary', sm, r.id, plusMin(end, 3), r.cost.summary));
@@ -860,7 +860,7 @@ DemoSet _manyLibrary() {
     int? progress;
     DemoSummary? summary;
     final sumObj = DemoSummary(
-      model: R.pick(['Claude Sonnet 5.5', 'Claude Haiku 5.5', 'GPT-6.2 Sol', 'GPT-6 Luna', 'Gemini 3 Flash', 'DeepSeek V4']),
+      model: R.pick(['Claude Sonnet 5.6', 'Claude Haiku 5.5', 'GPT-6.2 Sol', 'GPT-6 Luna', 'Gemini 3 Flash', 'DeepSeek V4']),
       at: plusMin(createdAt, (duration0 / 60).round() + 9),
       overview: segments.length > 1 ? segments.sublist(1, segments.length < 3 ? segments.length : 3).map((s) => s.x).join(' ') : segments[0].x,
       points: segments.sublist(0, 3).map((s) => s.x).toList(),
@@ -907,7 +907,7 @@ DemoSet _manyLibrary() {
     }
     if (tagCost > 0) usage.add(DemoUsage('tagging', 'GPT-6 Luna', r.id, plusMin(end, 1), tagCost));
     if (sumCost > 0) usage.add(DemoUsage('summary', summary!.model, r.id, plusMin(end, 5), sumCost));
-    if (chatCost > 0) usage.add(DemoUsage('chat', 'Claude Sonnet 5.5', r.id, plusMin(end, 60), chatCost));
+    if (chatCost > 0) usage.add(DemoUsage('chat', 'Claude Sonnet 5.6', r.id, plusMin(end, 60), chatCost));
   }
   // Scale durations so the whole library (specials included) is ~96 h.
   final sp = specials();
@@ -1128,7 +1128,7 @@ Future<void> seedDatabase(AppDatabase db, DemoSet set) async {
                 : SummaryStatus.idle),
         summaryError: Value(r.summaryError),
         summaryErrorAt: Value(r.summaryErrorAt),
-        summaryErrorModel: Value(r.summaryError == null ? null : modelId('Claude Sonnet 5.5')),
+        summaryErrorModel: Value(r.summaryError == null ? null : modelId('Claude Sonnet 5.6')),
       ));
       for (var i = 0; i < r.segments.length; i++) {
         final seg = r.segments[i];
@@ -1211,8 +1211,8 @@ void seedPrefs(DemoSet set, {required String themeName, bool onboardingComplete 
     PrefKeys.autoTranscribe: true,
     PrefKeys.autoSummary: false,
     PrefKeys.maxConcurrentChunks: 15,
-    PrefKeys.defaultChatModel: modelId('Claude Sonnet 5.5'),
-    PrefKeys.defaultSummaryModel: modelId('Claude Sonnet 5.5'),
+    PrefKeys.defaultChatModel: modelId('Claude Sonnet 5.6'),
+    PrefKeys.defaultSummaryModel: modelId('Claude Sonnet 5.6'),
     PrefKeys.defaultTagModel: modelId('GPT-6 Luna'),
     PrefKeys.defaultTranscriptionModel: modelId('GPT-4o Transcribe'),
     PrefKeys.customModels: demoCustomModels,

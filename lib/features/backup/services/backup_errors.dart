@@ -1,8 +1,8 @@
 import 'dart:async';
 
 /// Lets the UI stop a running export (N41). An import can only be cancelled
-/// before the database file is overwritten; after that it runs to the end so
-/// the restore is never left half-done.
+/// before the backup takes the library's place; that last step runs to the end
+/// so the restore is never left half-done.
 class BackupCancelToken {
   final _cancelled = Completer<void>();
   bool get isCancelled => _cancelled.isCompleted;
@@ -46,7 +46,8 @@ class SettingsImportException implements Exception {
   String toString() => message;
 }
 
-/// A restore that has to wait (recording, importing, transcribing). [title]
+/// A restore that has to wait (recording, importing, transcribing, a
+/// phone model downloading). [title]
 /// and [sub] are the toast's two lines.
 class RestoreBlockedException implements Exception {
   const RestoreBlockedException(this.title, this.sub);
@@ -55,4 +56,14 @@ class RestoreBlockedException implements Exception {
 
   @override
   String toString() => '$title. $sub.';
+}
+
+/// A restore failed ([cause]) and the library from before couldn't be put
+/// back at once: holo tries again when it starts.
+class RestoreNotUndoneException implements Exception {
+  const RestoreNotUndoneException(this.cause);
+  final Object cause;
+
+  @override
+  String toString() => '$cause';
 }

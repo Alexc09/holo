@@ -9,6 +9,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/router/holo_routes.dart';
 import '../../../core/theme/holo_theme_ext.dart';
+import '../../../core/utils/sentence_end.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../home/widgets/home_formatting.dart' show plural;
@@ -209,7 +210,7 @@ class AskReadBar extends StatelessWidget {
     final first = tappable
         ? HoloPressable(
             semanticLabel:
-                '${scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong)}. Show the recordings it read',
+                '${asSentence(scope.readLine(read: picks.length, of: thread.scopeCount, picked: thread.picked, tooLong: tooLong))} Show the recordings it read',
             onTap: onShow,
             scale: .98,
             focusRadius: HoloRadius.control,
@@ -328,7 +329,7 @@ class AskPastRow extends StatelessWidget {
     final h = context.holo;
     final t = h.textStyles;
     return HoloPressable(
-      semanticLabel: '$question. $sub',
+      semanticLabel: '${asSentence(question)} $sub',
       selected: selecting ? selected : null,
       semanticHint: selecting
           ? (selected ? 'Double tap to deselect' : 'Double tap to select')
@@ -471,10 +472,8 @@ class AskPrepareCard extends ConsumerWidget {
                 padding: const EdgeInsets.only(right: HoloSpace.s2),
                 child: Text.rich(
                   HoloType.tabularDigits(
-                    run.stopping
-                        ? run.stoppingLine
-                        : run.isRunning
-                        ? '${run.completed} of ${run.total} done. You can keep asking meanwhile.'
+                    run.isRunning
+                        ? run.stoppingLine ?? '${run.completed} of ${run.total} done. You can keep asking meanwhile.'
                         : '$n recording${n == 1 ? ' has' : 's have'} no summary or gist yet, so holo can only pick '
                             '${n == 1 ? 'it' : 'them'} by title, tags and words. Prepare ${n == 1 ? 'it' : 'them'} once so it picks better.',
                     t.secondary,

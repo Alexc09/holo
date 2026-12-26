@@ -36,7 +36,7 @@ class ApiKeysPage extends ConsumerWidget {
           const SettingsBanner(
             icon: HoloIcons.key,
             title: 'Add a key to start',
-            body: 'Transcripts, summaries and chat need at least one provider. Google Gemini covers all three.',
+            body: 'Cloud AI needs at least one provider. Google Gemini covers transcripts, summaries and chat.',
             bottom: HoloSpace.s4,
           ),
         SettingsGroup(bottom: 0, children: [for (final p in keysPageOrder) KeyRow(provider: p)]),

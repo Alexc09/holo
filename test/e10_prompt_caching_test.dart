@@ -283,19 +283,31 @@ void main() {
 
   group('pricing', () {
     test('cache rates: writes 1.25x input on every model; reads per Anthropic’s table', () {
-      for (final MapEntry(key: id, value: (write, _)) in ApiPricing.promptCachePricing.entries) {
-        // Meta (dev.meta.ai/docs/prompt-caching) and Gemini's implicit cache
-        // (aistudio.google.com/docs/caching) bill no cache write: their write
-        // rate is the input rate.
-        final writeShare = {'meta', 'gemini'}.contains(ApiPricing.knownProvider(id)) ? 1.0 : 1.25;
-        expect(write, closeTo(ApiPricing.chatRates(id)!.$1 * writeShare, 1e-9), reason: id);
+      // Both rates on the same day: before any price change, and on the day
+      // of each one, so the test means the same whenever it runs.
+      final days = {DateTime.utc(2026, 11, 13), for (final c in ApiPricing.priceChanges) c.from};
+      final gemini4Writes = DateTime.utc(2027, 1, 12);
+      for (final id in ApiPricing.promptCachePricing.keys) {
+        for (final day in days) {
+          // Meta (dev.meta.ai/docs/prompt-caching) and Gemini's implicit cache
+          // (aistudio.google.com/docs/caching) bill no cache write: their write
+          // rate is the input rate. Gemini 4 bills it from 2027-01-12.
+          final free = switch (ApiPricing.knownProvider(id)) {
+            'meta' => true,
+            'gemini' => !(id.startsWith('gemini-4-') || id == AppConstants.geminiHelium) || day.isBefore(gemini4Writes),
+            _ => false,
+          };
+          expect(ApiPricing.cacheRates(id, at: day)!.$1,
+              closeTo(ApiPricing.chatRates(id, at: day)!.$1 * (free ? 1.0 : 1.25), 1e-9),
+              reason: '$id on $day');
+        }
       }
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicFable), closeTo(0.025, 1e-9));
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicOpus), closeTo(0.05, 1e-9));
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicSonnet), closeTo(0.05, 1e-9));
       expect(ApiPricing.cacheReadShare(AppConstants.anthropicHaiku), closeTo(0.1, 1e-9));
       expect(ApiPricing.cacheReadShare('claude-opus-5'), closeTo(0.1, 1e-9));
-      expect(ApiPricing.cacheReadShare('global.anthropic.claude-sonnet-5-5'), closeTo(0.05, 1e-9));
+      expect(ApiPricing.cacheReadShare('global.anthropic.claude-sonnet-5-6'), closeTo(0.05, 1e-9));
       expect(cacheSharePercent(0.025), '2.5%');
       expect(cacheSharePercent(0.05), '5%');
       expect(cacheSharePercent(0.1), '10%');
@@ -312,7 +324,7 @@ void main() {
       expect(UsageLogger.textCost(_sonnet, 1000, 200), ApiPricing.calculateChatCost(_sonnet, 1000, 200));
       expect(UsageLogger.textCost(_sonnet, 1000, 200, cacheWriteTokens: 0, cacheReadTokens: 0),
           ApiPricing.calculateChatCost(_sonnet, 1000, 200));
-      // Sonnet 5.5: $2 in, $10 out, $2.50 write, $0.10 read per 1M.
+      // Sonnet 5.6: $2 in, $10 out, $2.50 write, $0.10 read per 1M.
       expect(UsageLogger.textCost(_sonnet, 1000, 200, cacheWriteTokens: 10000),
           closeTo((1000 * 2 + 200 * 10 + 10000 * 2.5) / 1e6, 1e-12));
       expect(UsageLogger.textCost(_sonnet, 1000, 200, cacheReadTokens: 10000),

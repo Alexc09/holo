@@ -431,10 +431,12 @@ class ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = context.holo;
     final log = activity.log;
-    // A phone tags or summary row names its local text model as the model
-    // menus do ("Qwen3.5 0.8B (fine-tuned)", phone_models.json).
+    // A phone row names its model as the model menus do ("Qwen3.5 0.8B
+    // (fine-tuned)", "X-ASR", phone_models.json); an older phone
+    // transcription, which didn't note it, says "On this phone".
     final model = phoneModelFacts.textModelForPick(log.model)?.name ??
-        models.where((m) => m.id == log.model).firstOrNull?.displayName ??
+        phoneModelFacts.speechModelForId(log.model)?.name ??
+        models.where((m) => m.id == AppConstants.menuBaseId(log.model)).firstOrNull?.displayName ??
         CustomModel.shownModelId(log.model);
     final small = h.textStyles.caption.copyWith(fontWeight: FontWeight.w400);
     final icon = switch (log.operationType) {
@@ -657,6 +659,12 @@ class RecordedTimeCard extends StatelessWidget {
   /// saved without one): the cost reads "Cost unknown" / "$x + unknown".
   final bool costUnknown;
 
+  /// "$3.20 API cost"; "Cost unknown" when no request had a price.
+  String _apiCost(double cost) {
+    final shown = holoCost(cost, unknown: costUnknown);
+    return shown == ApiPricing.costUnknownLabel ? shown : '$shown API cost';
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = context.holo;
@@ -760,14 +768,14 @@ class RecordedTimeCard extends StatelessWidget {
           // Announced once with the final numbers, not every counting frame.
           child: Semantics(
             liveRegion: true,
-            label: '${holoCost(d.cost, unknown: costUnknown)} API cost · ${plural(d.recordings, 'recording')}',
+            label: '${_apiCost(d.cost)} · ${plural(d.recordings, 'recording')}',
             child: ExcludeSemantics(
               child: TweenedValue(
                 value: d.cost,
                 builder: (context, cost) => TweenedValue(
                   value: d.recordings.toDouble(),
                   builder: (context, n) => Text(
-                    '${holoCost(cost, unknown: costUnknown)} API cost · ${plural(n.round(), 'recording')}',
+                    '${_apiCost(cost)} · ${plural(n.round(), 'recording')}',
                     style: h.textStyles.secondary.copyWith(fontFeatures: HoloFonts.tabular),
                   ),
                 ),

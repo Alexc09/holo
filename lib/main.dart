@@ -130,6 +130,10 @@ void main() async {
   _registerLucideLicense();
   _registerPhoneAiLicenses();
 
+  // Before anything reads the settings or the database: a restore that was
+  // cut off leaves the library as it was.
+  await BackupService.finishInterruptedRestore();
+
   // Every editable file (assets/config/, assets/text/), read while prefs load.
   final configFiles = loadConfigFiles();
   bool onboardingComplete = false;
@@ -139,8 +143,10 @@ void main() async {
       onboardingComplete = prefs.getBool(PrefKeys.onboardingComplete) ?? false;
       // Before any screen can finish onboarding: was holo in use before 1.1.2?
       await recordInstalledBefore112(prefs);
-      // Custom models must be in memory before any cost lookup or model picker.
-      await CustomModelStore.load();
+      // Custom models must be in memory before any cost lookup or model
+      // picker. They read the model catalog (which ids are holo's own).
+      await configFiles;
+      await CustomModelStore.loadAtStart();
       break;
     } on PlatformException {
       await Future.delayed(Duration(milliseconds: 200 * (i + 1)));
@@ -168,9 +174,10 @@ void main() async {
     // (AppRestart), reading again what was read above.
     runApp(InPlaceReload(
       prepare: () async {
+        await BackupService.finishInterruptedRestore();
         final prefs = await SharedPreferences.getInstance();
         onboardingComplete = prefs.getBool(PrefKeys.onboardingComplete) ?? false;
-        await CustomModelStore.load();
+        await CustomModelStore.loadAtStart();
         aiPlace = await primeAiPlace();
       },
       builder: (_) => ProviderScope(

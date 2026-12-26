@@ -48,6 +48,10 @@ class TranscriptionResult {
   /// The transcript says so (LocalNote.speakersMissed).
   final bool speakersMissed;
 
+  /// People were picked, but the request that names them failed for this
+  /// audio. The transcript says so (LocalNote.voicesMissed).
+  final bool voicesMissed;
+
   TranscriptionResult({
     required this.fullText,
     required this.segments,
@@ -55,6 +59,7 @@ class TranscriptionResult {
     this.linkInputTokens = 0,
     this.linkOutputTokens = 0,
     this.speakersMissed = false,
+    this.voicesMissed = false,
   });
 }
 
@@ -119,7 +124,7 @@ class TranscriptionStoppedException implements Exception {
 }
 
 /// Stops one transcription job between requests. [stop] wakes any [sleep]
-/// at once; [check] (data use withdrawn, recording deleted) is asked before
+/// and ends any [race] at once; [check] (data use withdrawn, recording deleted) is asked before
 /// every request ([shouldStop]) and every [checkEvery] while sleeping, so a
 /// part waiting out a rate limit never sends again after either.
 class TranscriptionStop {
@@ -151,6 +156,11 @@ class TranscriptionStop {
     }
     return isStopped;
   }
+
+  /// What [work] gives, or a [TranscriptionStoppedException] the moment the
+  /// job is stopped. [work] itself carries on; how it ends is then ignored.
+  Future<T> race<T>(Future<T> work) =>
+      Future.any([work, _signal.future.then((_) => throw const TranscriptionStoppedException())]);
 
   /// Throws [TranscriptionStoppedException] when [shouldStop].
   Future<void> throwIfStopped() async {

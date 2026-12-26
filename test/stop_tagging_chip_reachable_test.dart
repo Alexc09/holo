@@ -13,6 +13,7 @@ import 'package:holo/core/database/tags_queries.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/features/transcription/providers/local_tag_jobs.dart';
+import 'package:holo/features/transcription/services/tag_service.dart' show LocalJobStop;
 
 import 'screens/harness.dart';
 
@@ -36,8 +37,10 @@ void main() {
           await h.settle(600);
 
           // A long local tag job starts after the page is up: part 1 of 4.
+          LocalJobStop? jobStop;
           final jobs = h.container.read(localTagJobsProvider.notifier);
           unawaited(jobs.run('r1', title: 'Weekly sync', notify: false, job: (onProgress, stop) async {
+            jobStop = stop;
             onProgress(0, 4);
             await release.future;
           }).catchError((Object _) {}));
@@ -50,8 +53,7 @@ void main() {
           expect(chip.bottom, lessThanOrEqualTo(tabs.top), reason: 'the tabs cover Stop tagging');
           await tester.tap(stop, warnIfMissed: true);
           await h.settle(300);
-          expect(h.container.read(localTagJobsProvider)['r1']?.stopping, isTrue,
-              reason: 'the tap reached Stop tagging');
+          expect(jobStop!.isStopped, isTrue, reason: 'the tap reached Stop tagging');
         } finally {
           if (!release.isCompleted) release.complete();
           await ScreenHarness.finish(tester);

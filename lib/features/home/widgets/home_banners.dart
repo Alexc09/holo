@@ -15,6 +15,7 @@ import '../../../core/widgets/hairline_progress.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/rolling_ticker.dart';
 import '../../local_ai/providers/local_models_provider.dart';
+import '../../settings/widgets/settings_kit.dart' show holoBytes;
 import '../../transcription/providers/phone_ai_view.dart' show JobPlace, speechPlaceProvider;
 import '../../transcription/services/background_transcription_manager.dart';
 
@@ -73,13 +74,12 @@ class HomeBanners extends ConsumerWidget {
       ));
     }
     if (low && storage != null) {
-      final gb = storage.freeBytes / 1e9;
       notes.add(
         _Banner(
           tone: _Tone.warn,
           icon: HoloIcons.storage,
           title: 'Storage almost full',
-          sub: '${gb.toStringAsFixed(1)} GB left on this phone',
+          sub: '${holoBytes(storage.freeBytes)} left on this phone',
           action: 'Free up space',
           onAction: () => context.push(HoloRoutes.settingsPage(SettingsPage.storage)),
         ),

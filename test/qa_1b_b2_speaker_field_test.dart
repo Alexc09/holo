@@ -1,7 +1,7 @@
 // QA 1b-B2: tapping "Speaker B" opened "Rename speaker" with a bare "B" in
 // the field. An unnamed speaker reads "Speaker B" everywhere (FEATURES
 // 1.1.0, TranscriptContext.nameFor), so the field does too, from the legend
-// chip and from ⋮ › Rename speakers. Rename on that unchanged text renames
+// chip and from ⋮ › Rename speakers. Save on that unchanged text renames
 // nothing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,10 +62,10 @@ void main() {
     });
   });
 
-  testWidgets('Rename on the unchanged "Speaker B" renames nothing', (tester) async {
+  testWidgets('Save on the unchanged "Speaker B" renames nothing', (tester) async {
     await _page(tester, (h) async {
       await h.tap(find.bySemanticsLabel(RegExp(r'^Speaker B\. Tap to rename')).first);
-      await h.tapText('Rename', settleMs: 900);
+      await h.tapText('Save', settleMs: 900);
       expect(await _labels(tester, h), ['Ann', 'B'], reason: '"Speaker B" must not be stored as a name');
       expect(h.container.read(glassToastsProvider).toasts, isEmpty);
     });
@@ -79,7 +79,7 @@ void main() {
       await h.tap(find.text('Speaker B').last);
       expect(find.text('Rename speaker'), findsOneWidget);
       expect(_field(tester), 'Speaker B');
-      await h.tapText('Rename', settleMs: 900);
+      await h.tapText('Save', settleMs: 900);
       expect(await _labels(tester, h), ['Ann', 'B']);
     });
   });
@@ -89,7 +89,7 @@ void main() {
       await h.tap(find.bySemanticsLabel(RegExp(r'^Speaker B\. Tap to rename')).first);
       await tester.enterText(find.byType(TextField).last, 'Linda');
       await h.settle(200);
-      await h.tapText('Rename', settleMs: 900);
+      await h.tapText('Save', settleMs: 900);
       expect(await _labels(tester, h), ['Ann', 'Linda']);
       final toast = h.container.read(glassToastsProvider).toasts.single;
       expect(toast.message, '“Speaker B” is now “Linda”');

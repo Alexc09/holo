@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../core/api/ai_http.dart' show RequestCancel;
 import '../../../core/config/provider_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/usage_logger.dart';
@@ -23,7 +24,7 @@ class StreamedAnswer {
     required this.inputReported,
   });
 
-  /// The question went out (false: stopped before it was sent).
+  /// The question went out (false: stopped before it left the phone).
   final bool sent;
 
   /// The user stopped it.
@@ -47,7 +48,8 @@ class StreamedAnswer {
   final int outputTokens;
 
   /// Prompt-cache tokens: Claude's with "Save on follow-up questions", and
-  /// those OpenAI reports for its automatic cache. Not in [inputTokens].
+  /// those of a provider that caches by itself (OpenAI, Gemini). Not in
+  /// [inputTokens].
   final int cacheWriteTokens;
   final int cacheReadTokens;
 
@@ -95,11 +97,21 @@ class AnswerStreamer {
 
   StreamSubscription<String>? _subscription;
   Completer<void>? _done;
+
+  /// Of the [request] on its way.
+  RequestCancel? _requestCancel;
+
+  /// Of the stream [open] made: whether the question has left the phone.
+  /// Null until then.
+  RequestCancel? _streamCancel;
   Timer? _flushTimer;
   final _buffer = StringBuffer();
   bool _unshown = false;
 
   bool _stopRequested = false;
+
+  /// Counts [begin]s, so a late piece of an earlier answer is told apart.
+  int _answer = 0;
   int? _usageInput;
   int? _usageOutput;
   int _cacheWrite = 0;
@@ -113,6 +125,7 @@ class AnswerStreamer {
   /// counts. Call it when the question is saved, before anything that can
   /// be stopped.
   void begin(String model) {
+    _answer++;
     _stopRequested = false;
     _buffer.clear();
     _unshown = false;
@@ -121,11 +134,26 @@ class AnswerStreamer {
     _cacheWrite = 0;
     _cacheRead = 0;
     _billedModel = model;
+    _streamCancel = null;
+  }
+
+  /// Sends a request this answer needs first (Ask's picking step). [stop]
+  /// and [dispose] abort it, also while it waits to be tried again. Null:
+  /// stopped, before it was sent or before its reply.
+  Future<T?> request<T extends Object>(Future<T> Function(RequestCancel cancel) send) async {
+    if (_stopRequested) return null;
+    final cancel = _requestCancel = RequestCancel();
+    // Whichever comes first; `any` drops the aborted request's own error.
+    final T? reply = await Future.any<T?>([cancel.whenCancel.then((_) => null), send(cancel)]);
+    _requestCancel = null;
+    return reply;
   }
 
   /// The answer's stream through [chat], with this answer's usage, billed
   /// model and cache hooks. The arguments are [ChatService.sendMessageStream]'s.
   /// Throws from the call itself when there is no key or no such model.
+  /// [onThinking] hears each new piece of the model's thinking until [stop],
+  /// [dispose] or the next [begin]; it never reaches the answer.
   Stream<String> open(
     ChatService chat,
     String message,
@@ -138,45 +166,59 @@ class AnswerStreamer {
     String? system,
     bool cache = false,
     int systemStable = 0,
-  }) =>
-      chat.sendMessageStream(
-        message,
-        transcriptContext,
-        history,
-        model: model,
-        keys: keys,
-        summary: summary,
-        citations: citations,
-        system: system,
-        onUsage: (input, output) {
-          _usageInput = input;
-          _usageOutput = output;
-        },
-        onBilledModel: (id) => _billedModel = id,
-        cache: cache,
-        systemStable: systemStable,
-        onCacheUsage: (written, read) {
-          _cacheWrite = written;
-          _cacheRead = read;
-        },
-      );
+    void Function(String delta)? onThinking,
+  }) {
+    // A cancelled request can still tell some thinking before it ends.
+    final answer = _answer;
+    final cancel = _streamCancel = RequestCancel();
+    return chat.sendMessageStream(
+      message,
+      transcriptContext,
+      history,
+      model: model,
+      keys: keys,
+      summary: summary,
+      citations: citations,
+      system: system,
+      onUsage: (input, output) {
+        _usageInput = input;
+        _usageOutput = output;
+      },
+      onBilledModel: (id) => _billedModel = id,
+      cache: cache,
+      systemStable: systemStable,
+      onCacheUsage: (written, read) {
+        _cacheWrite = written;
+        _cacheRead = read;
+      },
+      onThinking: onThinking == null
+          ? null
+          : (delta) {
+              if (!_stopRequested && answer == _answer) onThinking(delta);
+            },
+      cancel: cancel,
+    );
+  }
 
   /// Listens to the stream [open] gives (not called when [stop] came
   /// first: the question is never sent) until it ends, fails (rethrown) or
   /// [stop] cuts it. [estimateInputTokens] is used when the service reports
   /// no input count; [maxCitations] caps [StreamedAnswer.handles].
+  /// [onFailedBilled] gets a failed answer whose input tokens the service
+  /// did report (it billed them), to log, before the failure is rethrown.
   Future<StreamedAnswer> collect(
     Stream<String> Function() open, {
     required int Function() estimateInputTokens,
     int maxCitations = 3,
+    Future<void> Function(StreamedAnswer answer)? onFailedBilled,
   }) async {
     // A subscription (not `await for`) so [stop] can cancel it; the
     // completer resolves on done, on error, or when the stop cancels it.
     final done = Completer<void>();
     _done = done;
-    final sent = !_stopRequested;
+    final opened = !_stopRequested;
     try {
-      if (!sent) {
+      if (!opened) {
         done.complete();
       } else {
         _subscription = open().listen(
@@ -197,6 +239,9 @@ class AnswerStreamer {
         );
       }
       await done.future;
+    } catch (_) {
+      if (_inputReported) await onFailedBilled?.call(_result(opened: true, estimateInputTokens, maxCitations));
+      rethrow;
     } finally {
       _cancelFlush();
       await _subscription?.cancel();
@@ -204,14 +249,23 @@ class AnswerStreamer {
       _done = null;
     }
 
+    return _result(opened: opened, estimateInputTokens, maxCitations);
+  }
+
+  /// The service reported input tokens. A prompt read wholly from the cache
+  /// has no uncached input left, but it was still reported (and billed).
+  bool get _inputReported => (_usageInput ?? 0) > 0 || _cacheWrite > 0 || _cacheRead > 0;
+
+  /// What the answer came to; [opened]: its stream was listened to.
+  StreamedAnswer _result(int Function() estimateInputTokens, int maxCitations, {required bool opened}) {
     final stopped = _stopRequested;
     final raw = _buffer.toString();
     final parsed = CitationParser.parse(raw, max: maxCitations);
-    // A prompt read wholly from the cache has no uncached input left, but
-    // it was still reported (and billed).
-    final reported = (_usageInput ?? 0) > 0 || _cacheWrite > 0 || _cacheRead > 0;
+    final reported = _inputReported;
     return StreamedAnswer._(
-      sent: sent,
+      // A Stop can come while Android still starts the background service:
+      // listened to, but nothing sent.
+      sent: opened && (!stopped || (_streamCancel?.isOut ?? true)),
       stopped: stopped,
       raw: raw,
       text: parsed.text,
@@ -229,6 +283,7 @@ class AnswerStreamer {
   /// and kept. A stop before the stream opens means it is never sent.
   void stop() {
     _stopRequested = true;
+    _requestCancel?.cancel();
     _flush();
     _subscription?.cancel();
     _subscription = null;
@@ -241,6 +296,7 @@ class AnswerStreamer {
   /// (the send ends, its keepAlive closes) and what arrived is kept.
   void dispose() {
     _stopRequested = true;
+    _requestCancel?.cancel();
     _cancelFlush();
     _subscription?.cancel();
     _subscription = null;

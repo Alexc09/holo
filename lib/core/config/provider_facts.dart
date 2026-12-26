@@ -40,8 +40,9 @@ class KeyFacts {
 
 /// One provider's API: its address, named paths and full URLs (`{model}`
 /// and `{region}` are filled in by the caller), version header values,
-/// extra headers, regions, named waits, and the fields that keep a one-off
-/// request out of the provider's own prompt cache.
+/// extra headers, regions, named waits, the fields that keep a one-off
+/// request out of the provider's own prompt cache, and those that ask for
+/// the model's thinking.
 @immutable
 class ApiFacts {
   const ApiFacts({
@@ -55,7 +56,11 @@ class ApiFacts {
     this.waits = const {},
     this.noCacheFields = const {},
     this.noCacheModelPrefix = '',
+    this.noCacheModelPrefixes = const [],
+    this.cacheWriteMinTokens = 0,
     this.awsReviewErrors = const [],
+    this.thinkingFields = const {},
+    this.thinkingModelPrefixes = const [],
   });
 
   final String baseUrl;
@@ -73,14 +78,35 @@ class ApiFacts {
   final Map<String, Object?> noCacheFields;
 
   /// How the provider names those models: "openai/" on OpenRouter, "" for
-  /// OpenAI itself. Gemini: only models whose id starts with it
-  /// ("gemini-4-") get [noCacheFields].
+  /// OpenAI itself.
   final String noCacheModelPrefix;
+
+  /// Gemini: only models whose id starts with one of these ("gemini-4-",
+  /// "gemini-helium") get [noCacheFields].
+  final List<String> noCacheModelPrefixes;
+
+  /// Gemini: the shortest prompt (in tokens) the models named by
+  /// [noCacheModelPrefixes] cache by themselves. A reply never says what was
+  /// written, so a request that long counts its uncached tokens as written.
+  final int cacheWriteMinTokens;
 
   /// Bedrock: words in an error that mean the model needs the AWS account
   /// opted in to AWS review in this region (data retention mode
   /// `aws_review`; Claude Fable 5 and later), compared in lower case.
   final List<String> awsReviewErrors;
+
+  /// Added to the body of a streamed chat answer so the provider sends the
+  /// model's thinking (a summary of it) along.
+  final Map<String, Object?> thinkingFields;
+
+  /// Only models whose id starts with one of these get [thinkingFields]:
+  /// the ones that think anyway, so asking changes neither the answer nor
+  /// its price.
+  final List<String> thinkingModelPrefixes;
+
+  /// The fields that make [model] tell its thinking; empty when it can't.
+  Map<String, Object?> thinkingFieldsFor(String model) =>
+      thinkingModelPrefixes.any(model.startsWith) ? thinkingFields : const {};
 
   String path(String name) => paths[name] ?? '';
   String url(String name) => urls[name] ?? '';
@@ -166,12 +192,15 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
   ApiProvider.openai: {
     'baseUrl',
     'paths.chat',
+    'paths.responses',
     'paths.transcribe',
     'paths.models',
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
     'seconds.transcribeReceiveTimeout',
     'noCacheFields',
+    'thinkingFields',
+    'thinkingModelPrefixes',
   },
   ApiProvider.anthropic: {
     'baseUrl',
@@ -181,6 +210,8 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'fallbackBeta',
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
+    'thinkingFields',
+    'thinkingModelPrefixes',
   },
   ApiProvider.gemini: {
     'baseUrl',
@@ -200,7 +231,10 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.rateLimitWaitPerPart',
     'seconds.rateLimitDelay',
     'noCacheFields',
-    'noCacheModelPrefix',
+    'noCacheModelPrefixes',
+    'cacheWriteMinTokens',
+    'thinkingFields',
+    'thinkingModelPrefixes',
   },
   ApiProvider.openrouter: {'baseUrl', 'paths.chat', 'paths.key', 'paths.models', 'headers', 'noCacheFields', 'noCacheModelPrefix'},
   ApiProvider.bedrock: {
@@ -210,14 +244,19 @@ const Map<ApiProvider, Set<String>> apiNeeds = {
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
     'awsReviewErrors',
+    'thinkingFields',
+    'thinkingModelPrefixes',
   },
   ApiProvider.meta: {
     'baseUrl',
     'paths.chat',
+    'paths.responses',
     'paths.transcribe',
     'seconds.connectTimeout',
     'seconds.receiveTimeout',
     'seconds.transcribeReceiveTimeout',
+    'thinkingFields',
+    'thinkingModelPrefixes',
   },
   ApiProvider.deepgram: {
     'baseUrl',
@@ -351,7 +390,11 @@ ApiFacts _api(ApiProvider p, ConfigReader r) {
         : Map.unmodifiable({for (final n in wantedWaits) n: waits.seconds(n, fallback: _safeWait(n))}),
     noCacheFields: needs.contains('noCacheFields') ? r.jsonObject('noCacheFields') : const {},
     noCacheModelPrefix: needs.contains('noCacheModelPrefix') ? r.text('noCacheModelPrefix', fallback: '') : '',
+    noCacheModelPrefixes: needs.contains('noCacheModelPrefixes') ? r.texts('noCacheModelPrefixes') : const [],
+    cacheWriteMinTokens: needs.contains('cacheWriteMinTokens') ? r.whole('cacheWriteMinTokens', fallback: 0, min: 1) : 0,
     awsReviewErrors: needs.contains('awsReviewErrors') ? r.texts('awsReviewErrors') : const [],
+    thinkingFields: needs.contains('thinkingFields') ? r.jsonObject('thinkingFields') : const {},
+    thinkingModelPrefixes: needs.contains('thinkingModelPrefixes') ? r.texts('thinkingModelPrefixes') : const [],
   );
 }
 

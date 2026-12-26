@@ -222,7 +222,7 @@ void main() {
       await expectNothingNext();
     });
 
-    test('Stop tagging, then killed while "Stopping…": no note at the next start', () async {
+    test('Stop tagging, then killed before the job ended: no note at the next start', () async {
       final c = container();
       final jobs = c.read(localTagJobsProvider.notifier);
       final gate = Completer<void>();
@@ -237,7 +237,7 @@ void main() {
       expect(await _marked(PhoneJobKind.tags), ['r']);
       unawaited(jobs.stop('r'));
       await pumpEventQueue();
-      expect(c.read(localTagJobsProvider)['r']?.stopping, isTrue, reason: 'still "Stopping…"');
+      expect(c.read(localTagJobsProvider)['r'], isNotNull, reason: 'the job has not ended');
       await expectNothingNext();
       gate.complete();
     });

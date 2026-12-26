@@ -35,9 +35,11 @@
 // system gesture, which the stage can't show).
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
+import '../../../core/services/key_health.dart' show hasKeyProvider;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
 import '../../../core/utils/pricing.dart';
@@ -474,14 +476,18 @@ class DemoChatComposer extends StatelessWidget {
   static const transcriptChars = 28800;
 
   @override
-  Widget build(BuildContext context) => ChatComposer(
-        isSending: false,
-        enabled: true,
-        onSend: (_) {},
-        onStop: () {},
-        model: _model,
-        onModelChanged: (_) {},
-        transcriptChars: transcriptChars,
+  Widget build(BuildContext context) => ProviderScope(
+        // A demo with answers in it: no "No … key yet" under the box.
+        overrides: [hasKeyProvider.overrideWith((ref, provider) => true)],
+        child: ChatComposer(
+          isSending: false,
+          enabled: true,
+          onSend: (_) {},
+          onStop: () {},
+          model: _model,
+          onModelChanged: (_) {},
+          transcriptChars: transcriptChars,
+        ),
       );
 }
 

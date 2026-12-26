@@ -127,8 +127,10 @@ class ReferenceExtractor {
   }
 
   static Future<bool> _cut(String input, ClipSpan span, String out) async {
-    final ok = await AudioTools.instance.ffmpeg(
-        '-y -ss ${span.start.toStringAsFixed(3)} -i "$input" -t ${span.duration.toStringAsFixed(3)} -c copy "$out"');
+    final ok = await AudioTools.instance.ffmpegArgs([
+      '-y', '-ss', span.start.toStringAsFixed(3), '-i', input, //
+      '-t', span.duration.toStringAsFixed(3), '-c', 'copy', out,
+    ]);
     return ok && await File(out).exists();
   }
 
@@ -143,7 +145,7 @@ class ReferenceExtractor {
       }
       final list = File(p.join(outDir, 'list_$tag.txt'));
       await list.writeAsString(parts.map((f) => "file '${f.replaceAll("'", r"'\''")}'").join('\n'));
-      final ok = await AudioTools.instance.ffmpeg('-y -f concat -safe 0 -i "${list.path}" -c copy "$out"');
+      final ok = await AudioTools.instance.ffmpegArgs(['-y', '-f', 'concat', '-safe', '0', '-i', list.path, '-c', 'copy', out]);
       await list.delete();
       return ok && await File(out).exists();
     } finally {

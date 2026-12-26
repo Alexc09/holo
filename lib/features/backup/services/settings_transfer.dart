@@ -4,7 +4,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/config/custom_models.dart';
+import '../../../core/config/pref_keys.dart';
 import '../../../core/utils/constants.dart';
 import '../../local_ai/providers/ai_place.dart' show alignPicksToAiPlace;
 import '../../local_ai/services/local_ai.dart' show isLocalSummaryModel, isLocalTagModel;
@@ -108,6 +110,17 @@ class SettingsTransfer {
         'local_tags_first_part_only': false,
       };
 
+  /// Whether [value] can be saved for a setting whose default is [def]: a
+  /// value of another type would break every later read of that setting. A
+  /// list keeps its text entries.
+  static bool _fitsDefault(Object? value, Object def) => switch (def) {
+        bool() => value is bool,
+        int() => value is int,
+        double() => value is num,
+        String() => value is String,
+        _ => value is List,
+      };
+
   static const _settingsFileVersion = 1;
 
   /// Exported, but kept as it is on this phone by Import settings (user,
@@ -173,6 +186,23 @@ class SettingsTransfer {
     return ids;
   }
 
+  /// [data] with its custom models off the ids holo has built in since, and
+  /// its own picks moved with them (as [CustomModelStore.load] does for this
+  /// phone's). Done inside the file: a pick this phone keeps is never one of
+  /// the file's models.
+  static Map<String, dynamic> _withOwnCustomIds(Map<String, dynamic> data) {
+    final raw = data[PrefKeys.customModels];
+    if (raw is! List) return data;
+    final (:entries, :moved) = CustomModelStore.moveTakenIds(raw.whereType<String>().toList());
+    if (moved.isEmpty) return data;
+    return {
+      ...data,
+      PrefKeys.customModels: entries,
+      for (final key in PrefKeys.textModelPicks)
+        if (moved.containsKey(data[key])) key: moved[data[key]],
+    };
+  }
+
   Future<void> importSettings(String jsonPath) async {
     final file = File(jsonPath);
     if (!file.existsSync()) {
@@ -204,10 +234,8 @@ class SettingsTransfer {
         _ => 'The file couldn’t be read. Try again, or pick another file.',
       };
 
-  /// Writes the known keys of an exported settings map into SharedPreferences.
-  /// Unknown keys are ignored; model ids retired since the export are remapped.
-  /// Keys in [keep] keep this phone's value.
-  Future<void> applySettingsMap(Map<String, dynamic> data, {Set<String> keep = const {}}) async {
+  /// Throws when [data] is from a version of holo this one can't read.
+  static void checkVersion(Map<String, dynamic> data) {
     final version = data['version'] as int? ?? 0;
     if (version > _settingsFileVersion) {
       throw SettingsImportException(
@@ -215,6 +243,24 @@ class SettingsTransfer {
         'Please update the app to restore it.',
       );
     }
+  }
+
+  /// Keys are never in the file: an OpenAI-compatible model whose address
+  /// has a key on this phone keeps it, any other shows "Needs a key"; keys
+  /// of addresses no imported model uses are deleted.
+  static Future<void> pruneCustomModelKeys() => CustomModelKeys.prune(CustomModelStore.models);
+
+  /// Writes the known keys of an exported settings map into SharedPreferences.
+  /// Unknown keys and values of the wrong type are ignored; model ids retired
+  /// since the export are remapped.
+  /// Keys in [keep] keep this phone's value. A value that can't be saved (a
+  /// full phone) throws [FileSystemException]. [pruneKeys] off: the caller
+  /// calls [pruneCustomModelKeys] once there is no way back (a deleted key
+  /// can't be restored).
+  Future<void> applySettingsMap(Map<String, dynamic> data, {Set<String> keep = const {}, bool pruneKeys = true}) async {
+    checkVersion(data);
+
+    data = _withOwnCustomIds(data);
 
     final prefs = await SharedPreferences.getInstance();
     // Custom model ids come from the file being imported, not the current
@@ -226,9 +272,12 @@ class SettingsTransfer {
     };
     const modelKeys = {'default_chat_model', 'default_summary_model', 'default_tag_model'};
 
+    final defaults = _settingsDefaults;
     for (final key in _settingsKeys) {
       if (!data.containsKey(key) || keep.contains(key)) continue;
       var value = data[key];
+      final def = defaults[key]!;
+      if (!_fitsDefault(value, def)) continue;
 
       // Files exported before a model-list upgrade carry retired ids. The
       // local models (Qwen's, LFM's) are valid for the tag and summary picks:
@@ -249,35 +298,28 @@ class SettingsTransfer {
       }
 
       // Only a quality holo knows is written: anything else (a later
-      // build's id, a wrong type that would break the String read) keeps
-      // what this phone has, Standard when it has none.
+      // build's id) keeps what this phone has, Standard when it has none.
       if (key == 'recording_quality' && !RecordingQuality.values.any((q) => q.id == value)) continue;
-      // A switch: anything but true / false (a string would break the bool
-      // read) keeps what this phone has.
-      if ((key == 'save_on_follow_ups' || key == 'local_tags_first_part_only') && value is! bool) continue;
+      // The region becomes part of the address the Bedrock key is sent to.
+      if (key == 'bedrock_region' && ApiConfig.offeredBedrockRegion(value) == null) continue;
 
-      if (value is bool) {
-        await prefs.setBool(key, value);
-      } else if (value is int) {
-        await prefs.setInt(key, value);
-      } else if (value is double) {
-        await prefs.setDouble(key, value);
-      } else if (value is String) {
-        await prefs.setString(key, value);
-      } else if (value is List) {
+      final saved = switch (value) {
+        final bool v => await prefs.setBool(key, v),
+        final int v => def is double ? await prefs.setDouble(key, v.toDouble()) : await prefs.setInt(key, v),
+        final double v => await prefs.setDouble(key, v),
+        final String v => await prefs.setString(key, v),
         // `cast<String>()` throws lazily on the first non-String entry and
         // would abort the import half-way; drop foreign entries instead.
-        await prefs.setStringList(key, value.whereType<String>().toList());
-      }
+        final List v => await prefs.setStringList(key, v.whereType<String>().toList()),
+        _ => true,
+      };
+      if (!saved) throw const FileSystemException('A setting could not be saved');
     }
     // Reload the in-memory registry now, before callers invalidate
     // `customModelsProvider` (it reads the registry synchronously, so it would
     // otherwise rebuild with the pre-import list until a restart).
     await CustomModelStore.load();
-    // Keys are never in the file: an OpenAI-compatible model whose address
-    // has a key on this phone keeps it, any other shows "Needs a key"; keys
-    // of addresses no imported model uses are deleted.
-    await CustomModelKeys.prune(CustomModelStore.models);
+    if (pruneKeys) await pruneCustomModelKeys();
     // Where AI runs stays as it was on this phone: the file's speech and tag
     // picks follow it (never the cloud while it is On this phone; never the
     // phone where phone AI is off). Writes nothing for a cloud user with

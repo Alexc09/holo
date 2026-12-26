@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/features/chat/services/library_ask.dart';
 import 'package:holo/features/library/providers/library_filter_provider.dart';
 import 'package:holo/features/library/services/folder_service.dart';
 import 'support/app_harness.dart';
@@ -59,6 +60,45 @@ void main() {
     expect(n.exists('Gym'), isFalse);
   });
 
+  test('a rename to the name of a folder waiting to be deleted: only the old folder goes', () async {
+    final n = await start(prefs: {
+      PrefKeys.customFolders: ['Work', 'Gym'],
+      PrefKeys.folderOrder: ['Work', 'Gym'],
+    });
+    await addRec('w', 'Work');
+    await addRec('g', 'Gym');
+    final pending = n.deletePending('Work');
+    await n.rename('Gym', 'Work');
+    expect(pending.isPending, isFalse);
+    // The toast's time is up.
+    await pending.commit();
+    await settle();
+    expect((await db.getRecording('g'))!.folder, 'Work');
+    expect((await db.getRecording('w'))!.folder, 'Default');
+    expect(folders(), ['Default', 'Work']);
+    expect((await prefs()).getStringList(PrefKeys.customFolders), ['Work']);
+  });
+
+  test('a rename that changes only upper and lower case keeps the recordings, order and last-used date', () async {
+    final used = DateTime(2026, 12, 1);
+    final n = await start(prefs: {
+      PrefKeys.customFolders: ['work', 'Gym'],
+      PrefKeys.folderOrder: ['work', 'Gym'],
+      PrefKeys.folderLastUsed: jsonEncode({'work': used.millisecondsSinceEpoch}),
+    });
+    await addRec('w', 'work');
+    expect(n.exists('Work', except: 'work'), isFalse);
+    expect(n.exists('GYM', except: 'work'), isTrue);
+    await n.rename('work', 'Work');
+    await settle();
+    expect((await db.getRecording('w'))!.folder, 'Work');
+    expect(folders(), ['Default', 'Work', 'Gym']);
+    expect(container.read(folderProvider).lastUsed, {'Work': used});
+    final p = await prefs();
+    expect(p.getStringList(PrefKeys.customFolders), ['Work', 'Gym']);
+    expect(p.getStringList(PrefKeys.folderOrder), ['Work', 'Gym']);
+  });
+
   test('create trims, persists, never duplicates, and never stores Default as custom', () async {
     final n = await start();
     expect(await n.create('  Gym  '), 'Gym');
@@ -93,6 +133,29 @@ void main() {
     expect(p.getStringList(PrefKeys.folderOrder), ['Office']);
     expect(container.read(folderProvider).lastUsed.keys, ['Office']);
     expect(container.read(libraryFilterProvider).folder, 'Office');
+  });
+
+  test('a rename takes the saved Ask conversations about the folder with it; a delete leaves them', () async {
+    final n = await start(prefs: {
+      PrefKeys.customFolders: ['Work', 'Gym'],
+    });
+    const scopes = {
+      'work': LibraryScope.filters(folder: 'Work', tag: 'budget'),
+      'gym': LibraryScope.filters(folder: 'Gym'),
+      'all': LibraryScope.all(),
+    };
+    for (final e in scopes.entries) {
+      await db.insertLibraryThread(
+          LibraryThreadsCompanion.insert(id: e.key, scope: e.value.encode(), createdAt: Value(DateTime(2026, 12))));
+    }
+    await db.insertLibraryThread(
+        LibraryThreadsCompanion.insert(id: 'odd', scope: 'not json', createdAt: Value(DateTime(2026, 12))));
+    await n.rename('Work', 'Office');
+    await n.delete('Gym', moveToDefault: true);
+    final saved = {for (final t in await db.getLibraryThreads()) t.id: t.scope};
+    expect(LibraryScope.decode(saved['work']), const LibraryScope.filters(folder: 'Office', tag: 'budget'));
+    expect(LibraryScope.decode(saved['gym']), scopes['gym'], reason: 'never widened to other recordings');
+    expect((saved['all'], saved['odd']), (scopes['all']!.encode(), 'not json'));
   });
 
   test('rename to blank or the same name does nothing', () async {
@@ -266,5 +329,116 @@ void main() {
     final prev = await n.moveRecordings([(await db.getRecording('a'))!], 'Work');
     expect(prev, isEmpty);
     expect(container.read(folderProvider).lastUsed, isEmpty);
+  });
+
+  group('a folder found only on recordings', () {
+    Future<List<String>?> saved() async => (await prefs()).getStringList(PrefKeys.customFolders);
+
+    test('is saved, so it outlives its last recording and a restart; the order stays', () async {
+      final n = await start(prefs: {PrefKeys.customFolders: ['Work'], PrefKeys.folderOrder: ['Work']});
+      await addRec('a', 'Gym');
+      expect(folders(), ['Default', 'Work', 'Gym']);
+      expect(await saved(), ['Work', 'Gym']);
+      expect((await prefs()).getStringList(PrefKeys.folderOrder), ['Work']);
+
+      await n.moveRecordings([(await db.getRecording('a'))!], 'Default');
+      await settle();
+      expect(folders(), ['Default', 'Work', 'Gym']);
+      final again = dbContainer(db)..listen(folderProvider, (_, _) {});
+      addTearDown(again.dispose);
+      await settle();
+      expect(again.read(folderProvider).folders, ['Default', 'Work', 'Gym']);
+    });
+
+    test('is not brought back by its delete, waiting or done', () async {
+      final n = await start();
+      await addRec('a', 'Gym');
+      final pending = n.deletePending('Gym');
+      await addRec('b', 'Gym'); // a count while it waits
+      expect(folders(), ['Default']);
+      await pending.commit();
+      await settle();
+      expect(folders(), ['Default']);
+      expect(await saved(), isEmpty);
+      // Used again later, it is a new folder.
+      await addRec('c', 'Gym');
+      expect(await saved(), ['Gym']);
+    });
+
+    test('is renamed, not kept under both names', () async {
+      final n = await start();
+      await addRec('a', 'Gym');
+      await n.rename('Gym', 'Fitness');
+      await settle();
+      expect(folders(), ['Default', 'Fitness']);
+      expect(await saved(), ['Fitness']);
+    });
+
+    test('is added to a list a restore replaced, not written over it', () async {
+      await start(prefs: {PrefKeys.customFolders: ['Work']});
+      await (await prefs()).setStringList(PrefKeys.customFolders, ['Study']);
+      await addRec('a', 'Gym');
+      expect(await saved(), ['Study', 'Gym']);
+    });
+  });
+
+  group('lists replaced by Import settings', () {
+    /// What the import writes, then what the Storage page does.
+    Future<void> import(List<String> custom, List<String> order) async {
+      final p = await prefs();
+      await p.setStringList(PrefKeys.customFolders, custom);
+      await p.setStringList(PrefKeys.folderOrder, order);
+      container.invalidate(folderProvider);
+    }
+
+    test('show at once, in the file’s order, and a later folder action keeps them', () async {
+      final n = await start(prefs: {
+        PrefKeys.customFolders: ['Old'],
+        PrefKeys.folderOrder: ['Old'],
+      });
+      await import(['Study', 'Work'], ['Work', 'Study']);
+      await settle();
+      expect(folders(), ['Default', 'Work', 'Study']);
+
+      await n.markUsed('Work');
+      await n.create('Gym');
+      expect(folders(), ['Default', 'Work', 'Study', 'Gym']);
+      expect((await prefs()).getStringList(PrefKeys.customFolders), ['Study', 'Work', 'Gym']);
+      expect((await prefs()).getStringList(PrefKeys.folderOrder), ['Work', 'Study', 'Gym']);
+    });
+
+    test('a folder action before they are read again adds to the new lists', () async {
+      final n = await start(prefs: {PrefKeys.customFolders: ['Old']});
+      await (await prefs()).setStringList(PrefKeys.customFolders, ['Study']);
+      await n.create('Gym');
+      expect((await prefs()).getStringList(PrefKeys.customFolders), ['Study', 'Gym']);
+    });
+
+    test('a folder made while they load is kept with them', () async {
+      final n = await start(prefs: {PrefKeys.customFolders: ['Old']});
+      await import(['Study'], ['Study']);
+      container.read(folderProvider);
+      await n.create('Gym');
+      await settle();
+      expect(folders(), ['Default', 'Study', 'Gym']);
+      expect((await prefs()).getStringList(PrefKeys.customFolders), ['Study', 'Gym']);
+    });
+
+    test('a delete waiting for its Undo stays hidden, comes back with Undo, and its commit keeps the others', () async {
+      final n = await start(prefs: {PrefKeys.customFolders: ['Gym']});
+      await addRec('g', 'Gym');
+      final undone = n.deletePending('Gym');
+      await import(['Gym', 'Study'], ['Gym', 'Study']);
+      await settle();
+      expect(folders(), ['Default', 'Study']);
+      undone.undo();
+      expect(folders(), ['Default', 'Gym', 'Study']);
+
+      await n.deletePending('Gym').commit();
+      await settle();
+      expect(folders(), ['Default', 'Study']);
+      expect((await prefs()).getStringList(PrefKeys.customFolders), ['Study']);
+      expect((await db.getRecording('g'))!.folder, 'Default');
+    });
   });
 }

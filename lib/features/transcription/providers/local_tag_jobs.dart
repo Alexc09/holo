@@ -31,15 +31,13 @@ bool localTagMergeRequest(String model) =>
     localTextPackOrDefault(model)?.longRecordings == LongRecordingMerge.learned;
 
 /// One running local tag job: [done] of [total] parts (or 0 of 1 for a
-/// recording tagged in one request); [stopping] after Stop tagging, until
-/// the job has ended. [mergeRequest]: once every part is done a merge
+/// recording tagged in one request). [mergeRequest]: once every part is done a merge
 /// request runs ([localTagMergeRequest]).
 @immutable
 class LocalTagProgress {
-  const LocalTagProgress(this.done, this.total, {this.stopping = false, this.mergeRequest = true});
+  const LocalTagProgress(this.done, this.total, {this.mergeRequest = true});
   final int done;
   final int total;
-  final bool stopping;
   final bool mergeRequest;
 
   /// In parts: show the part and Stop.
@@ -51,9 +49,6 @@ class LocalTagProgress {
   /// Every part is done and the merge request runs ("Combining the parts").
   /// A vote model stays on its last part line until the job ends.
   bool get merging => long && mergeRequest && done >= total;
-
-  /// After Stop: the model finishes reading the request it is on first.
-  String get stoppingLine => long ? AppText.taggingStoppingParts : AppText.taggingStoppingWhole;
 }
 
 /// One job's own Stop and notification, so a job that ends never removes a
@@ -85,8 +80,7 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
   /// background-work job [keeperJobId] when one already keeps holo alive
   /// (auto-tag after a transcription), else on a job of its own that also
   /// keeps the long job alive; with [notify] false (Re-tag all, whose own
-  /// notification says it) none. After Stop the notification shows the
-  /// stopping line and loses its button. [mergeRequest]: the tag model
+  /// notification says it) none. [mergeRequest]: the tag model
   /// combines the parts in a request ([localTagMergeRequest]); false (a
   /// vote) shows no combining step. A stopped job throws `LocalLlmCancelled`.
   ///
@@ -121,21 +115,10 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
     final quoted = JobNotifications.quote(title);
     _set(recordingId, LocalTagProgress(0, 1, mergeRequest: mergeRequest));
     void onProgress(int done, int total) {
-      if (_jobs[recordingId] != me) return;
-      final p = LocalTagProgress(
-        done,
-        total,
-        stopping: state[recordingId]?.stopping ?? false,
-        mergeRequest: mergeRequest,
-      );
+      if (_jobs[recordingId] != me || me.stop.isStopped) return;
+      final p = LocalTagProgress(done, total, mergeRequest: mergeRequest);
       _set(recordingId, p);
       if (!p.long || !notify) return;
-      // Stopping: the notification keeps the stopping line, no button
-      // comes back, and a job not shown yet shows nothing.
-      if (p.stopping) {
-        if (me.shown) unawaited(BackgroundWorkKeeper.update(me.noticeId, p.stoppingLine));
-        return;
-      }
       final text = p.merging
           ? AppText.taggingMergingNotice(quoted)
           : AppText.taggingPartNotice(quoted, p.part, p.total);
@@ -195,25 +178,15 @@ class LocalTagJobs extends StateNotifier<Map<String, LocalTagProgress>> {
     }
   }
 
-  /// Stop tagging: the request running ends and no other starts; the
-  /// recording keeps its tags and gist. False when nothing runs for it.
+  /// Stop tagging: the job ends at once and no other request starts; the
+  /// recording keeps its tags and gist. The model may still wind down unseen
+  /// (LocalLlm.complete). False when nothing runs for it.
   Future<bool> stop(String recordingId) async {
     final s = _jobs[recordingId]?.stop;
-    final p = state[recordingId];
     if (s == null || s.isStopped) return false;
-    // The user stopped it: an app kill while it is "Stopping…" is no
+    // The user stopped it: an app kill before the job has ended is no
     // interruption to tell at the next start.
     unawaited(markPhoneJob(PhoneJobKind.tags, recordingId, running: false));
-    if (p != null) {
-      final now = LocalTagProgress(p.done, p.total, stopping: true, mergeRequest: p.mergeRequest);
-      _set(recordingId, now);
-      // Its Stop button would do nothing more: it goes.
-      final job = _jobs[recordingId]!;
-      if (job.shown) {
-        unawaited(BackgroundWorkKeeper.clearStop(job.noticeId));
-        unawaited(BackgroundWorkKeeper.update(job.noticeId, now.stoppingLine));
-      }
-    }
     await s.stop();
     return true;
   }

@@ -223,6 +223,11 @@ void main() {
           'No Gemini key yet. Add one in Settings › API keys.');
     });
 
+    test('a declined request says to pick another tag model, not to ask another way', () {
+      expect(tagFailureText(OpenAIException('no', isRefusal: true), AppConstants.openAiTextModel),
+          'The model declined to answer. Pick another Tags and gists model in Settings › Models & defaults.');
+    });
+
     test('Retag with a tag model holo no longer knows stops before any request', () async {
       await container.read(settingsProvider.notifier).saveTagModel('gone/model');
       await container.read(retagProvider.notifier).startRetag();

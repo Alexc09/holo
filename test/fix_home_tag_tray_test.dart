@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
 import 'package:holo/core/widgets/glass_surface.dart';
+import 'package:holo/features/home/providers/recordings_provider.dart';
 import 'package:holo/features/home/widgets/record_dock.dart';
 import 'package:holo/features/home/widgets/row_swipe.dart';
 import 'package:holo/features/settings/providers/settings_provider.dart';
@@ -106,6 +107,18 @@ void main() {
       expect(await tagsOf(tester, ids[1]), {'follow-up'});
       final settings = h.container.read(settingsProvider).value!;
       expect(settings.configuredTags, contains('follow-up'), reason: 'a typed tag joins the allowed tags, as on the recording page');
+    });
+  });
+
+  testWidgets('hold a row › Delete: nothing new starts on it until Undo', (tester) async {
+    await run(tester, () async {
+      final id = rowIds(tester, 1).single;
+      final waiting = h.container.read(deletesWaitingForUndoProvider);
+      await holdMenu(tester, id, 'Delete');
+      expect(waiting, {id});
+      await tester.tap(find.text('Undo'));
+      await h.settle(900);
+      expect(waiting, isEmpty);
     });
   });
 

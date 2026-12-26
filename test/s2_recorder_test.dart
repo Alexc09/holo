@@ -47,9 +47,16 @@ class _FakeRecorder extends HeadlessRecordingController {
     state = state.copyWith(status: state.isPaused ? HeadlessRecordingStatus.recording : HeadlessRecordingStatus.paused);
   }
 
+  /// How the next Stop fails; null: it saves.
+  RecordingEnd? failWith;
+
   @override
   Future<String?> stopRecording({bool transcribing = false}) async {
     stops++;
+    if (failWith case final end?) {
+      state = HeadlessRecordingState(lastEnd: end);
+      return null;
+    }
     // Like the real controller: the idle state says it was saved, and where.
     state = HeadlessRecordingState(
         lastEnd: RecordingEnd(RecordingEndKind.saved, id: 'rec-1', folder: state.folder, transcribing: transcribing));
@@ -236,6 +243,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Discard this recording?'), findsOneWidget);
       expect(find.text("The 1:05 you just recorded will be deleted. This can’t be undone."), findsOneWidget);
+      // The recording goes on behind the dialog, and the number with it.
+      h.recorder.seed(_running.copyWith(elapsed: const Duration(seconds: 67)));
+      await tester.pump();
+      expect(find.text("The 1:07 you just recorded will be deleted. This can’t be undone."), findsOneWidget);
       await tester.tap(find.text('Keep recording'));
       await tester.pumpAndSettle();
       expect(h.recorder.cancels, 0);
@@ -475,14 +486,46 @@ void main() {
       expect(h.container.read(glassToastsProvider).toasts.first.message, 'Saved to Work · transcribing');
     });
 
-    testWidgets('a stop elsewhere that saved nothing says so, never "deleted" or "saved"', (tester) async {
+    testWidgets('a stop elsewhere that failed with audio on the phone says it is kept', (tester) async {
       final h = await _pump(tester);
       await _open(tester);
       h.recorder.seed(const HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed)));
       await tester.pumpAndSettle();
+      final toast = h.container.read(glassToastsProvider).toasts.first;
+      expect((toast.message, toast.sub), (
+        'Couldn’t save the recording',
+        'Its audio is kept. holo will try to put it together again the next time it opens.',
+      ));
+    });
+
+    testWidgets('its own Stop that failed says whether there is audio left', (tester) async {
+      for (final (end, sub) in const [
+        (
+          RecordingEnd(RecordingEndKind.failed),
+          'Its audio is kept. holo will try to put it together again the next time it opens.',
+        ),
+        (RecordingEnd(RecordingEndKind.failed, nothingRecorded: true), 'Nothing was recorded.'),
+      ]) {
+        final h = await _pump(tester);
+        await _open(tester);
+        h.recorder.failWith = end;
+        await tester.tap(find.text('Stop & save'));
+        await tester.pumpAndSettle();
+        final toast = h.container.read(glassToastsProvider).toasts.first;
+        expect((toast.message, toast.sub), ('Couldn’t save the recording', sub));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('a stop elsewhere that saved nothing says so, never "deleted" or "saved"', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      h.recorder.seed(HeadlessRecordingState(lastEnd: RecordingEnd(RecordingEndKind.failed, nothingRecorded: true)));
+      await tester.pumpAndSettle();
       expect(find.byType(RecordingScreen), findsNothing);
       final toast = h.container.read(glassToastsProvider).toasts.first;
-      expect(toast.message, 'Couldn’t save the recording');
+      expect((toast.message, toast.sub), ('Couldn’t save the recording', 'Nothing was recorded.'));
       expect(toast.kind, ToastKind.error);
     });
   });

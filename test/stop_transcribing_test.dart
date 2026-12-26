@@ -11,10 +11,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:holo/core/api/transcription_client.dart';
+import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/config/pref_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/local_ai/local_pipeline.dart';
@@ -36,6 +38,30 @@ import 'support/seed.dart';
 
 const _gemini = AppConstants.transcriptionModelGemini;
 const _geminiKey = {'gemini_api_key': 'AIza-test-key-0123456789012345678901'};
+
+/// Connectivity whose check runs [onCheck] first.
+class _HookedNet extends FakeConnectivity {
+  Future<void> Function()? onCheck;
+
+  @override
+  Future<bool> isOnline() async {
+    await onCheck?.call();
+    return super.isOnline();
+  }
+}
+
+/// Runs [onUpdate] as an update is sent to the database, once.
+class _OnUpdate extends QueryInterceptor {
+  void Function()? onUpdate;
+
+  @override
+  Future<int> runUpdate(QueryExecutor executor, String statement, List<Object?> args) {
+    final run = onUpdate;
+    onUpdate = null;
+    run?.call();
+    return super.runUpdate(executor, statement, args);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -139,9 +165,9 @@ void main() {
       await until(() => ai.engine.runs == 1);
 
       expect(await m.stopTranscription('a'), isTrue);
-      expect(m.getTask('a')!.stopRequested, isTrue, reason: 'the button says Stopping…');
+      expect(m.getTask('a'), isNull, reason: 'over at once, while the engine still runs');
       gate.complete();
-      await until(() => m.getTask('a') == null);
+      await pumpEventQueue();
 
       expect(await snapshot(), before, reason: 'exactly as before Transcribe again');
       expect(await db.getAllUsageLogs(), isEmpty);
@@ -179,9 +205,10 @@ void main() {
       final buttons = BackgroundWorkKeeper.composeButtons();
       expect([for (final b in buttons) (b.id, b.text)], [('work_stop:transcribe:a', 'Stop transcribing')]);
       BackgroundWorkKeeper.handleTaskData(buttons.single.id);
-      expect(m.getTask('a')!.stopRequested, isTrue);
+      expect(m.getTask('a'), isNull, reason: 'over at once, while the engine still runs');
+      expect(BackgroundWorkKeeper.composeButtons(), isEmpty, reason: 'its notification is gone');
       gate.complete();
-      await until(() => m.getTask('a') == null);
+      await until(() => toasts(c).isNotEmpty);
 
       expect((await db.getRecording('a'))!.isTranscribed, isFalse);
       expect(toasts(c).single.sub, 'The recording is kept.');
@@ -225,8 +252,8 @@ void main() {
       final m = c.read(backgroundTranscriptionProvider.notifier);
       await m.startTranscription('a');
       await until(() => ai.engine.runs == 1);
-      await m.stopTranscription('a');
-      expect(m.getTask('a')!.stopRequested, isTrue, reason: 'Stopping… when the app is killed');
+      // Killed right after the tap: only the Stop itself was remembered.
+      await rememberStopAsked('a', asked: true);
 
       // The next start (the killed job never ends).
       db.heldThisRun.clear();
@@ -237,8 +264,8 @@ void main() {
       expect((r.isTranscribed, r.jobStatus, r.jobError), (false, JobStatus.idle, null),
           reason: 'not "Stopped when the app closed"');
       // The old process's job, let go so it ends before the test does.
+      await m.stopTranscription('a');
       gate.complete();
-      await until(() => m.getTask('a') == null);
     });
 
     test('the app killed after Stop of Transcribe again: the old transcript is kept, no failure', () async {
@@ -249,7 +276,8 @@ void main() {
       final m = c.read(backgroundTranscriptionProvider.notifier);
       await m.startTranscription('a');
       await until(() => ai.engine.runs == 1);
-      await m.stopTranscription('a');
+      // Killed right after the tap: only the Stop itself was remembered.
+      await rememberStopAsked('a', asked: true);
 
       db.heldThisRun.clear();
       final next = container();
@@ -258,8 +286,8 @@ void main() {
       expect(await snapshot(), before);
       final toast = toasts(next).single;
       expect((toast.message, toast.sub), ('Transcription stopped', 'Your old transcript is kept.'));
+      await m.stopTranscription('a');
       gate.complete();
-      await until(() => m.getTask('a') == null);
     });
 
     test('the app killed mid-run without a Stop: still "Stopped when the app closed"', () async {
@@ -317,6 +345,68 @@ void main() {
       final r = (await db.getRecording('a'))!;
       expect((r.isTranscribed, r.jobStatus), (false, JobStatus.idle));
       expect(toasts(c).single.message, 'Transcription stopped');
+    });
+
+    /// The network drops while the first request is on its way.
+    void dropNetwork(void Function() onDropped) {
+      // One try, so the test doesn't wait out the pauses between tries.
+      final json = File(appAsset).readAsStringSync();
+      readAppTuning(json.replaceFirst('"retryMaxAttempts": 4', '"retryMaxAttempts": 1'));
+      addTearDown(() => readAppTuning(json));
+      http.reset((_) {
+        net.online = false;
+        onDropped();
+        throw const SocketException('gone');
+      });
+    }
+
+    Future<void> expectStopped(ProviderContainer c, BackgroundTranscriptionManager m) async {
+      await pumpEventQueue();
+      expect(m.getTask('a'), isNull);
+      expect((await db.getRecording('a'))!.jobStatus, JobStatus.idle);
+      expect(toasts(c).single.message, 'Transcription stopped');
+      final sent = http.requests.length;
+      net.online = true;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(http.requests, hasLength(sent), reason: 'nothing starts again once the network is back');
+      expect((await db.getRecording('a'))!.jobStatus, JobStatus.idle);
+      expect(BackgroundWorkKeeper.hasActiveJobs, isFalse);
+    }
+
+    test('Stop while holo checks whether the network is gone: the job doesn’t wait for it', () async {
+      final hooked = net = _HookedNet();
+      late BackgroundTranscriptionManager m;
+      bool? stopped;
+      dropNetwork(() => hooked.onCheck = () async {
+            hooked.onCheck = null;
+            stopped = await m.stopTranscription('a');
+          });
+      final c = container();
+      await seedPlain();
+      m = c.read(backgroundTranscriptionProvider.notifier);
+      await m.startTranscription('a');
+      await until(() => stopped != null);
+
+      expect(stopped, isTrue);
+      await expectStopped(c, m);
+    });
+
+    test('Stop while the job is being put back in the line: it leaves the line', () async {
+      await db.close();
+      final hook = _OnUpdate();
+      db = AppDatabase.forTesting(NativeDatabase.memory().interceptWith(hook));
+      late BackgroundTranscriptionManager m;
+      bool? stopped;
+      // The next update marks the job as waiting.
+      dropNetwork(() => hook.onUpdate = () => unawaited(m.stopTranscription('a').then((v) => stopped = v)));
+      final c = container();
+      await seedPlain();
+      m = c.read(backgroundTranscriptionProvider.notifier);
+      await m.startTranscription('a');
+      await until(() => stopped != null);
+
+      expect(stopped, isTrue);
+      await expectStopped(c, m);
     });
 
     test('Transcribe again waiting offline: Stop brings the old one back', () async {

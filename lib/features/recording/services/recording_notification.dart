@@ -70,7 +70,7 @@ List<NotificationButton> _notificationButtons(bool paused) => [
         text: paused ? 'Resume' : 'Pause',
       ),
       const NotificationButton(id: kRecordingStopAction, text: 'Stop'),
-      const NotificationButton(id: kRecordingDeleteAction, text: 'Delete'),
+      const NotificationButton(id: kRecordingDeleteAction, text: 'Discard'),
     ];
 
 // The title already says "Taking notes...", so the body carries the timer and

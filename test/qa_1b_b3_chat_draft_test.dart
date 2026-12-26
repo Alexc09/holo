@@ -59,6 +59,40 @@ void main() {
       expect(drafts(tester).read(ChatDrafts.recordingKey('r1')), isNull, reason: 'a sent question is no draft');
     });
 
+    testWidgets('a double tap on Send sends once and doesn’t stop the question; a later tap stops it', (tester) async {
+      final sent = <String>[];
+      var stops = 0;
+      await tester.pumpWidget(testApp(
+        StatefulBuilder(
+          builder: (context, setState) => Column(children: [
+            const Spacer(),
+            ChatComposer(
+              isSending: sent.isNotEmpty,
+              enabled: true,
+              onSend: (t) => setState(() => sent.add(t)),
+              onStop: () => stops++,
+              model: AppConstants.availableModels.first,
+              onModelChanged: (_) {},
+              transcriptChars: 4000,
+            ),
+          ]),
+        ),
+        overrides: [allModelsProvider.overrideWithValue(AppConstants.availableModels)],
+      ));
+      await tester.enterText(_box, 'Who owns the launch?');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pump(const Duration(milliseconds: 130));
+      await tester.tap(find.bySemanticsLabel('Stop generating'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(sent, ['Who owns the launch?']);
+      expect(stops, 0);
+
+      await tester.tap(find.bySemanticsLabel('Stop generating'));
+      await tester.pump();
+      expect(stops, 1);
+    });
+
     /// [composer] under a container whose drafts already hold 'old draft'
     /// (the app's one ChatDrafts: testApp's own scope inherits it).
     Future<void> pumpWithDraft(WidgetTester tester, {String? initialText}) async {

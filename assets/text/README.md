@@ -114,6 +114,8 @@ The confirm after ⋮ › Transcribe again:
 - `transcribeAgainMessage`: the text under it. `{title}` is replaced by the
   recording’s name (the quotes around it are in the text). Re-transcribe in
   the cloud? ends with the same text.
+- `transcribeAgainNames`: added after it when the recording has named
+  speakers.
 - `transcribeAgainButton`: the one button, when the recording has no summary
   or AI runs on this phone only.
 - `transcribeOnly` and `transcribeAndSummarize`: the two buttons over a
@@ -153,6 +155,16 @@ can’t restart itself, so holo reloads in place; Android’s words stay in code
 - `reloadHolo`: its one button.
 - `reloadBlockedTitle`, `reloadBlockedSub`: the toast when it is tapped while
   a recording runs.
+
+Settings › Storage & backup › Restore from backup:
+
+- `restoreWhileModelDownloads`, `waitOrPauseModelDownload`: the toast when a
+  phone model is downloading.
+- `restoreNewRecording`, `restoreNewRecordingSub`: the toast when a recording
+  was added while the backup was prepared.
+- `restoreDatabaseUnreadable`: “Couldn’t restore” for a damaged backup.
+- `restoreNotUndone`: “Couldn’t restore” when the old library couldn’t be put
+  back either; `{button}` is Restart holo or Reload holo.
 
 iPhone only, Settings › Storage & backup › Recordings folder (iOS lets holo
 into a folder picked in Files only until holo closes, so recordings always
@@ -209,6 +221,8 @@ models (pyannote segmentation, 3D-Speaker CAM++) on the phone:
 - `phoneDownloadAddsSpeakers`: under X-ASR or SenseVoice on Settings › Local
   inference when its Download also fetches the speaker models. `{size}` is
   the whole download.
+- `voiceNamesMissed`: over a cloud transcript when the people the user picked
+  couldn’t be looked for in all of it.
 - `phoneSpeakersNeededHelp`: the help under the greyed Detect speakers
   switch while a speaker model is missing.
 
@@ -362,14 +376,10 @@ a local model):
   tagged, while the local model combines them in a merge request (Qwen
   only; LFM votes, runs no request and keeps the last part line);
   `taggingMergingNotice` (`{title}`) is the same in the notification.
-- `stopTagging` / `stoppingTagging`: the Stop tagging button (page and
-  notification) and its text after a tap.
-- `taggingStoppingParts` (“Stopping… the model finishes reading this part
-  first”, a job in parts, the combining step too) / `taggingStoppingWhole`
-  (“Stopping… the model finishes reading first”, one request): after Stop,
-  until the job ends, on the recording page's progress chip, in holo's
-  notification (its Stop button goes) and in Re-tag all's line and
-  notification on a local run.
+- `stopTagging`: the Stop tagging button (page and notification).
+  `stoppingTagging`: the Stop re-tagging button after a tap.
+- `tagsDeclined`: why Suggest tags, Retag or Re-tag all failed when the tag
+  model refused the request.
 - `taggingStopped` + `taggingStoppedKept`: the toast after a stop; nothing is
   saved, the recording keeps its tags and gist.
 - `retagProgress` (`{done}`, `{total}`) and `retagPartProgress` (adds
@@ -390,10 +400,9 @@ Ask across recordings › Prepare older recordings (the gist run):
 - `stopPreparing` / `stoppingPreparing`: the Stop preparing button on the
   Preparing older recordings card and its text after a tap (holo’s
   notification has no Stop button).
-- `preparingStoppingPhone` (“Stopping… the model finishes reading this
-  recording first”) / `preparingStoppingCloud` (“Stopping… recordings already
-  sent finish first”): after Stop, until the run ends, on the card and in the
-  notification.
+- `preparingStoppingCloud` (“Stopping… recordings already sent finish
+  first”): after Stop on a cloud model, until the run ends, on the card and
+  in the notification.
 - `preparingStopped` (`{done}`, `{total}`): the toast after it; prepared
   recordings keep their gists, the rest can be prepared later.
 - `prepareConfirmPhone` (`{model}`) and `prepareConfirmPhoneTime` (`{model}`,
@@ -412,7 +421,11 @@ Setup, after Decline on the data-use step, when Where AI runs is Both:
   tags a cloud one.
 
 When speech to text uses a cloud model, setup shows the In the cloud text
-instead.
+instead. Settings › About & privacy shows the same four texts under Send data
+to AI providers when it is off, and one more:
+
+- `declinedPhoneSummary`: summaries use a phone model, speech to text a cloud
+  one.
 
 iPhone only, the recording Live Activity (lock screen and Dynamic Island,
 Android's recording notification):

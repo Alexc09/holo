@@ -537,7 +537,21 @@ class _LibraryChatScreenState extends ConsumerState<LibraryChatScreen> {
                 padding: const EdgeInsets.only(bottom: HoloSpace.s2),
                 child: Semantics(liveRegion: true, child: Text('Choosing which recordings to read…', style: t.caption)),
               ),
-            AiAnswer(speakerColors: colors, text: chat.streamingText ?? '', sources: const [], onCite: _openSource, streaming: true),
+            NotificationListener<SizeChangedLayoutNotification>(
+              // The thinking grows without a new chat state.
+              onNotification: (_) {
+                _jumpToEnd();
+                return true;
+              },
+              child: AiAnswer(
+                speakerColors: colors,
+                text: chat.streamingText ?? '',
+                sources: const [],
+                onCite: _openSource,
+                streaming: true,
+                wait: chat.wait,
+              ),
+            ),
           ],
         );
       } else if (m.role == 'user') {

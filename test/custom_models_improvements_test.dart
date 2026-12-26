@@ -183,6 +183,26 @@ void main() {
       expect(richSelectPriceLines(builtIn.displayName, modelPrice(builtIn))!.note, 'Price set by OpenRouter');
     });
 
+    test('a custom model holo has since built in is listed once, at holo\'s price; one at the user\'s address stays', () {
+      const id = AppConstants.openRouterDeepSeek;
+      CustomModel mine(String id, String provider, {String? baseUrl}) => CustomModel(
+          id: id, displayName: 'Mine', inputPricePerMillion: 9, outputPricePerMillion: 9, provider: provider, baseUrl: baseUrl);
+      CustomModelStore.setForTest([
+        mine(id, 'openrouter'),
+        mine(AppConstants.bedrockFable, 'bedrock'),
+        mine(_qwen, 'openrouter'),
+        mine(AppConstants.openAiTextModel, 'openai_compatible', baseUrl: 'https://models.example.com/v1'),
+      ]);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final all = c.read(allModelsProvider);
+      final shown = [for (final m in all) if (m.displayName == 'Mine') m.id];
+      expect(shown, [_qwen, AppConstants.openAiTextModel]);
+      final builtIn = all.singleWhere((m) => m.id == id);
+      expect(modelPrice(builtIn)!.note, 'Price set by OpenRouter');
+      expect(c.read(customModelsProvider), hasLength(4), reason: 'the saved models stay');
+    });
+
     test('the Bedrock ID hint is a real, non-built-in ID that passes validation', () {
       final copy = customModelCopy(CustomModel.providerBedrock);
       final hint = copy.idHint.replaceFirst('e.g. ', '');

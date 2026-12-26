@@ -100,6 +100,8 @@ class _TranscriptionProgressIndicatorState
         waiting ??
         (p?.rateLimited ?? false
             ? TranscriptionProgress.rateLimitLabel
+            : p?.isWaitingForStopped ?? false
+            ? AppText.finishingStoppedTranscription
             : p?.onDevice ?? false
                 ? TranscriptionProgressIndicator.phoneLabel
                 : (p == null && percent > 0 ? 'Transcribing' : phaseLabel(p?.phase)));

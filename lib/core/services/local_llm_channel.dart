@@ -25,6 +25,7 @@ import '../config/app_tuning.dart';
 import '../config/phone_model_facts.dart';
 import '../local_ai/local_ai_settings.dart';
 import '../local_ai/local_model_store.dart';
+import '../local_ai/phone_speech_runs.dart';
 
 bool _cjk(int r) =>
     (r >= 0x3040 && r <= 0x30FF) ||
@@ -427,15 +428,16 @@ typedef PhoneJobLane = Future<T> Function<T>(Future<T> Function() job);
 Future<T> runAtOnce<T>(Future<T> Function() job) => job();
 
 /// Cancels the [LocalLlm.complete] calls it is given: the one running (on
-/// the native side too) and every later one, at once.
+/// the native side too), one still waiting for its turn and every later one,
+/// at once.
 class LocalLlmCancel {
-  bool _cancelled = false;
+  final _asked = Completer<void>();
   final _running = <int, LocalLlmEngine>{};
 
-  bool get isCancelled => _cancelled;
+  bool get isCancelled => _asked.isCompleted;
 
   Future<void> cancel() async {
-    _cancelled = true;
+    if (!isCancelled) _asked.complete();
     for (final MapEntry(key: callId, value: engine) in [..._running.entries]) {
       await engine.cancel(callId);
     }
@@ -479,9 +481,14 @@ class LocalLlm {
 
   /// Runs [prompt] (with [system] as the system instruction) and returns the
   /// answer, at most [maxOutput] tokens (default `phoneAi.llm.outputTokens`).
-  /// Waits for its turn in [lane] first ([onStart] runs when it comes).
-  /// Throws [LocalLlmException], or [LocalLlmCancelled] once [cancel] is
-  /// cancelled.
+  /// Waits for its turn in [lane] first ([onStart] runs when it comes), and
+  /// until no stopped transcription still winds down ([PhoneSpeechRuns]:
+  /// each wants most of the memory). That wait is outside the lane, so a new
+  /// transcription doesn't wait behind it.
+  /// Throws [LocalLlmException], or [LocalLlmCancelled] as soon as [cancel]
+  /// is cancelled, also while the model loads or reads, when the engine can't
+  /// be interrupted: that call winds down unseen and keeps its turn in
+  /// [lane] until it ends, so no other phone job starts beside it.
   Future<LocalLlmReply> complete(
     String prompt, {
     required String system,
@@ -489,9 +496,15 @@ class LocalLlm {
     int? maxOutput,
     void Function()? onStart,
     LocalLlmCancel? cancel,
-  }) =>
-      lane(() async {
+  }) async {
+    final runs = PhoneSpeechRuns.instance;
+    while (true) {
+      if (cancel?.isCancelled ?? false) throw const LocalLlmCancelled();
+      if (runs.isWindingDown) await _orCancelled(runs.waitForWindDown(), cancel);
+      final turn = lane<LocalLlmReply?>(() async {
         if (cancel?.isCancelled ?? false) throw const LocalLlmCancelled();
+        // A transcription ahead of it was stopped meanwhile: wait again.
+        if (runs.isWindingDown) return null;
         final callId = ++_lastCallId;
         cancel?._running[callId] = engine;
         try {
@@ -505,6 +518,18 @@ class LocalLlm {
           cancel?._running.remove(callId);
         }
       });
+      final reply = await _orCancelled(turn, cancel);
+      if (reply != null) return reply;
+    }
+  }
+
+  /// [work], or [LocalLlmCancelled] as soon as [cancel] is cancelled;
+  /// nobody hears how [work] ends then.
+  static Future<T> _orCancelled<T>(Future<T> work, LocalLlmCancel? cancel) {
+    if (cancel == null) return work;
+    final cancelled = cancel._asked.future.then<T>((_) => throw const LocalLlmCancelled());
+    return Future.any([work, cancelled]);
+  }
 
   Future<LocalLlmReply> _complete(
     String prompt, {

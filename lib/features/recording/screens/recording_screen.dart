@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/config/app_text.dart';
 import '../../../core/config/pref_keys.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/motion/motion.dart';
@@ -250,8 +251,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
         toasts.show('Recording deleted', kind: ToastKind.delete);
       case RecordingEndKind.failed:
       case RecordingEndKind.saved:
-        toasts.show('Couldn’t save the recording',
-            kind: ToastKind.error, sub: end!.piecesKept ? piecesKeptLine(end.freeUpBytes) : 'Nothing was recorded.');
+        // Unless nothing was recorded, the audio is kept and the next start adds it.
+        toasts.show(AppText.recordingNotSaved,
+            kind: ToastKind.error,
+            sub: end!.nothingRecorded ? AppText.nothingRecorded : piecesKeptLine(end.freeUpBytes));
       case null:
         // No outcome reported: say nothing rather than something wrong.
         break;
@@ -306,10 +309,12 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     if (wait > Duration.zero) await Future<void>.delayed(wait);
     container.read(recorderFinishingProvider.notifier).state = false;
     if (id == null) {
+      final end = container.read(headlessRecordingProvider).lastEnd;
+      final isKept = end != null && end.kind == RecordingEndKind.failed && !end.nothingRecorded;
       toasts.show(
-        'Couldn’t save the recording',
+        AppText.recordingNotSaved,
         kind: ToastKind.error,
-        sub: error == null ? 'Nothing was recorded.' : '$error',
+        sub: error != null ? '$error' : (isKept ? piecesKeptLine(end.freeUpBytes) : AppText.nothingRecorded),
       );
       return;
     }
@@ -329,19 +334,25 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
 
   Future<void> _discard() async {
     if (!_started || _closing) return;
-    final elapsed = ref.read(headlessRecordingProvider).elapsed;
+    // The recording goes on behind the dialog, so its length does too.
+    final message = ValueNotifier(recorderDiscardMessage(ref.read(headlessRecordingProvider).elapsed));
+    final ticks = ref.listenManual(headlessRecordingProvider.select((s) => s.elapsed), (was, now) {
+      if (now > (was ?? Duration.zero)) message.value = recorderDiscardMessage(now);
+    });
     // The dialog's scrim covers the whole screen, sheet included; the sheet's
     // own scrim fades out meanwhile so Home is dimmed once, not twice (design).
     setState(() => _confirming = true);
     final ok = await showConfirmDialog(
       context,
       title: 'Discard this recording?',
-      message: recorderDiscardMessage(elapsed),
+      liveMessage: message,
       confirmLabel: 'Discard',
       cancelLabel: 'Keep recording',
       destructive: true,
       icon: HoloIcons.trash,
     );
+    ticks.close();
+    message.dispose();
     if (mounted) setState(() => _confirming = false);
     if (!ok || !mounted || _closing) return;
     _closing = true;

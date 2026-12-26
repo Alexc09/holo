@@ -420,26 +420,32 @@ class _NameFieldState extends State<_NameField> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Their name', style: h.textStyles.secondary.copyWith(color: h.text, fontWeight: FontWeight.w500)),
+        // The field carries the caption as its name, so it is read once.
+        ExcludeSemantics(
+          child: Text('Their name', style: h.textStyles.secondary.copyWith(color: h.text, fontWeight: FontWeight.w500)),
+        ),
         const SizedBox(height: 6),
-        TextField(
-          controller: _c,
-          autofocus: widget.autofocus,
-          style: h.textStyles.body,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            hintText: 'e.g. Sarah',
-            error: err == null ? null : const SizedBox.shrink(),
+        Semantics(
+          label: 'Their name',
+          child: TextField(
+            controller: _c,
+            autofocus: widget.autofocus,
+            style: h.textStyles.body,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              hintText: 'e.g. Sarah',
+              error: err == null ? null : const SizedBox.shrink(),
+            ),
+            onChanged: (v) {
+              widget.flow.name = v;
+              if (widget.flow.nameError != null) {
+                widget.flow.nameError = null;
+                widget.flow.changed();
+              }
+            },
+            onSubmitted: (_) => unawaited(widget.flow.saveToNext(MorphingTray.of(context))),
           ),
-          onChanged: (v) {
-            widget.flow.name = v;
-            if (widget.flow.nameError != null) {
-              widget.flow.nameError = null;
-              widget.flow.changed();
-            }
-          },
-          onSubmitted: (_) => unawaited(widget.flow.saveToNext(MorphingTray.of(context))),
         ),
         if (err != null) ...[
           const SizedBox(height: 6),

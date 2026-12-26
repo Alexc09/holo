@@ -2,6 +2,7 @@
 // full backup), stale model-id remapping, and what SettingsNotifier fixes up
 // on load.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -192,13 +193,88 @@ void main() {
     });
   });
 
+  group('a settings file with values holo can\'t use', () {
+    test('a Bedrock region holo doesn\'t offer is skipped: this phone keeps its own', () async {
+      SharedPreferences.setMockInitialValues({'bedrock_region': 'eu-west-1'});
+      final prefs = await SharedPreferences.getInstance();
+      for (final bad in ['evil.example/x', 'eu-central-1', '', 7]) {
+        await service.applySettingsMap({'bedrock_region': bad, 'sort_order': 'oldest'});
+        expect(prefs.get('bedrock_region'), 'eu-west-1', reason: '$bad');
+      }
+      expect(prefs.getString('sort_order'), 'oldest');
+      await service.applySettingsMap({'bedrock_region': 'us-west-2'});
+      expect(prefs.getString('bedrock_region'), 'us-west-2');
+    });
+
+    test('values of the wrong type are skipped, the good ones around them applied', () async {
+      const kept = <String, Object>{
+        'default_chat_model': 'gemini-kept',
+        'auto_tag': true,
+        'custom_models': <String>[],
+        'max_concurrent_chunks': 4,
+        'summary_prompt': 'Mine',
+        'custom_folders': ['Work'],
+      };
+      SharedPreferences.setMockInitialValues(kept);
+      await service.applySettingsMap({
+        'default_chat_model': 5,
+        'auto_transcribe': true,
+        'auto_tag': 'no',
+        'custom_models': 'not a list',
+        'max_concurrent_chunks': 2.5,
+        'summary_prompt': ['x'],
+        'custom_folders': {'a': 1},
+        'tag_prompt': null,
+        'sort_order': 'oldest',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      for (final MapEntry(:key, :value) in kept.entries) {
+        expect(prefs.get(key), value, reason: key);
+      }
+      expect(prefs.containsKey('tag_prompt'), isFalse);
+      expect(prefs.getBool('auto_transcribe'), isTrue);
+      expect(prefs.getString('sort_order'), 'oldest');
+    });
+  });
+
+  group('custom models saved in a form holo can\'t read', () {
+    test('not a list: none, and the saved value stays', () async {
+      CustomModelStore.setForTest([CustomModel.fromJson(jsonDecode(_customModel('old')) as Map<String, dynamic>)!]);
+      SharedPreferences.setMockInitialValues({PrefKeys.customModels: 'not a list'});
+      await CustomModelStore.loadAtStart();
+      expect(CustomModelStore.models, isEmpty);
+      expect((await SharedPreferences.getInstance()).get(PrefKeys.customModels), 'not a list');
+    });
+
+    test('any other error at the start: none, and the app goes on', () async {
+      // A model whose id is built in now moves, with the picks on it: one of
+      // those picks is a number.
+      final taken = AppConstants.defaultChatModel;
+      final entry = jsonEncode({'id': taken, 'provider': 'openai_compatible', 'base_url': 'https://a.example/v1'});
+      SharedPreferences.setMockInitialValues({
+        PrefKeys.customModels: [entry],
+        for (final key in PrefKeys.textModelPicks) key: 5,
+      });
+      await expectLater(CustomModelStore.load(), throwsA(anything));
+      await CustomModelStore.loadAtStart();
+      expect(CustomModelStore.models, isEmpty);
+      expect((await SharedPreferences.getInstance()).getStringList(PrefKeys.customModels), [entry]);
+    });
+
+    test('main() starts, and reloads on iPhone, through it', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      expect('await CustomModelStore.loadAtStart();'.allMatches(main).length, 2);
+      expect(main, isNot(contains('CustomModelStore.load()')));
+    });
+  });
+
   group('AppConstants.replacementModelId', () {
     test('maps each retired family to its successor, else the fallback', () {
       expect(AppConstants.replacementModelId('gpt-5.6-terra', 'fb'), 'gpt-6.1-terra');
       expect(AppConstants.replacementModelId('global.anthropic.claude-opus-4-6', 'fb'),
           'global.anthropic.claude-opus-5-5');
       expect(AppConstants.replacementModelId('global.anthropic.claude-sonnet-4-6', 'fb'),
-          'global.anthropic.claude-sonnet-5-5');
+          'global.anthropic.claude-sonnet-5-6');
       // 1.1.2: a retired OpenAI model stays with OpenAI (the user's key), not
       // the Gemini default.
       for (final old in ['gpt-5.6-luna', 'gpt-5-nano', 'gpt-5.4', 'gpt-4o-mini']) {
@@ -209,7 +285,7 @@ void main() {
 
     test('every replacement it can return is a real built-in model', () {
       final ids = AppConstants.availableModels.map((m) => m.id).toSet();
-      for (final old in ['gpt-5.6-terra', 'global.anthropic.claude-opus-x', 'global.anthropic.claude-sonnet-x']) {
+      for (final old in ['gpt-5.6-terra', 'global.anthropic.claude-opus-4-6', 'global.anthropic.claude-sonnet-4-6']) {
         expect(ids, contains(AppConstants.replacementModelId(old, 'fb')));
       }
       for (final d in [AppConstants.defaultChatModel, AppConstants.defaultSummaryModel, AppConstants.defaultTagModel]) {

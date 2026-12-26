@@ -19,6 +19,7 @@ import 'package:holo/core/config/phone_model_facts.dart';
 import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/local_ai/local_ai_settings.dart';
 import 'package:holo/core/local_ai/local_model_store.dart';
+import 'package:holo/core/local_ai/phone_speech_runs.dart';
 import 'package:holo/core/services/local_llm_channel.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/utils/pricing.dart';
@@ -321,6 +322,34 @@ void main() {
       expect(order, ['waiting', 'start']);
     });
 
+    test('Cancel ends a wait at once: for a stopped transcription, or for its turn', () async {
+      final before = PhoneSpeechRuns.instance;
+      addTearDown(() => PhoneSpeechRuns.instance = before);
+      for (final isTurn in [false, true]) {
+        final runs = PhoneSpeechRuns.instance = PhoneSpeechRuns();
+        final engine = _FakeEngine();
+        final gate = Completer<void>();
+        if (!isTurn) runs.windDown(gate.future);
+        final llm = LocalLlm(
+          engine: engine,
+          store: () async => _store(root),
+          settings: () async => const LocalAiSettings(threads: 1),
+          lane: <T>(job) async {
+            if (isTurn) await gate.future;
+            return job();
+          },
+        );
+        final cancel = LocalLlmCancel();
+        final reply = expectLater(llm.complete('p', system: 's', model: _local, cancel: cancel), throwsA(isA<LocalLlmCancelled>()));
+        await pumpEventQueue();
+        await cancel.cancel();
+        await reply.timeout(const Duration(seconds: 1), onTimeout: () => fail('still waiting (turn: $isTurn)'));
+        gate.complete();
+        await pumpEventQueue();
+        expect(engine.calls, isEmpty, reason: 'its turn comes to nothing');
+      }
+    });
+
     test('Cancel: the call running is cancelled by its id; later calls refuse at once', () async {
       final engine = _FakeEngine();
       final llm = llmWith(engine);
@@ -330,6 +359,7 @@ void main() {
         llm.complete('p', system: 's', model: _local, cancel: cancel, onStart: () => unawaited(cancel.cancel())),
         throwsA(isA<LocalLlmCancelled>()),
       );
+      await pumpEventQueue();
       expect(engine.cancelled, [engine.calls.single['callId']]);
       await expectLater(llm.complete('p', system: 's', model: _local, cancel: cancel), throwsA(isA<LocalLlmCancelled>()));
       expect(engine.calls, hasLength(1), reason: 'a cancelled token sends nothing more');

@@ -16,149 +16,9 @@ import '../providers/recordings_provider.dart';
 import '../services/recording_rename.dart';
 import 'holo_context_sheet.dart';
 import 'home_formatting.dart';
+import 'tray_pieces.dart';
 
-// ---------------------------------------------------------------------------
-// Shared tray pieces
-// ---------------------------------------------------------------------------
-
-class TrayButton extends StatelessWidget {
-  const TrayButton.primary({super.key, required this.label, required this.onTap, this.enabled = true})
-      : _kind = _Kind.primary;
-  const TrayButton.tonal({super.key, required this.label, required this.onTap, this.enabled = true})
-      : _kind = _Kind.tonal;
-  const TrayButton.danger({super.key, required this.label, required this.onTap, this.enabled = true})
-      : _kind = _Kind.danger;
-  const TrayButton.text({super.key, required this.label, required this.onTap, this.enabled = true})
-      : _kind = _Kind.text;
-
-  final String label;
-  final VoidCallback onTap;
-  final bool enabled;
-  final _Kind _kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final (Color? fill, Gradient? gradient, Color ink) = switch (_kind) {
-      _Kind.primary => (null, h.accentGradient, h.onGradient),
-      _Kind.tonal => (h.accentSoft, null, h.accentText),
-      _Kind.danger => (h.dangerStrong, null, h.onDanger),
-      _Kind.text => (null, null, h.accentText),
-    };
-    return Expanded(
-      child: Opacity(
-        opacity: enabled ? 1 : .45,
-        child: HoloPressable(
-          semanticLabel: label,
-          onTap: enabled ? onTap : null,
-          scale: .97,
-          focusRadius: HoloRadius.pill,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: HoloSpace.s3),
-            decoration: BoxDecoration(
-              color: fill,
-              gradient: gradient,
-              borderRadius: BorderRadius.circular(HoloRadius.pill),
-            ),
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: h.textStyles.button.copyWith(fontSize: 15, color: ink)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _Kind { primary, tonal, danger, text }
-
-/// A text field that owns its controller (never create the
-/// controller in the code that calls `show`).
-class TrayTextField extends StatefulWidget {
-  const TrayTextField({
-    super.key,
-    required this.label,
-    required this.initial,
-    required this.onChanged,
-    required this.onSubmit,
-    this.hint,
-    this.error,
-    this.selectAll = false,
-  });
-  final String label;
-  final String initial;
-  final String? hint;
-  final String? error;
-  final bool selectAll;
-  final ValueChanged<String> onChanged;
-  final ValueChanged<String> onSubmit;
-
-  @override
-  State<TrayTextField> createState() => _TrayTextFieldState();
-}
-
-class _TrayTextFieldState extends State<TrayTextField> {
-  late final TextEditingController _c = TextEditingController(text: widget.initial);
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.selectAll) {
-      _c.selection = TextSelection(baseOffset: 0, extentOffset: widget.initial.length);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final h = context.holo;
-    final type = h.textStyles;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(widget.label, style: type.caption.copyWith(color: h.textMuted)),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _c,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          style: type.body,
-          onChanged: widget.onChanged,
-          onSubmitted: widget.onSubmit,
-          decoration: InputDecoration(hintText: widget.hint, errorText: widget.error),
-        ),
-      ],
-    );
-  }
-}
-
-Widget _trayBody(BuildContext context, {required Widget child, required List<Widget> actions}) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(HoloSpace.s4, HoloSpace.s2, HoloSpace.s4, HoloSpace.s4),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        child,
-        const SizedBox(height: HoloSpace.s4),
-        Row(children: [
-          for (var i = 0; i < actions.length; i++) ...[
-            if (i > 0) const SizedBox(width: HoloSpace.s2),
-            actions[i],
-          ],
-        ]),
-      ],
-    ),
-  );
-}
+export 'tray_pieces.dart' show TrayButton, TrayRenameStep, TrayTextField;
 
 // ---------------------------------------------------------------------------
 // Move to folder (+ New folder step)
@@ -370,7 +230,7 @@ class _NewFolderStepState extends ConsumerState<_NewFolderStep> {
   @override
   Widget build(BuildContext context) {
     final tray = MorphingTray.of(context);
-    return _trayBody(
+    return trayBody(
       context,
       child: TrayTextField(
         label: 'Folder name',
@@ -449,7 +309,7 @@ Future<void> showRenameRecordingTray(BuildContext context, WidgetRef ref, Record
     step: TrayStep(
       id: 'rename',
       title: 'Rename recording',
-      builder: (ctx) => _RenameStep(label: 'Title', initial: recording.title, emptyError: 'Enter a title.'),
+      builder: (ctx) => TrayRenameStep(label: 'Title', initial: recording.title, emptyError: 'Enter a title.'),
     ),
   );
   if (title == null || title == recording.title || !context.mounted) return;
@@ -467,11 +327,11 @@ Future<void> showRenameFolderTray(BuildContext context, WidgetRef ref, String fo
     step: TrayStep(
       id: 'renameFolder',
       title: 'Rename folder',
-      builder: (ctx) => _RenameStep(
+      builder: (ctx) => TrayRenameStep(
         label: 'Folder name',
         initial: folder,
         emptyError: 'Enter a folder name.',
-        validate: (v) => v != folder && ref.read(folderProvider.notifier).exists(v)
+        validate: (v) => ref.read(folderProvider.notifier).exists(v, except: folder)
             ? 'A folder called “$v” already exists. Choose another name.'
             : null,
       ),
@@ -480,58 +340,6 @@ Future<void> showRenameFolderTray(BuildContext context, WidgetRef ref, String fo
   if (name == null || name == folder || !context.mounted) return;
   await ref.read(folderProvider.notifier).rename(folder, name);
   if (context.mounted) showHoloToast(context, 'Folder renamed', kind: ToastKind.success);
-}
-
-class _RenameStep extends StatefulWidget {
-  const _RenameStep({required this.label, required this.initial, required this.emptyError, this.validate});
-  final String label;
-  final String initial;
-  final String emptyError;
-  final String? Function(String value)? validate;
-
-  @override
-  State<_RenameStep> createState() => _RenameStepState();
-}
-
-class _RenameStepState extends State<_RenameStep> {
-  late String _draft = widget.initial;
-  String? _error;
-
-  void _save() {
-    final v = _draft.trim();
-    if (v.isEmpty) {
-      setState(() => _error = widget.emptyError);
-      return;
-    }
-    final err = widget.validate?.call(v);
-    if (err != null) {
-      setState(() => _error = err);
-      return;
-    }
-    MorphingTray.of(context).close(v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _trayBody(
-      context,
-      child: TrayTextField(
-        label: widget.label,
-        initial: widget.initial,
-        selectAll: true,
-        error: _error,
-        onChanged: (v) => setState(() {
-          _draft = v;
-          _error = null;
-        }),
-        onSubmit: (_) => _save(),
-      ),
-      actions: [
-        TrayButton.tonal(label: 'Cancel', onTap: () => MorphingTray.of(context).close()),
-        TrayButton.primary(label: 'Save', onTap: _save),
-      ],
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------

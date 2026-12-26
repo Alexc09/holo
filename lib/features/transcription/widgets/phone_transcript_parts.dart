@@ -18,7 +18,9 @@ import '../../../core/config/phone_model_facts.dart';
 import '../../../core/services/key_health.dart' show hasKeyProvider;
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart' show speechModelEnded;
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/transcript_context.dart';
 import '../../../core/widgets/rich_select.dart' show aboutCostSentence;
 import '../../local_ai/providers/local_ai_settings_provider.dart';
 import '../../local_ai/providers/local_models_provider.dart';
@@ -29,6 +31,7 @@ import '../../settings/screens/phone/local_model_lines.dart'
     show downloadSpeechModels, localPickMissing, localSpeechPacks, openLocalInference;
 import '../providers/phone_ai_view.dart';
 import '../providers/recording_page_providers.dart';
+import '../providers/transcription_provider.dart' show transcriptProvider;
 import 'cloud_lock.dart';
 import 'local_recording_notes.dart';
 import 'transcript_states.dart';
@@ -66,7 +69,17 @@ class PhoneTranscribeCard extends ConsumerWidget {
         return const _PhoneSpeechMissing();
       case JobPlace.cloud:
         final pick = ref.watch(settingsProvider.select((s) => s.valueOrNull?.defaultTranscriptionModel));
-        if (!isLocalTranscriptionModel(pick)) return cloud;
+        if (!isLocalTranscriptionModel(pick)) {
+          if (pick == null || !speechModelEnded(pick)) return cloud;
+          return TranscribeCta(
+            providerLabel: cloud.providerLabel,
+            modelLabel: cloud.modelLabel,
+            estimate: null,
+            onTranscribe: cloud.onTranscribe,
+            onPickModel: cloud.onPickModel,
+            hasEnded: true,
+          );
+        }
         // A phone pick while AI runs in the cloud (a restored backup): the
         // remembered cloud model runs, so the card names it and its cost.
         final model = ref.watch(cloudSpeechModelProvider).valueOrNull ?? AppConstants.defaultTranscriptionModel;
@@ -81,6 +94,7 @@ class PhoneTranscribeCard extends ConsumerWidget {
                   ApiPricing.calculateTranscriptionCost(durationMs ~/ 1000, model: model), 'for this recording'),
           onTranscribe: cloud.onTranscribe,
           onPickModel: cloud.onPickModel,
+          hasEnded: speechModelEnded(model),
         );
     }
   }
@@ -131,60 +145,67 @@ class _PhoneSpeechMissing extends ConsumerWidget {
 }
 
 /// Over the transcript: where it was made, or (a phone transcript the
-/// phone couldn't understand) the language-miss card. Nothing for a
-/// recording never made on the phone. A transcript with no lines shows
+/// phone couldn't understand) the language-miss card; under it, why speakers
+/// or names are missing. Nothing else for a recording never made on the phone. A transcript with no lines shows
 /// No speech found instead (transcript_tab.dart).
 class PhoneTranscriptNote extends ConsumerWidget {
   const PhoneTranscriptNote({super.key, required this.recordingId, required this.onCloud});
 
   final String recordingId;
 
-  /// Re-transcribe in the cloud, from the card's button.
-  final ValueChanged<BuildContext> onCloud;
+  /// Re-transcribe in the cloud, from the card's button; null: not now.
+  final ValueChanged<BuildContext>? onCloud;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final work = ref.watch(recordingPhoneWorkProvider(recordingId)).valueOrNull;
-    const none = SizedBox.shrink();
-    if (work == null) return none;
     final missed =
         ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.littleSpeech))) ?? false;
-    if (missed && work.transcribedOnPhone) return _LanguageMiss(recordingId: recordingId, onCloud: onCloud);
-    Widget line;
-    if (work.transcribedOnPhone) {
+    if (missed && (work?.transcribedOnPhone ?? false)) return _LanguageMiss(recordingId: recordingId, onCloud: onCloud);
+    final voicesMissed =
+        ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.voicesMissed))) ?? false;
+    Widget? line;
+    String? note;
+    if (work?.transcribedOnPhone ?? false) {
       line = PhoneSourceLine(text: '${ref.watch(recordingSpeechModelNameProvider(recordingId))} · on this phone', free: true);
       // Speaker detection failed on the phone: say why it's one speaker.
       final noSpeakers =
           ref.watch(localNotesProvider.select((m) => m[recordingId]?.contains(LocalNote.speakersMissed))) ?? false;
-      if (noSpeakers) {
-        final h = context.holo;
-        line = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            line,
-            Padding(
-              padding: const EdgeInsets.only(top: HoloSpace.s1),
-              child: Text(
-                AppText.phoneSpeakersMissed,
-                key: const ValueKey('phone-speakers-missed'),
-                style: h.textStyles.caption.copyWith(color: h.textMuted),
-              ),
-            ),
-          ],
-        );
-      }
-    } else if (work.cloudAfterPhone case final after?) {
+      if (noSpeakers) note = AppText.phoneSpeakersMissed;
+    } else if (work?.cloudAfterPhone case final after?) {
       line = PhoneSourceLine(
         text: '${transcriptionModelName(after.model)} · ${ApiPricing.formatCost(after.cost)}',
         cloud: true,
       );
-    } else {
-      return none;
     }
+    // The picked people couldn't be looked for in all of it: say why names
+    // are missing, while any is.
+    if (voicesMissed &&
+        ref.watch(transcriptProvider(recordingId)
+            .select((t) => t.valueOrNull?.segments.any((s) => !TranscriptContext.isNamed(s)) ?? false))) {
+      note ??= AppText.voiceNamesMissed;
+    }
+    if (line == null && note == null) return const SizedBox.shrink();
+    final h = context.holo;
     return Padding(
       key: const ValueKey('phone-source-line'),
       padding: const EdgeInsets.fromLTRB(HoloSpace.s1, HoloSpace.s1, HoloSpace.s1, 0),
-      child: line,
+      child: note == null
+          ? line
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?line,
+                Padding(
+                  padding: const EdgeInsets.only(top: HoloSpace.s1),
+                  child: Text(
+                    note,
+                    key: const ValueKey('transcript-missed-note'),
+                    style: h.textStyles.caption.copyWith(color: h.textMuted),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -192,7 +213,7 @@ class PhoneTranscriptNote extends ConsumerWidget {
 class _LanguageMiss extends ConsumerWidget {
   const _LanguageMiss({required this.recordingId, required this.onCloud});
   final String recordingId;
-  final ValueChanged<BuildContext> onCloud;
+  final ValueChanged<BuildContext>? onCloud;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

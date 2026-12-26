@@ -129,6 +129,7 @@
   "phoneAi": {
     "minAndroidApi": 26,
     "autoThreadsMax": 4,
+    "besideStoppedRunMaxMinutes": 120,
     "voiceDetection": {
       "threshold": 0.5,
       "minSilenceSeconds": 0.5,

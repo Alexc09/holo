@@ -188,7 +188,8 @@ class TagChipsState extends ConsumerState<TagChips> {
                     onProgress: onProgress,
                     stop: stop),
               )
-          : await action.run(widget.recordingId, settings: settings, keys: settings.providerKeys, transcript: transcript);
+          : await action.runAsJob(widget.recordingId,
+              settings: settings, keys: settings.providerKeys, transcript: transcript);
       // Null: the recording was deleted meanwhile; nothing was saved.
       if (run == null) return;
       final hasTags = (await db.getTagsForRecording(widget.recordingId)).isNotEmpty;
@@ -285,10 +286,7 @@ class TagChipsState extends ConsumerState<TagChips> {
             ),
             if (widget.hasTranscript)
               _ActionChip(
-                // After Stop: the model finishes reading first (any job).
-                label: job != null && job.stopping
-                    ? job.stoppingLine
-                    : long
+                label: long
                     ? (job.merging ? AppText.taggingMerging : AppText.taggingPart(job.part, job.total))
                     : tagging
                         ? 'Tagging…'
@@ -300,9 +298,9 @@ class TagChipsState extends ConsumerState<TagChips> {
             // transcription's Stop transcribing pattern).
             if (widget.hasTranscript && long)
               _ActionChip(
-                label: job.stopping ? AppText.stoppingTagging : AppText.stopTagging,
+                label: AppText.stopTagging,
                 icon: HoloIcon(HoloIcons.stop, size: 18, color: holo.textMuted),
-                onTap: job.stopping ? null : () => ref.read(localTagJobsProvider.notifier).stop(widget.recordingId),
+                onTap: () => ref.read(localTagJobsProvider.notifier).stop(widget.recordingId),
               ),
             ...widget.trailing,
           ],
@@ -431,8 +429,8 @@ class _ActionChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[icon!, const SizedBox(width: 6)],
-            // Wraps rather than overflows (the stopping line at a large
-            // font on a narrow phone).
+            // Wraps rather than overflows (a part line at a large font on a
+            // narrow phone).
             Flexible(
               child: Text(label, style: holo.textStyles.chip.copyWith(color: holo.textMuted, fontWeight: FontWeight.w500)),
             ),

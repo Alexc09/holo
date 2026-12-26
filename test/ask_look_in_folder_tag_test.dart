@@ -406,8 +406,8 @@ void main() {
       expect(find.text('Past questions (1)', findRichText: true), findsOneWidget);
       await tapAndSettle(tester, label('Past questions, 1'));
       expect(find.text('Past questions'), findsOneWidget, reason: 'the title');
-      expect(label('Budget?. Work · budget · Today'), findsOneWidget);
-      await tapAndSettle(tester, label('Budget?. Work · budget · Today'));
+      expect(label('Budget? Work · budget · Today'), findsOneWidget);
+      await tapAndSettle(tester, label('Budget? Work · budget · Today'));
       expect(find.text('Budget?'), findsOneWidget);
       expect(find.text('Tight.'), findsOneWidget);
       expect(readLine(tester), 'Read 1 recording in Work tagged #budget · Follow-ups use this one');
@@ -441,8 +441,8 @@ void main() {
       await pump(tester, db, past: true);
       expect(find.text('Past questions'), findsOneWidget);
       expect(find.byType(TextField), findsNothing, reason: 'a list, no composer');
-      final newest = label('Newest question?. Work · Today');
-      final older = label('Old question?. All recordings · Nov 10 · 1 follow\u2011up');
+      final newest = label('Newest question? Work · Today');
+      final older = label('Old question? All recordings · Nov 10 · 1 follow\u2011up');
       expect(newest, findsOneWidget);
       expect(older, findsOneWidget);
       expect(tester.getTopLeft(newest).dy, lessThan(tester.getTopLeft(older).dy), reason: 'newest first');

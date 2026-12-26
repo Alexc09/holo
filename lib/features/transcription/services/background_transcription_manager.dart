@@ -14,11 +14,13 @@ import '../../../core/api/transcription_client.dart';
 import '../../../core/config/app_text.dart';
 import '../../../core/config/provider_keys.dart' show ModelNotAvailableException;
 import '../../../core/database/app_database.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/services/background_work_keeper.dart';
 import '../../../core/services/job_notifications.dart';
 import '../../../core/services/network_status.dart';
 import '../../../core/services/notification_hint.dart';
 import '../../../core/services/unfinished_audio.dart';
+import '../../../core/utils/model_end.dart';
 import '../../../core/widgets/glass_toasts.dart';
 import '../../home/providers/recordings_provider.dart';
 import '../../home/services/recording_rename.dart';
@@ -26,6 +28,7 @@ import '../../chat/services/chat_service.dart';
 import '../../local_ai/providers/ai_place.dart' show cloudAiOff;
 import '../../local_ai/services/local_ai.dart' show isLocalTagModel, phoneSpeechMissing, transcribesOnPhone;
 import '../../settings/providers/settings_provider.dart';
+import '../../settings/services/model_pick.dart' show phoneSpeechMenuId;
 import '../../settings/widgets/data_use_disclosure.dart' show hasDataUseConsent;
 import '../../voices/providers/voice_providers.dart';
 import '../providers/transcription_provider.dart';
@@ -73,11 +76,12 @@ class _QueuedJob {
   _QueuedJob(this.task, this.recording, {this.onDevice = false, this.model});
 }
 
-/// A running job's stop. A cloud job [ended] by a Stop tap is over for the
-/// user at once (QA 1.1.8 N3: "Stopping…" waited ~2 min for a part already
-/// sent); its run carries on in the background only until that part
-/// answers, to log what was paid for, and touches nothing else: not the
-/// recording's row, its notification or a new job for it.
+/// A running job's stop. A job [ended] by a Stop tap is over for the user at
+/// once (QA 1.1.8 N3: "Stopping…" waited ~2 min for a part already sent). A
+/// cloud run carries on in the background only until that part answers, to
+/// log what was paid for; a phone run ends too, leaving its engine to wind
+/// down (PhoneSpeechRuns). Either touches nothing else: not the recording's
+/// row, its notification or a new job for it.
 class _Run {
   _Run(this.job, this.stop, {required this.onDevice});
 
@@ -309,11 +313,17 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
 
     // Audio cut off when Android closed holo mid-recording: nothing can
     // decode it, so it fails with the reason and nothing is uploaded.
-    if (audioNeverFinished(recording.audioFilePath)) {
+    // The same for an import cut off mid-copy: only its start would be sent.
+    final unusable = isAudioCutOff(recording.audioFilePath, expectedBytes: recording.fileSize)
+        ? AppText.importCutOff
+        : audioNeverFinished(recording.audioFilePath)
+            ? unfinishedAudioMessage
+            : null;
+    if (unusable != null) {
       state = Map.of(state)..remove(recordingId);
       try {
-        if (await keepOldTranscript(_ref, recordingId, reason: unfinishedAudioMessage)) return;
-        await db.markJobFailed(recordingId, unfinishedAudioMessage);
+        if (await keepOldTranscript(_ref, recordingId, reason: unusable)) return;
+        await db.markJobFailed(recordingId, unusable);
       } catch (e) {
         // The job is already off the line; only the saved status lags.
         if (kDebugMode) debugPrint('[Transcription] could not mark the job failed: $e');
@@ -368,6 +378,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// when the recording is deleted, and while AI runs on this phone only.
   Future<String?> retryModelFor(String recordingId) => retryModelOf(recordingId);
 
+  /// The user was told [recordingId]'s Retry model has ended: the next Retry
+  /// uses their own speech pick.
+  Future<void> forgetRetryModel(String recordingId) => setRetryModel(recordingId, null);
+
   Future<void> _runTranscription(_QueuedJob job) async {
     final task = job.task;
     final recording = job.recording;
@@ -411,12 +425,13 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
           linkTokens: service?.answeredLinkTokens ?? (input: 0, output: 0));
     }
 
-    Future<void> fail(String message, {String? raw}) async {
+    /// [action]: the kept-transcript toast's button (Change model).
+    Future<void> fail(String message, {String? raw, ToastAction? action}) async {
       // Ended by a Stop: the recording may be on a new job already.
       if (run.ended) return;
       // Transcribe again: the old transcript comes back with a toast, so
       // there is no failure row or notification.
-      if (await keepOldTranscript(_ref, recording.id, reason: message)) {
+      if (await keepOldTranscript(_ref, recording.id, reason: message, action: action)) {
         task.complete(error: 'Cancelled');
         state = Map.of(state)..remove(recording.id);
         return;
@@ -429,6 +444,28 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       } catch (e) {
         // The failure still shows on screen and in a notification; only the saved status lags.
         if (kDebugMode) debugPrint('[Transcription] could not mark the job failed: $e');
+      }
+    }
+
+    /// Stopped on purpose: back to "Not transcribed" (no failure row or
+    /// notification; the recording may be gone). A Stop tap says so.
+    Future<void> endOnPurpose() async {
+      final byUser = _stoppedByUser.remove(recording.id);
+      progress?.stop();
+      // Parts already answered were paid for: log them (a phone job is free).
+      await logAnswered();
+      task.complete(error: 'Cancelled');
+      state = Map.of(state)..remove(recording.id);
+      try {
+        await db.markJobIdle(recording.id);
+        if (byUser) {
+          await _sayStopped(recording.id);
+        } else {
+          await keepOldTranscript(_ref, recording.id);
+        }
+      } catch (e) {
+        // Stopped either way (the recording may be gone); only the saved status lags.
+        if (kDebugMode) debugPrint('[Transcription] could not mark the job idle: $e');
       }
     }
 
@@ -476,6 +513,15 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // error, never quietly sent to OpenAI.
       final apiProvider = ProviderRegistry.speechProviderOf(model) ?? (throw ModelNotAvailableException(model));
       providerLabel = run.provider = apiProvider.label;
+      // Switched off by its provider: nothing is sent, and the user picks
+      // another model (holo never does).
+      if (speechModelEnded(model)) {
+        if (!run.ended) await forgetRetryModel(recording.id);
+        await fail(speechModelEndedMessage(providerLabel),
+            action: ToastAction(
+                AppText.changeSpeechModel, () => appRouter.push(HoloRoutes.settingsPage(SettingsPage.models))));
+        return;
+      }
       if (apiProvider.needsKey && !keys.has(apiProvider)) {
         await fail('No $providerLabel key yet. Add one in Settings › API keys.');
         return;
@@ -517,7 +563,18 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // Nobody → today's path, unchanged.
       final people = await pickedPeople(_ref, recording.id, apiProvider);
       final tagModel = linkModel = settings.defaultTagModel;
-      final phoneSetup = onDevice ? await _ref.read(phoneSpeechSetupProvider)() : null;
+      final phoneSetup = onDevice
+          ? (await _ref.read(phoneSpeechSetupProvider)()).forRecording(
+              // An import may not know its length yet (0).
+              recording.durationMs > 0 ? Duration(milliseconds: recording.durationMs) : null,
+              onWaitForStopped: (isWaiting) {
+                if (run.ended) return;
+                task.progress = lastProgress = TranscriptionProgress(
+                    phase: TranscriptionPhase.processing, progress: 0, onDevice: true, isWaitingForStopped: isWaiting);
+                _notify();
+                showProgress();
+              })
+          : null;
       final SpeechPipeline speech;
       try {
         speech = pipeline = await buildSpeechPipeline(
@@ -591,7 +648,8 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       // turn the row into "Couldn't transcribe".
       logged = true;
       await logTranscriptionUsage(db,
-          model: model,
+          // A phone row names the speech model that ran ("this-phone#xasr").
+          model: phoneSetup == null ? model : phoneSpeechMenuId(phoneSetup.settings.asrModel),
           recording: recording,
           speech: speech,
           result: result,
@@ -603,7 +661,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       _ref.invalidate(transcriptProvider(recording.id));
       task.noSpeech = hasNoSpeech(result.segments);
       final missed = await notePhoneTranscript(_ref,
-          recordingId: recording.id, result: result, client: speech.inner, durationMs: recording.durationMs);
+          recordingId: recording.id,
+          result: result,
+          client: speech.inner,
+          durationMs: recording.durationMs,
+          voicesMissed: (speech.names?.voicesMissed ?? false) || service.reusedVoicesMissed);
       final skipped = task.noSpeech ? null : await _followUps.skippedForMissingKey(summaryPlan: summaryPlan);
       task.complete();
       _notify();
@@ -627,31 +689,21 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         // were paid for, so they are logged. Nothing was saved (beginSave).
         await logAnswered();
       } else if (!task.isComplete && (stop.isStopped || isStoppedFailure(e))) {
-        // Stopped on purpose: back to "Not transcribed" (no failure row or
-        // notification; the recording may be gone). A Stop tap says so.
-        final byUser = _stoppedByUser.remove(recording.id);
-        progress?.stop();
-        // Parts already answered were paid for: log them (a phone job is free).
-        await logAnswered();
-        task.complete(error: 'Cancelled');
-        state = Map.of(state)..remove(recording.id);
-        try {
-          await db.markJobIdle(recording.id);
-          if (byUser) {
-            await _sayStopped(recording.id);
-          } else {
-            await keepOldTranscript(_ref, recording.id);
-          }
-        } catch (e) {
-          // Stopped either way (the recording may be gone); only the saved status lags.
-          if (kDebugMode) debugPrint('[Transcription] could not mark the job idle: $e');
-        }
+        await endOnPurpose();
       } else if (!task.isComplete) {
         progress?.stop();
         // Failed or offline: the parts answered were paid for all the same.
         // Offline, they are kept ([_QueuedJob.kept]) and not sent again.
         await logAnswered();
-        if (!onDevice && isNetworkFailure(e) && !await _checkOnline()) {
+        final offline = !onDevice && isNetworkFailure(e) && !await _checkOnline();
+        // Deleted, or data use withdrawn, during the last try or the check:
+        // never back in the line, nor a failure.
+        final isStopped = await stop.shouldStop();
+        if (run.ended) {
+          // Stopped during the checks: the Stop did the end already.
+        } else if (isStopped) {
+          await endOnPurpose();
+        } else if (offline) {
           // Offline, not broken: wait at the front of the line and start
           // again by itself when a network comes back.
           requeued = true;
@@ -664,6 +716,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
             ..stop()
             ..reset();
           _queue.insert(0, job);
+          // Waiting again, no longer running: from here a Stop takes it out
+          // of the line ([cancelQueued]).
+          if (identical(_stops[recording.id], run)) _stops.remove(recording.id);
           try {
             await db.markJobRunning(recording.id, JobStatus.transcribing);
           } catch (e) {
@@ -702,18 +757,18 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   /// phone's job lane. It stops as soon as it gets there.
   final _stopsAsked = <String>{};
 
-  /// Running jobs stopped by a Stop tap, for [_sayStopped].
+  /// Jobs a Stop tap reached before they ran ([_stopsAsked]), for
+  /// [_sayStopped].
   final _stoppedByUser = <String>{};
 
   /// Stop transcribing (the recording page, the background-work
   /// notification). A waiting job leaves the line at once; a running one,
   /// cloud or phone, sends nothing more, and nothing half-made is saved
-  /// ([TranscriptionStop]). A running cloud job ends for the user at once
-  /// ([_endStopped]): a part already on its way answers in the background,
+  /// ([TranscriptionStop]). A running job ends for the user at once
+  /// ([_endStopped]): a cloud part already on its way answers in the background,
   /// its answer thrown away and its cost logged ([logStoppedTranscriptionUsage]),
   /// like the parts answered before, and the toast says it is still charged
-  /// ([_Run.stillCharged]). A phone job ends when the phone's
-  /// engine lets go (seconds). Transcribe again's old transcript, summary
+  /// ([_Run.stillCharged]). Transcribe again's old transcript, summary
   /// and tags come back ([keepOldTranscript]); a first transcription leaves
   /// the recording "Not transcribed". False when nothing was transcribing,
   /// or when its transcript is already being saved (too late to stop).
@@ -724,16 +779,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     if (running != null && running.stop.saving) return false;
     task.stopRequested = true;
     _notify();
-    if (running != null && !running.onDevice) {
+    if (running != null) {
       running.stop.stop();
       await _endStopped(recordingId, running);
-      return true;
-    }
-    if (running != null) {
-      _stoppedByUser.add(recordingId);
-      // Until it has ended: an app kill meanwhile still ends it as stopped.
-      await rememberStopAsked(recordingId, asked: true);
-      running.stop.stop();
       return true;
     }
     if (await cancelQueued(recordingId)) {
@@ -745,10 +793,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     return true;
   }
 
-  /// A cloud job stopped while running: over for the user now (out of the
+  /// A job stopped while running: over for the user now (out of the
   /// list, its notification and slot freed, the row "Not transcribed" or
-  /// the old transcript back, with the toast). Its run only logs what the
-  /// provider still answers ([_Run.ended]).
+  /// the old transcript back, with the toast). A cloud run only logs what
+  /// the provider still answers ([_Run.ended]).
   Future<void> _endStopped(String recordingId, _Run run) async {
     run.ended = true;
     // Parts on their way still answer, and are billed: the toast says so.

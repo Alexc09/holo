@@ -5,11 +5,14 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/utils/content_direction.dart';
 import '../../../core/utils/pricing.dart';
+import '../../../core/utils/sentence_end.dart';
 import '../../../core/widgets/clearable_selection_area.dart';
 import '../../../core/widgets/full_screen_overlay.dart' show HoloPressable;
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/holo_logo.dart';
+import '../services/answer_wait.dart';
 import 'answer_markdown.dart';
+import 'answer_wait_view.dart';
 import 'citation_layout.dart';
 
 /// The line under the last message that used an older transcript (Transcribe
@@ -109,7 +112,8 @@ class UserBubble extends StatelessWidget {
 /// An answer: 28 dp gradient circle with the Voice-bars mark, plain text
 /// (no bubble), numbered citation markers after the lines they support, a
 /// Sources list, and the "model · stopped · $0.01" line. While streaming the
-/// mark thinks, a caret blinks and there are no markers.
+/// mark thinks, a caret blinks and there are no markers; until the first word
+/// it says "Thinking · 24 s" and what the model is thinking ([wait]).
 class AiAnswer extends StatelessWidget {
   const AiAnswer({
     super.key,
@@ -121,6 +125,7 @@ class AiAnswer extends StatelessWidget {
     this.costUnknown = false,
     this.stopped = false,
     this.streaming = false,
+    this.wait,
     this.speakerColors = const {},
     this.onReport,
     this.note,
@@ -137,6 +142,9 @@ class AiAnswer extends StatelessWidget {
   final bool costUnknown;
   final bool stopped;
   final bool streaming;
+
+  /// While [streaming]: since when, and the model's thinking.
+  final AnswerWait? wait;
 
   /// Speaker id → colour in order of first appearance (design: Emma blue, Daniel red…).
   final Map<String, Color> speakerColors;
@@ -178,7 +186,7 @@ class AiAnswer extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (streaming)
-                _StreamingText(text: text)
+                _StreamingText(text: text, wait: wait)
               else if (empty)
                 Text('Stopped', style: t.secondary.copyWith(color: holo.textSubtle, fontStyle: FontStyle.italic, height: 1.6))
               else
@@ -241,8 +249,9 @@ class _ReportLink extends StatelessWidget {
 }
 
 class _StreamingText extends StatefulWidget {
-  const _StreamingText({required this.text});
+  const _StreamingText({required this.text, required this.wait});
   final String text;
+  final AnswerWait? wait;
 
   @override
   State<_StreamingText> createState() => _StreamingTextState();
@@ -283,14 +292,25 @@ class _StreamingTextState extends State<_StreamingText> with SingleTickerProvide
         ),
       ),
     );
-    final lines = (widget.text.isEmpty ? 'Thinking' : widget.text).split('\n');
-    return Semantics(
-      liveRegion: true,
-      child: AnswerMarkdown(
-        lines: lines,
-        style: style,
-        trailing: (j) => j == lines.length - 1 ? [caret] : const [],
-      ),
+    final isWaiting = widget.text.isEmpty;
+    final lines = widget.text.split('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: isWaiting
+              ? ThinkingTime(wait: widget.wait, style: style, trailing: caret)
+              : AnswerMarkdown(
+                  lines: lines,
+                  style: style,
+                  trailing: (j) => j == lines.length - 1 ? [caret] : const [],
+                ),
+        ),
+        // Outside the live region: a reader hears it only when it goes there.
+        if (widget.wait case final wait?) ThinkingText(wait: wait, isShown: isWaiting),
+      ],
     );
   }
 }
@@ -342,7 +362,7 @@ class CitationMarker extends StatelessWidget {
       onTap: source.deleted ? null : onTap,
       semanticLabel: source.deleted
           ? 'Source ${source.number}: recording deleted'
-          : 'Source ${source.number}: ${source.time}, ${source.speaker}. Open in the transcript',
+          : 'Source ${source.number}: ${source.time}, ${asSentence(source.speaker)} Open in the transcript',
       focusRadius: 12,
       child: SizedBox(
         height: 24,
@@ -436,7 +456,7 @@ class _SourceCard extends StatelessWidget {
       onTap: source.deleted ? null : onTap,
       semanticLabel: source.deleted
           ? 'Source ${source.number}: recording deleted'
-          : 'Source ${source.number}: ${title == null ? '' : '$title, '}${source.time}, ${source.speaker}: ${source.text}. Open in the transcript',
+          : 'Source ${source.number}: ${title == null ? '' : '$title, '}${source.time}, ${source.speaker}: ${asSentence(source.text)} Open in the transcript',
       scale: HoloMotionFixes.rowPressScale,
       focusRadius: HoloRadius.control,
       child: ClipRRect(

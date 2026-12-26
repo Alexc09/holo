@@ -209,9 +209,9 @@ class BackupWriter {
     return names;
   }
 
-  /// "88 MB", "0.4 MB" (MB = 1024², as holoBytes).
+  /// "88 MB", "0.4 MB" (decimal, as holoBytes).
   static String megabytes(int bytes) =>
-      '${(bytes / (1024 * 1024)).toStringAsFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB';
+      '${(bytes / 1e6).toStringAsFixed(bytes < 10e6 ? 1 : 0)} MB';
 
   static String _sanitizeFilename(String name) => sanitizeFilename(name);
 }

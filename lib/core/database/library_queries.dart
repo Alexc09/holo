@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import 'app_database.dart';
@@ -18,6 +20,22 @@ extension LibraryQueries on AppDatabase {
   /// Present columns only (the picks once holo chose them).
   Future<int> updateLibraryThread(LibraryThreadsCompanion entry) =>
       (update(libraryThreads)..where((t) => t.id.equals(entry.id.value))).write(entry);
+
+  /// The folder [from] is now called [to]: conversations that look in it
+  /// follow (the `folder` of their scope).
+  Future<void> renameFolderInLibraryThreads(String from, String to) => transaction(() async {
+        for (final t in await getLibraryThreads()) {
+          final Object? scope;
+          try {
+            scope = jsonDecode(t.scope);
+          } on FormatException {
+            continue; // Unreadable: it looks in no folder.
+          }
+          if (scope is! Map || scope['folder'] != from) continue;
+          await updateLibraryThread(
+              LibraryThreadsCompanion(id: Value(t.id), scope: Value(jsonEncode({...scope, 'folder': to}))));
+        }
+      });
 
   /// Every library message, oldest first (threads interleave by time; rows
   /// saved in the same second keep the order they were written in).

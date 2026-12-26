@@ -106,10 +106,10 @@ void main() {
       expect(t.fullText, contains('Boston'));
       final rows = await db.watchUsageLogsForRecording('a').first;
       expect(rows.single.operationType, 'transcription');
-      expect(rows.single.model, _local);
+      expect(rows.single.model, '$_local#xasr', reason: 'names the speech model that ran');
       expect(rows.single.provider, 'local');
       expect(rows.single.costUsd, 0);
-      expect(await db.watchLatestTranscriptionModels().first, {'a': _local});
+      expect(await db.watchLatestTranscriptionModels().first, {'a': '$_local#xasr'});
       expect(c.read(localSpeechModelsProvider)['a'], isNotNull, reason: 'which phone model made it');
     });
 

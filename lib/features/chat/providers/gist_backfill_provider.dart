@@ -109,7 +109,7 @@ class GistBackfillState {
   final String? failureDetail;
   final bool isDone;
 
-  /// The run uses a local model (its Stop waits for the model).
+  /// The run uses a local model.
   final bool onPhone;
 
   /// Stop preparing was tapped ([stopping], until the run has ended);
@@ -117,9 +117,9 @@ class GistBackfillState {
   final bool stopping;
   final bool stopped;
 
-  /// After Stop, until the run ends: the phone's model finishes reading the
-  /// recording it is on; in the cloud, recordings already sent finish.
-  String get stoppingLine => onPhone ? AppText.preparingStoppingPhone : AppText.preparingStoppingCloud;
+  /// After Stop on a cloud model, until the run ends: recordings already
+  /// sent finish. On the phone the run ends at once: null.
+  String? get stoppingLine => stopping && !onPhone ? AppText.preparingStoppingCloud : null;
 }
 
 class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
@@ -147,7 +147,8 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
       stopping: true,
     );
     // The notification has no Stop button: its line says it is stopping.
-    unawaited(BackgroundWorkKeeper.update(jobId, state.stoppingLine));
+    final line = state.stoppingLine;
+    if (line != null) unawaited(BackgroundWorkKeeper.update(jobId, line));
     await s.stop();
   }
 

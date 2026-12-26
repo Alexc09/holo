@@ -5,6 +5,7 @@ import '../../../core/api/provider_registry.dart';
 import '../../../core/config/custom_models.dart';
 import '../../../core/services/key_health.dart';
 import '../../../core/utils/constants.dart';
+import '../../../core/utils/model_end.dart';
 import '../../../core/utils/pricing.dart';
 import '../../../core/widgets/creature.dart';
 import '../../../core/widgets/glass_toasts.dart';
@@ -35,9 +36,9 @@ const List<String> kTagModelGroups = [kPhoneModelGroup, ...kModelGroups];
 /// A model's line under its name in a menu: its strength ("Fastest · great
 /// for tags"), led by "Needs a key" when its provider has no saved key (the
 /// row is then greyed and can't be picked: [RichSelectItem.needsKey]) and by
-/// the model's notice ("Ends Feb 2027").
+/// the model's notice ("Ends Feb 2027", then "Ended Feb 2027").
 String modelSubLine(AIModel m, {bool needsKey = false}) =>
-    [if (needsKey) 'Needs a key', ?m.notice, m.strengthLabel].join(' · ');
+    [if (needsKey) 'Needs a key', ?modelNotice(m), m.strengthLabel].join(' · ');
 
 /// Screen readers' name for the Add key button of [m]'s greyed row: "Add an
 /// Anthropic key for Claude Opus 5.5" (an OpenAI-compatible model: its
@@ -73,7 +74,8 @@ bool modelNeedsKey(AIModel m, Set<ApiProvider> keyless) {
 /// pickable: [RichSelectItem.needsKey]); custom models count through their
 /// provider's key (Bedrock, OpenRouter) or, OpenAI-compatible, their own.
 /// [enabled] false greys a model out so it can't be picked (a phone model
-/// that isn't downloaded). The phone's models (any `this-phone#…` menu id
+/// that isn't downloaded); a speech model its provider has ended is always
+/// greyed out. The phone's models (any `this-phone#…` menu id
 /// too) go in [kPhoneModelGroup].
 List<RichSelectItem<AIModel>> modelSelectItems(
   List<AIModel> models, {
@@ -100,20 +102,22 @@ List<RichSelectItem<AIModel>> modelSelectItems(
     final r = rank(groupOf(a.$2)).compareTo(rank(groupOf(b.$2)));
     return r != 0 ? r : a.$1.compareTo(b.$1);
   });
+  // An ended model can't run, so a key wouldn't help it either.
+  bool lacksKey(AIModel m) => !speechModelEnded(m.id) && (needsKey?.call(m) ?? false);
   return [
     for (final (_, m) in indexed)
       RichSelectItem<AIModel>(
         value: m,
         label: m.displayName,
-        sub: modelSubLine(m, needsKey: needsKey?.call(m) ?? false),
-        needsKey: needsKey?.call(m) ?? false,
-        addKeyLabel: (needsKey?.call(m) ?? false) ? addKeySemanticLabel(m) : null,
+        sub: modelSubLine(m, needsKey: lacksKey(m)),
+        needsKey: lacksKey(m),
+        addKeyLabel: lacksKey(m) ? addKeySemanticLabel(m) : null,
         meta: switch (ApiPricing.formatCostPerHour(AppConstants.menuBaseId(m.id))) {
           '' => null,
           final s => s,
         },
         group: groupOf(m),
-        enabled: enabled?.call(m) ?? true,
+        enabled: !speechModelEnded(m.id) && (enabled?.call(m) ?? true),
         price: modelPrice(m, estimate: estimate?.call(m)),
         leading: (context, slot) => Creature.model(
           m,
@@ -138,7 +142,8 @@ List<RichSelectItem<AIModel>> modelSelectItems(
 RichSelectPrice? modelPrice(AIModel m, {String? estimate}) {
   final provider = ApiProvider.fromId(m.provider)?.label ?? m.providerLabel;
   // A custom model's rates are the ones the user typed in the tray.
-  final note = CustomModelStore.providerOf(m.id) != null
+  final custom = CustomModelStore.byId(m.id);
+  final note = custom != null && !isNowBuiltIn(custom)
       ? 'Price you entered'
       : m.provider == ApiProvider.openrouter.id
           ? 'Price set by OpenRouter'
