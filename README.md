@@ -38,11 +38,11 @@ Search every transcript and summary at once. Narrow it down by folder, tag or sp
 
 ## Ask all your recordings.
 
-Ask one recording in its Chat tab, or many at once in Ask across recordings. Every answer lists its sources, and a tap on a source opens the recording at that line.
+Ask one recording in its Chat tab, or many at once in Ask across recordings. Every answer lists its sources, and a tap on a source opens the recording at that line. While the model thinks, you see for how long, and its latest thoughts if the provider shares them.
 
 When the transcripts in scope are short enough (about 80,000 tokens in total), holo sends them all. Otherwise the model first picks up to 5 recordings from a list of their titles, gists and tags, and answers from those.
 
-<img src="docs/images/ask.webp" alt="Ask across recordings answering What did we decide on the budget? with two sources. Next to it, a chat about one recording with its sources, and the transcript opened at a cited line.">
+<img src="docs/images/ask.webp" alt="Ask across recordings answering What did we decide on the budget? with two sources. Next to it, a chat about one recording where the model has been thinking for 12 seconds and shows its thoughts, and the transcript opened at a cited line.">
 
 ## Your keys, or your phone.
 
@@ -75,7 +75,7 @@ Most of holo can be set the way you work:
 - **Automation.** Transcribe, summarize and tag after each recording, and have holo ask which saved people spoke.
 - **Speed.** Send a long recording in 1 to 15 parallel parts. On the phone, set the CPU cores and how voice and speaker detection work.
 
-<img src="docs/images/customize.webp" alt="Settings, Prompts with the summary and tagging prompts; the Transcription model menu with X-ASR, Gemini 3.5 Transcribe at $0.31 an hour, GPT-4o Transcribe, Muse Voice Transcribe and Deepgram Nova-3; and Models and defaults with the Automation switches and Parallel chunks set to 15.">
+<img src="docs/images/customize.webp" alt="Settings, Prompts with the summary and tagging prompts; the Transcription model menu with X-ASR, Gemini 3.5 Transcribe, Gemini Transcribe 1 at $0.19 an hour, GPT-4o Transcribe, Muse Voice Transcribe and Deepgram Nova-3; and Models and defaults with the Automation switches and Parallel chunks set to 15.">
 
 ## The model on your phone
 
@@ -100,12 +100,12 @@ The three jobs together used 5% of the battery on the GPU and 10% on the CPU. It
 
 ## Also in there
 
-- **Works in the background.** On Android, transcripts, summaries, answers and tags keep running when you lock the phone or open another app, and a notification tells you when a transcript or summary is done.
+- **Works in the background.** On Android, transcripts, summaries, answers and tags keep running when you lock the phone or open another app. A notification shows what is running, and tells you when a transcript or summary is done.
 - **Export.** Plain text, subtitles (.srt, .vtt), a PDF with the summary, or the audio.
 - **Import audio.** m4a, mp3, wav and more.
 - **Edit the transcript.** Fix words, split or merge lines, rename speakers, and copy lines with their names.
 - **A proper player.** Skip 10 seconds, play at 0.1× to 3×, and scrub along the waveform.
-- **Backup.** One .zip with your settings, recordings, transcripts, summaries and voice profiles. API keys are never included.
+- **Backup.** One .zip with your settings, recordings, transcripts, summaries and voice profiles. API keys are never included. A restore switches over only once everything is ready, so if it can't finish, your library stays as it was.
 - **Recording quality.** Standard mono (about 29 MB an hour) or High stereo.
 - **Seven themes.** Light, Pastel Sky, Pastel Candy, Iris, Dark, Midnight and Opal.
 - **Help with live demos.** Settings › How to use holo shows every gesture on the app's real screens.
@@ -120,7 +120,7 @@ The three jobs together used 5% of the battery on the GPU and 10% on the CPU. It
 | Ads, accounts, analytics | None. |
 | Runs on | Android 7.0 or newer; AI on the phone needs Android 8.0 or newer on a 64-bit ARM phone. iPhone with iOS 26 or newer. |
 | App language | English. |
-| Download | Android: an [APK](https://github.com/Alexc09/holo/releases/latest) of about 210 MB. iPhone: not in the App Store yet, so [build it yourself](#iphone). The phone models download inside the app. |
+| Download | Android: an [APK](https://github.com/Alexc09/holo/releases/latest) of about 220 MB. iPhone: not in the App Store yet, so [build it yourself](#iphone). The phone models download inside the app. |
 
 ---
 

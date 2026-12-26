@@ -115,7 +115,7 @@ def main():
         ('customize.webp', ['41-fan-prompts', '18-cloud-models', '21-settings-cloud-full-bottom'], 1760),
         ('summaries.webp', ['13-mode-cloud', '07-hold-menu'], 1200),
         ('search.webp', ['06-search', '43-find-jump'], 1200),
-        ('ask.webp', ['09-ask-across', '04-chat', '10-citation-jump'], 1760),
+        ('ask.webp', ['09-ask-across', '44-chat-thinking', '10-citation-jump'], 1760),
         ('choose.webp', ['11-ai-keys', '12-local-inference', '40-fan-local'], 1760),
         ('costs.webp', ['38-usage'], 640),
     ]

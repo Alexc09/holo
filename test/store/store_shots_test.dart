@@ -15,7 +15,7 @@
 @Tags(['screens'])
 library;
 
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamController, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -28,9 +28,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:holo/core/api/ai_http.dart' show CancelToken;
 import 'package:holo/core/config/api_provider.dart';
 import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/router/holo_routes.dart';
 import 'package:holo/core/theme/holo_theme_ext.dart' show HoloSpace;
@@ -39,8 +41,10 @@ import 'package:holo/core/widgets/prompt_editor.dart' show PromptEditor;
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/holo_screen_background.dart';
 import 'package:holo/core/widgets/rich_select.dart' show RichMenuRow;
+import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/services/library_ask.dart';
-import 'package:holo/features/home/providers/recordings_provider.dart' show databaseProvider;
+import 'package:holo/features/home/providers/recordings_provider.dart' show clockProvider, databaseProvider;
+import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
 import 'package:holo/features/local_ai/providers/ai_place.dart' show AiPlace;
 import 'package:holo/features/settings/providers/custom_models_provider.dart';
@@ -264,6 +268,7 @@ Future<void> _oneGeminiKey(AppDatabase db) async {
 /// "Ask across recordings" saves it: the answer cites a line from two of
 /// them, and the thread read all three.
 Future<void> _budgetAsk(AppDatabase db) async {
+  await _oneGeminiKey(db);
   final review = DemoRec(
     id: 'b1',
     title: 'Q1 budget review',
@@ -386,7 +391,7 @@ Future<void> Function(AppDatabase) _voices({required bool named}) => (db) async 
 Future<void> _cloudPicks(AppDatabase db) async {
   await _gemini(db);
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(PrefKeys.defaultTranscriptionModel, 'gemini-3.5-transcribe');
+  await prefs.setString(PrefKeys.defaultTranscriptionModel, 'gemini-transcribe-1');
   await prefs.setString(PrefKeys.defaultTagModel, AppConstants.geminiFlashLite);
 }
 
@@ -510,6 +515,40 @@ String _pickOf(ScreenHarness h, String row) {
   };
 }
 
+/// Never answers; the shot feeds the model's thinking through [think].
+class _ThinkingChat extends ChatService {
+  final _answer = StreamController<String>();
+  late void Function(String delta) think;
+
+  @override
+  Stream<String> sendMessageStream(
+    String message,
+    String transcriptContext,
+    List<Map<String, String>> history, {
+    required String model,
+    ProviderKeys? keys,
+    String? summary,
+    bool citations = false,
+    String? system,
+    void Function(int inputTokens, int outputTokens)? onUsage,
+    void Function(String model)? onBilledModel,
+    bool cache = false,
+    int systemStable = 0,
+    void Function(int written, int read)? onCacheUsage,
+    void Function(String delta)? onThinking,
+    CancelToken? cancel,
+  }) {
+    think = onThinking!;
+    return _answer.stream;
+  }
+}
+
+/// [_gemini] with only the first question and answer in the chat.
+Future<void> _oneAnswer(AppDatabase db) async {
+  await _gemini(db);
+  await (db.delete(db.chatMessages)..where((m) => m.id.isIn(['r1-q1', 'r1-a1']))).go();
+}
+
 /// A model id as a file name part.
 String _fileId(String id) => id.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
 
@@ -567,6 +606,29 @@ void main() {
     }
     await shot(h);
   });
+
+  // The question 10-citation-jump's source answers, while the model thinks.
+  store('44-chat-thinking', (tester, fit, shot) async {
+    var now = DateTime.now();
+    final chat = _ThinkingChat();
+    final h = await ScreenHarness.pump(tester,
+        theme: HoloThemeId.light,
+        route: HoloRoutes.transcript('r1', tab: RecordingTab.chat),
+        seedExtra: _oneAnswer,
+        overrides: [chatServiceProvider.overrideWithValue(chat), clockProvider.overrideWithValue(() => now)]);
+    await fit(h);
+    final vm = h.container.read(chatViewModelProvider('r1').notifier);
+    vm.selectModel(h.container.read(allModelsProvider).firstWhere((m) => m.id == 'muse-spark-1.3'));
+    unawaited(vm.sendMessage('Who is fixing the permissions screen?'));
+    await h.settle(600);
+    chat.think('**Finding the permissions screen**\n\nEmma asks Sarah for a new version of that screen by Thursday. '
+        'Tom only sends her customer quotes, so Sarah is the one fixing it.');
+    now = now.add(const Duration(seconds: 12));
+    await h.settle(1100);
+    await shot(h);
+    vm.stop();
+    await h.settle(600);
+  }, kinds: const [('tall', Size(1080, 2340), kDpr)]);
 
   store('05-recorder', (tester, fit, shot) async {
     // Animations on: with reduced motion the orb never swells. A recording
@@ -710,7 +772,7 @@ void main() {
         seedExtra: _cloudPicks,
         overrides: phoneAiOverrides(place: AiPlace.cloud));
     await fit(h);
-    await h.tapText('Gemini 3.5 Transcribe', settleMs: 1200);
+    await h.tapText('Gemini Transcribe 1', settleMs: 1200);
     await shot(h);
   }, kinds: tall);
 
