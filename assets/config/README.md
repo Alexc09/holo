@@ -409,7 +409,13 @@ with `UPDATE_GOLDENS=1` and check the diff.
   starts a new file this often (recording time, pauses not counted) and
   joins them into one at Stop without re-encoding, so a recording cut off
   when holo is closed loses at most this much. `piecesOnIphone`: whether
-  the iPhone records in pieces too (false: one file, as before).
+  the iPhone records in pieces too (false: one file, so a recording cut off
+  there usually can't be played).
+- `backgroundWork` (iPhone only): an answer, a recording's tags or any other
+  single cloud request that takes longer than `iosBriefWorkDelaySeconds`
+  gets iOS's progress banner; a shorter one shows nothing. Leaving holo
+  before the answer is there shows the banner at once. Transcripts,
+  summaries, imports and phone AI jobs always show it from the start.
 - `storage`: free space below `blockRecordingBelowMB` blocks a new
   recording; at or below `lowAtOrBelowGB` it's shown as low. Decimal, like
   Android's storage screen.

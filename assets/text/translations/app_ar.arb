@@ -49,6 +49,8 @@
   "importCutOff": "أُغلق holo أثناء استيراد هذا الملف، لذا فالصوت مبتور. احذف هذا التسجيل واستورد الملف مجددًا.",
   "recordingNotSaved": "تعذر حفظ التسجيل",
   "nothingRecorded": "لم يُسجَّل أي شيء.",
+  "microphoneBusy": "الميكروفون قيد الاستخدام",
+  "microphoneBusySub": "يُستأنف التسجيل تلقائيًا عندما يصبح متاحًا من جديد.",
   "reloadHolo": "إعادة تحميل holo",
   "reloadBlockedTitle": "تتعذر إعادة التحميل أثناء التسجيل",
   "reloadBlockedSub": "أوقف التسجيل أولاً",

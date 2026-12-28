@@ -24,9 +24,12 @@ import 'package:holo/core/services/network_status.dart';
 import 'package:holo/core/utils/constants.dart';
 import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/features/home/providers/recordings_provider.dart';
+import 'package:holo/features/local_ai/services/local_ai_lane.dart';
+import 'package:holo/features/settings/providers/settings_provider.dart';
 import 'package:holo/features/transcription/screens/recording_actions.dart';
 import 'package:holo/features/transcription/services/background_transcription_manager.dart';
 import 'package:holo/features/transcription/services/phone_transcription_queue.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_harness.dart';
 import 'support/audio_tools_fakes.dart';
@@ -71,6 +74,19 @@ class _HeldDecode extends FakeAudioTools {
   Future<bool> ffmpegArgs(List<String> args) async {
     await gate.future;
     return super.ffmpegArgs(args);
+  }
+}
+
+/// A phone language model that answers only when the test says so.
+class _HeldLlm extends FakeLlmEngine {
+  _HeldLlm() : super('');
+  final answer = Completer<Map<String, Object?>>();
+  int calls = 0;
+
+  @override
+  Future<Map<String, Object?>> generate(Map<String, Object?> args) {
+    calls++;
+    return answer.future;
   }
 }
 
@@ -431,6 +447,57 @@ void main() {
       await pumpEventQueue();
       expect(await saved(), before);
       expect(await db.getAllUsageLogs(), isEmpty);
+    });
+
+    // The run whose transcript is saved still tags on the phone: Stop has to
+    // reach the new one waiting behind it, not that run.
+    test('Transcribe again while its tags are still being written: Stop ends the waiting job, and its hold outlives the '
+        'old run', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(PrefKeys.autoTag, true);
+      await prefs.setString(PrefKeys.defaultTagModel, AppConstants.tagModelQwen);
+      c.invalidate(settingsProvider);
+      await c.read(settingsProvider.future);
+      ai.ready([...speechPackIds, ...tagsPackIds]);
+      final llm = _HeldLlm();
+      LocalLlm.instance = LocalLlm(engine: llm, lane: LocalAiLane.instance.run);
+
+      await m.startTranscription('a');
+      await until(() => engine.runs == 1);
+      engine.all[0].says('The budget is due on Monday.');
+      await until(() => llm.calls == 1);
+      final old = (await db.getTranscriptForRecording('a'))!.fullText;
+
+      Future<void> again() async {
+        await RecordingActions(db, 'a', invalidate: c.invalidate).resetTranscription();
+        await m.startTranscription('a');
+        expect(m.getTask('a')!.phase, TranscriptionJobPhase.queued, reason: 'the tags hold the phone');
+      }
+
+      await again();
+      expect(await m.stopTranscription('a'), isTrue);
+      expect(m.getTask('a'), isNull);
+      expect((await db.getTranscriptForRecording('a'))!.fullText, old);
+      expect(toasts().last.sub, 'Your old transcript is kept.');
+      expect(BackgroundWorkKeeper.composeText(), 'Tagging “Call with Megan”…', reason: 'the tags still need it');
+      expect(BackgroundWorkKeeper.composeButtons(), isEmpty);
+
+      // Again, and this time it runs: the old run's end must not end the new
+      // job's background work, which has the same id.
+      await again();
+      llm.answer.complete({'text': '{"tags": ["budget"], "gist": "The budget is due on Monday"}'});
+      await until(() => engine.runs == 2);
+      await pumpEventQueue();
+      expect(BackgroundWorkKeeper.hasActiveJobs, isTrue);
+      expect(BackgroundWorkKeeper.composeButtons(), isNotEmpty);
+      expect(await db.getTagsForRecording('a'), isEmpty, reason: 'the old tags are out of sight with their transcript');
+      await m.stopTranscription('a');
+      expect(m.getTask('a'), isNull);
+      final back = (await db.getTranscriptForRecording('a'))!;
+      expect(back.fullText, old);
+      // The tags the old run finished meanwhile come back with it.
+      expect([for (final t in await db.getTagsForRecording('a')) t.tag], ['budget']);
+      expect(back.gist, 'The budget is due on Monday');
     });
 
     test('the recording deleted mid-run: the job ends and nothing is saved', () async {

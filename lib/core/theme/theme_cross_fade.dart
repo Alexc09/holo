@@ -25,12 +25,21 @@ class ThemeCrossFade extends StatefulWidget {
 
 class _ThemeCrossFadeState extends State<ThemeCrossFade> with SingleTickerProviderStateMixin {
   final _boundary = GlobalKey();
-  late final AnimationController _fade = AnimationController(vsync: this, duration: HoloMotion.navIn)
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed) _clear();
-    });
-  late final Animation<double> _opacity = ReverseAnimation(CurvedAnimation(parent: _fade, curve: HoloMotion.nav));
+  late final AnimationController _fade;
+  late final Animation<double> _opacity;
   ui.Image? _old;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not on first use: without a theme change that would be in [dispose],
+    // too late for a ticker.
+    _fade = AnimationController(vsync: this, duration: HoloMotion.navIn)
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed) _clear();
+      });
+    _opacity = ReverseAnimation(CurvedAnimation(parent: _fade, curve: HoloMotion.nav));
+  }
 
   @override
   void didUpdateWidget(ThemeCrossFade oldWidget) {

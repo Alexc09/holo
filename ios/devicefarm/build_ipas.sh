@@ -7,6 +7,11 @@
 # its own wildcard profile. Signed fallback: TEAM=<Apple team id> ./build_ipas.sh
 # (automatic development signing; the team needs one registered device).
 #
+# MOCK_AI=1: the app starts from main_mock_ai.dart, for HoloBackgroundTests
+# and HoloCloudChecks only (their AI provider is a server inside the test,
+# every other host is refused). Off by default. The start file goes to xcodebuild as a setting, so
+# Generated.xcconfig keeps lib/main.dart.
+#
 # Release configuration: a Flutter debug build can't start on an iPhone
 # without a debugger attached.
 #
@@ -42,13 +47,24 @@ if [ -n "${TEAM:-}" ]; then
   sign=(-allowProvisioningUpdates DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic)
 fi
 
+mock=()
+[ "${MOCK_AI:-0}" = 1 ] && mock=(FLUTTER_TARGET=ios/devicefarm/main_mock_ai.dart)
+
 cd "$repo/ios"
+# -scmProvider system: Xcode's own Git can't find Homebrew's git-lfs.
 LANG=en_US.UTF-8 xcodebuild build-for-testing \
   -workspace Runner.xcworkspace -scheme HoloUITests -configuration "$config" \
   -sdk iphoneos -destination 'generic/platform=iOS' \
-  -derivedDataPath "$dd" "${spm_args[@]}" "${sign[@]}"
+  -derivedDataPath "$dd" -scmProvider system "${spm_args[@]}" "${sign[@]}" ${mock[@]+"${mock[@]}"}
 
 products="$dd/Build/Products/$config-iphoneos"
+# The marker main_mock_ai.dart prints: in the mock build, in no other.
+has_mock=0
+grep -q HOLO_MOCK_AI_BUILD "$products/Runner.app/Frameworks/App.framework/App" && has_mock=1
+if [ "$has_mock" != "${MOCK_AI:-0}" ]; then
+  echo "Wrong start file in the app: mock marker $has_mock, MOCK_AI=${MOCK_AI:-0}" >&2
+  exit 1
+fi
 rm -rf "$out" && mkdir -p "$out"
 
 package() { # <app path> <ipa name>

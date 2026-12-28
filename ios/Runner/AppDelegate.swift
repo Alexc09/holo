@@ -92,6 +92,8 @@ import UserNotifications
 final class HoloChannel: NSObject, UIDocumentPickerDelegate {
   private let channel: FlutterMethodChannel
   private var pendingPick: FlutterResult?
+  /// Picked files being copied, until each pick's answer.
+  private var runningCopies: [UUID: PickedFileCopy] = [:]
   /// Dart's handler is registered ("dartReady"); until then a tapped
   /// notification's recording waits here (MainActivity.deliverPending).
   private var dartReady = false
@@ -154,6 +156,9 @@ final class HoloChannel: NSObject, UIDocumentPickerDelegate {
         mimeTypes: args["mimeTypes"] as? [String],
         multiple: args["multiple"] as? Bool ?? false,
         result: result)
+    case "cancelPickCopy":
+      for copy in runningCopies.values { copy.cancel() }
+      result(nil)
     case "dartReady":
       dartReady = true
       if let id = pendingRecordingId {
@@ -251,15 +256,15 @@ final class HoloChannel: NSObject, UIDocumentPickerDelegate {
 
   // MARK: Import (Android: ACTION_OPEN_DOCUMENT in MainActivity.pickDocuments)
 
-  /// Copies each picked file to <Caches>/picked/<n>/<name> and answers with
-  /// [{name, size, path}], or nil when cancelled (DocumentPicker.pick).
+  /// Opens the Files picker; the picked files are then copied into holo's
+  /// caches ([PickedFileCopy]). Answers nil when the picker is cancelled.
   private func pickDocuments(type: String, mimeTypes: [String]?, multiple: Bool, result: @escaping FlutterResult) {
     guard pendingPick == nil, let presenter = topViewController() else {
       result(nil)
       return
     }
     let types = contentTypes(mimeTypes?.isEmpty == false ? mimeTypes! : [type])
-    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types)
     picker.allowsMultipleSelection = multiple
     picker.delegate = self
     pendingPick = result
@@ -274,27 +279,17 @@ final class HoloChannel: NSObject, UIDocumentPickerDelegate {
     }
     guard let result = pendingPick else { return }
     pendingPick = nil
-    let fm = FileManager.default
-    do {
-      let caches = try fm.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      let root = caches.appendingPathComponent("picked", isDirectory: true)
-      var picked: [[String: Any]] = []
-      for url in urls {
-        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        let target = folder.appendingPathComponent(url.lastPathComponent)
-        try fm.moveItem(at: url, to: target)
-        let size = (try fm.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.int64Value ?? 0
-        picked.append(["name": url.lastPathComponent, "size": size, "path": target.path])
-      }
-      result(picked)
-    } catch {
-      // DocumentPicker (Dart) shows a toast naming the cause; a full disk
-      // gets the same code as on Android.
-      let full = (error as NSError).domain == NSCocoaErrorDomain
-        && (error as NSError).code == NSFileWriteOutOfSpaceError
-      result(FlutterError(code: full ? "NO_SPACE" : "COPY_FAILED", message: error.localizedDescription, details: nil))
-    }
+    let id = UUID()
+    let copy = PickedFileCopy(
+      urls: urls,
+      freeBytes: { [weak self] in self?.freeSpace()?["free"] },
+      tell: { [weak self] method, arguments in self?.channel.invokeMethod(method, arguments: arguments) },
+      done: { [weak self] answer in
+        self?.runningCopies[id] = nil
+        result(answer)
+      })
+    runningCopies[id] = copy
+    copy.start()
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {

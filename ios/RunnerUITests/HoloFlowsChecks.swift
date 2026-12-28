@@ -1,6 +1,7 @@
+import AVFoundation
 import XCTest
 
-/// Keyless flow checks F01–F12. Each method starts from Home, makes its own throwaway
+/// Keyless flow checks F01–F13. Each method starts from Home, makes its own throwaway
 /// recording or clip copy where it renames, moves or deletes, logs
 /// `HOLO_T <check> PASS|FAIL <what>: <reason>` per assertion and keeps going
 /// after a FAIL. Where a phone model is needed they use X-ASR (speech) and
@@ -79,6 +80,16 @@ final class HoloFlowsChecks: HoloUITestCase {
     return snapshotLabels(app) { $0.elementType == .button && row.evaluate(with: $0.label) }
   }
 
+  /// A row that [before] didn't have. Two recordings made in the same minute
+  /// can read exactly alike (title, time and length), so labels are counted.
+  func newRowLabel(since before: [String]) -> String? {
+    var left = before
+    for l in rowLabels() {
+      if let i = left.firstIndex(of: l) { left.remove(at: i) } else { return l }
+    }
+    return nil
+  }
+
   /// Title of a Home row ("Recording Dec 2, 11:09 PM, Today, 11:09 PM · 0:08, …").
   func titleOf(_ rowLabel: String) -> String {
     for sep in [", Today, ", ", Yesterday, "] {
@@ -134,7 +145,7 @@ final class HoloFlowsChecks: HoloUITestCase {
   func makeRecording(_ title: String, seconds: UInt32 = 3) throws -> XCUIElement {
     try openHome()
     deleteRows(titled: title)
-    let before = Set(rowLabels())
+    let before = rowLabels()
     try tapOrStop(button("Record"), "Record")
     allowSystemAlerts()
     let stop = button("Stop and save recording")
@@ -146,7 +157,7 @@ final class HoloFlowsChecks: HoloUITestCase {
     stop.tap()
     var newLabel = ""
     let found = waitUntil("new row", timeout: 60, every: 1) {
-      if let l = self.rowLabels().first(where: { !before.contains($0) }) { newLabel = l; return true }
+      if let l = self.newRowLabel(since: before) { newLabel = l; return true }
       return false
     }
     guard found else {
@@ -256,19 +267,22 @@ final class HoloFlowsChecks: HoloUITestCase {
   }
 
   /// Settings › Models & defaults › Summaries model: LFM2.5 1.2B (needs Both).
-  func pickPhoneSummaryModel() throws {
+  func pickPhoneSummaryModel() throws { try pickPhoneModel("Summaries model: ") }
+
+  /// LFM2.5 1.2B in the menu [fieldPrefix] of Models & defaults (needs Both).
+  func pickPhoneModel(_ fieldPrefix: String) throws {
     try openSettingsPage("Models & defaults")
-    let field = buttonStarting("Summaries model: ")
+    let field = buttonStarting(fieldPrefix)
     scrollTo(field)
     if field.label.contains("LFM2.5") { try openHome(); return }
     field.tap()
     let lfm = buttonStarting("LFM2.5")
     for _ in 0..<6 where !(lfm.exists && lfm.isHittable) { app.swipeUp(); usleep(600_000) }
     for _ in 0..<6 where !(lfm.exists && lfm.isHittable) { app.swipeDown(); usleep(600_000) }
-    tapIf(lfm, timeout: 5, "LFM2.5 in the Summaries menu")
+    tapIf(lfm, timeout: 5, "LFM2.5 in the \(fieldPrefix)menu")
     sleep(1)
     if button("Switch to Both").exists { button("Switch to Both").tap(); sleep(1) }
-    mark("summaries model: \(buttonStarting("Summaries model: ").label)")
+    mark("\(fieldPrefix)\(buttonStarting(fieldPrefix).label)")
     try openHome()
   }
 
@@ -360,50 +374,6 @@ final class HoloFlowsChecks: HoloUITestCase {
       app.swipeUp(velocity: XCUIGestureVelocity(800)); usleep(700_000)
     }
     return all
-  }
-
-  /// Opens More (⋮) and taps [item]. On a slow phone the first tap can land
-  /// while the page is still re-laying out (right after a transcript ends),
-  /// so the menu may not open: try up to 3 times, scrolling inside an open
-  /// menu when the item is below its fold.
-  func tapInMore(_ item: String) throws {
-    let target = button(item)
-    for attempt in 1...3 {
-      if !target.exists {
-        guard tapIf(button("More"), timeout: 15, "More") else { break }
-        if !target.waitForExistence(timeout: 5), button("Rename").exists { app.swipeUp(); usleep(800_000) }
-      }
-      if target.waitForExistence(timeout: 3) {
-        waitUntilSettled(target)
-        target.tap()
-        return
-      }
-      mark("More › \(item) not shown (try \(attempt)); labels: \(snapshotLabels(app) { $0.elementType == .button }.prefix(25))")
-      if button("Rename").exists { app.swipeDown(); usleep(800_000) }   // close a menu that is open but wrong
-      sleep(2)
-    }
-    check(false, item, "not found on screen")
-    throw XCTSkip("Can't go on: \(item) not found")
-  }
-
-  /// On a recording page: More › Delete › confirm. Back on Home after.
-  func deleteOpenRecording() {
-    guard tapIf(button("More"), timeout: 5, "More") else { return }
-    tapIf(button("Delete"), timeout: 5, "Delete in More")
-    // Wait for the dialog and for the ⋮ menu to finish fading, so the
-    // dialog's Delete is the last match. Reading the list while the menu
-    // still fades can hang for half a minute and come back empty.
-    let asked = text("Delete this recording?")
-    _ = asked.waitForExistence(timeout: 8)
-    sleep(1)
-    let confirms = app.buttons.matching(NSPredicate(format: "label == 'Delete' OR label == 'Delete recording'"))
-    for _ in 0..<3 where asked.exists {
-      let n = confirms.count
-      if n > 0 { confirms.element(boundBy: n - 1).tap() }
-      sleep(2)
-    }
-    if asked.exists { mark("delete dialog still open"); tapIf(button("Keep it"), timeout: 2) }
-    try? openHome()
   }
 
   // MARK: - F01 Home, sort, filter
@@ -610,7 +580,7 @@ final class HoloFlowsChecks: HoloUITestCase {
     for item in ["Select", "Rename", "Move to folder", "Tags", "Share", "Delete"] {
       check(button(item).exists, "menu item \(item)")
     }
-    tapIf(button("Close menu"), timeout: 3) || tapIf(label("Close menu"), timeout: 1)
+    check(closeMenu(timeout: 3), "the menu closes")
     sleep(1)
 
     // Swipe right → Rename recording.
@@ -644,7 +614,7 @@ final class HoloFlowsChecks: HoloUITestCase {
   func testF05Recorder() throws {
     begin("F05_recorder")
     try launchHome()
-    let before = Set(rowLabels())
+    let before = rowLabels()
     try tapOrStop(button("Record"), "Record")
     allowSystemAlerts()
     expectEl(button("Stop and save recording"), "recorder opens", timeout: 15)
@@ -662,7 +632,7 @@ final class HoloFlowsChecks: HoloUITestCase {
     if let discard { discard.tap() } else { check(false, "Discard button", "not found") }
     sleep(2)
     try openHome()
-    check(Set(rowLabels()) == before, "no new row after Discard", "\(rowLabels().count) rows vs \(before.count)")
+    check(rowLabels() == before, "no new row after Discard", "\(rowLabels().count) rows vs \(before.count)")
 
     // Record + Stop → a new row.
     try tapOrStop(button("Record"), "Record again")
@@ -673,7 +643,7 @@ final class HoloFlowsChecks: HoloUITestCase {
     stop.tap()
     var newLabel = ""
     let ok = waitUntil("new row", timeout: 60, every: 1) {
-      if let l = self.rowLabels().first(where: { !before.contains($0) }) { newLabel = l; return true }
+      if let l = self.newRowLabel(since: before) { newLabel = l; return true }
       return false
     }
     check(ok, "Stop and save adds a row", newLabel)
@@ -698,6 +668,10 @@ final class HoloFlowsChecks: HoloUITestCase {
     sleep(3)
     let playing = position("playing")
     check(!playing.isEmpty && playing != start, "position moves while playing", "\(start) → \(playing)")
+    // The page glides to the second line when it starts, at 0:07, and takes
+    // the player with it: a tap at that moment misses Pause. Tap after it.
+    _ = waitUntil("the second line plays", timeout: 20, every: 1) { self.seconds(self.position("before Pause")) >= 9 }
+    waitUntilSettled(button("Pause"))
     tapIf(button("Pause"), timeout: 3, "Pause")
     expectEl(button("Play"), "Play back after Pause")
     let p0 = position("after Pause")
@@ -856,7 +830,7 @@ final class HoloFlowsChecks: HoloUITestCase {
     expect("Rename speaker", "step Rename speaker")
     let field = app.textFields.firstMatch
     if field.waitForExistence(timeout: 5) { typeIntoFocused(field, "Speaker A") }
-    try tapOrStop(button("Rename"), "Rename")
+    try tapOrStop(button("Save"), "Save (Rename speaker)")
     expect("Same person?", "asks Same person?")
     check(button("Keep separate").exists, "Keep separate offered")
     try tapOrStop(button("Merge"), "Merge")
@@ -910,17 +884,35 @@ final class HoloFlowsChecks: HoloUITestCase {
     try openClipCopy("f09_summary", transcribe: true)
     tapIf(button("Summary, tab 1 of 3"), timeout: 5)
     sleep(1)
-    let generate = button("Generate summary")
-    if expectEl(generate, "Generate summary on the phone", timeout: 10) {
-      generate.tap()
-      // A cost/model sheet may come first.
-      for l in ["Summarize on this phone", "Generate", "Start"] where button(l).waitForExistence(timeout: 2) { button(l).tap(); break }
-      let cancel = button("Cancel")
-      if expectEl(cancel, "bar with Cancel while summarizing", timeout: 20) {
-        shot("F09_summarizing")
-        cancel.tap()
-        expectEl(button("Generate summary"), "Generate summary back after Cancel", timeout: 20)
-        check(!starting("Written on this phone").exists, "no summary after Cancel")
+    let stop = button("Stop summarizing")
+    if expectEl(button("Generate summary"), "Generate summary on the phone", timeout: 10) {
+      // Stopped early and later on: nothing is written, and it can start again.
+      for (name, seconds) in [("early", UInt32(1)), ("later", UInt32(8))] {
+        startPhoneSummary("Generate summary")
+        guard expectEl(stop, "Stop summarizing while it writes (\(name))", timeout: 20) else { break }
+        sleep(seconds)
+        guard stop.exists else {
+          mark("NOT TESTED \(name) stop: the summary was written within \(seconds) s")
+          break
+        }
+        shot("F09_summarizing_\(name)")
+        stop.tap()
+        expectEl(button("Generate summary"), "Generate summary back after the \(name) stop", timeout: 5)
+        check(!text("Written on this phone").exists, "no summary after the \(name) stop")
+      }
+
+      // Written, then a rewrite stopped: the summary from before stays.
+      if button("Generate summary").exists { startPhoneSummary("Generate summary") }
+      // Read together with the date before it and the summary after it.
+      let written = text("Written on this phone")
+      if check(written.waitForExistence(timeout: 300), "summary written on the phone") {
+        startPhoneSummary("Regenerate")
+        if expectEl(stop, "Stop summarizing while it rewrites", timeout: 20) {
+          sleep(2)
+          if stop.exists { stop.tap() }
+          check(written.waitForExistence(timeout: 5), "the summary from before is back after Stop")
+          check(!stop.exists, "the rewrite has ended")
+        }
       }
     }
 
@@ -952,7 +944,41 @@ final class HoloFlowsChecks: HoloUITestCase {
         check(!app.buttons.matching(removeTag).firstMatch.waitForExistence(timeout: 2), "tag gone after Remove")
       }
     }
+
+    // Phone tags for every recording, stopped early and later on.
+    try openHome()
+    try pickPhoneModel("Tags and gists model: ")
+    try openSettingsPage("Tags")
+    let retagAll = button("Re-tag all recordings")
+    for (name, seconds) in [("early", UInt32(1)), ("later", UInt32(6))] {
+      scrollTo(retagAll)
+      guard tapIf(retagAll, timeout: 5, "Re-tag all recordings") else { check(false, "Re-tag all recordings (\(name))"); break }
+      // "Re-tag 3 recordings?" with the button "Re-tag all".
+      guard tapIf(button("Re-tag all"), timeout: 8, "Re-tag all") else { check(false, "Re-tag all asks first"); break }
+      let stopTags = button("Stop re-tagging")
+      guard expectEl(stopTags, "Stop re-tagging while it runs (\(name))", timeout: 10) else { break }
+      sleep(seconds)
+      guard stopTags.exists else { mark("NOT TESTED \(name) stop of phone tags: they were done within \(seconds) s"); break }
+      stopTags.tap()
+      check(text("the rest keep their tags").waitForExistence(timeout: 5), "\(name) stop of phone tags says the rest keep their tags")
+      tapIf(button("Dismiss"), timeout: 5, "Dismiss")
+      expectEl(retagAll, "Re-tag all can start again after the \(name) stop")
+    }
+    try openHome()
+    recordingRow("holo f09 summary").tap()
+    sleep(1)
     deleteOpenRecording()
+  }
+
+  /// Taps [start]; a tray with steps ("Next", then "Summarize · Free") may
+  /// come before the phone starts to write.
+  private func startPhoneSummary(_ start: String) {
+    scrollTo(button(start))
+    guard tapIf(button(start), timeout: 5, start) else { check(false, "\(start) can be tapped"); return }
+    let begin = buttonStarting("Summarize · ")
+    for _ in 0..<4 where !button("Stop summarizing").waitForExistence(timeout: 2) {
+      if begin.exists { waitUntilSettled(begin); begin.tap() } else if button("Next").exists { button("Next").tap() }
+    }
   }
 
   // MARK: - F10 No key / locks
@@ -1094,16 +1120,18 @@ final class HoloFlowsChecks: HoloUITestCase {
       let greyed = labelsOverPage({ $0.elementType == .button && !$0.isEnabled && $0.frame.height > 20 }, swipes: 8)
       check(!greyed.isEmpty, "Language for AI notes greys languages a phone model can't write", "\(greyed.count) greyed")
       shot("F11_language_menu")
-      tapIf(button("Close menu"), timeout: 2) || tapIf(label("Close menu"), timeout: 1)
+      check(closeMenu(timeout: 3), "the language menu closes")
+      sleep(1)
+      check(lang.label.hasPrefix("Language for AI notes: Same as the recording"), "closing the menu picks no language", lang.label)
       try openHome()
     } else { blocked("Switch to Both? and greyed languages", "phone models not downloaded") }
 
     // Local inference.
     try openSettingsPage("Local inference")
     // Below the model downloads: scroll to it.
-    let tagsOn = buttonStarting("Tags run on: ")
+    let tagsOn = buttonStarting("Tags, gists and summaries run on: ")
     scrollTo(tagsOn)
-    expectEl(tagsOn, "Local inference Tags run on")
+    expectEl(tagsOn, "Local inference Tags, gists and summaries run on")
     try openHome()
 
     // Tags: add then delete one.
@@ -1235,5 +1263,83 @@ final class HoloFlowsChecks: HoloUITestCase {
       }
     }
     try openHome()
+  }
+
+  // MARK: - F13 An interruption while recording
+
+  /// Another app (this test's own) takes the sound during a recording, twice:
+  /// once it says when it is done, as a call does, and holo goes on by itself;
+  /// once it doesn't, and Resume must work. The saved recording is as long as
+  /// the timer says. Blocked when iOS never took the microphone from holo.
+  func testF13InterruptedRecording() throws {
+    begin("F13_interruption")
+    try launchFromIcon()
+    let before = rowLabels()
+    try tapOrStop(button("Record"), "Record")
+    allowSystemAlerts()
+    let stop = button("Stop and save recording")
+    expectEl(stop, "recorder opens", timeout: 15)
+    sleep(5)
+
+    for saysDone in [true, false] {
+      let round = saysDone ? "app that says it is done" : "app that says nothing"
+      let from = timerSeconds() ?? 0
+      let leftAt = Date()
+      try takeSound(for: 15, saysDone: saysDone)
+      sleep(10) // holo is still off screen: does it record again?
+      app.activate()
+      _ = stop.waitForExistence(timeout: 15)
+      shot("F13_back_\(saysDone)")
+      let hint = text("Paused while the microphone is in use.").exists
+      let recording = button("Pause recording").exists
+      let lost = Int(Date().timeIntervalSince(leftAt)) - ((timerSeconds() ?? 0) - from)
+      mark("\(round): recording \(recording), hint \(hint), timer behind by \(lost) s")
+      guard lost >= 8 else { blocked(round, "iOS did not take the microphone from holo"); continue }
+      if saysDone {
+        check(recording, "goes on by itself: \(round)")
+        check(lost <= 22, "goes on while holo is off screen: \(round)", "\(lost) s missing of about 25")
+      }
+      if !recording {
+        let resume = button("Resume recording")
+        check(resume.exists, "shown as paused: \(round)")
+        if resume.exists { resume.tap() }
+        expectEl(button("Pause recording"), "Resume records again: \(round)")
+      }
+      sleep(5)
+    }
+
+    let timer = timerSeconds() ?? -1
+    stop.tap()
+    var newLabel = ""
+    let ok = waitUntil("new row", timeout: 60, every: 1) {
+      if let l = self.newRowLabel(since: before) { newLabel = l; return true }
+      return false
+    }
+    check(ok, "the recording is saved", newLabel)
+    let length = lengthSeconds(newLabel) ?? -1
+    check(abs(length - timer) <= 2, "length within 2 s of the timer", "row \(length) s, timer \(timer) s")
+  }
+
+  /// Brings this test's own app to the front and plays there, not mixed with
+  /// other apps' sound.
+  private func takeSound(for seconds: UInt32, saysDone: Bool) throws {
+    let own = XCUIApplication(bundleIdentifier: try XCTUnwrap(Bundle.main.bundleIdentifier))
+    own.activate()
+    mark("own app in front: \(own.wait(for: .runningForeground, timeout: 10)), holo in front: \(app.state == .runningForeground)")
+    let clip = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "holo_df_clip", withExtension: "wav"))
+    let session = AVAudioSession.sharedInstance()
+    do {
+      try session.setCategory(.playback)
+      try session.setActive(true)
+      let player = try AVAudioPlayer(contentsOf: clip)
+      player.volume = 0.2
+      mark("plays: \(player.play())")
+      sleep(seconds)
+      shot("F13_other_app_\(saysDone)")
+      player.stop()
+      try session.setActive(false, options: saysDone ? .notifyOthersOnDeactivation : [])
+    } catch {
+      mark("sound not taken: \(error)")
+    }
   }
 }

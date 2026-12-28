@@ -156,7 +156,10 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       _notify();
       final after = job.afterLane;
       job.afterLane = null;
-      if (after != null) unawaited(after());
+      if (after == null) return;
+      unawaited(after().whenComplete(() {
+        if (!_hasNewerJob(job.task)) BackgroundWorkKeeper.end('transcribe:${job.recording.id}');
+      }));
     },
   );
   bool _online = true;
@@ -277,7 +280,7 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     // The phone speech pick without all its models on the phone (an
     // auto-transcribe, an import): nothing starts and nothing is sent; the
     // recording shows it waits for them, with Download. Never a quiet run
-    // on a cloud model instead (LESSONS rules 3 and 6).
+    // on a cloud model instead.
     if (model == null && await phoneSpeechMissing()) {
       state = Map.of(state)..remove(recordingId);
       await keepOldTranscript(_ref, recordingId);
@@ -735,7 +738,9 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
       if (identical(_stops[recording.id], run)) _stops.remove(recording.id);
       // Ended by a Stop: the end was done then, and a new job for the
       // recording may own these now.
-      if (!run.ended) {
+      // The same once Transcribe again put a new job in line during this
+      // run's tags.
+      if (!run.ended && !_hasNewerJob(task)) {
         _stoppedByUser.remove(recording.id);
         if (!requeued) await rememberStopAsked(recording.id, asked: false);
         // A phone job with cloud follow-ups ends its background work after
@@ -743,6 +748,14 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
         if (!requeued && job.afterLane == null) BackgroundWorkKeeper.end(jobId);
       }
     }
+  }
+
+  /// Whether [task]'s recording is on a newer job (Transcribe again while the
+  /// old run still tags): the background work with this recording's id is
+  /// that job's now.
+  bool _hasNewerJob(TranscriptionTask task) {
+    final now = mounted ? state[task.recordingId] : null;
+    return now != null && !identical(now, task);
   }
 
   /// Numbers each run, for its own voice-clip folder.
@@ -775,7 +788,11 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
   Future<bool> stopTranscription(String recordingId) async {
     final task = state[recordingId];
     if (task == null || task.isComplete) return false;
-    final running = _stops[recordingId];
+    // The recording's earlier run may still be tagging on the phone, its
+    // transcript long saved, while this job (Transcribe again) waits behind it:
+    // the Stop is for this job.
+    final last = _stops[recordingId];
+    final running = last != null && identical(last.job.task, task) ? last : null;
     if (running != null && running.stop.saving) return false;
     task.stopRequested = true;
     _notify();
@@ -855,7 +872,15 @@ class BackgroundTranscriptionManager extends StateNotifier<Map<String, Transcrip
     if (job == null) return false;
     job.task.complete(error: 'Cancelled');
     state = Map.of(state)..remove(recordingId);
-    BackgroundWorkKeeper.end('transcribe:$recordingId');
+    final jobId = 'transcribe:$recordingId';
+    if (_stops.containsKey(recordingId)) {
+      // Its earlier run still tags: the background work goes back to that
+      // run, which ends it.
+      BackgroundWorkKeeper.clearStop(jobId);
+      BackgroundWorkKeeper.update(jobId, 'Tagging ${JobNotifications.quote(job.recording.title)}…', queued: false);
+    } else {
+      BackgroundWorkKeeper.end(jobId);
+    }
     _pump();
     await _ref.read(databaseProvider).markJobIdle(recordingId);
     await rememberStopAsked(recordingId, asked: false);

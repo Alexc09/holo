@@ -101,7 +101,8 @@ class AutoFollowUps {
   /// After [recording]'s transcript is saved: its auto-summary and
   /// auto-tags. A phone job ([onDevice]) tags on the phone here, inside the
   /// phone's lane, and returns its cloud tags and summary to run once the
-  /// lane is free; they end background work [jobId]. Null when all ran here.
+  /// lane is free; the caller then ends background work [jobId]. Null when
+  /// all ran here.
   /// [missed]: the phone missed the speech, so nothing is tagged.
   /// [summaryPlan]: Transcribe again's summary choice ([summaryWanted]).
   Future<Future<void> Function()?> afterTranscript(Recording recording,
@@ -134,8 +135,6 @@ class AutoFollowUps {
           await autoSummary;
         } catch (e) {
           if (kDebugMode) debugPrint('[Transcription] ${recording.id} follow-up failed: $e');
-        } finally {
-          BackgroundWorkKeeper.end(jobId);
         }
       };
     } else {

@@ -41,7 +41,7 @@ final class HoloDeviceFarmUITests: XCTestCase {
     static let tagModelField = "Tags and gists model: "
     static let phoneTagModel = "Qwen3.5 0.8B"
     static let tagsFailed = "Couldn’t suggest tags"
-    static let tagsRunOn = "Tags run on: CPU"
+    static let tagsRunOn = "Tags, gists and summaries run on: CPU"
     static let gpuNotOnIphone = "Not available on iPhone yet"
   }
 
@@ -207,7 +207,7 @@ final class HoloDeviceFarmUITests: XCTestCase {
 
   // MARK: - 5. CPU only
 
-  /// Settings › Local inference › Tags run on: CPU is the pick; GPU is
+  /// Settings › Local inference › Tags, gists and summaries run on: CPU is the pick; GPU is
   /// greyed out with "Not available on iPhone yet…".
   func test5CpuOnlyChoice() throws {
     begin("cpu_only")
@@ -218,7 +218,7 @@ final class HoloDeviceFarmUITests: XCTestCase {
     scrollTo(field)
     tap(field)
     let gpu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GPU'")).firstMatch
-    XCTAssertTrue(gpu.waitForExistence(timeout: 10), "No GPU line under Tags run on")
+    XCTAssertTrue(gpu.waitForExistence(timeout: 10), "No GPU line under Tags, gists and summaries run on")
     shot("05_tags_run_on")
     XCTAssertTrue(gpu.label.contains(L.gpuNotOnIphone), "The GPU line says: \(gpu.label)")
     XCTAssertFalse(gpu.isEnabled, "GPU can be picked on iPhone")
@@ -398,7 +398,8 @@ final class HoloDeviceFarmUITests: XCTestCase {
     let named = NSPredicate(format: "label BEGINSWITH %@", "\(shown), ")
     let cell = try XCTUnwrap(firstExisting([app.cells.matching(named).firstMatch, picker.cells.matching(named).firstMatch], timeout: 20), "The picker didn't find \(shown)")
     shot("04_picker_\(ext)")
-    cell.tap()
+    // iOS 26 may call a result in plain sight not hittable.
+    if cell.isHittable { cell.tap() } else { cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     // Import takes several files, so Open confirms the pick.
     firstExisting([app.buttons["Open"], picker.buttons["Open"]], timeout: 5)?.tap()
   }

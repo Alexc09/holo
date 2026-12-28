@@ -121,6 +121,9 @@ const appTextMessages = <String, ({List<String> placeholders, String fallback})>
   // A Stop with no audio in the file.
   'recordingNotSaved': (placeholders: [], fallback: 'Couldn’t save the recording'),
   'nothingRecorded': (placeholders: [], fallback: 'Nothing was recorded.'),
+  // Resume tapped during a call.
+  'microphoneBusy': (placeholders: [], fallback: 'The microphone is in use'),
+  'microphoneBusySub': (placeholders: [], fallback: 'Recording goes on by itself when it’s free again.'),
   'reloadHolo': (placeholders: [], fallback: 'Reload holo'),
   // iPhone: recordings always stay in holo's own storage (recordingsFolderFixed).
   'recordingsFolderIphone': (
@@ -643,6 +646,11 @@ abstract final class AppText {
   /// the microphone gave no audio.
   static String get recordingNotSaved => _fill('recordingNotSaved', const {});
   static String get nothingRecorded => _fill('nothingRecorded', const {});
+
+  /// The toast when Resume is tapped while a call or another app has the
+  /// microphone: the recording stays paused.
+  static String get microphoneBusy => _fill('microphoneBusy', const {});
+  static String get microphoneBusySub => _fill('microphoneBusySub', const {});
 
   static String get reloadHolo => _fill('reloadHolo', const {});
 

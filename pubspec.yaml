@@ -1,7 +1,7 @@
 name: holo
 description: "holo - Audio recording with AI transcription & chat"
 publish_to: 'none'
-version: 1.1.11+18
+version: 1.1.12+19
 
 environment:
   sdk: ^3.12.1
@@ -16,6 +16,7 @@ dependencies:
   # Audio
   record: ^5.2.0
   just_audio: ^0.9.40
+  audio_session: ^0.1.25 # The version just_audio brings.
   # HTTP & API
   dio: ^5.7.0
 

@@ -218,6 +218,14 @@
   "@nothingRecorded": {
     "description": "The line under that toast when the microphone gave no audio."
   },
+  "microphoneBusy": "The microphone is in use",
+  "@microphoneBusy": {
+    "description": "Toast when Resume is tapped while a call or another app has the microphone. The recording stays paused."
+  },
+  "microphoneBusySub": "Recording goes on by itself when it’s free again.",
+  "@microphoneBusySub": {
+    "description": "The line under that toast. “It” is the microphone."
+  },
   "reloadHolo": "Reload holo",
   "@reloadHolo": {
     "description": "iPhone only. The one button on “Restore complete”: holo loads the restored data and opens Home."

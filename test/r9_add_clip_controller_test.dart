@@ -16,10 +16,12 @@ import 'package:holo/core/widgets/glass_toasts.dart';
 import 'package:holo/core/widgets/morphing_tray.dart';
 import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
+import 'package:holo/features/recording/services/microphone_watch.dart';
 import 'package:holo/features/voices/models/voice_models.dart' show VoiceUndo;
 import 'package:holo/features/voices/services/add_clip_controller.dart';
 import 'package:holo/features/voices/services/voice_clip_store.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
+import 'package:holo/features/voices/widgets/voice_live_take.dart';
 import 'package:holo/features/voices/widgets/voice_trimmer.dart' show TrimHandle;
 import 'package:holo/features/widgets/services/widget_data_service.dart';
 import 'package:path/path.dart' as p;
@@ -62,6 +64,7 @@ class _Tray implements MorphingTrayController {
 
 class _FakeRecordPlatform extends RecordPlatform {
   String? path;
+  RecordConfig? config;
 
   @override
   Future<void> create(String recorderId) async {}
@@ -73,6 +76,7 @@ class _FakeRecordPlatform extends RecordPlatform {
       ..createSync(recursive: true)
       ..writeAsBytesSync(const [1, 2, 3]);
     this.path = path;
+    this.config = config;
   }
 
   @override
@@ -85,6 +89,20 @@ class _FakeRecordPlatform extends RecordPlatform {
   Stream<RecordState> onStateChanged(String recorderId) => const Stream.empty();
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Phone extends MicrophoneWatch {
+  bool isBusyAtStart = false;
+  bool isOn = false;
+
+  @override
+  Future<void> start() async {
+    isOn = true;
+    if (isBusyAtStart) onSoundLost!(true);
+  }
+
+  @override
+  Future<void> stop() async => isOn = false;
 }
 
 Future<void> _until(bool Function() done, [String what = 'condition']) async {
@@ -430,6 +448,41 @@ void main() {
     c.dispose();
     made.remove(c);
     await _until(() => !File(record.path!).existsSync(), 'the take to be deleted');
+  });
+
+  group('Record now and a call', () {
+    late _FakeRecordPlatform record;
+    late _Phone phone;
+    late int limits;
+    late VoiceTakeRecorder take;
+
+    setUp(() {
+      final before = RecordPlatform.instance;
+      RecordPlatform.instance = record = _FakeRecordPlatform();
+      addTearDown(() => RecordPlatform.instance = before);
+      phone = _Phone();
+      limits = 0;
+      take = VoiceTakeRecorder(microphone: phone, onLimit: () => limits++);
+      addTearDown(take.dispose);
+    });
+
+    test('a call ends the take as Stop does: what was said before it is kept', () async {
+      await take.start();
+      expect((take.isRecording, record.config!.audioInterruption), (true, AudioInterruptionMode.none));
+      phone.onSoundLost!(true);
+      expect(limits, 1);
+      expect((await take.stop())!.path, record.path);
+      expect(phone.isOn, isFalse);
+      phone.onSoundLost!(true);
+      expect(limits, 1);
+    });
+
+    test('a call already on: the take fails instead of recording silence, and its file is gone', () async {
+      phone.isBusyAtStart = true;
+      await take.start();
+      expect((take.status, limits, phone.isOn), (VoiceTakeStatus.failed, 0, false));
+      expect(File(record.path!).existsSync(), isFalse);
+    });
   });
 
   test('Import a file: a cancelled picker goes nowhere; a picked file is converted and discarded after', () async {

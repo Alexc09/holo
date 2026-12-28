@@ -244,6 +244,27 @@ void main() {
     expect(toasts(c).where((t) => t.message.contains('again')), isEmpty);
   });
 
+  test('tags that come in while the transcript is held come back with it', () async {
+    await seed(db);
+    final before = await snapshot(db);
+    await RecordingActions(db, 'a', invalidate: container().invalidate).resetTranscription();
+
+    // Another transcript's tags, and an empty reply that clears nothing.
+    expect(await db.saveHeldTags('a', 'other', ['x'], clearWhenNone: true, withGist: true, gist: 'x'), isFalse);
+    expect(await db.saveHeldTags('a', 't', ['mine'], clearWhenNone: false, withGist: false), isTrue);
+    await db.restoreHeldTranscript('a');
+    expect(await snapshot(db), before);
+
+    await RecordingActions(db, 'a', invalidate: container().invalidate).resetTranscription();
+    expect(await db.saveHeldTags('a', 't', ['budget', 'travel', 'mine'], clearWhenNone: true, withGist: true, gist: 'New'),
+        isTrue);
+    expect([for (final t in await db.getTagsForRecording('a')) t.tag], ['mine'], reason: 'nothing shows during the run');
+    await db.restoreHeldTranscript('a');
+    final after = await snapshot(db);
+    expect(after['tags'], [('budget', true), ('mine', false), ('travel', true)]);
+    expect((await db.getTranscriptForRecording('a'))!.gist, 'New');
+  });
+
   test('during the run Home, Ask and search don\'t see the old transcript', () async {
     final gate = Completer<void>();
     ai.engine = FakeSpeechEngine(const [AsrSeg(start: 0, end: 5, text: 'We booked the train to Boston.')])

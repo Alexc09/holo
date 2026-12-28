@@ -5,7 +5,7 @@
 //   by a local model is not read (R17), a cloud one is. The cloud path is
 //   unchanged.
 // - A long local job shows "Tagging part 3 of 20" and Stop tagging on the
-//   recording page and the notification; Stop saves nothing (LESSONS rule 4).
+//   recording page and the notification; Stop saves nothing.
 // - Re-tag all on a local model has Stop: what is done stays, the one
 //   running and the rest keep their tags; its progress shows the part.
 // - Re-tag all's time estimate counts each long recording's parts, per pack.

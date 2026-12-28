@@ -69,7 +69,8 @@ String formatFreeSpace(int bytes) {
 }
 
 /// The line under the timer.
-String recorderStatusText({required bool paused, int? freeBytes}) {
+String recorderStatusText({required bool paused, bool isWaitingForSound = false, int? freeBytes}) {
+  if (paused && isWaitingForSound) return 'Paused while the microphone is in use.';
   if (paused) return 'Paused. Tap Resume to keep recording.';
   if (recorderStorageVerdict(freeBytes) == RecorderStorage.low) {
     return 'Storage almost full · ${formatFreeSpace(freeBytes!)} left';

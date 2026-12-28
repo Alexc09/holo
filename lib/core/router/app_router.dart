@@ -40,7 +40,9 @@ CustomTransitionPage<void> _recorderPage(GoRouterState state, Widget child) {
   );
 }
 
-late final GoRouter appRouter;
+/// Set by HoloApp each time it starts: once per process, and once more after
+/// each "Reload holo" on iPhone (InPlaceReload), so it is not final.
+late GoRouter appRouter;
 
 /// Opens recording [recordingId] from a notification or the widget. When its
 /// page is already on top (the app was only backgrounded), it is just brought

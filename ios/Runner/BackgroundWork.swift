@@ -5,7 +5,8 @@ import os
 
 /// The iPhone side of the "holo/background_work" channel (Dart:
 /// lib/core/services/ios_background_work.dart). Android keeps long jobs
-/// (transcripts, summaries, tags, imports) alive with a foreground service;
+/// (transcripts, summaries, tags, imports) and every cloud answer alive with a
+/// foreground service;
 /// here Dart's "start" ... "stop" span (any job registered) holds:
 ///
 /// - one BGContinuedProcessingTask, submitted while holo is on
@@ -13,14 +14,17 @@ import os
 ///   person's action; the user's tap that started the first job). iOS shows
 ///   its title, subtitle and progress in a Live Activity with a stop button.
 ///   Follow-on jobs (tags, summary after a transcript) start before the job
-///   they follow ends, so they stay inside the same task.
+///   they follow ends, so they stay inside the same task. Brief work (an
+///   answer; Dart sends `delaySeconds`) is often done in seconds, so its
+///   task is submitted only once it has lasted that long, or as holo is
+///   about to leave the screen, whichever comes first.
 /// - always, a UIApplication background task, the only cover while the continued task waits to launch or for a job started with
 ///   holo off screen. iOS gives it about 30 seconds after leaving holo.
 ///
 /// When iOS ends the continued task (the user's stop, or iOS needing the
 /// resources), Dart gets "stopRequested" and stops every job as Android's
-/// notification Stop does. No new task starts until Dart says "stop" (all
-/// jobs ended). A swipe from the app switcher ends the task and the process
+/// notification Stop does. Dart starts no new task until the stopped jobs
+/// have ended. A swipe from the app switcher ends the task and the process
 /// without telling us.
 final class BackgroundWork: NSObject {
   static let channelName = "holo/background_work"
@@ -35,7 +39,7 @@ final class BackgroundWork: NSObject {
   private let channel: FlutterMethodChannel
   /// Dart has jobs: between "start" and "stop".
   private var holding = false
-  /// iOS ended the continued task; nothing new starts until Dart's "stop".
+  /// iOS ended the continued task, until Dart's "stop" or next "start".
   private var stoppedByIos = false
   /// The launched BGContinuedProcessingTask.
   private var task: BGTask?
@@ -50,6 +54,10 @@ final class BackgroundWork: NSObject {
   private var shownUnits: Int64 = 0
   /// When Dart's "start" began this span (the slow fill counts from here).
   private var heldSince = Date()
+  /// Brief work whose task isn't submitted yet.
+  private var isDelayed = false
+  /// Submits it once it has lasted long enough.
+  private var delayTimer: Timer?
   /// Moves the bar while no job text has given a number.
   private var fillTimer: Timer?
 
@@ -67,23 +75,31 @@ final class BackgroundWork: NSObject {
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result: result)
     }
+    // The last moment in the foreground: from the background iOS refuses
+    // the continued task.
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      guard let self, self.isDelayed else { return }
+      self.submitContinuedTask()
+    }
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "start":
-      read(call.arguments)
-      if stoppedByIos {
-        result(false)
-        return
-      }
+      // Work that began after iOS stopped the last task is a new span.
+      if stoppedByIos { finish() }
+      let delaySeconds = read(call.arguments)
       if !holding { heldSince = Date() }
       holding = true
       beginFallback()
-      submitContinuedTask()
+      submit(after: delaySeconds)
       result(true)
     case "update":
-      read(call.arguments)
+      let delaySeconds = read(call.arguments)
+      // A long job joined brief work that was still waiting.
+      if isDelayed, delaySeconds == 0 { submit(after: 0) }
       show()
       result(nil)
     case "stop":
@@ -96,20 +112,41 @@ final class BackgroundWork: NSObject {
     }
   }
 
-  private func read(_ arguments: Any?) {
-    guard let args = arguments as? [String: Any] else { return }
+  /// Takes over the title, subtitle and progress; returns `delaySeconds`.
+  private func read(_ arguments: Any?) -> Double {
+    guard let args = arguments as? [String: Any] else { return 0 }
     if let t = args["title"] as? String { title = t }
     if let s = args["subtitle"] as? String { subtitle = s }
     if let p = args["progress"] as? Double { fraction = min(max(p, 0), 1) }
+    return (args["delaySeconds"] as? NSNumber)?.doubleValue ?? 0
   }
 
   // MARK: BGContinuedProcessingTask
+
+  private func submit(after delaySeconds: Double) {
+    guard delaySeconds > 0 else {
+      stopDelay()
+      submitContinuedTask()
+      return
+    }
+    guard !isDelayed else { return }
+    isDelayed = true
+    delayTimer = Timer.scheduledTimer(withTimeInterval: delaySeconds, repeats: false) { [weak self] _ in
+      self?.submitContinuedTask()
+    }
+  }
+
+  private func stopDelay() {
+    isDelayed = false
+    delayTimer?.invalidate()
+    delayTimer = nil
+  }
 
   private func submitContinuedTask() {
     guard task == nil, pendingId == nil else { return }
     // Apple: submitted from the foreground. A job that starts with holo off
     // screen (follow-on work after the task ended) has only the fallback.
-    guard UIApplication.shared.applicationState == .active else { return }
+    guard UIApplication.shared.applicationState != .background else { return }
     // Info.plist permits "<bundle id>.work.*"; each submission gets its own
     // id, registered once (continued-processing registrations may come
     // after launch; a second registration of one id kills the app).
@@ -126,6 +163,7 @@ final class BackgroundWork: NSObject {
     do {
       try BGTaskScheduler.shared.submit(request)
       pendingId = id
+      stopDelay()
       BackgroundWork.log.info("continued task submitted")
     } catch {
       BackgroundWork.log.error("continued task not submitted: \(error.localizedDescription, privacy: .public)")
@@ -224,6 +262,7 @@ final class BackgroundWork: NSObject {
     }
     task?.setTaskCompleted(success: true)
     task = nil
+    stopDelay()
     stopFill()
     // The next span starts from an empty bar, not this one's last number.
     fraction = nil

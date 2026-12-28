@@ -31,6 +31,7 @@ import 'package:holo/features/recording/services/audio_recorder_service.dart';
 import 'package:holo/features/recording/services/headless_recording_controller.dart';
 import 'package:holo/features/recording/services/recording_host.dart';
 import 'package:holo/features/recording/services/recording_journal.dart';
+import 'package:holo/features/recording/services/recording_pieces.dart';
 import 'package:holo/features/voices/services/voice_repository.dart';
 
 import 'support/app_harness.dart';
@@ -368,6 +369,8 @@ void main() {
         final send = RecordingHost.send;
         RecordingHost.send = (_) async {};
         final restoreTools = useAudioTools(FakeAudioTools());
+        final piecesRoot = recordingPiecesRoot;
+        recordingPiecesRoot = () async => p.join(docs.path, 'recording_pieces');
         service = FakeForegroundTask()..install();
         final c = dbContainer(db, [audioRecorderServiceProvider.overrideWithValue(_FileAudio())]);
         recorder = c.read(headlessRecordingProvider.notifier);
@@ -376,6 +379,7 @@ void main() {
           c.dispose();
           service.uninstall();
           restoreTools();
+          recordingPiecesRoot = piecesRoot;
           RecordingHost.send = send;
           messenger.setMockMethodCallHandler(widget, null);
         });

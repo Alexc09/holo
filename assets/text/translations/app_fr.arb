@@ -49,6 +49,8 @@
   "importCutOff": "holo a été fermé pendant l’importation de ce fichier, son audio est donc coupé. Supprimez cet enregistrement et importez à nouveau le fichier.",
   "recordingNotSaved": "Impossible de sauvegarder l’enregistrement",
   "nothingRecorded": "Rien n’a été enregistré.",
+  "microphoneBusy": "Le micro est utilisé",
+  "microphoneBusySub": "L’enregistrement reprend tout seul dès qu’il est de nouveau libre.",
   "reloadHolo": "Recharger holo",
   "reloadBlockedTitle": "Impossible de recharger pendant l’enregistrement",
   "reloadBlockedSub": "Arrêtez d’abord l’enregistrement",

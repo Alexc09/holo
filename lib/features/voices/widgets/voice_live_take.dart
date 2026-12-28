@@ -20,16 +20,28 @@ import '../../../core/theme/holo_theme_ext.dart';
 import '../../../core/widgets/holo_icon.dart';
 import '../../../core/widgets/orb_ring_painter.dart';
 import '../../../core/widgets/rolling_ticker.dart';
+import '../../recording/services/microphone_watch.dart';
 import '../../recording/widgets/recorder_format.dart';
 import '../../recording/widgets/recorder_orb.dart';
 
 enum VoiceTakeStatus { idle, starting, recording, noPermission, failed, stopped }
 
 /// One live take: start, a level stream for the ring, the elapsed time, and
-/// stop (the file) or discard (deleted). Stops by itself at [limit]
-/// ([onLimit] is called; the flow then treats it as Stop).
+/// stop (the file) or discard (deleted). Stops by itself at [limit], or when
+/// a call takes the microphone ([onLimit] is called; the flow then treats it
+/// as Stop).
 class VoiceTakeRecorder extends ChangeNotifier {
-  VoiceTakeRecorder({this.limit = const Duration(seconds: 60), this.onLimit});
+  /// [microphone] is a test seam.
+  VoiceTakeRecorder({this.limit = const Duration(seconds: 60), this.onLimit, MicrophoneWatch? microphone})
+      : _microphone = microphone ?? MicrophoneWatch() {
+    _microphone.onSoundLost = (lost) {
+      _isMicrophoneBusy = lost;
+      if (lost && isRecording) onLimit?.call();
+    };
+  }
+
+  final MicrophoneWatch _microphone;
+  bool _isMicrophoneBusy = false;
 
   final Duration limit;
   VoidCallback? onLimit;
@@ -73,19 +85,23 @@ class VoiceTakeRecorder extends ChangeNotifier {
       final dir = Directory(p.join((await getTemporaryDirectory()).path, 'voice_takes'));
       await dir.create(recursive: true);
       final path = p.join(dir.path, 'take_${DateTime.now().microsecondsSinceEpoch}.m4a');
+      _isMicrophoneBusy = false;
+      await _microphone.start();
       await rec.start(
         RecordConfig(
           encoder: AudioEncoder.aacLc,
           sampleRate: appTuning.recordingSampleRateHz,
           numChannels: appTuning.voiceTake.channels,
           bitRate: appTuning.voiceTake.bitRate,
+          audioInterruption: AudioInterruptionMode.none, // [MicrophoneWatch] tells.
         ),
         path: path,
       );
-      if (_disposed) {
+      if (_disposed || _isMicrophoneBusy) {
         await rec.stop();
         await _release();
         await _delete(path);
+        if (!_disposed) _set(VoiceTakeStatus.failed);
         return;
       }
       _path = path;
@@ -154,6 +170,7 @@ class VoiceTakeRecorder extends ChangeNotifier {
   }
 
   Future<void> _release() async {
+    await _microphone.stop();
     await _ampSub?.cancel();
     _ampSub = null;
     final r = _rec;

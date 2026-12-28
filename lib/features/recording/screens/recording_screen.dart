@@ -263,7 +263,13 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
 
   Future<void> _togglePause() async {
     if (!_started || _closing) return;
-    await ref.read(headlessRecordingProvider.notifier).togglePause();
+    final toasts = GlassToasts.of(context);
+    final container = _container;
+    final isResume = container.read(headlessRecordingProvider).isPaused;
+    await container.read(headlessRecordingProvider.notifier).togglePause();
+    if (isResume && container.read(headlessRecordingProvider).isWaitingForSound) {
+      toasts.show(AppText.microphoneBusy, sub: AppText.microphoneBusySub);
+    }
   }
 
   void _stop() {
@@ -453,6 +459,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     // Large text takes the room: the orb ring drops to its small size first.
     final small = screenH < 800 || MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
     final paused = ref.watch(headlessRecordingProvider.select((s) => s.isPaused));
+    final isWaiting = ref.watch(headlessRecordingProvider.select((s) => s.isWaitingForSound));
     final folder = ref.watch(headlessRecordingProvider.select((s) => s.folder));
 
     double yc(double f) => (1 - f) * span;
@@ -515,7 +522,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> with TickerPr
     // the bottom and the ring ran into the controls (open since 1.1.3). There
     // the ring sits beside the text. Tablets and portrait keep the column.
     final sideways = recorderSideways(mq.size);
-    final statusText = recorderStatusText(paused: paused, freeBytes: ref.watch(deviceStorageProvider).valueOrNull?.freeBytes);
+    final statusText = recorderStatusText(paused: paused, isWaitingForSound: isWaiting, freeBytes: ref.watch(deviceStorageProvider).valueOrNull?.freeBytes);
 
     Widget sidewaysContent(double box) {
       // The ring fits the half sheet's height, and at full height grows by
@@ -800,7 +807,8 @@ class _StatusLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final h = context.holo;
     final free = ref.watch(deviceStorageProvider).valueOrNull?.freeBytes;
-    final text = recorderStatusText(paused: paused, freeBytes: free);
+    final isWaiting = ref.watch(headlessRecordingProvider.select((s) => s.isWaitingForSound));
+    final text = recorderStatusText(paused: paused, isWaitingForSound: isWaiting, freeBytes: free);
     return Semantics(
       liveRegion: true,
       child: Text(

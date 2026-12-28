@@ -19,8 +19,8 @@ import '../../home/services/recording_rename.dart';
 // when holo is closed keeps every finished piece (RecordingJournal joins
 // them at the next start); only the piece being written is lost.
 
-/// Whether this phone records in pieces: Android always, the iPhone only
-/// with app.json `recording.piecesOnIphone`. Tests swap it.
+/// Whether this phone records in pieces: Android always, the iPhone with
+/// app.json `recording.piecesOnIphone` (on). Tests swap it.
 bool Function() recordsInPieces = () => Platform.isAndroid || appTuning.recordingPiecesOnIphone;
 
 /// The folder that holds every recording's later pieces (app support, never

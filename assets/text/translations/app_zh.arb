@@ -49,6 +49,8 @@
   "importCutOff": "导入此文件时 holo 被关闭，因此音频不完整。请删除这条录音，然后重新导入文件。",
   "recordingNotSaved": "无法保存录音",
   "nothingRecorded": "没有录到任何声音。",
+  "microphoneBusy": "麦克风正在使用中",
+  "microphoneBusySub": "麦克风空闲后，录音会自动继续。",
   "reloadHolo": "重新载入 holo",
   "reloadBlockedTitle": "录音时无法重新载入",
   "reloadBlockedSub": "请先停止录音",

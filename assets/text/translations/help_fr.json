@@ -25,7 +25,7 @@
         },
         {
           "title": "Pause, arrêt ou abandon",
-          "text": "Arrêter et enregistrer place l’enregistrement dans le dossier choisi. Abandonner demande confirmation.",
+          "text": "Arrêter et enregistrer place l’enregistrement dans le dossier choisi. Abandonner demande confirmation. Un appel met l’enregistrement en pause ; il reprend ensuite tout seul.",
           "icon": "pause"
         },
         {
@@ -48,7 +48,7 @@
           "title": "Si holo est fermé",
           "text": "holo sauvegarde l’enregistrement par morceaux au fur et à mesure. Si Android ferme holo en cours d’enregistrement, celui-ci apparaît quand même, marqué « (récupéré) », avec tout sauf ses dernières minutes.",
           "ios": {
-            "text": "Si holo est fermé en cours d’enregistrement, celui-ci apparaît quand même, marqué « (récupéré) ». Son audio est en général illisible."
+            "text": "holo sauvegarde l’enregistrement par morceaux au fur et à mesure. Si holo est fermé en cours d’enregistrement, celui-ci apparaît quand même, marqué « (récupéré) », avec tout sauf ses dernières minutes."
           },
           "icon": "history"
         }
@@ -604,7 +604,7 @@
           "title": "Le travail continue",
           "text": "Réponses, transcriptions, résumés, étiquettes et importations continuent quand vous changez d’appli, verrouillez le téléphone, appuyez sur Retour ou balayez holo pour le fermer. La notification montre la progression.",
           "ios": {
-            "text": "Transcriptions, résumés, étiquettes et importations continuent quand vous changez d’appli ou verrouillez le téléphone, et iOS montre la progression, avec un bouton d’arrêt. Si vous balayez holo pour le fermer, ils s’arrêtent ; ouvrez holo et appuyez sur Réessayer."
+            "text": "Réponses, transcriptions, résumés, étiquettes et importations continuent quand vous changez d’appli ou verrouillez le téléphone, et iOS montre la progression, avec un bouton d’arrêt. Si vous balayez holo pour le fermer, ils s’arrêtent ; ouvrez holo et appuyez sur Réessayer."
           },
           "icon": "bell",
           "trick": "backgroundWork"

@@ -26,10 +26,12 @@ String? rebasedIntoContainer(String stored, String currentRoot) {
 /// A path inside the app's current folder, for [rebasedIntoContainer].
 Future<String> currentContainerPath() async => (await getApplicationDocumentsDirectory()).path;
 
-/// [stored] when its file is there; on iPhone, else the same file in the
-/// app's current folder when that one is there; else [stored] unchanged.
+/// [stored] when its file (or folder) is there; on iPhone, else the same one
+/// in the app's current folder when that one is there; else [stored] unchanged.
 Future<String> resolveMovedAppPath(String stored, {Future<String> Function()? currentRoot}) async {
-  if (!appContainerMoves() || await File(stored).exists()) return stored;
+  if (!appContainerMoves() || await _isThere(stored)) return stored;
   final moved = rebasedIntoContainer(stored, await (currentRoot ?? currentContainerPath)());
-  return moved != null && await File(moved).exists() ? moved : stored;
+  return moved != null && await _isThere(moved) ? moved : stored;
 }
+
+Future<bool> _isThere(String path) async => await FileSystemEntity.type(path) != FileSystemEntityType.notFound;

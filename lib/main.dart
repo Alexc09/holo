@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +14,7 @@ import 'config_files.dart';
 import 'core/config/app_tuning.dart';
 import 'core/config/custom_models.dart';
 import 'core/config/phone_model_facts.dart';
+import 'core/database/app_database.dart' show AppDatabase;
 import 'core/services/document_picker.dart';
 import 'core/services/foreground_clipboard.dart';
 import 'core/services/local_llm_channel.dart';
@@ -25,7 +26,7 @@ import 'features/local_ai/services/common_english_words.dart' show scowlLicense;
 import 'features/local_ai/services/local_ai_lane.dart';
 import 'features/recording/services/recording_notification.dart';
 import 'features/settings/providers/ai_place_settings.dart' show aiPlaceSettingsOverrides;
-import 'features/settings/providers/settings_provider.dart' show recordInstalledBefore112;
+import 'features/settings/providers/settings_provider.dart' show forgetKeysOfDeletedInstall, recordInstalledBefore112;
 import 'features/transcription/services/audio_share.dart';
 
 /// FFmpeg is LGPL-3.0 and is linked dynamically as separate .so files. The
@@ -141,6 +142,9 @@ void main() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       onboardingComplete = prefs.getBool(PrefKeys.onboardingComplete) ?? false;
+      if (Platform.isIOS) {
+        await forgetKeysOfDeletedInstall(prefs, databaseExists: await File(await AppDatabase.databasePath()).exists());
+      }
       // Before any screen can finish onboarding: was holo in use before 1.1.2?
       await recordInstalledBefore112(prefs);
       // Custom models must be in memory before any cost lookup or model

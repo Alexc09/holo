@@ -44,6 +44,7 @@ class _FakeRecorder extends HeadlessRecordingController {
   @override
   Future<void> togglePause() async {
     toggles++;
+    if (state.isWaitingForSound) return; // Refused: a call has the microphone.
     state = state.copyWith(status: state.isPaused ? HeadlessRecordingStatus.recording : HeadlessRecordingStatus.paused);
   }
 
@@ -183,6 +184,7 @@ void main() {
       expect(formatFreeSpace(64 * 1000 * 1000 * 1000), '64 GB');
       expect(recorderStatusText(paused: false), 'Keeps recording with the screen off.');
       expect(recorderStatusText(paused: true, freeBytes: 1), 'Paused. Tap Resume to keep recording.');
+      expect(recorderStatusText(paused: true, isWaitingForSound: true), 'Paused while the microphone is in use.');
       expect(recorderStatusText(paused: false, freeBytes: 1600 * 1000 * 1000), 'Storage almost full · 1.6 GB left');
     });
 
@@ -234,6 +236,20 @@ void main() {
       expect(find.text('PAUSED'), findsOneWidget);
       expect(find.text('Resume'), findsOneWidget);
       expect(find.text('Paused. Tap Resume to keep recording.'), findsOneWidget);
+    });
+
+    testWidgets('a call: the line says why it is paused, and Resume says it goes on by itself', (tester) async {
+      final h = await _pump(tester);
+      await _open(tester);
+      h.recorder.seed(h.recorder.state.copyWith(status: HeadlessRecordingStatus.paused, isWaitingForSound: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused while the microphone is in use.'), findsOneWidget);
+      await tester.tap(find.text('Resume'));
+      await tester.pump(const Duration(milliseconds: 100));
+      final toast = h.container.read(glassToastsProvider).toasts.first;
+      expect((toast.message, toast.sub),
+          ('The microphone is in use', 'Recording goes on by itself when it’s free again.'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('discard asks first; keeping it changes nothing', (tester) async {

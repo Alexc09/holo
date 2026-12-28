@@ -151,7 +151,7 @@ Then run `flutter build apk --release`.
 
 ### iPhone
 
-You need Flutter 3.44, Xcode and [CocoaPods](https://cocoapods.org). Then:
+You need Flutter 3.44, Xcode, [CocoaPods](https://cocoapods.org) and [Git LFS](https://git-lfs.com) (`brew install cocoapods git-lfs`). Then:
 
 ```bash
 flutter pub get

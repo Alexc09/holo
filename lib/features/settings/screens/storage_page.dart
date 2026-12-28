@@ -334,8 +334,7 @@ class _StoragePageState extends ConsumerState<StoragePage> with WidgetsBindingOb
     // streams that copy from disk.
     if (_stillCopying()) return; // picked meanwhile from a second tap's dialog
     // A big file takes a while to copy: from the moment it is picked, a
-    // dialog shows the copy with Cancel (Android; the iPhone copies before
-    // holo hears of the pick).
+    // dialog shows the copy with Cancel.
     final String? path;
     final copyNav = Navigator.of(context);
     var isCopyShown = false;

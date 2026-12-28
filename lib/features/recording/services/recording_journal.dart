@@ -61,6 +61,20 @@ class InProgressRecording {
         joining: joining,
       );
 
+  /// With [piecesDir] and [joining] where they are now: on iPhone an update
+  /// moves the app's folder. [path] stays, as it names the note.
+  Future<InProgressRecording> withMovedPieces() async {
+    final (dir, output) = (piecesDir, joining);
+    return InProgressRecording(
+      path: path,
+      title: title,
+      folder: folder,
+      startedAt: startedAt,
+      piecesDir: dir == null ? null : await resolveMovedAppPath(dir),
+      joining: output == null ? null : await resolveMovedAppPath(output),
+    );
+  }
+
   static InProgressRecording? fromJson(String raw) {
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
@@ -197,10 +211,11 @@ Future<int> recoverInterruptedRecordings(
   final notes = RecordingJournal._read(prefs).where((e) => e.path != active).toList();
   final probe = probeDurationMs ?? _probeDurationMs;
   var added = 0;
-  for (final r in notes) {
+  for (final note in notes) {
     try {
       // iPhone: a note from before an update points into the app's old folder.
-      final path = await resolveMovedAppPath(r.path);
+      final path = await resolveMovedAppPath(note.path);
+      final r = await note.withMovedPieces();
       final pieces = piecesIn(r.piecesDir);
       if (r.joining != null || pieces.isNotEmpty) {
         final outcome = await _recoverPieces(db, r, path, pieces, probe);
@@ -229,7 +244,7 @@ Future<int> recoverInterruptedRecordings(
       await RecordingJournal.remove(r.path);
     } catch (e) {
       // Kept for the next start.
-      if (kDebugMode) debugPrint('[RecordingJournal] recover ${r.path}: $e');
+      if (kDebugMode) debugPrint('[RecordingJournal] recover ${note.path}: $e');
     }
   }
   return added;

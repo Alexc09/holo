@@ -141,7 +141,7 @@ void main() {
             tab: RecordingTab.transcript,
             overrides: [..._place(AiPlace.phone), summaryOnPhoneProvider.overrideWithValue(true)]);
         await _transcribeAgain(h);
-        // The phone writes summaries now: one job, one flow (LESSONS rule 5).
+        // The phone writes summaries now: one job, one flow.
         expect(find.text('Transcribe only'), findsOneWidget);
         expect(find.text('Transcribe and summarize'), findsOneWidget);
       });

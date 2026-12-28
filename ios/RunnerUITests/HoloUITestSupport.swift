@@ -185,6 +185,51 @@ class HoloUITestCase: XCTestCase {
 
   // MARK: - Common steps
 
+  /// The recorder's timer, said as "Elapsed 11 minutes 4 seconds".
+  func timerSeconds() -> Int? {
+    guard let spoken = snapshotLabels(app, where: { $0.label.contains("Elapsed ") }).first else { return nil }
+    let units = ["hour": 3600, "minute": 60, "second": 1]
+    let words = spoken.components(separatedBy: CharacterSet.whitespacesAndNewlines)
+    var total = 0
+    for (value, unit) in zip(words, words.dropFirst()) {
+      guard let n = Int(value), let u = units.first(where: { unit.hasPrefix($0.key) }) else { continue }
+      total += n * u.value
+    }
+    return total
+  }
+
+  /// "Recording …, Today, 9:05 AM · 1:02:07, …" -> 3727.
+  func lengthSeconds(_ row: String) -> Int? {
+    guard let match = row.range(of: #"(?<= · )\d+(:\d\d)+"#, options: .regularExpression) else { return nil }
+    return row[match].split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+  }
+
+  #if targetEnvironment(simulator)
+  /// The test copy's icon, never that of a holo already on the simulator.
+  private static let iconName = "holo dftest"
+  #else
+  private static let iconName = "holo"
+  #endif
+
+  /// Opens holo from its icon and gets to Home. An app that XCTest launches
+  /// itself is never suspended (testmanagerd holds a "Developer testing" claim
+  /// on it), so a test of holo off screen would pass whatever holo does.
+  func launchFromIcon() throws {
+    app.terminate()
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    let icon = springboard.icons.matching(NSPredicate(format: "label == %@", Self.iconName)).firstMatch
+    _ = icon.waitForExistence(timeout: 15) // right after the install it can take a moment
+    for _ in 0..<6 where !(icon.exists && icon.isHittable) {
+      springboard.swipeLeft()
+      sleep(1)
+    }
+    let found = icon.exists && icon.isHittable
+    check(found, "holo opened from its icon", found ? Self.iconName : "no \(Self.iconName) icon: XCTest launches it, so iOS never suspends it")
+    if found { icon.tap() } else { app.launch() }
+    try openHome()
+  }
+
   /// Launches holo and gets to Home: through onboarding on a fresh install
   /// (In the cloud, Agree & continue, Skip the key; never types a key), or back
   /// from any page.
@@ -196,7 +241,9 @@ class HoloUITestCase: XCTestCase {
   func openHome() throws {
     let record = app.buttons["Record"]
     let start = app.buttons["Get started"]
-    for _ in 0..<30 where !record.exists && !start.exists { sleep(1) }
+    let anyBack = app.buttons["Back"].firstMatch
+    // A page with Back is open already: no need to wait for holo to start.
+    for _ in 0..<30 where !record.exists && !start.exists && !anyBack.exists { sleep(1) }
     if start.exists {
       mark("onboarding")
       start.tap()
@@ -209,7 +256,8 @@ class HoloUITestCase: XCTestCase {
       dismissKeyboardTip()
       let back = app.buttons["Back"].firstMatch
       if back.exists && back.isHittable { back.tap() } else {
-        for l in ["Cancel", "Close search", "Close menu", "Close"] {
+        if closeMenu() { continue }
+        for l in ["Cancel", "Close search", "Close"] {
           let b = app.buttons[l].firstMatch
           if b.exists && b.isHittable { b.tap(); break }
         }
@@ -220,6 +268,18 @@ class HoloUITestCase: XCTestCase {
       check(false, "Home opens", "Record button never shown")
       throw XCTSkip("Home didn't open")
     }
+  }
+
+  /// Closes an open menu; false when none is open. The area that closes it
+  /// covers the whole screen and lies behind the menu, so a tap on its middle
+  /// can pick a menu item: tap at the left edge, beside every menu.
+  @discardableResult
+  func closeMenu(timeout: TimeInterval = 0) -> Bool {
+    let area = any("label == 'Close menu'")
+    guard area.exists || (timeout > 0 && area.waitForExistence(timeout: timeout)) else { return false }
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.5)).tap()
+    if !area.waitForNonExistence(timeout: 3) { mark("the menu is still open") }
+    return true
   }
 
   /// iOS's one-time "Typing Predictions" sheet over the keyboard.
@@ -282,6 +342,11 @@ class HoloUITestCase: XCTestCase {
     let dst = docs.appendingPathComponent("\(name).\(ext)")
     try? FileManager.default.removeItem(at: dst)
     try FileManager.default.copyItem(at: src, to: dst)
+    try pickAudio(named: name)
+  }
+
+  /// holo's Import audio, up to the picked file from the runner's Documents.
+  func pickAudio(named name: String) throws {
     let direct = app.buttons["Import audio"]
     if direct.waitForExistence(timeout: 3) {
       direct.tap()
@@ -289,13 +354,86 @@ class HoloUITestCase: XCTestCase {
       try tapOrStop(app.buttons["More list options"], "More list options")
       try tapOrStop(any("label BEGINSWITH %@", "Import audio"), "Import audio")
     }
-    let search = try XCTUnwrap(firstExisting([app.searchFields["Search"], picker.searchFields["Search"]], timeout: 20), "The file picker didn't open")
+    try pickFile(named: name)
+  }
+
+  /// iOS's file picker, already opening: finds [name] and picks it.
+  func pickFile(named name: String) throws {
+    let fields = [app.searchFields["Search"], picker.searchFields["Search"]]
+    // The picker opens where it was left, maybe scrolled past its search field.
+    let tabs = [app.buttons["Browse"], picker.buttons["Browse"]]
+    _ = firstExisting(fields + tabs, timeout: 20)
+    sleep(1)
+    for _ in 0..<4 where !fields.contains(where: { $0.exists }) && tabs.contains(where: { $0.exists }) {
+      app.swipeDown()
+      sleep(1)
+    }
+    let search = try XCTUnwrap(firstExisting(fields, timeout: 3), "The file picker didn't open")
     search.tap()
     search.typeText(name)
-    let named = NSPredicate(format: "label BEGINSWITH %@", "\(name), ")
+    // iOS shows the extension of some kinds of file ("name.zip, …").
+    let named = NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "\(name), ", "\(name).")
     let cell = try XCTUnwrap(firstExisting([app.cells.matching(named).firstMatch, picker.cells.matching(named).firstMatch], timeout: 20), "The picker didn't find \(name)")
-    cell.tap()
-    firstExisting([app.buttons["Open"], picker.buttons["Open"]], timeout: 5)?.tap()
+    // The result moves down when the search's own rows appear above it, and
+    // iOS 26 may then call it not hittable although it is in plain sight.
+    waitUntilSettled(cell)
+    let choose = { cell.isHittable ? cell.tap() : cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    choose()
+    // Open does nothing until the picker has taken in the choice. Whether
+    // the picker is still there is read from its search field, seen through
+    // holo: asking the picker's own process once it has closed can block
+    // until the query times out (iPhone 17 Pro, 2026-12-28).
+    for _ in 0..<4 {
+      sleep(1)
+      guard search.exists else { break }
+      if let open = firstExisting([app.buttons["Open"], picker.buttons["Open"]], timeout: 3) { open.tap() } else if search.exists { choose() }
+      if search.waitForNonExistence(timeout: 4) { break }
+      mark("the file picker is still open")
+    }
+  }
+
+  /// Opens More (⋮) and taps [item]. On a slow phone the first tap can land
+  /// while the page is still re-laying out (right after a transcript ends),
+  /// so the menu may not open: try up to 3 times, scrolling inside an open
+  /// menu when the item is below its fold.
+  func tapInMore(_ item: String) throws {
+    let target = button(item)
+    for attempt in 1...3 {
+      if !target.exists {
+        guard tapIf(button("More"), timeout: 15, "More") else { break }
+        if !target.waitForExistence(timeout: 5), button("Rename").exists { app.swipeUp(); usleep(800_000) }
+      }
+      if target.waitForExistence(timeout: 3) {
+        waitUntilSettled(target)
+        target.tap()
+        return
+      }
+      mark("More › \(item) not shown (try \(attempt)); labels: \(snapshotLabels(app) { $0.elementType == .button }.prefix(25))")
+      if button("Rename").exists { app.swipeDown(); usleep(800_000) }   // close a menu that is open but wrong
+      sleep(2)
+    }
+    check(false, item, "not found on screen")
+    throw XCTSkip("Can't go on: \(item) not found")
+  }
+
+  /// On a recording page: More › Delete › confirm. Back on Home after.
+  func deleteOpenRecording() {
+    guard tapIf(button("More"), timeout: 5, "More") else { return }
+    tapIf(button("Delete"), timeout: 5, "Delete in More")
+    // Wait for the dialog and for the ⋮ menu to finish fading, so the
+    // dialog's Delete is the last match. Reading the list while the menu
+    // still fades can hang for half a minute and come back empty.
+    let asked = text("Delete this recording?")
+    _ = asked.waitForExistence(timeout: 8)
+    sleep(1)
+    let confirms = app.buttons.matching(NSPredicate(format: "label == 'Delete' OR label == 'Delete recording'"))
+    for _ in 0..<3 where asked.exists {
+      let n = confirms.count
+      if n > 0 { confirms.element(boundBy: n - 1).tap() }
+      sleep(2)
+    }
+    if asked.exists { mark("delete dialog still open"); tapIf(button("Keep it"), timeout: 2) }
+    try? openHome()
   }
 
   /// Writes the current accessibility tree to the test log (and, on a

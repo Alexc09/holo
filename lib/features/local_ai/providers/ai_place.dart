@@ -12,7 +12,7 @@
 // - both: every job has its own pick, phone or cloud, and one pick never
 //   changes another. A phone pick whose models aren't on the phone waits
 //   for them and says so, with Download; it never quietly runs on a cloud
-//   model ([phoneSpeechMissing], [resolveTagModel]; LESSONS rules 3 and 6).
+//   model ([phoneSpeechMissing], [resolveTagModel]).
 // Going to phone or cloud by hand moves the speech and tag picks, and On
 // this phone the Summaries pick too ([AiPlaceNotifier.set]; the cloud picks
 // they replace are remembered in PrefKeys.cloudTranscriptionModel /

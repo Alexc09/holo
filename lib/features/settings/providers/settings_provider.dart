@@ -20,6 +20,18 @@ const secureStorage = FlutterSecureStorage(
   aOptions: AndroidOptions(encryptedSharedPreferences: true),
 );
 
+/// iPhone only, at startup before [recordInstalledBefore112]: deletes the API
+/// keys an earlier, deleted holo left behind. iOS keeps them when an app is
+/// deleted, but the privacy policy says uninstalling removes everything.
+///
+/// Only a first start does this: no database ([databaseExists]) and no
+/// setting saved yet. Both, because settings can read as empty while the
+/// iPhone is locked; the database file can be seen even then.
+Future<void> forgetKeysOfDeletedInstall(SharedPreferences prefs, {required bool databaseExists}) async {
+  if (databaseExists || prefs.containsKey(PrefKeys.installedBefore112)) return;
+  await secureStorage.deleteAll();
+}
+
 /// Run once at startup, before onboarding can finish: records
 /// [PrefKeys.installedBefore112] on the first launch of 1.1.2 or later (true
 /// when onboarding was already done). Never overwritten afterwards, so a

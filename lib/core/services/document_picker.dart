@@ -16,7 +16,7 @@ class PickCopyFailure {
   const PickCopyFailure({required this.noSpace, this.name, this.neededBytes, this.freeBytes});
 
   /// From the channel's error: code NO_SPACE or COPY_FAILED, details
-  /// {name, needed, free} (Android; each may be missing). Null for any other
+  /// {name, needed, free} (each may be missing). Null for any other
   /// error (no picker on the phone, one already open).
   static PickCopyFailure? fromError(PlatformException e) {
     if (e.code != 'NO_SPACE' && e.code != 'COPY_FAILED') return null;
@@ -58,7 +58,7 @@ class PickCopyFailure {
 typedef PickCopyProgress = ({int copied, int? total});
 
 /// Android's document picker (ACTION_OPEN_DOCUMENT, MainActivity
-/// `pickDocuments`): the picked files are copied into holo's cache
+/// `pickDocuments`) and the iPhone's Files picker (PickedFileCopy.swift): the picked files are copied into holo's cache
 /// (`cache/picked/<n>/<name>`) with both streams closed, and come back as
 /// [PlatformFile]s with a [PlatformFile.path] (never bytes).
 ///
@@ -79,8 +79,8 @@ class DocumentPicker {
   static int _pending = 0;
   static final _held = <String>{};
 
-  /// The copy of the file just picked, while it runs (Android: MainActivity
-  /// says when it starts and how far it is); null otherwise. A big backup
+  /// The copy of the file just picked, while it runs (the native side says
+  /// when it starts and how far it is); null otherwise. A big backup
   /// takes a while, so Restore shows it with Cancel ([cancelCopy]).
   static final ValueNotifier<PickCopyProgress?> copying = ValueNotifier(null);
 
@@ -180,7 +180,7 @@ class DocumentPicker {
       // The pick still returns null and deletes the copy once it lands.
       if (kDebugMode) debugPrint('[DocumentPicker] cancel: ${e.code}');
     } on MissingPluginException {
-      // iPhone: the system copies before holo hears of the pick; nothing to stop.
+      // No native side (tests): nothing to stop.
     }
   }
 

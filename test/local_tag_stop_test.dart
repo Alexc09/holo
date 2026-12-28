@@ -1,5 +1,5 @@
 // Stop tagging and Stop re-tagging end the local model's running call at
-// once (LESSONS rule 4), through the real seam: TagService's default
+// once, through the real seam: TagService's default
 // phoneTextCall -> PhoneText -> LocalLlm -> the engine's cancel(callId),
 // which the native side turns into LiteRT-LM's cancelProcess. The fake
 // engine holds a call until it is cancelled, so a Stop that never reached

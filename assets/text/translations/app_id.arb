@@ -49,6 +49,8 @@
   "importCutOff": "holo tertutup saat mengimpor file ini, jadi audionya terpotong. Hapus rekaman ini dan impor file lagi.",
   "recordingNotSaved": "Tidak dapat menyimpan rekaman",
   "nothingRecorded": "Tidak ada yang terekam.",
+  "microphoneBusy": "Mikrofon sedang digunakan",
+  "microphoneBusySub": "Rekaman berlanjut sendiri saat mikrofon bebas lagi.",
   "reloadHolo": "Muat ulang holo",
   "reloadBlockedTitle": "Tidak bisa memuat ulang saat merekam",
   "reloadBlockedSub": "Hentikan rekaman dulu",

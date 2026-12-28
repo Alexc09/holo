@@ -25,7 +25,7 @@
         },
         {
           "title": "Pausar, detener o descartar",
-          "text": "Detener y guardar deja la grabación en la carpeta elegida. Descartar pregunta antes.",
+          "text": "Detener y guardar deja la grabación en la carpeta elegida. Descartar pregunta antes. Una llamada pausa la grabación, que después continúa sola.",
           "icon": "pause"
         },
         {
@@ -48,7 +48,7 @@
           "title": "Si holo se cierra",
           "text": "holo guarda la grabación por partes mientras avanza. Si Android cierra holo a media grabación, la grabación aparece igualmente, marcada “(recuperada)”, con todo menos sus últimos minutos.",
           "ios": {
-            "text": "Si holo se cierra a media grabación, la grabación aparece igualmente, marcada “(recuperada)”. Normalmente su audio no se puede reproducir."
+            "text": "holo guarda la grabación por partes mientras avanza. Si holo se cierra a media grabación, la grabación aparece igualmente, marcada “(recuperada)”, con todo menos sus últimos minutos."
           },
           "icon": "history"
         }
@@ -604,7 +604,7 @@
           "title": "El trabajo sigue",
           "text": "Las respuestas, transcripciones, resúmenes, etiquetas e importaciones siguen aunque cambies de app, bloquees el teléfono, pulses Atrás o cierres holo deslizando. La notificación muestra el progreso.",
           "ios": {
-            "text": "Las transcripciones, resúmenes, etiquetas e importaciones siguen si cambias de app o bloqueas el teléfono, y iOS muestra el progreso, con un botón para detener. Si cierras holo deslizando, se paran; abre holo y toca Reintentar."
+            "text": "Las respuestas, transcripciones, resúmenes, etiquetas e importaciones siguen si cambias de app o bloqueas el teléfono, y iOS muestra el progreso, con un botón para detener. Si cierras holo deslizando, se paran; abre holo y toca Reintentar."
           },
           "icon": "bell",
           "trick": "backgroundWork"

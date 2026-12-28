@@ -59,7 +59,7 @@ void main() {
   test('Re-tag all in Both without LFM2.5: says to download it, nothing goes to the cloud tag model', () async {
     final (s, _) = await retag('both');
     expect(s.error, LocalLlmException.notDownloadedMessage);
-    expect(http.requests, isEmpty, reason: 'never a quiet cloud run instead (LESSONS rules 3 and 6)');
+    expect(http.requests, isEmpty, reason: 'never a quiet cloud run instead');
   });
 
   test('Re-tag all on this phone only without LFM2.5: refused, nothing sent', () async {

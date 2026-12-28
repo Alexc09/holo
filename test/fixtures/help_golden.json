@@ -24,7 +24,7 @@
       {
         "icon": "pause",
         "title": "Pause, stop or discard",
-        "text": "Stop & save puts the recording in the folder you picked. Discard asks first.",
+        "text": "Stop & save puts the recording in the folder you picked. Discard asks first. A phone call pauses the recording; it goes on by itself afterwards.",
         "trick": null
       },
       {

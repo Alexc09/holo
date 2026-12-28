@@ -1,5 +1,5 @@
 // Both with the phone speech pick but its speaker models not on the phone
-// (LESSONS › Surprising behaviour rules 3 and 6): a transcription never runs
+// (it says so, never quietly does less): a transcription never runs
 // on the remembered cloud model instead, sending the audio to the cloud.
 // A first Transcribe says why with Download, exactly as Transcribe again
 // does; an automatic one (after recording, an import) doesn't start, and

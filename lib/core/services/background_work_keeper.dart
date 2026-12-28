@@ -12,7 +12,8 @@ import 'recording_host.dart';
 /// Keeps the Android foreground service alive while long-running jobs
 /// (import, transcription, summarization, tagging, an answer) are queued or
 /// in flight, and shows their progress in its notification. Every request to
-/// a cloud text model holds it too, on Android (cloud_work.dart).
+/// a cloud text model holds it too (cloud_work.dart). On iPhone the same
+/// calls hold iOS's background task instead ([IosBackgroundWorkBackend]).
 ///
 /// Without a foreground service Android throttles or suspends network access
 /// for a backgrounded app (Doze / app standby) and, from Android 14, freezes a
@@ -66,10 +67,19 @@ class BackgroundWorkKeeper {
   static DateTime Function() clock = DateTime.now;
 
   static final Map<String, _Job> _jobs = {};
+
+  /// Jobs that ran when iOS stopped its background task
+  /// ([handleSystemStop]), until each has ended: they get no new task.
+  /// Always empty on Android.
+  static final Set<String> _systemStoppedIds = {};
+
+  /// iOS stopped the task and hasn't been told yet that its work is over.
+  static bool _isSystemStopOpen = false;
   static bool _recordingActive = false;
   static String? _shownText;
   static String? _shownRoute;
   static String? _shownStop;
+  static bool _shownAsBrief = false;
   static bool _listening = false;
 
   /// A notification button's id for job [jobId]'s Stop ([stopButtonId]).
@@ -84,6 +94,25 @@ class BackgroundWorkKeeper {
 
   static bool get hasActiveJobs => _jobs.isNotEmpty;
 
+  /// The jobs the service is for: all but those iOS stopped.
+  static Map<String, _Job> get _live => _systemStoppedIds.isEmpty
+      ? _jobs
+      : {
+          for (final e in _jobs.entries)
+            if (!_systemStoppedIds.contains(e.key)) e.key: e.value,
+        };
+
+  /// Nothing needs the service: no job, or only ones iOS stopped that
+  /// linger (a request that can't be stopped) after newer work has ended.
+  static bool get _isIdle => _jobs.isEmpty || (_shownText != null && _live.isEmpty);
+
+  /// Everything going on is brief ([begin] `isBrief`; every bare request
+  /// is): iOS shows its progress only once it has taken a while.
+  static bool get hasOnlyBriefWork => _live.values.every((j) => j.isBrief);
+
+  /// Only the iPhone treats brief work apart.
+  static bool get _pushesAsBrief => backend is IosBackgroundWorkBackend && hasOnlyBriefWork;
+
   /// Register a job. Registration happens synchronously so callers can rely on
   /// [hasActiveJobs] immediately after calling this (before awaiting). The
   /// first job starts the service at once (not throttled).
@@ -95,14 +124,19 @@ class BackgroundWorkKeeper {
   /// text, it carries a "Stop transcribing" button ([stopLabel] names
   /// another job's: "Stop tagging") that calls it (until [clearStop]).
   /// [route]: where a tap goes for a job that isn't about one recording.
+  /// [isBrief]: an answer that is often there in seconds; the iPhone then
+  /// waits a little before it shows iOS's progress for it.
   static Future<void> begin(String jobId, String text,
       {String? recordingId,
       String? route,
       bool queued = false,
       bool onDevice = false,
+      bool isBrief = false,
       VoidCallback? onStop,
       String? stopLabel}) {
-    _jobs[jobId] = _Job(text, recordingId, queued, route: route, onDevice: onDevice, onStop: onStop, stopLabel: stopLabel);
+    _systemStoppedIds.remove(jobId);
+    _jobs[jobId] = _Job(text, recordingId, queued,
+        route: route, onDevice: onDevice, onStop: onStop, stopLabel: stopLabel, isBrief: isBrief);
     if (onStop != null) _listenForButtons();
     _tellActivity();
     return _request();
@@ -112,7 +146,7 @@ class BackgroundWorkKeeper {
   /// service like a job, but the notification shows [text] only while no job
   /// is registered. A summary's or an answer's own text, count and Stop stay.
   static Future<void> beginRequest(String requestId, String text) {
-    _jobs[requestId] = _Job(text, null, false, isRequest: true);
+    _jobs[requestId] = _Job(text, null, false, isRequest: true, isBrief: true);
     _tellActivity();
     return _request();
   }
@@ -153,7 +187,12 @@ class BackgroundWorkKeeper {
   /// or iOS ended it): every job that can be stopped stops through its
   /// [begin] `onStop`, as the notification's Stop does on Android, so each
   /// keeps what was there. iOS shows one task for all jobs, so all stop.
+  /// A bare request has nothing to stop: it goes on without the task, and
+  /// doesn't keep work started later from getting a new one.
   static void handleSystemStop() {
+    _isSystemStopOpen = true;
+    _systemStoppedIds.addAll(_jobs.keys);
+    _clearShown();
     for (final job in _jobs.values.toList()) {
       job.onStop?.call();
     }
@@ -182,6 +221,7 @@ class BackgroundWorkKeeper {
 
   static Future<void> end(String jobId) {
     if (_jobs.remove(jobId) == null) return Future.value();
+    _systemStoppedIds.remove(jobId);
     _tellActivity();
     return _request();
   }
@@ -219,11 +259,12 @@ class BackgroundWorkKeeper {
   /// What the notification is about: the jobs, or with none the bare
   /// requests ([beginRequest]).
   static Map<String, _Job> get _told {
+    final live = _live;
     final jobs = {
-      for (final e in _jobs.entries)
+      for (final e in live.entries)
         if (!e.value.isRequest) e.key: e.value,
     };
-    return jobs.isEmpty ? _jobs : jobs;
+    return jobs.isEmpty ? live : jobs;
   }
 
   /// Notification text for the current jobs:
@@ -272,11 +313,11 @@ class BackgroundWorkKeeper {
   static Future<void> resetForTest() async {
     await _chain;
     _jobs.clear();
+    _systemStoppedIds.clear();
+    _isSystemStopOpen = false;
     _tellActivity();
     _recordingActive = false;
-    _shownText = null;
-    _shownRoute = null;
-    _shownStop = null;
+    _clearShown();
     _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
     _startRefused = false;
     _pendingPush?.cancel();
@@ -294,10 +335,12 @@ class BackgroundWorkKeeper {
 
   static Future<void> _request() {
     if (_recordingActive) return Future.value(); // recording owns the service
-    if (_jobs.isEmpty) {
+    if (_isIdle) {
       _pendingPush?.cancel();
       _pendingPush = null;
-      _pendingStop ??= Timer(stopGrace, () {
+      // Nothing follows on an answer, and iOS's progress must not come up
+      // for one that is already there.
+      _pendingStop ??= Timer(_shownAsBrief ? Duration.zero : stopGrace, () {
         _pendingStop = null;
         _enqueue(_stopIfIdle);
       });
@@ -328,12 +371,15 @@ class BackgroundWorkKeeper {
   }
 
   static Future<void> _push() async {
-    if (_recordingActive || _jobs.isEmpty) return;
+    if (_recordingActive || _live.isEmpty) return;
+    // iOS stopped the task: no new one until the stopped jobs have ended.
+    if (_systemStoppedIds.any((id) => !_jobs[id]!.isRequest)) return;
     final text = composeText();
     final route = composeRoute();
     final button = composeButtons().firstOrNull;
     final stop = button == null ? null : '${button.id}|${button.text}';
-    if (text == _shownText && route == _shownRoute && stop == _shownStop) return;
+    final isBrief = _pushesAsBrief;
+    if (text == _shownText && route == _shownRoute && stop == _shownStop && isBrief == _shownAsBrief) return;
     _lastPush = clock();
     if (await backend.isRunning) {
       await backend.update(title: title, text: text, route: route);
@@ -346,22 +392,32 @@ class BackgroundWorkKeeper {
       }
     }
     _startRefused = false;
+    _isSystemStopOpen = false;
     _shownText = text;
     _shownRoute = route;
     _shownStop = stop;
+    _shownAsBrief = isBrief;
   }
 
-  static Future<void> _stopIfIdle() async {
-    if (_recordingActive || _jobs.isNotEmpty) return;
-    if (await backend.isRunning) {
-      // The recorder doesn't use this queue: it may have started meanwhile.
-      if (_recordingActive || _jobs.isNotEmpty) return;
-      await backend.stop();
-    }
-    _startRefused = false;
+  static void _clearShown() {
     _shownText = null;
     _shownRoute = null;
     _shownStop = null;
+    _shownAsBrief = false;
+  }
+
+  static Future<void> _stopIfIdle() async {
+    if (_recordingActive || !_isIdle) return;
+    // A task iOS stopped no longer runs, but iOS still has to hear that the
+    // stopped jobs are done.
+    if (await backend.isRunning || _isSystemStopOpen) {
+      // The recorder doesn't use this queue: it may have started meanwhile.
+      if (_recordingActive || !_isIdle) return;
+      await backend.stop();
+    }
+    _startRefused = false;
+    _isSystemStopOpen = false;
+    _clearShown();
   }
 }
 
@@ -383,17 +439,20 @@ class _Job {
 
   /// One request, not a job ([BackgroundWorkKeeper.beginRequest]).
   final bool isRequest;
+
+  /// [BackgroundWorkKeeper.begin]'s `isBrief`.
+  final bool isBrief;
   const _Job(this.text, this.recordingId, this.queued,
-      {bool onDevice = false, this.onStop, this.stopLabel, this.route, this.isRequest = false})
+      {bool onDevice = false, this.onStop, this.stopLabel, this.route, this.isRequest = false, this.isBrief = false})
       : isOnDevice = onDevice;
 
   String? get tapRoute => route ?? (recordingId == null ? null : '/transcript/$recordingId');
 
   _Job withText(String text, {required bool queued}) => _Job(text, recordingId, queued,
-      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest);
+      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest, isBrief: isBrief);
 
   _Job withStop(VoidCallback? onStop, String? stopLabel) => _Job(text, recordingId, queued,
-      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest);
+      onDevice: isOnDevice, onStop: onStop, stopLabel: stopLabel, route: route, isRequest: isRequest, isBrief: isBrief);
 
   @override
   bool operator ==(Object other) =>
@@ -405,10 +464,11 @@ class _Job {
       other.onStop == onStop &&
       other.stopLabel == stopLabel &&
       other.route == route &&
-      other.isRequest == isRequest;
+      other.isRequest == isRequest &&
+      other.isBrief == isBrief;
 
   @override
-  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop, stopLabel, route, isRequest);
+  int get hashCode => Object.hash(text, recordingId, queued, isOnDevice, onStop, stopLabel, route, isRequest, isBrief);
 }
 
 /// The foreground-service calls [BackgroundWorkKeeper] makes.

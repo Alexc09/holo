@@ -23,6 +23,10 @@
 		A1B2C3D4E5F6071829304A01 /* HoloUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A02 /* HoloUITestSupport.swift */; };
 		A1B2C3D4E5F6071829304A03 /* HoloFlowsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A04 /* HoloFlowsUITests.swift */; };
 		A1B2C3D4E5F6071829304A05 /* HoloFlowsChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A06 /* HoloFlowsChecks.swift */; };
+		A1B2C3D4E5F6071829304A07 /* HoloBackgroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A08 /* HoloBackgroundTests.swift */; };
+		A1B2C3D4E5F6071829304A0D /* HoloCloudChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A0E /* HoloCloudChecks.swift */; };
+		A1B2C3D4E5F6071829304A0B /* HoloMockTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A0C /* HoloMockTestCase.swift */; };
+		A1B2C3D4E5F6071829304A09 /* HoloMockAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A0A /* HoloMockAI.swift */; };
 		773A284C4F8102A65E07B040 /* HoloDeviceFarmUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F96B0815AF8F1F8360BF8C49 /* HoloDeviceFarmUITests.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
@@ -34,6 +38,7 @@
 		B039022FF2DCB8DF202BBAE3 /* HoloWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64508368D54C573E08BA9204 /* HoloWidgets.swift */; };
 		B54DB150B80D796DD9D48737 /* HoloShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A892B2388B6160D6820F98 /* HoloShared.swift */; };
 		B6A0C1D22F00000100BEEF01 /* BackgroundWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A0C1D22F00000200BEEF01 /* BackgroundWork.swift */; };
+		B6A0C1D22F00000300BEEF01 /* PickedFileCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A0C1D22F00000400BEEF01 /* PickedFileCopy.swift */; };
 		C7A11A012F00000100BEEF01 /* LocalLlm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A11A012F00000200BEEF01 /* LocalLlm.swift */; };
 		C7A11A012F00000300BEEF01 /* LiteRTLM in Frameworks */ = {isa = PBXBuildFile; productRef = C7A11A012F00000400BEEF01 /* LiteRTLM */; };
 		C92B8047D1A5673696CC34D9 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80A23ED1658607D8EB03C686 /* Pods_Runner.framework */; };
@@ -127,6 +132,7 @@
 		9BC8CEB9727C5C540A4200C9 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		9C46E802B52050BBCDEA8E0E /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
 		B6A0C1D22F00000200BEEF01 /* BackgroundWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundWork.swift; sourceTree = "<group>"; };
+		B6A0C1D22F00000400BEEF01 /* PickedFileCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickedFileCopy.swift; sourceTree = "<group>"; };
 		BB2B36081C0C1438E3D736AF /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		C7A11A012F00000200BEEF01 /* LocalLlm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLlm.swift; sourceTree = "<group>"; };
 		CC002E2B98452ED9D86D5147 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
@@ -138,6 +144,10 @@
 		A1B2C3D4E5F6071829304A02 /* HoloUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloUITestSupport.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A04 /* HoloFlowsUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloFlowsUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A06 /* HoloFlowsChecks.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloFlowsChecks.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A08 /* HoloBackgroundTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloBackgroundTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A0E /* HoloCloudChecks.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloCloudChecks.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A0C /* HoloMockTestCase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloMockTestCase.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A0A /* HoloMockAI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloMockAI.swift; sourceTree = "<group>"; };
 		F96B0815AF8F1F8360BF8C49 /* HoloDeviceFarmUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoloDeviceFarmUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -253,6 +263,10 @@
 			children = (
 				F96B0815AF8F1F8360BF8C49 /* HoloDeviceFarmUITests.swift */,
 				A1B2C3D4E5F6071829304A06 /* HoloFlowsChecks.swift */,
+				A1B2C3D4E5F6071829304A08 /* HoloBackgroundTests.swift */,
+				A1B2C3D4E5F6071829304A0E /* HoloCloudChecks.swift */,
+				A1B2C3D4E5F6071829304A0C /* HoloMockTestCase.swift */,
+				A1B2C3D4E5F6071829304A0A /* HoloMockAI.swift */,
 				A1B2C3D4E5F6071829304A04 /* HoloFlowsUITests.swift */,
 				A1B2C3D4E5F6071829304A02 /* HoloUITestSupport.swift */,
 				CF10B7B4405728901473A4F6 /* Resources */,
@@ -311,6 +325,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				B6A0C1D22F00000200BEEF01 /* BackgroundWork.swift */,
+				B6A0C1D22F00000400BEEF01 /* PickedFileCopy.swift */,
 				C7A11A012F00000200BEEF01 /* LocalLlm.swift */,
 				D8B22B012F00000200BEEF01 /* ModelDownloads.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -608,6 +623,10 @@
 			files = (
 				773A284C4F8102A65E07B040 /* HoloDeviceFarmUITests.swift in Sources */,
 				A1B2C3D4E5F6071829304A05 /* HoloFlowsChecks.swift in Sources */,
+				A1B2C3D4E5F6071829304A07 /* HoloBackgroundTests.swift in Sources */,
+				A1B2C3D4E5F6071829304A0D /* HoloCloudChecks.swift in Sources */,
+				A1B2C3D4E5F6071829304A0B /* HoloMockTestCase.swift in Sources */,
+				A1B2C3D4E5F6071829304A09 /* HoloMockAI.swift in Sources */,
 				A1B2C3D4E5F6071829304A03 /* HoloFlowsUITests.swift in Sources */,
 				A1B2C3D4E5F6071829304A01 /* HoloUITestSupport.swift in Sources */,
 			);
@@ -621,6 +640,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				B6A0C1D22F00000100BEEF01 /* BackgroundWork.swift in Sources */,
+				B6A0C1D22F00000300BEEF01 /* PickedFileCopy.swift in Sources */,
 				C7A11A012F00000100BEEF01 /* LocalLlm.swift in Sources */,
 				D8B22B012F00000100BEEF01 /* ModelDownloads.swift in Sources */,
 				0D6F36E6F949746D97D66881 /* RecordingActivity.swift in Sources */,

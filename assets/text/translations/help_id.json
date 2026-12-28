@@ -25,7 +25,7 @@
         },
         {
           "title": "Jeda, berhenti, atau buang",
-          "text": "Berhenti & simpan menaruh rekaman di folder yang Anda pilih. Buang bertanya dulu.",
+          "text": "Berhenti & simpan menaruh rekaman di folder yang Anda pilih. Buang bertanya dulu. Panggilan telepon menjeda rekaman, lalu rekaman berlanjut sendiri setelahnya.",
           "icon": "pause"
         },
         {
@@ -48,7 +48,7 @@
           "title": "Jika holo tertutup",
           "text": "holo menyimpan rekaman per bagian selagi berjalan. Jika Android menutup holo di tengah rekaman, rekaman tetap muncul, ditandai “(dipulihkan)”, hanya tanpa beberapa menit terakhir.",
           "ios": {
-            "text": "Jika holo tertutup di tengah rekaman, rekaman tetap muncul, ditandai “(dipulihkan)”. Audionya biasanya tidak bisa diputar."
+            "text": "holo menyimpan rekaman per bagian selagi berjalan. Jika holo tertutup di tengah rekaman, rekaman tetap muncul, ditandai “(dipulihkan)”, hanya tanpa beberapa menit terakhir."
           },
           "icon": "history"
         }
@@ -604,7 +604,7 @@
           "title": "Tugas tetap berjalan",
           "text": "Jawaban, transkrip, ringkasan, tag, dan impor tetap berjalan saat Anda pindah aplikasi, mengunci ponsel, menekan Kembali, atau menggeser holo hingga tertutup. Notifikasi menampilkan kemajuan.",
           "ios": {
-            "text": "Transkrip, ringkasan, tag, dan impor tetap berjalan saat Anda pindah aplikasi atau mengunci ponsel, dan iOS menampilkan kemajuannya, dengan tombol berhenti. Jika holo digeser hingga tertutup, semuanya berhenti; buka holo dan ketuk Coba lagi."
+            "text": "Jawaban, transkrip, ringkasan, tag, dan impor tetap berjalan saat Anda pindah aplikasi atau mengunci ponsel, dan iOS menampilkan kemajuannya, dengan tombol berhenti. Jika holo digeser hingga tertutup, semuanya berhenti; buka holo dan ketuk Coba lagi."
           },
           "icon": "bell",
           "trick": "backgroundWork"

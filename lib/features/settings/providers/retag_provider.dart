@@ -143,7 +143,7 @@ class RetagState {
   final bool merging;
 
   /// Stop re-tagging was tapped ([stopping], until the run has ended);
-  /// [stopped]: the run ended at a Stop ([completed] were re-tagged).
+  /// [stopped]: a Stop left recordings out ([completed] were re-tagged).
   final bool stopping;
   final bool stopped;
 
@@ -298,7 +298,7 @@ class RetagNotifier extends StateNotifier<RetagState> {
     // always ends it.
     if (onPhone || CloudWork.isHeld) {
       unawaited(BackgroundWorkKeeper.begin(_jobId, state.line,
-          onDevice: onPhone, onStop: () => unawaited(this.stop()), stopLabel: AppText.stopRetag));
+          onDevice: onPhone, isBrief: !onPhone, onStop: () => unawaited(this.stop()), stopLabel: AppText.stopRetag));
     }
     int tagged = 0;
     int failed = 0;
@@ -402,7 +402,8 @@ class RetagNotifier extends StateNotifier<RetagState> {
     await deleted.cancel();
 
     _ref.invalidate(allDistinctTagsProvider);
-    final stopped = stop.isStopped;
+    // A Stop that came after the last ones were sent left nothing out.
+    final stopped = stop.isStopped && tagged + failed < total;
     state = RetagState(
       isRunning: false,
       total: total,

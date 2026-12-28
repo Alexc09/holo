@@ -10,12 +10,11 @@ final class HoloFlowsUITests: HoloUITestCase {
   }
 
   func cancelAny() {
-    for l in ["Cancel", "Close", "Close menu", "Done"] {
+    if closeMenu() { sleep(1); return }
+    for l in ["Cancel", "Close", "Done"] {
       let b = app.buttons[l].firstMatch
       if b.exists && b.isHittable { b.tap(); sleep(1); return }
     }
-    let o = any("label == %@", "Close menu")
-    if o.exists { o.tap(); sleep(1) }
   }
 
   func testDump2Home() throws {

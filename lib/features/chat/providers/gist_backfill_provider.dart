@@ -113,7 +113,7 @@ class GistBackfillState {
   final bool onPhone;
 
   /// Stop preparing was tapped ([stopping], until the run has ended);
-  /// [stopped]: the run ended at a Stop ([completed] were prepared).
+  /// [stopped]: a Stop left recordings out ([completed] were prepared).
   final bool stopping;
   final bool stopped;
 
@@ -316,7 +316,8 @@ class GistBackfillNotifier extends StateNotifier<GistBackfillState> {
       failureDetail: failure,
       isDone: true,
       onPhone: onPhone,
-      stopped: stop.isStopped,
+      // A Stop that came after the last ones were sent left nothing out.
+      stopped: stop.isStopped && done < todo.length,
     );
     _ref.invalidate(gistBackfillInfoProvider);
   }

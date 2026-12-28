@@ -19,8 +19,10 @@ import 'package:holo/core/config/provider_keys.dart';
 import 'package:holo/core/database/app_database.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/services/cloud_work.dart';
+import 'package:holo/core/services/local_llm_channel.dart' show LocalLlmCancelled;
 import 'package:holo/core/services/recording_host.dart';
 import 'package:holo/core/utils/constants.dart';
+import 'package:holo/features/chat/providers/gist_backfill_provider.dart';
 import 'package:holo/features/chat/services/chat_service.dart';
 import 'package:holo/features/chat/view_models/chat_view_model.dart';
 import 'package:holo/features/chat/view_models/library_chat_view_model.dart';
@@ -355,7 +357,118 @@ void main() {
       gate.complete();
       await run;
       expect([for (final t in await db.getTagsForRecording('r1')) t.tag], ['budget']);
+      expect(c.read(retagProvider).completed, 1);
+      expect(c.read(retagProvider).stopped, isFalse, reason: 'nothing was left out: no "the rest keep their tags"');
       await expectOver();
+    });
+
+    test('Preparing for Ask: a Stop after every recording was sent leaves nothing out', () async {
+      final gate = Completer<void>();
+      answer((_) async {
+        await gate.future;
+        return _json('Daniel plans the budget.');
+      });
+      await c.read(settingsProvider.future);
+      final run = c.read(gistBackfillProvider.notifier).start();
+      await until(() => http.requests.isNotEmpty);
+      await c.read(gistBackfillProvider.notifier).stop();
+      gate.complete();
+      await run;
+      final done = c.read(gistBackfillProvider);
+      expect((done.isDone, done.completed, done.total, done.stopped), (true, 1, 1, false));
+      await expectOver();
+    });
+  });
+
+  group('iOS’s stop button', () {
+    // iOS has ended the task already when holo hears of the stop.
+    void iosStops() {
+      service.running = false;
+      BackgroundWorkKeeper.handleSystemStop();
+    }
+
+    /// Every job is over, and iOS heard so.
+    Future<void> expectStopped() async {
+      await until(() => service.calls.lastOrNull == 'stop');
+      expect(service.calls.where((c) => c == 'start'), hasLength(1), reason: 'no new banner after the stop');
+      expect(BackgroundWorkKeeper.hasActiveJobs, isFalse);
+    }
+
+    test('a chat answer: what was written is kept, marked stopped', () async {
+      final reply = _OpenAnswer();
+      answer((_) => reply.reply);
+      final page = c.listen(chatViewModelProvider('r1'), (_, _) {});
+      addTearDown(page.close);
+      await c.read(chatViewModelProvider('r1').future);
+      final sent = c.read(chatViewModelProvider('r1').notifier).sendMessage('How much?');
+      await until(() => http.requests.isNotEmpty);
+      reply.says('About ten');
+      await until(() => c.read(chatViewModelProvider('r1')).requireValue.streamingText == 'About ten');
+      iosStops();
+      await sent;
+      final saved = (await db.getChatMessages('r1')).last;
+      expect((saved.content, saved.stopped), ('About ten', true));
+      expect(c.read(chatViewModelProvider('r1')).requireValue.isSending, isFalse);
+      await expectStopped();
+    });
+
+    test('Ask, while it picks the recordings: a stopped answer, nothing hangs', () async {
+      final gate = Completer<FakeReply>();
+      answer((_) => gate.future);
+      for (var i = 2; i < 5; i++) {
+        await seedRecording(db, 'r$i', title: 'Call $i', audioPath: '/r$i.m4a');
+        await seedTranscript(db, 'r$i', id: 't$i', lines: [('A', 'Emma', 0, 4000, 'budget ' * 60000)]);
+      }
+      final page = c.listen(libraryChatViewModelProvider, (_, _) {});
+      addTearDown(page.close);
+      await c.read(libraryChatViewModelProvider.future);
+      final sent = c.read(libraryChatViewModelProvider.notifier).sendMessage('Any budget?');
+      await until(() => http.requests.isNotEmpty);
+      iosStops();
+      await sent;
+      expect((await db.getLibraryMessages()).last.stopped, isTrue);
+      expect(c.read(libraryChatViewModelProvider).requireValue.isSending, isFalse);
+      gate.complete(_json('{"recordings": [1]}'));
+      await expectStopped();
+    });
+
+    test('Suggest tags: ends at once, the old tags stay, a reply that still comes is only billed', () async {
+      TaggingAction.hasSystemStop = true;
+      addTearDown(() => TaggingAction.hasSystemStop = false);
+      final gate = Completer<FakeReply>();
+      answer((_) => gate.future);
+      final settings = await c.read(settingsProvider.future);
+      final tagging = TaggingAction(db, TagService()).runAsJob('r1', settings: settings, keys: _keys);
+      final ended = expectLater(tagging, throwsA(isA<LocalLlmCancelled>()));
+      await until(() => http.requests.isNotEmpty);
+      iosStops();
+      await ended;
+      gate.complete(_json('{"tags": ["budget"]}'));
+      await expectStopped();
+      List<UsageLog> costs = const [];
+      for (var i = 0; i < 100 && costs.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        costs = await db.select(db.usageLogs).get();
+      }
+      expect(costs, hasLength(1));
+      expect(await db.getTagsForRecording('r1'), isEmpty);
+    });
+
+    test('Re-tag all: the calls on their way finish, then it is over', () async {
+      final gate = Completer<void>();
+      answer((_) async {
+        await gate.future;
+        return _json('{"tags": ["budget"]}');
+      });
+      await c.read(settingsProvider.future);
+      final run = c.read(retagProvider.notifier).startRetag();
+      await until(() => http.requests.isNotEmpty);
+      iosStops();
+      gate.complete();
+      await run;
+      expect(c.read(retagProvider).isRunning, isFalse);
+      expect([for (final t in await db.getTagsForRecording('r1')) t.tag], ['budget']);
+      await expectStopped();
     });
   });
 

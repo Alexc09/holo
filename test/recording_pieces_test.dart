@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/app_text.dart';
 import 'package:holo/core/config/app_tuning.dart';
 import 'package:holo/core/database/app_database.dart';
+import 'package:holo/core/services/app_container.dart';
 import 'package:holo/core/services/background_work_keeper.dart';
 import 'package:holo/core/theme/app_theme.dart';
 import 'package:holo/core/theme/holo_tokens.dart';
@@ -39,15 +40,22 @@ import 'unfinished_audio_test.dart' show unfinishedM4a;
 
 /// The plugin's recorder without a microphone: logs what it is asked to do.
 class _PluginRecorder implements AudioRecorder {
-  _PluginRecorder(this.log, {this.stopThrows = false});
+  _PluginRecorder(this.log, {this.stopThrows = false, this.deaf = false, this.writes = true});
   final List<String> log;
   final bool stopThrows;
+
+  /// iOS refused the start: the plugin doesn't say so, the level stays lowest.
+  final bool deaf;
+
+  /// Puts something in its file, as a recorder that records does.
+  final bool writes;
   String? path;
 
   @override
   Future<void> start(RecordConfig config, {required String path}) async {
     this.path = path;
-    log.add('start ${p.basename(path)}');
+    log.add('start ${p.basename(path)}${config.iosConfig.manageAudioSession ? '' : ' (microphone as it is)'}');
+    if (writes) File(path).writeAsBytesSync([1]);
   }
 
   @override
@@ -64,13 +72,24 @@ class _PluginRecorder implements AudioRecorder {
   Future<void> resume() async => log.add('resume');
 
   @override
+  Future<bool> isRecording() async => true;
+
+  @override
   Future<void> dispose() async {}
 
   @override
-  Future<Amplitude> getAmplitude() async => Amplitude(current: -30, max: 0);
+  Future<Amplitude> getAmplitude() async => Amplitude(current: deaf ? -160 : -30, max: 0);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
+/// A recorder whose start fails.
+class _RefusedRecorder extends _PluginRecorder {
+  _RefusedRecorder(super.log);
+
+  @override
+  Future<void> start(RecordConfig config, {required String path}) async => throw Exception('refused');
 }
 
 /// The microphone for the controller: writes a real m4a tone for the first
@@ -223,7 +242,7 @@ void main() {
       expect(service.extraPieces, isEmpty);
     });
 
-    test('no pieces folder (iPhone): one file, as before', () async {
+    test('no pieces folder: one file', () async {
       await service.start(p.join(root.path, 'One.m4a'));
       await Future<void>.delayed(const Duration(milliseconds: 250));
       expect(log, ['start One.m4a']);
@@ -231,10 +250,63 @@ void main() {
       expect(service.extraPieces, isEmpty);
     });
 
-    test('app.json: a new piece every 5 minutes, one file on the iPhone', () {
+    group('iPhone: off screen, iOS refuses a microphone that was let go', () {
+      const next = 'start piece_0002.m4a (microphone as it is)';
+
+      AudioRecorderService iphone(AudioRecorder Function(int number) make) {
+        var made = 0;
+        return AudioRecorderService(createRecorder: () => make(++made), overlapPieces: true)
+          ..pieceTick = const Duration(milliseconds: 10)
+          ..pieceLength = const Duration(milliseconds: 100)
+          ..piecesDir = p.join(root.path, 'pieces');
+      }
+
+      Future<void> until(bool Function() done) async {
+        for (var i = 0; i < 400 && !done(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      }
+
+      test('the next piece records before the current one is stopped, and leaves the microphone set-up alone', () async {
+        service = iphone((_) => _PluginRecorder(log));
+        await service.start(p.join(root.path, 'Talk.m4a'));
+        await until(() => log.length >= 3);
+        expect(log.take(3), ['start Talk.m4a', next, 'stop Talk.m4a']);
+        expect(await service.stop(), p.join(root.path, 'Talk.m4a'));
+        expect(service.extraPieces.first, piecePath(p.join(root.path, 'pieces'), 2));
+      });
+
+      test('a next piece that hears nothing is dropped and the current one goes on; the next try works', () async {
+        service = iphone((n) => _PluginRecorder(log, deaf: n == 2));
+        var ended = false;
+        service.onPieceFailed = () => ended = true;
+        await service.start(p.join(root.path, 'Talk.m4a'));
+        await until(() => log.contains(next));
+        // The first piece still records.
+        File(p.join(root.path, 'Talk.m4a')).writeAsBytesSync([1, 2]);
+        await until(() => log.contains('stop Talk.m4a'));
+        expect(log.take(4), ['start Talk.m4a', next, next, 'stop Talk.m4a']);
+        expect(ended, isFalse);
+        await service.stop();
+        expect(service.extraPieces.first, piecePath(p.join(root.path, 'pieces'), 2));
+      });
+
+      test('neither records (a phone call has the microphone): the recording ends with what there is', () async {
+        service = iphone((n) => n == 1 ? _PluginRecorder(log, writes: false) : _RefusedRecorder(log));
+        var ended = false;
+        service.onPieceFailed = () => ended = true;
+        await service.start(p.join(root.path, 'Talk.m4a'));
+        await until(() => ended);
+        expect(ended, isTrue);
+        expect(await service.stop(), p.join(root.path, 'Talk.m4a'));
+        expect(service.extraPieces, isEmpty);
+      });
+    });
+
+    test('app.json: a new piece every 5 minutes, on the iPhone too', () {
       expect(AudioRecorderService().pieceLength, isNull, reason: 'null means app.json');
       final t = parseAppTuning(File('assets/config/app.json').readAsStringSync(), problem: fail);
-      expect((t.recordingPieceLength, t.recordingPiecesOnIphone), (const Duration(minutes: 5), false));
+      expect((t.recordingPieceLength, t.recordingPiecesOnIphone), (const Duration(minutes: 5), true));
     });
   });
 
@@ -422,6 +494,34 @@ void main() {
       expect((said.single.id, said.single.lostEnd, said.single.keptMs ~/ 1000), (r.id, true, 6));
       expect(Directory(k.dir).existsSync(), isFalse, reason: 'no pieces left behind');
       expect(Directory(p.dirname(k.path)).listSync().map((e) => p.basename(e.path)), ['Meeting.m4a']);
+      expect(await RecordingJournal.entries(), isEmpty);
+    }, skip: ffmpegSkip);
+
+    test('iPhone: an update moved the app’s folder since: the pieces are found in the new one', () async {
+      String container(String id) => p.join(root.path, 'Data', 'Application', id);
+      final before = container('11111111-1111-1111-1111-111111111111');
+      final now = container('22222222-2222-2222-2222-222222222222');
+      final path = await HostAudioTools.tone(p.join(now, 'Documents', 'holo', 'Meeting.m4a'), 2);
+      final dir = p.join(now, 'Library', 'Application Support', 'recording_pieces', '1');
+      await HostAudioTools.tone(piecePath(dir, 2), 2, hz: 550);
+      final half = p.join(now, 'Documents', 'holo', 'Meeting (1).m4a');
+      await File(half).writeAsBytes(unfinishedM4a());
+      String old(String f) => f.replaceFirst(now, before);
+      await RecordingJournal.add(InProgressRecording(
+          path: old(path), title: 'Meeting', folder: 'Work', startedAt: DateTime(2026, 12, 14, 9), piecesDir: old(dir), joining: old(half)));
+      final wasMoving = appContainerMoves;
+      appContainerMoves = () => true;
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'), (_) async => p.join(now, 'Documents'));
+      addTearDown(() {
+        appContainerMoves = wasMoving;
+        messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), null);
+      });
+
+      expect(await recoverInterruptedRecordings(db, activePath: () => null), 1);
+      expect((await db.select(db.recordings).get()).single.audioFilePath, path);
+      expect(await _seconds(path), closeTo(4.0, 0.1));
+      expect((Directory(dir).existsSync(), File(half).existsSync()), (false, false), reason: 'nothing left behind');
       expect(await RecordingJournal.entries(), isEmpty);
     }, skip: ffmpegSkip);
 

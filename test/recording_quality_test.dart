@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:holo/core/config/pref_keys.dart';
+import 'package:holo/core/services/android_sdk.dart';
 import 'package:holo/core/services/device_storage.dart';
 import 'package:holo/core/widgets/segmented_control.dart';
 import 'package:holo/features/backup/services/backup_service.dart';
@@ -61,6 +62,9 @@ class _PluginRecorder implements AudioRecorder {
   Future<String?> stop() async => path;
 
   @override
+  Future<bool> isRecording() async => true;
+
+  @override
   Future<void> dispose() async {}
 
   @override
@@ -81,6 +85,8 @@ void main() {
   setUp(() {
     made = [];
     mockStorage();
+    // No Android answers in a widget test's fake clock.
+    AndroidSdk.read = () async => null;
   });
 
   group('the RecordConfig a recording starts with', () {
@@ -106,6 +112,28 @@ void main() {
       expect(c.numChannels, 2);
       expect(c.bitRate, 128000);
       await s.dispose();
+    });
+
+    test('Android 10 records as for a video, so "Hey Google" can\'t take the microphone; no other version does', () async {
+      addTearDown(AndroidSdk.reset);
+      for (final sdk in [24, 28, 29, 30, 36, null]) {
+        AndroidSdk.reset();
+        AndroidSdk.read = () async => sdk;
+        final s = service()
+          ..piecesDir = Directory.systemTemp.createTempSync('holo_pieces').path
+          ..pieceLength = const Duration(milliseconds: 20)
+          ..pieceTick = const Duration(milliseconds: 10);
+        addTearDown(() => Directory(s.piecesDir!).deleteSync(recursive: true));
+        final first = made.length;
+        await s.start('/rec/a.m4a');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await s.stop();
+        final sources = made.skip(first).map((r) => r.config?.androidConfig.audioSource).nonNulls.toList();
+        expect(sources.length, greaterThan(1), reason: 'the later pieces too ($sdk)');
+        expect(sources.toSet(), {sdk == 29 ? AndroidAudioSource.camcorder : AndroidAudioSource.defaultSource},
+            reason: '$sdk');
+        await s.dispose();
+      }
     });
 
     test('Standard saved explicitly, and an unknown saved value, both record Standard', () async {

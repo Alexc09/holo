@@ -25,7 +25,7 @@
         },
         {
           "title": "Pause, stop or discard",
-          "text": "Stop & save puts the recording in the folder you picked. Discard asks first.",
+          "text": "Stop & save puts the recording in the folder you picked. Discard asks first. A phone call pauses the recording; it goes on by itself afterwards.",
           "icon": "pause"
         },
         {
@@ -48,7 +48,7 @@
           "title": "If holo gets closed",
           "text": "holo saves a recording in pieces as it goes. If Android closes holo mid-recording, the recording still shows up, marked “(recovered)”, with all but its last few minutes.",
           "ios": {
-            "text": "If holo is closed mid-recording, the recording still shows up, marked “(recovered)”. Its audio usually can’t be played."
+            "text": "holo saves a recording in pieces as it goes. If holo is closed mid-recording, the recording still shows up, marked “(recovered)”, with all but its last few minutes."
           },
           "icon": "history"
         }
@@ -604,7 +604,7 @@
           "title": "Work keeps going",
           "text": "Answers, transcripts, summaries, tags and imports keep going when you switch apps, lock the phone, press Back or swipe holo away. The notification shows the progress.",
           "ios": {
-            "text": "Transcripts, summaries, tags and imports keep going when you switch apps or lock the phone, and iOS shows how far along they are, with a stop button. Swipe holo away and they stop; open holo and tap Retry."
+            "text": "Answers, transcripts, summaries, tags and imports keep going when you switch apps or lock the phone. iOS shows the progress, with a stop button. Swipe holo away and they stop; open holo and tap Retry."
           },
           "icon": "bell",
           "trick": "backgroundWork"

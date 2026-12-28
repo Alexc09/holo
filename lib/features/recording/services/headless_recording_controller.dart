@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, visibleForTesting;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -72,6 +73,10 @@ class HeadlessRecordingState {
   final String title;
   final String folder;
 
+  /// Paused because the phone gives the recording no sound (a call); it goes
+  /// on by itself.
+  final bool isWaitingForSound;
+
   /// How the last recording ended; set only on the idle state a stop or a
   /// discard leaves (null before any recording, and while one runs).
   final RecordingEnd? lastEnd;
@@ -82,6 +87,7 @@ class HeadlessRecordingState {
     this.recordingPath,
     this.title = '',
     this.folder = 'Default',
+    this.isWaitingForSound = false,
     this.lastEnd,
   });
 
@@ -94,6 +100,7 @@ class HeadlessRecordingState {
     String? recordingPath,
     String? title,
     String? folder,
+    bool? isWaitingForSound,
   }) {
     return HeadlessRecordingState(
       status: status ?? this.status,
@@ -101,6 +108,7 @@ class HeadlessRecordingState {
       recordingPath: recordingPath ?? this.recordingPath,
       title: title ?? this.title,
       folder: folder ?? this.folder,
+      isWaitingForSound: isWaitingForSound ?? this.isWaitingForSound,
     );
   }
 }
@@ -157,10 +165,35 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
   /// tapped on it in between (the first one counts) runs once it does.
   Future<void> Function()? _endOnceStarted;
 
+  /// The pause is holo's own, because the phone gave the recording no sound:
+  /// it ends when the sound is back. A pause the user made never does.
+  bool _isPausedForSound = false;
+
+  /// A Stop or Discard has begun: nothing pauses or resumes any more.
+  bool _isEnding = false;
+
+  /// Pauses and resumes, from the user and from interruptions, one at a time.
+  Future<void> _pauseWork = Future.value();
+
+  /// The waits before a refused resume is tried again: iOS can refuse one
+  /// while holo is off screen. After the last one, coming back to holo tries
+  /// again ([_front]). Tests shorten them.
+  @visibleForTesting
+  List<Duration> resumeRetries = const [Duration(seconds: 1), Duration(seconds: 3), Duration(seconds: 8)];
+  int _resumeTries = 0;
+  Timer? _resumeRetry;
+  late final AppLifecycleListener _front;
+
   HeadlessRecordingController(this._audioService, this._db, this._widgetService)
       : super(const HeadlessRecordingState()) {
     // The microphone wouldn't start the next piece: save what was recorded.
     _audioService.onPieceFailed = () => unawaited(handleStopAction());
+    _audioService.onSoundLost = _onSoundLost;
+    _front = AppLifecycleListener(onResume: () {
+      if (!_isPausedForSound) return;
+      _resumeTries = 0;
+      _resumeForSound();
+    });
     FlutterForegroundTask.addTaskDataCallback(_onNotificationAction);
     // iPhone: the Live Activity's buttons, same ids and paths as Android's
     // notification buttons.
@@ -261,6 +294,8 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     try {
       _piecesDir = recordsInPieces() ? await newPiecesDir(startedAt) : null;
       _audioService.piecesDir = _piecesDir;
+      _isPausedForSound = false;
+      _isEnding = false;
       await _audioService.start(path);
     } catch (_) {
       await stopRecordingNotification();
@@ -286,21 +321,86 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     await _note();
 
     _widgetService.syncRecordingState(true);
+    // Started during a call: told before there was a recording to pause.
+    if (_audioService.isSoundLost) _onSoundLost(true);
     return true;
   }
 
-  Future<void> togglePause() async {
-    if (!state.isActive) return;
+  /// The user's Pause or Resume: what the button said when it was tapped.
+  Future<void> togglePause() => _queuePause(!state.isPaused, byUser: true);
 
-    if (state.isPaused) {
-      await _audioService.resume();
-      _stopwatch.start();
-      state = state.copyWith(status: HeadlessRecordingStatus.recording);
-    } else {
-      await _audioService.pause();
-      _stopwatch.stop();
-      state = state.copyWith(status: HeadlessRecordingStatus.paused);
+  void _onSoundLost(bool lost) {
+    _resumeRetry?.cancel();
+    _resumeTries = 0;
+    unawaited(_queuePause(lost, byUser: false).catchError((Object e) {
+      if (kDebugMode) debugPrint('[Recording] interruption: $e');
+    }));
+  }
+
+  void _resumeForSound() {
+    _resumeRetry?.cancel();
+    unawaited(_queuePause(false, byUser: false).catchError((Object e) {
+      if (kDebugMode) debugPrint('[Recording] resume: $e');
+    }));
+  }
+
+  /// A resume was refused: holo goes on trying, unless the sound is still
+  /// gone (its return tries again) or every try failed with holo in front.
+  /// Then only the user's Resume is left, and the screen says so.
+  void _onResumeRefused() {
+    _isPausedForSound = true;
+    if (!_audioService.isSoundLost) {
+      if (_resumeTries < resumeRetries.length) {
+        _resumeRetry?.cancel();
+        _resumeRetry = Timer(resumeRetries[_resumeTries++], _resumeForSound);
+      } else {
+        final app = WidgetsBinding.instance.lifecycleState;
+        _isPausedForSound = app != null && app != AppLifecycleState.resumed;
+      }
     }
+    state = state.copyWith(isWaitingForSound: _isPausedForSound);
+  }
+
+  Future<void> _queuePause(bool pause, {required bool byUser}) {
+    final work = _pauseWork.then((_) => _setPaused(pause, byUser: byUser));
+    _pauseWork = work.then((_) {}, onError: (_) {
+      // The caller gets this error from `work`; the next ones only have to run.
+    });
+    return work;
+  }
+
+  Future<void> _setPaused(bool pause, {required bool byUser}) async {
+    if (!state.isActive || _isEnding) return;
+    if (!byUser && !pause && !_isPausedForSound) return;
+    if (byUser) {
+      _isPausedForSound = false;
+      _resumeRetry?.cancel();
+      _resumeTries = 0;
+    }
+    if (state.isPaused == pause) {
+      if (byUser) state = state.copyWith(isWaitingForSound: false);
+      return;
+    }
+    try {
+      await (pause ? _audioService.pause() : _audioService.resume());
+    } catch (e) {
+      // Shown as it is: still paused (or still recording).
+      if (!pause && state.isActive && !_isEnding) _onResumeRefused();
+      if (kDebugMode) debugPrint('[Recording] ${pause ? 'pause' : 'resume'} failed: $e');
+      return;
+    }
+    if (!state.isActive || _isEnding) return;
+    if (pause) {
+      _stopwatch.stop();
+      if (!byUser) _isPausedForSound = true;
+    } else {
+      _stopwatch.start();
+      _isPausedForSound = false;
+    }
+    state = state.copyWith(
+      status: pause ? HeadlessRecordingStatus.paused : HeadlessRecordingStatus.recording,
+      isWaitingForSound: _isPausedForSound,
+    );
     await updateRecordingNotification(
       elapsed: state.elapsed,
       paused: state.isPaused,
@@ -326,6 +426,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     final running = _stopping;
     if (running != null) return running;
     if (!state.isActive) return Future.value(null);
+    _isEnding = true;
     final stop = _stopRecording(transcribing: transcribing);
     _stopping = stop;
     stop.whenComplete(() => _stopping = null).ignore();
@@ -487,6 +588,7 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
     if (isStarting) return _endAfterStart(cancelRecording);
     // Never while a Stop is saving it.
     if (!state.isActive || _stopping != null) return;
+    _isEnding = true;
 
     await stopRecordingNotification();
     _stopElapsedTimer();
@@ -586,8 +688,11 @@ class HeadlessRecordingController extends StateNotifier<HeadlessRecordingState> 
 
   @override
   void dispose() {
+    _front.dispose();
+    _resumeRetry?.cancel();
     _stopElapsedTimer();
     _stopwatch.stop();
+    _audioService.onSoundLost = null;
     FlutterForegroundTask.removeTaskDataCallback(_onNotificationAction);
     if (Platform.isIOS) IosRecordingActivity.onAction = null;
     super.dispose();

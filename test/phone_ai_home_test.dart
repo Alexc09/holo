@@ -426,7 +426,7 @@ void main() {
 
     testWidgets('Ask, AI on this phone only and no key: still "AI runs on this phone only" with Switch to Both',
         (tester) async {
-      // A key alone wouldn't help: the mode is the cause (LESSONS rule 2).
+      // A key alone wouldn't help: the mode is the cause.
       try {
         await open(tester, keySaved: false, route: HoloRoutes.askAcross());
         expect(find.text(CloudLockCard.askTitle), findsNothing);

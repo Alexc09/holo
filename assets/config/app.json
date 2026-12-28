@@ -30,8 +30,9 @@
     },
     "voiceTake": {"channels": 1, "bitRate": 96000},
     "pieceMinutes": 5,
-    "piecesOnIphone": false
+    "piecesOnIphone": true
   },
+  "backgroundWork": {"iosBriefWorkDelaySeconds": 10},
   "storage": {"blockRecordingBelowMB": 200, "lowAtOrBelowGB": 2},
   "transcription": {
     "jobsAtOnce": 2,

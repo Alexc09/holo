@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../config/app_tuning.dart';
 import 'background_work_keeper.dart';
 
 /// The iPhone's stand-in for Android's foreground service
@@ -8,7 +9,9 @@ import 'background_work_keeper.dart';
 ///
 /// A job started while holo is on screen runs inside one
 /// BGContinuedProcessingTask, so iOS keeps it going after the user switches
-/// apps or locks the phone and shows its progress with a stop button. iOS's
+/// apps or locks the phone and shows its progress with a stop button. Brief
+/// work (an answer, [BackgroundWorkKeeper.hasOnlyBriefWork]) gets that task
+/// only after [AppTuning.iosBriefWorkDelay], or as the user leaves holo. iOS's
 /// stop (or iOS ending the task) calls [onSystemStop], the same path as the
 /// notification's Stop on Android. For a job that starts while holo is off
 /// screen, only a short UIApplication background task
@@ -46,8 +49,14 @@ class IosBackgroundWorkBackend implements ForegroundServiceBackend {
   @override
   Future<void> stop() => _channel.invokeMethod<void>('stop');
 
-  static Map<String, Object?> _args(String title, String text) =>
-      {'title': title, 'subtitle': text, 'progress': workProgressOf(text)};
+  /// `delaySeconds`: how long the work may last before iOS shows it (0: at
+  /// once).
+  static Map<String, Object?> _args(String title, String text) => {
+        'title': title,
+        'subtitle': text,
+        'progress': workProgressOf(text),
+        'delaySeconds': BackgroundWorkKeeper.hasOnlyBriefWork ? appTuning.iosBriefWorkDelay.inSeconds : 0,
+      };
 }
 
 /// How far along the job text says it is, 0 to 1, for iOS's progress bar;
